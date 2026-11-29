@@ -52,7 +52,7 @@ type EnvModel struct {
 	// VfoxConfig is the vfox configuration.
 	VfoxConfig *VfoxConfigController
 	// Doctor reports the health of vfox and the installed SDKs (`vfox doctor
-	// --json`), loaded on demand for the home page.
+	// --json`), loaded on demand for the overview.
 	Doctor *AsyncResource[vfox.DoctorReport]
 	// Tasks runs the state-changing operations of the environment.
 	Tasks *TaskView

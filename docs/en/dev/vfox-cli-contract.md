@@ -313,7 +313,7 @@ exits with 0 or 1; another exit code, or 1 without a report, is a failure.
 The application runs vfox outside of an activated shell (see
 [Environment](#environment)), so vfox always finds `path.not-activated`: an
 `error` with exit code 1 on Linux and macOS, a `warn` on Windows. It describes
-the process that asks, not the terminals of the person, to whom the home page
+the process that asks, not the terminals of the person, to whom the overview
 shows the activation line. The application leaves it out and works `ok` out
 again from the findings that are left. Fixtures: `doctor` and `doctor-json` (in
 an activated shell), `doctor-json-not-activated` (as the application runs it).

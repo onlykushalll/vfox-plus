@@ -42,7 +42,7 @@ type pageStates struct {
 	// it closes.
 	dock *dockNews
 
-	// terminalShell is the shell whose activation the home page shows, as the person
+	// terminalShell is the shell whose activation the overview shows, as the person
 	// chose it; empty is the shell of the person.
 	terminalShell string
 

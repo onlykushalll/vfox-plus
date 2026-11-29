@@ -653,7 +653,7 @@ const findingPathNotActivated = "path.not-activated"
 //
 // The application runs vfox outside of an activated shell on purpose (see
 // VfoxEnvironment), so vfox always finds that its caller is not activated.
-// That says nothing about the terminals of the person, whom the home page shows
+// That says nothing about the terminals of the person, whom the overview shows
 // the line that activates them.
 func (r DoctorReport) AboutTheMachine() DoctorReport {
 	result := DoctorReport{OK: r.OK, Findings: make([]DoctorFinding, 0, len(r.Findings))}
