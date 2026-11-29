@@ -70,9 +70,9 @@ flowchart LR
 仅在 Windows 上，且用户注册过发行版（`HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Lxss` 下有子键）时才查找：没有发行版时运行 `wsl.exe` 会提示安装 WSL。应用运行 `%SystemRoot%\System32\wsl.exe`，而不是 `PATH` 里先找到的那个，设置 `WSL_UTF8=1`，旧版本写出的 UTF-16LE 也能读取。
 
 - `wsl.exe --list --quiet` 列出发行版，`--list --running --quiet` 列出正在运行的；工具自用的发行版（`docker-desktop`、`docker-desktop-data`、`rancher-desktop`、`rancher-desktop-data`）不列出。
-- 查看某个发行版内部前会再次确认它在运行，未运行则以 `env.ErrNotRunning` 拒绝：在停止的发行版里运行命令会把它启动。
+- 查看某个发行版内部前会再次确认它在运行，未运行则以 `env.ErrNotRunning` 拒绝：在停止的发行版里运行命令会把它启动。之后的命令同样如此：超过 5 秒没有确认发行版在运行时先再问一次，经由它的 Docker 访问容器的命令也一样；这时 vfox 的状态变为 `stopped`。
 - 启动发行版执行 `wsl.exe --distribution <名称> --exec true`。
-- 发行版里一段时间没有任何进程后（默认 15 秒，即 `.wslconfig` 的 `instanceIdleTimeout`），WSL 会自行停止它，下一条命令又会启动它。因此用户在 vfox-plus 中启动过的发行版，直到应用退出都视为已启动：计为运行中，应用连接它时会重新启动它。
+- 发行版里一段时间没有任何进程后（默认 15 秒，即 `.wslconfig` 的 `instanceIdleTimeout`），WSL 会自行停止它，下一条命令又会启动它。因此用户在 vfox-plus 中启动过的发行版，直到应用退出都视为已启动：计为运行中，它的命令会重新启动它，应用连接它时也会重新启动它。
 - Windows 路径转换为发行版内路径：`\\wsl.localhost\<名称>\…` 和 `\\wsl$\<名称>\…` 转为 `/…`，盘符路径用 `wslpath` 转换。
 - 发行版挂载的 Windows 盘（`/mnt/<盘符>/…`）上的 vfox，例如 WSL 追加到 `PATH` 里的 Windows 版 vfox，不属于该发行版，不会使用。
 
@@ -84,7 +84,7 @@ flowchart LR
 - 用 `docker ps --all --filter label=devcontainer.local_folder` 列出，`docker inspect` 描述。同一项目的多个容器只列出运行中的那个，否则列出最新的。两个引擎都列出的同一容器（Docker Desktop 与它集成的发行版会这样）只列一次。
 - 暂停的容器视为未运行；启动时对暂停的执行 `docker unpause`，对停止的执行 `docker start`。
 - 命令按开发容器工具的方式运行：用户取标签 `devcontainer.metadata` 中最后一个 `remoteUser`，否则最后一个 `containerUser`，否则镜像的用户；带上标签中的 `remoteEnv`，替换其中的[变量](https://containers.dev/implementors/json_reference/#variables-in-devcontainerjson)，值为 `null` 的删除该变量；工作目录是项目挂载到的文件夹，否则是用户主目录。
-- 电脑上的路径经容器的挂载转换，取包含它的最深一层挂载；没有任何挂载包含的路径在容器内不可见。
+- 电脑上的路径经容器的挂载转换，取包含它的最深一层挂载，Windows 上不区分大小写；发行版里容器的路径先转换成发行版里的路径。没有任何挂载包含的路径在容器内不可见。
 
 ## 查看内部
 
@@ -143,4 +143,6 @@ sh -c '<包装脚本>' vfox-plus <目录> <yes|no> <程序> <参数>…
 - Docker（Linux 上）：`VFOX_PLUS_TEST_DOCKER_VFOX=<Linux 版 vfox 1.1.0> go test -run TestDevelopmentContainersOfDocker -v ./core/env/`。为 `VFOX_PLUS_TEST_DOCKER_IMAGES` 中的每个镜像创建一个带 `dev.vfox.vfox-plus.test` 标签的容器，测试后删除。
 - WSL（Windows 上）：`VFOX_PLUS_TEST_WSL_DISTRIBUTION=<名称> go test -run TestDistributionsOfWSL -v ./core/env/`，需要一个专为测试准备、在 `/usr/local/bin/vfox` 装有 vfox 的发行版，测试会终止它。
 
-CI 两项都运行（[`mygo.yml`](../../../.github/workflows/mygo.yml)）：Linux 上用 Alpine 和 Debian 容器；Windows Server 2025 上用 Alpine 根文件系统导入的发行版。
+CI 两项都运行（[`mygo.yml`](../../../.github/workflows/mygo.yml)）：Linux 上用 Alpine 和 Debian 容器；Windows Server 2025 上用
+Alpine 根文件系统导入的发行版，WSL 测试还会在已安装的 [MSIX 包](packaging-windows.md)上下文中再跑一遍，与应用在 Windows 上的
+运行方式一样。

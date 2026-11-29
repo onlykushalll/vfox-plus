@@ -81,6 +81,10 @@ they show another one than the computer:
   `environmentStart` on each that does not run; choosing one shows its pages. It says while the
   computer looks for them (`environmentDiscovering`) and has *Refresh*. The desktop and the web
   interface look again as they open it. The web interface remembers the choice in the browser.
+- Where the environment that the web interface or the phone app shows is listed no longer once the
+  computer has looked, such as a container that was removed, they show the computer instead, and a
+  snack bar says so (`envGone`). What was open over the pages closes. The desktop keeps it, with its
+  tasks.
 
 An environment other than the computer whose vfox cannot run shows a status in place of its
 Overview, Projects and Toolchain; Settings and the list of the tasks stay reachable:
@@ -145,7 +149,7 @@ Settings stay reachable in every case. This is the computer's vfox; the others s
   only when a project misses versions.
 - `overviewInUse`: what is in use, as the [map](design-system.md#pictures) of the
   environment or as lists, which the header chooses between (`viewMap` and `viewList`,
-  kept as the setting `overviewList`; the web interface keeps its choice in the browser). A press on the map opens what a node stands for: a
+  kept as the setting `overviewList`; the web interface keeps its choice in the browser, the phone app on the phone). A press on the map opens what a node stands for: a
   project, the toolchain for the global versions, a plugin for a version or a plugin, and
   for what is missing the first project that misses it. The lists hold the plugins that
   have a version in use, with their avatar and version, which open them in the toolchain
@@ -200,8 +204,10 @@ pane at a time below, where the detail has a back button.
   names). At the end of an item: a check mark when all is well, the progress of a task
   that installs it, `projectsInstall`, or `projectsUse` for a candidate (a split button
   when there are several), which queues `vfox use --project <plugin>@<version>` in the
-  folder. An item whose plugin is added opens it in the toolchain. Under the list,
-  `projectsAddTool` opens a dialog (`projectsAddToolTitle`) that picks an installed plugin
+  folder. An item whose plugin is added opens it in the toolchain and, unless a task
+  installs it, has a menu at its end with `projectsRemoveTool`, which queues
+  `vfox unuse --project <plugin>` in the folder: vfox takes the tool out of the
+  `.vfox.toml`. Under the list, `projectsAddTool` opens a dialog (`projectsAddToolTitle`) that picks an installed plugin
   and one of its versions and queues its use in the project.
   Without a `.vfox.toml`: `projectsNoFileTitle` / `projectsNoFileBody` with
   `projectsAddTool`. A folder that cannot be read: `projectsError`, the reason and a retry.
@@ -542,7 +548,8 @@ The pages above the tabs are the detail of an SDK, a task with its output, the f
 the pairing page. A paired phone shows nothing above the tabs, except while it checks the saved computer
 (*Connecting to the computer…*, with a progress indicator). When the computer does not answer, a bar above
 the tabs says *The computer did not answer. Check the network, and that vfox+ runs on the computer.* and
-offers *Retry*; the tabs stay on the screen.
+offers *Retry*; the tabs stay on the screen. A connection that was working and breaks is given five seconds,
+in which the phone tries again, before the bar says so, so that a break of a moment moves nothing.
 
 The pairing page is shown when the phone has no computer, when it must pair again (*This phone must pair
 again*), when the computer's certificate changed (*The computer's certificate changed*), and as a page above
@@ -560,5 +567,11 @@ executable*, *Application language*, *Interface language* and *Environment varia
 the configuration of vfox. The application language is the computer's, and the phone sets it there. The
 interface language is a preference of the phone's own, which changes only its screens: it follows the
 system's languages, or is one of English and Simplified Chinese.
+
+The overview draws the same [pictures](design-system.md#pictures) as the desktop's, from the computer's
+[scene](remote-protocol.md#scene): the conveyor of the installations with its stages under its activity, and
+the map of what is in use or the lists, which the phone chooses between and keeps. A finger turns a picture
+sideways only, so that a swipe up or down on it scrolls the page. A computer with an older vfox+ answers no
+scene, and the overview then has the rows of the tasks and the lists alone.
 
 Its components, colours, shapes and springs are the desktop's; see [the design system](design-system.md#phone-app).

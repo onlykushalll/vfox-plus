@@ -367,14 +367,14 @@ A frame has 8.3 ms at 120 Hz, and every client keeps within it:
 
 ## Pictures
 
-The [overview](ui-spec.md#overview) draws two pictures, on the desktop with the painter of
-mygo (`mygo/ui/picture`) and in the web interface on a canvas, from the same scene
-(`mygo/state/scene`, which [`/api/scene`](remote-protocol.md#scene) answers). They are soft solids
-and shapes of Material 3 Expressive seen from above at an angle, in the colour roles of
-the scheme, so that they follow the seed colour and the dark theme. A drag turns either
-of them around its vertical axis, and the map from above too; a turned view goes on for a
-moment when it is let go, on a spring, and a drag opens nothing. On a touch screen the web
-interface turns them sideways only, so that a vertical swipe scrolls the page.
+The [overview](ui-spec.md#overview) draws two pictures, on the desktop and in the phone app with the
+painter of mygo (`mygo/ui/picture`) and in the web interface on a canvas, from the same scene
+(`mygo/core/scene`, which `mygo/state/scene` lays out and [`/api/scene`](remote-protocol.md#scene)
+answers). They are soft solids and shapes of Material 3 Expressive seen from above at an angle, in the
+colour roles of the scheme, so that they follow the seed colour and the dark theme. A drag turns either
+of them around its vertical axis, and the map from above too; a turned view goes on for a moment when it
+is let go, on a spring, and a drag opens nothing. The phone app, and the web interface on a touch screen,
+turn them sideways only, so that a vertical swipe scrolls the page.
 
 **The conveyor** carries the installation that runs from station to station as vfox says
 that it reaches them: resolve, download, verify and unpack. The sign of a station is a
@@ -537,7 +537,7 @@ One drawing serves every platform:
 | Platform | Files | Notes |
 | --- | --- | --- |
 | Linux | [`shared/packaging/linux/dev.vfox.VfoxPlus.svg`](../../../shared/packaging/linux/dev.vfox.VfoxPlus.svg) | The master, on a squircle plate. `vfxtool build-deb` installs it as the scalable icon. The AppStream metadata next to it names the colours that software centres put behind the icon: `#FFDCC1` for the light and `#6B3B04` for the dark theme, the primary containers of the colour scheme of the vfox orange (the `--m3-primary-container` of the web interface). |
-| Android launcher | `icon.png` and `icon-foreground.png` in [`mygo/phone/resources`](../../../mygo/phone/resources), written by `vfxtool appicon mygo/phone/resources` and named by [`mygo/phone/mygo.json`](../../../mygo/phone/mygo.json) | The launcher icon, and the adaptive icon of Android 8.0 and later: the foreground is the full-bleed plate with the halo and the fox, and the background `#1B1268` shows where a launcher moves the foreground. The adaptive icon has no monochrome layer: `mygo.json` names only the foreground and the background. |
+| Android launcher | `icon.png` and `icon-foreground.png` in `mygo/phone/resources`, written by `vfxtool appicon mygo/phone/resources` and named by [`mygo/phone/mygo.json`](../../../mygo/phone/mygo.json) | The launcher icon, and the adaptive icon of Android 8.0 and later: the foreground is the full-bleed plate with the halo and the fox, and the background `#1B1268` shows where a launcher moves the foreground. The adaptive icon has no monochrome layer: `mygo.json` names only the foreground and the background. |
 | Windows | `Assets/*.png` in the `.msix` | Drawn by `vfxtool build-msix` from the same paths ([`shared/tooling/internal/appicon`](../../../shared/tooling/internal/appicon)), because no image is committed. |
 | Web interface | [`mygo/gateway/favicon.svg`](../../../mygo/gateway/favicon.svg) | The plate and the fox without the halo, and the fox larger, which still reads at 16 px. Every page of the gateway inlines it as a data URI (`favicon.go`), so that the pages make no request for an icon; the web interface shows it as the brand mark of its navigation rail, and its web app manifest names it as the icon of the installed application (an SVG icon of the size `any` is one that Chromium accepts for installing). |
 

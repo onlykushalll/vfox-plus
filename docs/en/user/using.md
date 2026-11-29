@@ -32,12 +32,15 @@ settings and tasks.
 ## Overview
 
 - The vfox version and where its executable was found, with a refresh button.
-- **Activity**: the tasks that are running or waiting, while there are any.
+- **Activity**: while there is any, an installation travels on a conveyor from station to station as vfox
+  reaches its stages (resolve, download, verify, unpack) to the shelf of versions, with the tasks that are
+  running or waiting under it.
 - **Needs attention**: the projects that miss versions, with **Install** for those that
   installing puts right, and the health of vfox and the installed SDKs, with **Check
   health**, **Adopt** and **Reinstall** where `vfox doctor` finds drift or old installs.
-- **In use**: the plugins that have a version in use, and your projects with the version of
-  each of their tools; tapping one opens it.
+- **In use**: a map of your projects and the global versions, the versions that they use and the
+  plugins, which a drag turns; or, from **List**, the plugins that have a version in use and your projects
+  with the version of each of their tools. A press on a node or a row opens it.
 - How to use the versions in a terminal: choose your shell (Bash, Zsh, fish,
   PowerShell, Nushell or Clink; yours comes first) for the line to add to its
   startup file, or the command to run, with a copy button.
@@ -54,7 +57,8 @@ suggested folders only.
   first), and each tool has its own **Install**.
 - Where a version is written in part, such as `nodejs = "22"`, or by an alias, vfox cannot
   use it; **Use 22.21.0** writes an installed version that it stands for into the project.
-- **Add tool** has the project use an installed version of a plugin.
+- **Add tool** has the project use an installed version of a plugin. **Remove from
+  project**, in the menu of a tool, takes it out of the project's `.vfox.toml` again.
 - **Remove from list** forgets a project; its files stay.
 
 ## Toolchain

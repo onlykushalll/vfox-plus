@@ -55,6 +55,7 @@ vfox 运行在电脑上和它的[运行环境](environments.md)中。页面一�
 - 带导航栏的窗口上，桌面与网页界面在栏的菜单按钮下方有一个**切换器**：种类图标（`envLocal`、`envWsl`、`envContainer`）与健康标记、名称（电脑本身为*这台电脑*，`environmentLocal`）和几个字的状态：可用 vfox 的版本、`environmentShortOutdated`、`environmentShortNoVfox`、`environmentShortBroken`、`environmentStopped`、`environmentStarting` 或 `environmentChecking`。tooltip 为 `environmentSwitch`。
 - 窄窗口与手机端应用在页面上方有一条**环境条**：名称与状态（vfox 可用或只读时改为说明它是什么：`environmentKindWsl`、`environmentKindContainer`，附镜像或发行版）和切换按钮。
 - 两者都打开运行环境**对话框**（`environmentTitle`）：列出各环境的种类、名称、说明与带标记的状态，当前显示的打勾，未运行的带 `environmentStart`；选择一个即显示它的页面。查找时有提示（`environmentDiscovering`），有*刷新*按钮；桌面与网页界面打开对话框时会重新查找。网页界面在浏览器里记住所选环境。
+- 网页界面或手机应用显示的环境在电脑查找之后不再列出时（例如容器被删除），改为显示电脑，并用 snackbar 说明（`envGone`）；盖在页面上的内容一并关闭。桌面应用仍保留它及其任务。
 
 电脑之外、vfox 无法运行的环境在总览、项目与工具链处显示状态页，设置与任务列表照常可达：
 
@@ -94,7 +95,7 @@ vfox 运行在电脑上和它的[运行环境](environments.md)中。页面一�
 
   [只读](#运行环境)的 vfox 没有健康检查：这一组只在有项目缺版本时出现。
 - `overviewInUse`（在用版本）：在用内容画成环境的[地图](design-system.md#图画)或列成列表，页眉在两者间切换
-  （`viewMap` 与 `viewList`，记为设置 `overviewList`；Web 界面的选择记在浏览器里）。点击地图打开节点所代表的东西：项目；全局版本打开工具链；版本或
+  （`viewMap` 与 `viewList`，记为设置 `overviewList`；Web 界面的选择记在浏览器里，手机端应用的记在手机上）。点击地图打开节点所代表的东西：项目；全局版本打开工具链；版本或
   插件打开该插件；缺失的打开第一个缺它的项目。列表是有使用中版本的插件（头像、版本），点击在工具链中打开（没有时显示
   `homeActiveEmpty`）；随后是每个有 `.vfox.toml` 的项目，写出每个工具的版本，缺失的后面带 `✕`，点击打开该项目。没有可画
   的内容时只显示列表，不提供切换。
@@ -126,7 +127,8 @@ vfox 运行在电脑上和它的[运行环境](environments.md)中。页面一�
   然后是工具的分段列表：头像、`<插件> <版本>`，以及 `projectsUses`、`projectsNotInstalled`、`projectsPluginMissing` 或
   `projectsCandidates`（部分版本号或别名对应的已安装版本）。项尾：一切正常时是勾号，安装中显示任务进度，`projectsInstall`，
   或使用候选版本的 `projectsUse`（多个候选时为拆分按钮），在该文件夹中排队 `vfox use --project <插件>@<版本>`。插件已添加的项
-  点击后在工具链中打开。列表下的 `projectsAddTool` 打开对话框（`projectsAddToolTitle`），选一个已安装插件及其一个版本，
+  点击后在工具链中打开，没有任务在安装它时项尾还有菜单 `projectsRemoveTool`，在该文件夹中排队
+  `vfox unuse --project <插件>`：vfox 把这个工具从 `.vfox.toml` 里删掉。列表下的 `projectsAddTool` 打开对话框（`projectsAddToolTitle`），选一个已安装插件及其一个版本，
   排队在项目中使用。没有 `.vfox.toml` 时：`projectsNoFileTitle` / `projectsNoFileBody` 配 `projectsAddTool`。读不了的文件夹：
   `projectsError`、原因与重试。
 - **添加项目**（`projectsAddTitle`）：字段 `projectsPath`，填该环境中文件夹的完整路径（`projectsPathAbsolute`、
@@ -352,7 +354,7 @@ fade through。完全没有插件时列表（此时是 `sdksEmptyTitle` 与它�
 
 标签上方的页面是 SDK 的详情、一个任务及其输出、任务的完整日志，以及配对页。已配对的手机在标签上方什么也不显示，除非它正在检查
 保存的电脑（*正在连接电脑…*，带进度指示）。电脑没有响应时，标签上方的条会显示 *电脑没有响应。请检查网络，并确认电脑上的 vfox+ 正在运行。*
-并提供 *重试*；这时标签仍然在屏幕上。
+并提供 *重试*；这时标签仍然在屏幕上。原本正常的连接中断时，手机会重试，过了五秒仍未恢复才显示这条提示，短暂的中断因此不会让页面移动。
 
 配对页在以下情况显示：手机没有电脑、需要重新配对（*需要重新配对*）、电脑的证书已经改变（*电脑的证书已经改变*）；另外，*配对新链接*
 也在标签上方打开它。页面有简短的说明（*如何配对*）与一个配对链接的输入框，三个按钮填入它：*粘贴*、*拍照*（相机读取二维码）与
@@ -363,5 +365,9 @@ fade through。完全没有插件时列表（此时是 `sdksEmptyTitle` 与它�
 轻量模式；*配对手机*；以及 *退出 vfox+*，它退出电脑上的应用）、*应用*（*vfox 可执行文件*、*应用语言*、*界面语言* 与
 *环境变量*）与 *vfox 配置*，即 vfox 的配置。应用语言是电脑的，手机在电脑上设置它。界面语言是手机自己的偏好，只改变手机的
 界面：可以跟随系统的语言，也可以固定为英文或简体中文。
+
+总览画与桌面相同的[图](design-system.md#图画)，数据来自电脑的[场景](remote-protocol.md#场景)：进行中下面是安装的传送带
+及其阶段，在用版本画成地图或列成列表，由手机选择并记住。手指只左右转动图，在图上竖直滑动用来滚动页面。电脑上的 vfox+
+较旧时不回答场景，总览就只有任务行和列表。
 
 它的组件、颜色、形状与弹簧与桌面相同，见[设计系统](design-system.md#手机端应用)。

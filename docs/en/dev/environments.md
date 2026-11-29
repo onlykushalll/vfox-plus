@@ -91,12 +91,15 @@ with `WSL_UTF8=1`, and also reads the UTF-16LE that older versions write.
   Those that tools keep for themselves (`docker-desktop`, `docker-desktop-data`, `rancher-desktop`,
   `rancher-desktop-data`) are left out.
 - Looking into a distribution first asks again whether it runs, and refuses with
-  `env.ErrNotRunning` when it does not: a command in a stopped distribution would start it.
+  `env.ErrNotRunning` when it does not: a command in a stopped distribution would start it. So do the
+  commands that follow, which ask again where the distribution was not seen to run for 5 seconds,
+  and those that reach the containers of its Docker; the state of vfox then becomes `stopped`.
 - Starting one runs `wsl.exe --distribution <name> --exec true`.
 - WSL stops a distribution by itself once nothing has run in it for a while (15 seconds by default,
   the `instanceIdleTimeout` of `.wslconfig`), and the next command in it starts it again. A
   distribution that a person started in vfox-plus therefore stays started until the application ends:
-  it counts as running, and the application starts it again when it connects to it.
+  it counts as running, its commands start it again, and the application starts it again when it
+  connects to it.
 - A path of Windows is translated into one of the distribution: `\\wsl.localhost\<name>\…` and
   `\\wsl$\<name>\…` into `/…`, and a path of a drive with `wslpath`.
 - A vfox on a drive that the distribution mounts (`/mnt/<letter>/…`), such as the vfox of Windows on
@@ -126,7 +129,8 @@ started to look.
   substituted and whose `null` values remove a variable; and in the folder where the project is
   mounted, or else in the home of the user.
 - A path of the computer is translated through the mounts of the container, the deepest one that
-  holds it. A path that no mount holds is not visible inside.
+  holds it, without regard to case on Windows; a path of a container of a distribution is first
+  translated into one of the distribution. A path that no mount holds is not visible inside.
 
 ## Looking inside
 
@@ -225,4 +229,6 @@ cancelled:
   distribution made for the test, with vfox at `/usr/local/bin/vfox`, which the test terminates.
 
 CI runs both ([`mygo.yml`](../../../.github/workflows/mygo.yml)): containers of Alpine and Debian on
-Linux, and a distribution imported from the root file system of Alpine on Windows Server 2025.
+Linux, and distributions imported from the root file system of Alpine on Windows Server 2025, where the
+test of WSL runs a second time in the context of the installed [MSIX package](packaging-windows.md), as
+the application runs on Windows.

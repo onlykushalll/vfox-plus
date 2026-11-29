@@ -255,6 +255,7 @@ Settings of the GUI itself are stored as JSON:
 | `webInterface`, `remoteAccess` | boolean | absent | Retired: the application serves no web interface on its computer. Read only, so that they are dropped from the file, and never written. |
 | `webPort`          | integer         | absent       | The port that other devices connect to, from 1024 to 65535; absent means 8369. |
 | `webCertificate`, `webKey` | string  | absent       | The PEM files of the certificate and the private key that other devices get; absent means a certificate that the application makes for itself. |
+| `webPublicAddress` | string          | absent       | The address at which something else publishes the server for other devices, such as `https://vfox.example.com`: a reverse proxy, a tunnel or the gateway. Pairing links and the code then carry it. |
 | `searches`         | object          | `{}`         | What was chosen to list for a plugin, by its name: `{"java": "tem"}`. The default has no entry. |
 | `updateMirror`     | string          | `""`         | Mirror prefix for GitHub, e.g. `https://gh-proxy.org/`. Empty means direct. Used for self-updates and plugin profiles. |
 
@@ -304,8 +305,9 @@ The desktop checks once silently on startup and fills the settings page; the
 update section there (`updateSection`) has the check button, the mirror field,
 and the download button with the releases page next to it. An update that is
 newer than `ui.Version` shows the download; otherwise the page says up to
-date. The remote web interface only carries the `updateMirror` setting, and
-has no check button: the update belongs to the machine the server runs on.
+date. The remote API carries the `updateMirror` setting (`GET` and
+`PUT /api/settings`), and no interface of other devices checks for updates: the
+update belongs to the machine the application runs on.
 
 ## Dependencies
 
@@ -329,9 +331,11 @@ License 2.0 and the MIT license, and their notices ship with the application
 ([`mygo/NOTICE.txt`](../../../mygo/NOTICE.txt)). The application does not link GTK 3,
 GLib, Pango and Cairo, which are under the LGPL: mygo loads them from the system
 when it starts, and the package depends on them as declared in
-`vfxtool runtask` (`shared/tooling/internal/runtask`). The tray icon on Linux needs no library:
-the application speaks the protocol of the panels over the session bus (see
-[The tray](#the-tray)). The application
+`vfxtool runtask` (`shared/tooling/internal/runtask`). The tray icon on Linux needs no library
+of the system: the application speaks the protocol of the panels over the session bus with
+`godbus/dbus` (BSD-2-Clause) (see [The tray](#the-tray)). The public tunnel runs `cloudflared`
+(Apache-2.0), which the application downloads only when the person turns the tunnel on (see
+[Remote front ends](#remote-front-ends)). The application
 ships no strong-copyleft (Category X) code; weak-copyleft (Category B)
 dependencies, if any, ship under their own license terms. The build tooling
 in `shared/tooling` (`vfxtool`, never shipped in the application) additionally
@@ -432,6 +436,14 @@ flowchart TB
   the server and every connection it holds, the server-sent events of the paired pages included,
   and with it the sessions. A port that is taken, or a certificate that does not load, is what the
   settings report: `Status.RemoteError`.
+- **A public address** lets a device outside the network of the computer connect. The setting
+  `webPublicAddress` names where a reverse proxy, a tunnel or the gateway of the person publishes
+  the server. The switch *Public tunnel* of the settings publishes it through a Cloudflare quick
+  tunnel instead (`pair.Tunnel`), after a confirmation: the application runs `cloudflared` (the one
+  that `VFOX_PLUS_CLOUDFLARED` names, one beside the application or on `PATH`, or a pinned release
+  that it downloads once and checks by its SHA-256, `pair/cloudflared.go`), takes the random
+  `trycloudflare.com` address that it prints, and ends it with the server. Pairing links and the
+  code carry the public address.
 - **Settings are applied at once.** `Host` listens to the settings and applies the difference
   (`Host.Apply`); it notifies its own listeners, which the window redraws on and the paired pages
   learn of by a `web` event.

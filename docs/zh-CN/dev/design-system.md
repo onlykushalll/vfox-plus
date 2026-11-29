@@ -272,10 +272,11 @@ mygo：`mygo/ui/kit/motion.go` 的弹簧与 `AnimateTo`，只在动时绘制，�
 
 ## 图画
 
-[总览](ui-spec.md#总览)画两幅图：桌面用 mygo 的画笔（`mygo/ui/picture`），Web 界面画在 canvas 上，数据来自同一个场景
-（`mygo/state/scene`，由 [`/api/scene`](remote-protocol.md#场景) 回答）。它们是以一定角度俯视的 Material 3 Expressive 柔和
-立体与形状，用配色方案的颜色角色，所以跟随种子色与深色主题。拖动让任一幅图绕竖直轴转动，地图还能改变俯视角；松手后
-视图靠弹簧再转一会儿，拖动不会打开任何东西。在触摸屏上，Web 界面只左右转动它们，让竖直滑动用来滚动页面。
+[总览](ui-spec.md#总览)画两幅图：桌面与手机端应用用 mygo 的画笔（`mygo/ui/picture`），Web 界面画在 canvas 上，
+数据来自同一个场景（`mygo/core/scene`，由 `mygo/state/scene` 布局、[`/api/scene`](remote-protocol.md#场景) 回答）。它们是
+以一定角度俯视的 Material 3 Expressive 柔和立体与形状，用配色方案的颜色角色，所以跟随种子色与深色主题。拖动让任一幅图
+绕竖直轴转动，地图还能改变俯视角；松手后视图靠弹簧再转一会儿，拖动不会打开任何东西。手机端应用，以及触摸屏上的
+Web 界面，只左右转动它们，让竖直滑动用来滚动页面。
 
 **传送带**按 vfox 说它到达的阶段，把正在安装的版本从一站运到下一站：解析、下载、校验、解包。每站的标牌在该阶段进行时从
 圆形变为九边饼干形，结束后变为太阳形，失败时变为柔和爆裂形，名称在其上；下载站标牌周围的波浪环表示进度。包裹带着插件
@@ -389,7 +390,7 @@ mygo 以文本颜色绘制 SVG（`ui.Icon`），应用因此不带图标字体�
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
 | Linux | [`shared/packaging/linux/dev.vfox.VfoxPlus.svg`](../../../shared/packaging/linux/dev.vfox.VfoxPlus.svg) | 母版，方圆底板。`vfxtool build-deb` 装为可缩放图标。旁边的 AppStream 元数据写明软件中心垫在图标后面的颜色：浅色主题 `#FFDCC1`，深色主题 `#6B3B04`，即 vfox 橙配色的主容器色（Web 界面的 `--m3-primary-container`）。 |
-| 安卓启动器 | [`mygo/phone/resources`](../../../mygo/phone/resources) 里的 `icon.png` 与 `icon-foreground.png`，由 `vfxtool appicon mygo/phone/resources` 写出，并由 [`mygo/phone/mygo.json`](../../../mygo/phone/mygo.json) 指定 | 启动器图标，以及 Android 8.0 起的自适应图标：前景是铺满的底板、光晕与狐狸，背景 `#1B1268` 显示启动器移动前景时露出的地方。自适应图标没有单色层：`mygo.json` 只指定前景与背景。 |
+| 安卓启动器 | `mygo/phone/resources` 里的 `icon.png` 与 `icon-foreground.png`，由 `vfxtool appicon mygo/phone/resources` 写出，并由 [`mygo/phone/mygo.json`](../../../mygo/phone/mygo.json) 指定 | 启动器图标，以及 Android 8.0 起的自适应图标：前景是铺满的底板、光晕与狐狸，背景 `#1B1268` 显示启动器移动前景时露出的地方。自适应图标没有单色层：`mygo.json` 只指定前景与背景。 |
 | Windows | `.msix` 里的 `Assets/*.png` | 不提交任何图片，故由 `vfxtool build-msix` 用同样的路径（[`shared/tooling/internal/appicon`](../../../shared/tooling/internal/appicon)）绘制。 |
 | Web 界面 | [`mygo/gateway/favicon.svg`](../../../mygo/gateway/favicon.svg) | 底板与狐狸，去掉光晕，狐狸更大，16 px 下仍可辨认。网关的每个页面都把它以 data URI 内联（`favicon.go`），页面不为图标另发请求；Web 界面用它作导航栏的品牌标志，Web 应用清单把它写成已安装应用的图标（尺寸为 `any` 的 SVG 图标是 Chromium 接受用于安装的图标）。 |
 

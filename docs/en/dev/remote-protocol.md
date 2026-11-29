@@ -97,7 +97,10 @@ need what it lacks answer its error as any vfox failure (`502`).
 
 `GET /api/inventory` (session) answers the installed SDKs, the
 registry and the vfox configuration in one fetch. Each section carries its
-own loading and error state, like the desktop interface:
+own loading and error state, like the desktop interface. What was loaded is
+kept; `?refresh=installed` and `?refresh=registry`, which the refresh buttons
+of the interfaces ask for, one or both, load that section again before they
+answer:
 
 ```json
 {
@@ -254,15 +257,16 @@ forgotten finished task deletes its file with it. A task looks like this:
  "log": ["…"], "droppedLines": 0}
 ```
 
-A task that works in the folder of a project, such as a use in the project scope, has
+A task that works in the folder of a project, such as a use or an unuse in the project scope, has
 `path`, that folder. A task of `aliasSet` or `aliasUnset` also has `alias`, the alias that it names, which the
 title of the task says.
 
 Operations: `install` (sdk + version, optional `use` to switch after installing and `reinstall` for a fresh copy), `uninstall` (sdk + version), `use`
-(sdk + version, the `global` scope, or the `project` scope with the `path` of a [listed project](#projects); a
-request cannot name another directory of the machine that runs vfox), `unuse` (sdk), `add` (the name of a plugin of
-the registry, or a remote URL, as `source`, + optional `alias`; local paths are rejected), `remove` (sdk), `update` (sdk,
-or empty for `--all`), `link` (sdk + version + `path`, optional `force`),
+(sdk + version, the `global` scope, or the `project` scope with the `path` of a [listed project](#projects)), `unuse`
+(sdk, the `global` scope, which is also the scope of a request that names none, or the `project` scope with the `path`
+of a listed project; a request cannot name another directory of the machine that runs vfox), `add` (the name of a
+plugin of the registry, or a remote URL, as `source`, + optional `alias`; local paths are rejected), `remove` (sdk),
+`update` (sdk, or empty for `--all`), `link` (sdk + version + `path`, optional `force`),
 `linkDetect` (sdk, optional `yes`), `aliasSet` (sdk + alias + version),
 `aliasUnset` (sdk + alias), `doctorAdopt` (optional sdk + version). Unknown operations and missing fields answer 400.
 
@@ -303,8 +307,8 @@ plugin is added; installing adds it.
 ## Scene
 
 `GET /api/scene` (session) answers what the pictures of the [overview](ui-spec.md#overview) show of an
-environment, which both interfaces draw from the same answer (`mygo/state/scene`). It waits for vfox as the
-projects do.
+environment, which the web interface and the phone app draw from this answer, as the desktop draws its own
+(`mygo/core/scene`, which `mygo/state/scene` lays out). It waits for vfox as the projects do.
 
 ```json
 {"pipeline": {"current": {"task": 4, "environment": "local", "sdk": "java", "version": "21-tem", "status": "running",

@@ -8,17 +8,18 @@ no web view, no HTML, no JavaScript. mygo draws the window itself, from elements
 that are laid out with flexbox and painted with its own renderer, and opens it
 through GTK 3 without a C compiler: it calls GTK, GLib, Pango and Cairo through
 [purego](https://github.com/ebitengine/purego), so that the application is one
-Go executable of about 18 MB that is linked to the C library alone and loads
+Go executable of about 22 MB that is linked to the C library alone and loads
 GTK 3 when it starts. mygo has no widgets that look like Material 3 Expressive;
 everything above its elements and its headless widgets is written for this
 project, in Go:
 
 | Directory | What it does |
 | --- | --- |
-| [`core/`](../../../mygo/core) | The models, the process runner, the vfox client and the parsers of its output, the settings store, the translation catalogues with their ICU messages, the [plugin profiles](profiles.md) (`core/profile`: reading, merging and checking what is particular to each plugin, from the files of `shared/profile`, the plugins and the user), and the [environments](environments.md) besides the computer (`core/env`) — no UI |
-| [`state/`](../../../mygo/state) | The observable controllers, the workspace with a model of each [environment](environments.md), and the task queue (one state-changing command at a time in each environment, streamed output, download progress, cancellation, retry) |
+| [`core/`](../../../mygo/core) | The models, the process runner, the vfox client and the parsers of its output, the settings store, the translation catalogues with their ICU messages, the [plugin profiles](profiles.md) (`core/profile`: reading, merging and checking what is particular to each plugin, from the files of `shared/profile`, the plugins and the user), the [environments](environments.md) besides the computer (`core/env`), and what the pictures of the overview show (`core/scene`) — no UI |
+| [`state/`](../../../mygo/state) | The observable controllers, the workspace with a model of each [environment](environments.md), the task queue (one state-changing command at a time in each environment, streamed output, download progress, cancellation, retry), and the layout of the pictures of the overview from them (`state/scene`) |
 | [`ui/`](../../../mygo/ui) | The application: the window, the shell with its navigation, the pages and the dialogs |
 | [`ui/kit/`](../../../mygo/ui/kit) | The toolkit: the Material 3 Expressive components, built on mygo's elements and headless widgets |
+| [`ui/picture/`](../../../mygo/ui/picture) | The [pictures](design-system.md#pictures) of the overview, the conveyor of the installations and the map of what is in use, which the desktop and the phone app draw |
 | [`ui/mcu/`](../../../mygo/ui/mcu) | The colour scheme: a Go port of the Material colour utilities (HCT, CAM16, tonal spot) |
 | [`ui/shapes/`](../../../mygo/ui/shapes) | The shapes: a Go port of the rounded polygons and their morphs of `androidx.graphics.shapes` |
 | [`assets/`](../../../mygo/assets) | What the binary embeds: the icons, the translations and the licenses (all collected at build time) |
@@ -86,7 +87,7 @@ mirror of the registry), and for `go mod download`, which the licenses of the Go
 
 The release binary is built with `CGO_ENABLED=0`, position independent
 (`-buildmode=pie`, except on Windows), stripped, without the inspector of mygo's native user
-interface, and about 18 MB.
+interface, and about 18 to 22 MB, depending on the system.
 
 ## Sandbox
 
@@ -314,7 +315,7 @@ take up to 1 MB of PSS).
 
 | State | RSS | PSS |
 | --- | ---: | ---: |
-| Home page | 64 MB | 52 MB |
+| Home page | 69 MB | 54 MB |
 | Versions of Node.js listed | 72 MB | 57 MB |
 
 mygo draws with the processor, and the application keeps GTK from loading
@@ -325,7 +326,7 @@ same build took about 78 MB of PSS on the Home page when GDK did, and about
 does not need the GPU, and the memory does not depend on the driver of the
 machine. What is left is mostly the executable with the locale data it embeds,
 the heap of Go, and GTK with the C libraries it loads. The list of versions
-adds 5 MB because only the rows in view are built.
+adds 3 MB because only the rows in view are built.
 
 ## Limits
 

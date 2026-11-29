@@ -65,7 +65,7 @@ vfox 运行在电脑上，以及电脑能进入的[运行环境](environments.md
 ## 总览
 
 `GET /api/inventory`（会话）一次返回已安装 SDK、插件仓库与 vfox
-配置。每节自带加载与错误状态，与桌面界面一致：
+配置。每节自带加载与错误状态，与桌面界面一致。加载过的内容会保留；`?refresh=installed` 与 `?refresh=registry`（各界面的刷新按钮用它们，可以只带一个或两个都带）先重新加载那一节再回答：
 
 ```json
 {
@@ -203,11 +203,12 @@ vfox 进程运行时另持所在环境的跨进程文件锁（设置旁，电脑
  "log": ["…"], "droppedLines": 0}
 ```
 
-在项目文件夹里干活的任务（如 `project` 作用域的 `use`）带有 `path`，即该文件夹。`aliasSet` 与 `aliasUnset` 任务还带有 `alias`，即它所指的别名，任务标题会说出它。
+在项目文件夹里干活的任务（如 `project` 作用域的 `use` 与 `unuse`）带有 `path`，即该文件夹。`aliasSet` 与 `aliasUnset` 任务还带有 `alias`，即它所指的别名，任务标题会说出它。
 
 操作：`install`（sdk + version，可选 `use` 装后即用、`reinstall` 全新重装）、`uninstall`（sdk + version）、`use`
-（sdk + version，`global` 作用域，或带某个[已列出项目](#项目) `path` 的 `project` 作用域——请求说不出跑 vfox 机器上的其他目录）、
-`unuse`（sdk）、`add`（`source` 为插件源里的插件名或远端 URL，+ 可选 `alias`；本地路径拒绝）、
+（sdk + version，`global` 作用域，或带某个[已列出项目](#项目) `path` 的 `project` 作用域）、
+`unuse`（sdk，`global` 作用域（请求不写作用域时也是它），或带某个已列出项目 `path` 的 `project` 作用域——请求说不出跑 vfox 机器上的其他目录）、
+`add`（`source` 为插件源里的插件名或远端 URL，+ 可选 `alias`；本地路径拒绝）、
 `remove`（sdk）、`update`（sdk，空即 `--all`）、`link`（sdk + version + `path`，可选 `force`）、
 `linkDetect`（sdk，可选 `yes`）、`aliasSet`（sdk + alias + version）、
 `aliasUnset`（sdk + alias）、`doctorAdopt`（可选 sdk + version）。未知操作与缺字段回答 400。
@@ -243,7 +244,8 @@ vfox 得到上传内容的一份副本，放在该环境中 vfox 临时目录下
 
 ## 场景
 
-`GET /api/scene`（会话）回答[总览](ui-spec.md#总览)里的图对某运行环境展示的内容，两个界面用同一份回答绘制（`mygo/state/scene`）。
+`GET /api/scene`（会话）回答[总览](ui-spec.md#总览)里的图对某运行环境展示的内容，Web 界面与手机端应用按这份回答绘制，与桌面自己画的
+一样（`mygo/core/scene`，由 `mygo/state/scene` 布局）。
 它像项目接口一样等待 vfox。
 
 ```json

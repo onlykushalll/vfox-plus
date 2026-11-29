@@ -8,6 +8,10 @@ vfox installation: `vfxtool e2e-run` starts an in-process test server
 (`shared/tooling/internal/testserver`), which implements the protocol below,
 and drives the application through the `real` scenario.
 
+[`profiled`](../../../shared/test-plugin/profiled) is a plugin that ships a profile of vfox plus,
+`lib/vfox-plus.json`: [`repository.yml`](../../../.github/workflows/repository.yml) checks it with the
+[workflow that plugin repositories call](profiles.md).
+
 ## How a test uses it
 
 1. Create an empty home directory and run vfox with `HOME` pointing to it, so

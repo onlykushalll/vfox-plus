@@ -158,9 +158,13 @@ mvn2 -> N/A
 nodejs -> 24.11.1
 ```
 
-Each line is `<name> -> <version>` or `<name> -> N/A`. vfox 1.0.x prefixes the
-version with a `v`, which is stripped again; vfox 1.1.0 prints the stored name
-verbatim. `vfox current <sdk>` prints `-> <version>` for one plugin.
+Each line is `<name> -> <version>` or `<name> -> N/A`. A vfox after 1.1.0 adds
+why where a version is asked for and not installed, as in
+`ninja -> N/A (1.11.1 in project scope, not installed)`
+([version-fox/vfox#850](https://github.com/version-fox/vfox/pull/850)); that line
+has no version either. vfox 1.0.x prefixes the version with a `v`, which is
+stripped again; vfox 1.1.0 prints the stored name verbatim. `vfox current <sdk>`
+prints `-> <version>` for one plugin.
 `vfox current` reflects the scope chain global < session < project, which is
 why it must run in `/`. Fixtures: `current`, `current-unset`, `current-empty`.
 
@@ -313,6 +317,8 @@ the process that asks, not the terminals of the person, to whom the home page
 shows the activation line. The application leaves it out and works `ok` out
 again from the findings that are left. Fixtures: `doctor` and `doctor-json` (in
 an activated shell), `doctor-json-not-activated` (as the application runs it).
+CI runs the check with the real vfox on Linux, macOS and Windows
+([`activation_integration_test.go`](../../../mygo/core/vfox/activation_integration_test.go)).
 
 `vfox alias list [<sdk>]` prints `<sdk>@<alias> -> <sdk>@<version>` per line,
 or `No aliases defined. …` when there are none. `vfox alias set <sdk> <alias>
@@ -380,7 +386,8 @@ State-changing commands run through the task queue, one at a time in each
 | Uninstall        | `vfox uninstall <name>@<version>`                    | `/`               | Accepts a leading `v` (`v24.11.1`). Uninstalling the current version makes vfox switch to another installed one, removing aliases that point at it. The switch needs `__VFOX_SHELL`; without it vfox exits with status 1 after the uninstall. |
 | Use (global)     | `vfox use --global <name>@<version>`                 | `/`               | Needs `__VFOX_SHELL`, see below. Aliases work as versions (`java@j17`). Prints shadow and drift warnings (disable with `diagnostics.onUse false`). |
 | Use (project)    | `vfox use --project <name>@<version>`                | project directory | Writes `.vfox.toml`, links `.vfox/sdks`, may edit `.gitignore`. |
-| Stop using       | `vfox unuse --global <name>`                         | `/` or project    | |
+| Stop using       | `vfox unuse --global <name>`                         | `/`               | |
+| Remove from project | `vfox unuse --project <name>`                     | project directory | Takes the tool out of `.vfox.toml`, and its link out of `.vfox/sdks`. |
 | Link             | `vfox link <name>@<version> <path>`                  | `/`               | Uses the SDK at `path` (its `bin` directory) as `version`; `--force` repoints a linked version. Uninstalling removes the link only. |
 | Link detect      | `vfox link --detect <name> [--yes]`                  | `/`               | Lets the `Detect` hook of the plugin find SDKs (java, gradle, flutter, golang, python, maven, php, dart, kotlin, dotnet, cmake, erlang, etcd, groovy, zig, clang, elixir) and links them; `-y` links everything without asking. |
 | Alias set        | `vfox alias set <sdk> <alias> <version>`             | `/`               | Names an installed version, for example `java@j17`. |
@@ -489,11 +496,27 @@ has PowerShell, Bash (Git Bash), Clink and Nushell; macOS and Linux have Bash, Z
 fish, Nushell and PowerShell. The first is the one that `SHELL` names (`nu` is
 Nushell), or PowerShell on Windows, Zsh on macOS and Bash elsewhere.
 
+CI carries each activation out in its shell with the real vfox, and checks that a
+new shell then runs the global version of an SDK, which it did not before: Bash,
+Zsh, fish, Nushell and PowerShell on Linux and macOS, and PowerShell, Windows
+PowerShell, Git Bash and Nushell on Windows (see
+[`activation_integration_test.go`](../../../mygo/core/vfox/activation_integration_test.go)).
+Clink's script is not run.
+
 ### Download progress
 
 While installing, read standard error line by line (splitting on `\r`) and match
 `Downloading\.\.\.\s+(\d{1,3})%`. Show the last value as determinate progress,
 and do not add these lines to the visible log. Fixture: `install`.
+
+The stages of an installation come from its lines: `Preinstalling …` (looking the
+package up), the progress bar (downloading), `Verifying checksum …`, `Unpacking
+…` and `Install … success!`, once for the version and again, from
+`Preinstalling`, for each further file that its plugin asks for. The progress bar
+goes to standard error and the other lines to standard output, which are read
+apart, so a redraw of the bar can arrive after what vfox said next, and the first
+of it before `Preinstalling`: the download follows the look-up only, and no
+look-up follows a download.
 
 ### Cancelling
 

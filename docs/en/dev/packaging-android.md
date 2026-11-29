@@ -20,7 +20,7 @@ from `mygo/phone`, runs Gradle on it, and writes the APK and the AAB to
 | --- | --- |
 | `main.go` | The entry point. On Linux, `go run ./phone` (from `mygo/`) opens the app in a window of a phone's size, for development. |
 | `app/` | The model of the app: the pages, the tabs and the backend that the screens show. |
-| `screens/` | The screens, drawn by mygo: the pairing screen and the five tabs, Home, SDKs, Plugins, Tasks and Settings. |
+| `screens/` | The screens, drawn by mygo: the pairing screen and the four tabs, Overview, Projects, Toolchain and Settings, with the pages above them. |
 | `pairing/` | The pairing link, the fingerprint of the certificate of the computer, and the reading of a QR code that carries a link, from a photo. |
 | `remote/` | The client of [the remote protocol](remote-protocol.md). |
 | `store/` | What the app keeps between launches. |
@@ -199,7 +199,7 @@ tooling and to the pinned versions:
   it cold five times and measures it after each start (the line is the median, see
   [the phone app](memory.md#the-phone-app)), presses the key back with the dialog of the pairing open (it
   must close the dialog and leave the app in front, `--check-back-key`), reads what the field of the pairing link asks of the
-  keyboard (addresses, no capitalization, no corrections, `--check-input-type`), then pairs it through the deep link, visits the five tabs with a
+  keyboard (addresses, no capitalization, no corrections, `--check-input-type`), then pairs it through the deep link, visits the four tabs with a
   screenshot of each, takes the pictures of the [guide to the phone app](../user/android.md) on the way
   (`--pictures`, see [Screenshots](contributing.md#screenshots)), and fails when the log of the app has an
   error. When the dialog of the
@@ -224,7 +224,7 @@ reports the memory of a pull request when `mygo` or `phone` ends
 - `vfxtool measure-apk` looks for what the app shows and logs, in English and in Simplified
   Chinese: the label of the confirmation, the message that the computer did not answer and
   the label of the button that closes it, the label of the field of the pairing link
-  (`--check-input-type`), the labels of the five tabs, and the line that the
+  (`--check-input-type`), the labels of the four tabs, and the line that the
   pairing logs (see `shared/tooling/internal/measureapk/measureapk.go`). The run that takes the
   pictures looks for the row of the SDK that it opens (`nodejs`) and for the buttons of the dialog
   that adds a plugin, *Add from source* and *Cancel* (`pictures.go`, beside it). Change them in the

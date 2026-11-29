@@ -10,14 +10,15 @@
 ## 结果
 
 单位 MB，应用及其全部子进程之和，Docker 内 Ubuntu 26.04，Xvfb（1280×800，无 GPU）。
-"Versions" 是列出 Node.js 877 个可用版本的 SDK 页。
+"Home" 是应用打开时显示的[总览](ui-spec.md#总览)页，"Versions" 是工具链里列出 877 个可下载版本的
+Node.js 页。
 
 | 实现 | 技术 | 进程 | Home PSS | Home RSS | Versions PSS | Versions RSS | 列表增加 (PSS) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [mygo](../../../mygo/README.zh-CN.md) | mygo 0.9.0、Go 1.27.4、GTK 3（purego）、CPU 渲染 | 1 | 52 | 64 | 57 | 72 | +5 |
+| [mygo](../../../mygo/README.zh-CN.md) | mygo 0.10.0、Go 1.27.4、GTK 3（purego）、CPU 渲染 | 1 | 54 | 69 | 57 | 72 | +3 |
 
-mygo（Home 页 PSS 52 MB，单进程）用处理器从 18 MB 的 Go 可执行文件绘制，从系统加载
-GTK 3。版本列表只构建可见行，增加 5 MB PSS。
+mygo（Home 页 PSS 54 MB，单进程）用处理器从 22 MB 的 Go 可执行文件绘制，从系统加载
+GTK 3。版本列表只构建可见行，增加 3 MB PSS。
 
 被测的是端到端构建：发布构建加原生用户界面的 inspector 与 mygo 的自动化插件（测量借它驱动应用）。
 它们多占至多 1 MB PSS，发布构建没有。
@@ -30,7 +31,7 @@ GTK 3。版本列表只构建可见行，增加 5 MB PSS。
 工具包 0.8.0 起，过渡的子元素画在自己的图层里：页面变化的每一帧都把整页合成为一张整窗口图像，过渡结束后图层仍占着内存。
 在 CI 上（单进程），工具包 0.7.3 时 Home 页 PSS 为 51 MB、版本页为 59 MB；0.9.0 带过渡时分别为 77 MB 与 89 MB。所以无论动画
 设置如何，桌面都不画转场。弹簧默认开启；**减弱**档什么都不动，桌面要求减少动态效果时**跟随系统**档也一样（见
-[设计系统](design-system.md#动效)）。上表是在什么都不动时测的；CI 测默认设置。
+[设计系统](design-system.md#动效)）。上表与 CI 测的都是默认设置，弹簧在动。
 
 弹簧从两处占内存，应用都收回来：
 
@@ -43,7 +44,7 @@ GTK 3。版本列表只构建可见行，增加 5 MB PSS。
 
 2026-11-27 在 WSL2 的 Xvfb（X11，1280 × 800，无 GPU）上用端到端构建与假 vfox 测得，五次的中位数，PSS（MB）：
 
-| 设置 | 主页 | 版本页 | 开关五次对话框并走遍各页之后 |
+| 设置 | 总览 | 版本页 | 开关五次对话框并走遍各页之后 |
 | --- | ---: | ---: | ---: |
 | 减弱 | 51 | 56 | 62 |
 | 跟随系统（会动） | 51 | 56 | 63 |
@@ -73,7 +74,7 @@ GTK 3。版本列表只构建可见行，增加 5 MB PSS。
 
 | 状态 | RSS | PSS |
 | --- | ---: | ---: |
-| 窗口打开，主页，允许其他设备 | 62 MB | 48 MB |
+| 窗口打开，总览页，允许其他设备 | 62 MB | 48 MB |
 | 窗口已关闭（`lightweight-idle`） | 46 MB | 33 MB |
 | 窗口已关闭，一个浏览器已配对并走完首次清单（`lightweight-loaded`） | 50 MB | 37 MB |
 
@@ -203,7 +204,7 @@ CI 中 `mygo.yml` 的 `measure-remote` 任务上传 `memory-lightweight` 与 `me
 `vfxtool measure-apk` 在模拟器上测量手机端应用（API 36、`google_apis`、x86_64，软件 GPU），沉降 20 秒后读 `dumpsys meminfo`。报告里没有内存数字时（模拟器刚启动时 `dumpsys meminfo` 可能回答 `DUMP TIMEOUT`），读数会再要一次，最多四次，间隔五秒；不重新启动应用。一次运行给出两个数，单位 MB：
 
 - `memory (apk-cold)`：首屏，经启动器冷启动之后。加 `--cold-runs N`，应用冷启动 N 次，每次都沉降 20 秒，那一行是 N 次读数的中位数（PSS 与 RSS 各取各的中位数）；CI 要五次。它是报告的那一行，在构件 `memory-android` 里。同一次运行还在它旁边写下按启动顺序排列的各次读数（`memory-cold-samples.txt`），以及每次启动的完整 `dumpsys meminfo` 报告（`meminfo-cold-N.txt`）和配对后那次读数的完整报告（`meminfo-paired.txt`）：两次运行不同时，由它们看是哪一类内存动了。CI 把它们放在构件 `phone-e2e-android` 的 `memory-android/` 里。
-- `memory (apk-paired)`：同一个进程配对之后，五个标签页都访问过。CI 把这一行放在构件 `phone-e2e-android` 里，与截图和应用日志在一起。报告只从 `memory-android` 读一行，所以这一行不在报告里。
+- `memory (apk-paired)`：同一个进程配对之后，四个标签页都访问过。CI 把这一行放在构件 `phone-e2e-android` 里，与截图和应用日志在一起。报告只从 `memory-android` 读一行，所以这一行不在报告里。
 
 配对会话从深链 `vfoxplus://pair?link=…` 开始，它打开配对屏，一次性链接已经填好。之后 `measure-apk` 点确认（对话框说电脑没有响应时，它关掉对话框并重新打开链接，一共最多试三次）、等应用记下配对、为每个标签页截图并导出控件树，应用的日志里有错误则失败。加 `--check-back-key`，它先在信任对话框开着时按返回键：对话框必须关上，应用必须仍在前台，这是任何屏幕测试都看不到的（mygo 把窗口里没有任何东西认领的返回当作离开应用，而对话框并不认领：[egoist/mygo#2088](https://github.com/egoist/mygo/issues/2088)）。加 `--check-input-type`，它接着聚焦配对链接的输入框，并从输入法服务读出应用向键盘要的是什么：地址键盘、不自动大写、关闭建议，网页界面的输入框就是这样（mygo 的普通输入框在安卓上会得到句首大写和键盘的纠错）。它不需要可调试的构建，也不用 `run-as`：链接以在手机上打开链接的方式进入应用。CI 里的桌面应用对着假 vfox 运行，所以测量配对行时各标签页里有 SDK 和插件，与真人看到的一样（见[截图](contributing.md#截图)）。要自己运行，先用 `VFOX_PLUS_E2E_ADDRESSES=10.0.2.2` 启动桌面应用的端到端构建，用 `vfxtool phone-link` 为模拟器写出配对链接（见[打包页](packaging-android.md#持续集成)），然后运行：
 

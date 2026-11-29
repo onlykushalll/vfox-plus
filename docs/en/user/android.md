@@ -71,11 +71,14 @@ failed, a bar above them says so; tap it to open the list of the tasks. They sho
 application shows, with the differences that
 [What differs from the desktop application](#what-differs-from-the-desktop-application) lists.
 
-**Overview** shows the version of vfox with a refresh button; **Activity** (进行中), the tasks that
-wait or run; **Needs attention** (待处理), the projects that miss versions, with **Install** (补齐), and
-the first five findings of the health check, with **Adopt** (纳入) or **Reinstall** (重装) where a
-finding offers them; and **In use** (在用版本), the global version of each SDK and the versions that
-each project uses. Below them, **Use the versions in a terminal** (在终端中使用这些版本) says how a
+**Overview** shows the version of vfox with a refresh button; **Activity** (进行中), the installations on
+a conveyor, which carries the one that runs from stage to stage (resolve, download, verify, unpack) to the
+shelf of versions, with the tasks that wait or run; **Needs attention** (待处理), the projects that miss
+versions, with **Install** (补齐), and the first five findings of the health check, with **Adopt** (纳入) or
+**Reinstall** (重装) where a finding offers them; and **In use** (在用版本), a map of your projects, the
+versions that they use and the plugins, or the same as a **List** (列表): the global version of each SDK
+and the versions that each project uses. Drag the map or the conveyor sideways to turn it, and tap a node
+of the map to open what it stands for. Below them, **Use the versions in a terminal** (在终端中使用这些版本) says how a
 terminal of the computer activates vfox: choose the shell (the computer's own comes first), follow
 the line above the command, and tap **Copy** (复制). Clink also has **Get clink_vfox.lua** (获取
 clink_vfox.lua). The card needs a computer whose vfox+ is as new as the app. While nothing runs,
@@ -85,14 +88,15 @@ clink_vfox.lua). The card needs a computer whose vfox+ is as new as the app. Whi
 the computer; **Add project** (添加项目) offers those of its development containers. The page of a
 project shows each version that its file asks for and what puts it right: **Install** (安装), **Use**
 (使用) an installed version that the name stands for, or **Install missing** (补齐缺失) for all that
-installing puts right. **Add tool** (添加工具) pins an installed version of a plugin in the project, and
+installing puts right. **Add tool** (添加工具) pins an installed version of a plugin in the project,
+**Remove from project** (从项目中移除), in the menu of a tool, takes it out again, and
 the refresh button reads the file again. **Remove from list** (从列表移除) forgets a project that was
 added; its files stay.
 
 **Toolchain** lists the plugins that you have installed, with their current versions, and searches
 them; **Update all** (全部更新) updates them, and **Add plugin** (添加插件) opens the plugin registry.
 Search the registry, filter it with **All** (全部), **Official** (官方) or **Community** (社区), and tap
-**Install** (安装) on a plugin; each card has a **Homepage** (主页) button, which opens the homepage in
+**Add** (添加) on a plugin; each card has a **Homepage** (主页) button, which opens the homepage in
 the browser. **Add from source** (从来源添加) adds a plugin from a source URL (*Source URL*, 来源地址),
 with an optional alias. Under **Upload & add** (上传并添加) in the same dialog, **Choose a file**
 (选择文件) opens the file picker of the phone: choose a `.zip` archive or a `.lua` script of up to
@@ -115,7 +119,8 @@ version searches those that can be installed, filtered by the chips above the li
 The list of the tasks shows the changes that the PC runs as tasks, with their states. Tap a task to
 open its output, then use **Cancel** (取消), **Retry** (重试), **Full log** (完整日志) or **Copy log**
 (复制日志). **Clear finished** (清除已完成) forgets the finished tasks. When a task that was queued or
-running finishes while no bar says so, a message does, with **View** (查看).
+running finishes, a message says so, with **View** (查看): not a success while you see the list of the
+tasks, nor a failure that the bar says. The message of a failure stays until you close it.
 
 **Settings** has these sections, from the top:
 
@@ -144,9 +149,9 @@ system's settings.
 
 ## When the phone cannot reach the PC
 
-If the phone loses the PC, the app keeps trying. While the PC does not answer, a strip
-above the bottom bar says *The computer did not answer. Check the network, and that vfox+ runs
-on the computer.* and offers **Retry** (重试).
+If the phone loses the PC, the app keeps trying. When the PC stays out of reach for a few
+seconds, a strip at the top says *The computer did not answer. Check the network,
+and that vfox+ runs on the computer.* and offers **Retry** (重试).
 
 If the session has ended, the pairing page shows *This phone must pair again* (需要重新配对).
 That happens after vfox-plus on the PC restarts, after *Other devices* is turned off, and

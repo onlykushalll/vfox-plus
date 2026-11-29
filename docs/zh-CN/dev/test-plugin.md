@@ -6,6 +6,9 @@
 安装的 vfox 插件：`vfxtool e2e-run` 启动进程内测试服务器
 （`shared/tooling/internal/testserver`）实现下述协议，驱动应用跑 `real` 场景。
 
+[`profiled`](../../../shared/test-plugin/profiled) 是自带 vfox plus 配置档案（`lib/vfox-plus.json`）的插件：
+[`repository.yml`](../../../.github/workflows/repository.yml) 用[插件仓库调用的那个工作流](profiles.md)检查它。
+
 ## 测试如何使用
 
 1. 建空家目录，`HOME` 指向它跑 vfox，vfox 全部状态（`~/.vfox`）落此。

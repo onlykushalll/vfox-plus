@@ -208,6 +208,7 @@ GUI 自身设置存为 JSON：
 | `webInterface`、`remoteAccess` | boolean | 无 | 已退役：应用不在自己的电脑上提供 Web 界面。只读，用来让它们从文件中被丢弃，且从不写入。 |
 | `webPort` | integer | 无 | 其他设备连接的端口，1024 到 65535；无表示 8369。 |
 | `webCertificate`、`webKey` | string | 无 | 其他设备得到的证书与私钥的 PEM 文件；无表示由应用自己生成证书。 |
+| `webPublicAddress` | string | 无 | 别的东西（反向代理、隧道或网关）为其他设备发布服务器的地址，如 `https://vfox.example.com`。配对链接与二维码随之使用它。 |
 | `searches` | object | `{}` | 为某个插件选择的搜索列表，以插件名为键：`{"java": "tem"}`。默认值没有条目。 |
 | `updateMirror`     | string          | `""`         | GitHub 镜像前缀，如 `https://gh-proxy.org/`。空为直连。用于自身更新与插件配置档案。 |
 
@@ -247,8 +248,8 @@ github.com 慢的地方走镜像。检查本身直连，镜像只用于下载，
 发布的其他附件（APK、snap、Windows 可执行文件压缩包与 `vfxtool.exe`）不提供下载，检查只认上面的名字。
 
 桌面启动时静默检查一次，结果填入设置页；设置页的更新区（`updateSection`）有检查按钮、镜像输入框、
-下载按钮和旁边的发布页链接。只有比 `ui.Version` 新的版本才显示下载，否则显示已是最新。远端 Web 界面只透传
-`updateMirror` 设置，没有检查按钮：更新属于服务器所在机器。
+下载按钮和旁边的发布页链接。只有比 `ui.Version` 新的版本才显示下载，否则显示已是最新。远程 API 带着
+`updateMirror` 设置（`GET` 与 `PUT /api/settings`），其他设备的界面都不检查更新：更新属于应用所在的机器。
 
 ## 依赖
 
@@ -264,8 +265,9 @@ TOML 解析器 `BurntSushi/toml`（MIT，vfox 用的同一个）读取项目的 
 二维码供手机端扫描；二维码解码器 `makiuchi-d/gozxing`（MIT，ZXing 的 Go 移植）读取照片里的二维码，供手机端配对；`mygo/ui/mcu` 与 `mygo/ui/shapes` 中的移植代码来自 Apache License 2.0 与 MIT 许可证
 的库，声明随应用发布（[`mygo/NOTICE.txt`](../../../mygo/NOTICE.txt)）。应用不链接 LGPL 的
 GTK 3、GLib、Pango 和 Cairo：mygo 启动时从系统加载，包按
-`vfxtool runtask`（`shared/tooling/internal/runtask`）声明依赖。托盘图标在 Linux 上不需要库：
-应用通过会话总线说 StatusNotifierItem 协议，由桌面的面板画出图标（见[托盘](#托盘)）。应用不含 X 类
+`vfxtool runtask`（`shared/tooling/internal/runtask`）声明依赖。托盘图标在 Linux 上不需要系统的库：
+应用用 `godbus/dbus`（BSD-2-Clause）通过会话总线说 StatusNotifierItem 协议，由桌面的面板画出图标（见[托盘](#托盘)）。公网隧道运行
+`cloudflared`（Apache-2.0），只有当人开启隧道时应用才下载它（见[远端前端](#远端前端)）。应用不含 X 类
 强 copyleft 代码；若有 B 类弱 copyleft 依赖，按其许可证发布。`shared/tooling`
 中的构建工具（`vfxtool`，不随应用发布）还用 `go-github`（内存报告的 GitHub API）、
 `nfpm`（Debian 打包库）、`go-licenses`（许可证分类）、`go-getter`（带校验和的断点续传，用于包预取与图标的 npm 包）、`chromedp`
@@ -346,6 +348,10 @@ flowchart TB
   设置里显示它的指纹供核对。*配对手机*为它生成链接（`Host.RemoteLink`），链接里带用户选的本机地址，并画成二维码
   （`pair.QRMatrix`）。关闭它会关掉服务器和它持有的所有连接，已配对页面的 server-sent events 也在内，会话随之结束。
   端口被占用，或证书加载失败，设置会用 `Status.RemoteError` 说明。
+- **公网地址**让电脑所在网络之外的设备也能连接。设置 `webPublicAddress` 写明用户自己的反向代理、隧道或网关在哪里发布服务器。
+  设置里的开关*公网隧道*则改用 Cloudflare 快速隧道发布（`pair.Tunnel`），开启前先确认：应用运行 `cloudflared`（依次取
+  `VFOX_PLUS_CLOUDFLARED` 指定的、应用旁边的、下载过的与 `PATH` 上的；都没有时下载一次固定版本并用 SHA-256 校验，
+  见 `pair/cloudflared.go`），取它打印的随机 `trycloudflare.com` 地址，随服务器一起结束。配对链接与二维码带的是公网地址。
 - **设置立即生效。**`Host` 监听设置并应用差异（`Host.Apply`）；它再通知自己的监听者，窗口据此重绘，已配对的页面通过
   `web` 事件得知。
 - **已配对的页面**可以改变其他设备如何连接，并退出应用（`PUT /api/web`、`POST /api/quit`，仅限同源且已配对）。

@@ -11,16 +11,17 @@ the Memory section of the [mygo README](implementation-mygo.md#memory).
 ## Results
 
 In MB, for the application and all of its child processes together, in Docker on
-Ubuntu 26.04 with Xvfb (1280 × 800, no GPU). "Versions" is
-the SDKs page with the 877 available versions of Node.js listed.
+Ubuntu 26.04 with Xvfb (1280 × 800, no GPU). "Home" is the
+[overview](ui-spec.md#overview), which the application opens with, and "Versions" is
+the page of Node.js in the toolchain with its 877 versions to download listed.
 
 | Implementation                   | Technology                                                        | Processes | Home PSS | Home RSS | Versions PSS | Versions RSS | The list adds (PSS) |
 | -------------------------------- | ----------------------------------------------------------------- | --------: | -------: | -------: | -----------: | -----------: | ------------------: |
-| [mygo](../../../mygo/README.md) | mygo 0.9.0, Go 1.27.4, GTK 3 (purego), CPU renderer | 1 | 52 | 64 | 57 | 72 | +5 |
+| [mygo](../../../mygo/README.md) | mygo 0.10.0, Go 1.27.4, GTK 3 (purego), CPU renderer | 1 | 54 | 69 | 57 | 72 | +3 |
 
-mygo (52 MB of PSS on the Home page, in one process) draws on the processor from a
-Go executable of 18 MB and loads GTK 3 from the system. Showing the list of versions
-adds 5 MB of PSS because only the rows in view are built.
+mygo (54 MB of PSS on the Home page, in one process) draws on the processor from a
+Go executable of 22 MB and loads GTK 3 from the system. Showing the list of versions
+adds 3 MB of PSS because only the rows in view are built.
 
 The build that is measured is the end-to-end build: the release build with the inspector
 of the native user interface and the automation plugin of mygo, which the measuring drives
@@ -41,7 +42,7 @@ toolkit 0.7.3, and 77 MB and 89 MB with toolkit 0.9.0 and its transitions. So th
 desktop draws no transitions, whatever its animation setting says. Its springs move
 by default; its **Reduced** setting moves nothing, and so does **System** where the
 desktop asks for less motion (see [the design system](design-system.md#motion)). The
-table above was measured with nothing moving; CI measures the default.
+table above and CI measure the default, in which the springs move.
 
 The springs cost memory in two ways, which the application undoes:
 
@@ -100,7 +101,7 @@ same WSL2 host, on 2026-11-04:
 
 | State | RSS | PSS |
 | --- | ---: | ---: |
-| Window open, Home page, other devices allowed | 62 MB | 48 MB |
+| Window open, overview, other devices allowed | 62 MB | 48 MB |
 | Window closed (`lightweight-idle`) | 46 MB | 33 MB |
 | Window closed, a browser paired and past its first inventory (`lightweight-loaded`) | 50 MB | 37 MB |
 
@@ -289,7 +290,7 @@ One run gives two numbers, in MB:
   report of `dumpsys meminfo` of every start (`meminfo-cold-N.txt`), and that of the paired reading
   (`meminfo-paired.txt`), which show which category of memory moved when two runs differ. CI keeps
   them in the artifact `phone-e2e-android`, in `memory-android/`.
-- `memory (apk-paired)`: the same process once it is paired, with the five tabs visited. CI
+- `memory (apk-paired)`: the same process once it is paired, with the four tabs visited. CI
   keeps that line in the artifact `phone-e2e-android`, with the screenshots and the log of the
   app. The report reads one line, from `memory-android`, so this one is not in it.
 
