@@ -284,7 +284,7 @@ vfox-plus uses the **expressive** scheme:
 | Navigation rail expanding and collapsing             | default spatial   |
 | Navigation indicator growing, icon fill              | fast spatial / fast effects |
 | Dialogs scaling in                                   | default spatial (scale), default effects (fade) |
-| Page transitions (fade through, shared axis)         | slow effects in the web interface; none on the desktop and in the phone app |
+| Page transitions (fade through, shared axis)         | web: slow effects to fade through, default spatial along an axis; desktop and phone app: default spatial, as the new view arrives |
 | Progress of the wavy indicator, wave amplitude        | default spatial / default effects |
 | Loading indicator morph                              | 0.6 / 200, every 650 ms, plus a 4666 ms rotation |
 
@@ -299,8 +299,11 @@ The desktop moves as its **Animation** setting (`motion` in the
 springs unless the desktop asks for less motion; **Full** moves whatever the
 desktop asks; and **Reduced** moves nothing: springs jump to their target and
 indeterminate indicators stop. In no setting do its views give way with a
-transition: they change at once, since the layers that a transition draws its
-children in cost memory ([memory](memory.md#motion-and-memory)). While the desktop
+transition, since the layers that a transition draws its children in cost memory
+([memory](memory.md#motion-and-memory)): the old view goes at once, and, while the
+interface moves, the new one arrives in its place on the default spatial spring,
+rising 24 dp, or sliding 30 dp from its side where the views share an axis. That is
+a pose, which is painted without building the view and draws no layer. While the desktop
 asks for less motion, mygo takes values to their targets at once, so in Full the
 springs mark their values as moving nothing (`NonMotion`), which is mygo's one
 way to move them all the same, and a dialog or a menu, whose pose mygo takes at
@@ -331,8 +334,8 @@ glyphs stay in memory ([memory](memory.md#motion-and-memory)).
 
 ### Transitions
 
-On the desktop and in the phone app none of these is drawn, for the memory that the layers cost (see
-above).
+On the desktop and in the phone app only the arrival of the new view is drawn, for the memory that
+the layers of a transition cost (see above).
 
 - Between top-level destinations: **fade through**.
 - From a list to one of its items on narrow windows, a plugin or a project: **shared axis**, horizontal.
@@ -358,6 +361,45 @@ A frame has 8.3 ms at 120 Hz, and every client keeps within it:
 - Android: many phones keep ordinary windows at 60 Hz, so mygo's Android host asks the
   display for its highest refresh rate, with `Surface.setFrameRate` on Android 11 and later
   (`SurfaceWindow.kt` of mygo), and the phone app runs in that host.
+
+## Pictures
+
+The [overview](ui-spec.md#overview) draws two pictures, on the desktop with the painter of
+mygo (`mygo/ui/picture`) and in the web interface on a canvas, from the same scene
+(`mygo/state/scene`, which [`/api/scene`](remote-protocol.md#scene) answers). They are soft solids
+and shapes of Material 3 Expressive seen from above at an angle, in the colour roles of
+the scheme, so that they follow the seed colour and the dark theme. A drag turns either
+of them around its vertical axis, and the map from above too; a turned view goes on for a
+moment when it is let go, on a spring, and a drag opens nothing.
+
+**The conveyor** carries the installation that runs from station to station as vfox says
+that it reaches them: resolve, download, verify and unpack. The sign of a station is a
+circle that morphs into a nine-sided cookie while its stage runs, into a sun once it is
+over, and into a soft burst where it failed, with the name of the stage over it; a wavy
+ring around the sign of the download shows how far it is. The parcel carries the avatar of
+the plugin, fills with the download, is checked by a beam, opens as it unpacks, and what
+it holds flies to the shelf, where the version lands with confetti; where it failed, it
+shakes and slides into a bin. Its name and version are under it. Installations that wait
+stand at the start of the belt, and the shelf holds the versions installed before. On a
+narrow window the view follows the parcel.
+
+**The map** lays an environment out in three planes: the projects and the global versions
+on top, the versions that they use in the middle and the plugins at the bottom, each linked
+to what it uses. What is missing is drawn in the error colour with dashed links, what
+installs in the tertiary colour with a spinner. Pointing at a node, or moving to it with
+the arrows of the keyboard, lights the nodes that it uses and those that use it and fades
+the others; a press, Enter or Space opens it. The map is turned between 13° and 54° from
+above and 57° to either side, and shrinks as far as it takes to stay whole.
+
+Motion follows the [springs](#motion). Frames are drawn only while something moves, 30 a
+second for what moves for as long as an installation runs; with less motion the pictures
+stand still and show each stage as it is reached.
+
+The text of a picture grows with the text of the system up to 130 %, beyond which names
+would meet one another. What the pictures say is beside them in text that grows without
+limit: the stages under the conveyor, and the lists of what is in use. A picture takes
+the keyboard focus, with its ring, and its accessible name says what it shows, which for
+the map includes the node that the keyboard is on.
 
 ## Components
 

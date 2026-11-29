@@ -72,6 +72,19 @@ before the two changes. An idle window draws no frames in either setting. These
 numbers come from other systems than the table above and are compared only with each
 other.
 
+The views that arrive and the pictures of the [overview](ui-spec.md#overview) would cost
+more if they were drawn the obvious way:
+
+- **A view that arrives** is moved into its place by a pose
+  ([the design system](design-system.md#motion)), which draws no layer.
+- **The map** lays its planes as rounded rectangles on them rather than as paths: the
+  masks of paths that large grew the glyph atlas of the toolkit from 1 MB to 4 MB, which
+  it keeps, and the overview and the list of versions then took 6 MB of PSS more.
+
+Measured on 2026-11-29 on the same host and display, alternating between a build with
+the map and one without it, five runs each, the medians: the overview took 54 MB of PSS
+with the map and 53 MB without it, and the list of versions 57 MB and 58 MB.
+
 ## The lightweight mode
 
 With other devices allowed and the lightweight mode on, closing the window leaves the

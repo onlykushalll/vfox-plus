@@ -184,7 +184,7 @@ vfox 进程运行时另持所在环境的跨进程文件锁（设置旁，电脑
 
 | 方法与路径 | 含义 |
 | --- | --- |
-| `GET /api/tasks` | 列出该环境的任务，最新在前，每条带最新 50 行日志。安装任务带 `stage`，见 [Scene](#scene)。电脑本身的路由加 `?environment=all` 列出所有环境的任务。 |
+| `GET /api/tasks` | 列出该环境的任务，最新在前，每条带最新 50 行日志。安装任务带 `stage`，见 [场景](#场景)。电脑本身的路由加 `?environment=all` 列出所有环境的任务。 |
 | `POST /api/tasks` | 在该环境启动任务：`{operation, sdk?, version?, scope?, source?, alias?, path?, force?, yes?, use?, reinstall?}`。201 返回该任务。 |
 | `GET /api/tasks/<id>` | 单条任务，带最新 500 行日志。电脑本身的路由（连同下面三个）接受任意环境的任务，其他环境的路由只接受它自己的。 |
 | `GET /api/tasks/<id>/log` | 失败任务保留的完整日志，纯文本（未保留返回 404）。 |
@@ -241,7 +241,7 @@ vfox 得到上传内容的一份副本，放在该环境中 vfox 临时目录下
 `.vfox.toml`。没有 `current`（vfox 在该文件夹里生效的版本）的工具即缺失；缺失且没有 `candidates`（写法只写了一部分或用别名
 指到的已安装版本）时可以安装。`plugin` 表示插件是否已添加；安装会添加它。
 
-## Scene
+## 场景
 
 `GET /api/scene`（会话）回答[总览](ui-spec.md#总览)里的图对某运行环境展示的内容，两个界面用同一份回答绘制（`mygo/state/scene`）。
 它像项目接口一样等待 vfox。

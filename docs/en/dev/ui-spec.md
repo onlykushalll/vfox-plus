@@ -118,8 +118,14 @@ Settings stay reachable in every case. This is the computer's vfox; the others s
 
 - Header: `navOverview`, `homeSubtitle` (`vfox <version>`) with the executable path, and
   a refresh button that lists the plugins and asks about the projects again.
-- `overviewActivity`, while tasks are queued or running: those tasks as rows of the
-  [list of the tasks](#tasks), with `tasksAll` at the header.
+- `overviewActivity`, while an installation is queued or runs, or has ended since the
+  application started, or other tasks are queued or run: the
+  [conveyor](design-system.md#pictures) of the installations of every environment, which
+  opens the [list of the tasks](#tasks), with the stages of the installation that it shows
+  as a row of chips under it (resolve, download with its percentage, verify, unpack and
+  installed, with those that are over, the current one and the one that failed or was
+  cancelled marked), and the tasks that are queued or running as rows of the list of the
+  tasks, with `tasksAll` at the header. Without an installation there is no conveyor.
 - `overviewAttention`:
   - an item for each [project](#projects) that misses versions: `overviewMissing`, the
     missing versions (`golang 1.27.0, nodejs 22`) and, when installing puts some of them
@@ -137,10 +143,15 @@ Settings stay reachable in every case. This is the computer's vfox; the others s
 
   A vfox that is [read only](#environments) has no health check: the group is then there
   only when a project misses versions.
-- `overviewInUse`: the plugins that have a version in use, with their avatar and version,
-  which open them in the toolchain (`homeActiveEmpty` without any), and then each project
-  that has a `.vfox.toml`, with the version of each of its tools, a `✕` after a missing
-  one, which opens it.
+- `overviewInUse`: what is in use, as the [map](design-system.md#pictures) of the
+  environment or as lists, which the header chooses between (`viewMap` and `viewList`,
+  kept as the setting `overviewList`). A press on the map opens what a node stands for: a
+  project, the toolchain for the global versions, a plugin for a version or a plugin, and
+  for what is missing the first project that misses it. The lists hold the plugins that
+  have a version in use, with their avatar and version, which open them in the toolchain
+  (`homeActiveEmpty` without any), and then each project that has a `.vfox.toml`, with the
+  version of each of its tools, a `✕` after a missing one, which opens it. Where there is
+  nothing to draw, the lists are shown without the choice.
 - A card that says how a terminal comes to use these versions (`homeShellTitle`):
   a dropdown of the shells of the machine, the one that `SHELL` names first, or the
   usual one of the system (PowerShell on Windows, Zsh on macOS, Bash elsewhere;

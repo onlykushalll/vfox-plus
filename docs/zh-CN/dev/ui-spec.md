@@ -78,7 +78,10 @@ vfox 运行在电脑上和它的[运行环境](environments.md)中。页面一�
 ## 总览
 
 - 页眉：`navOverview`、`homeSubtitle`（`vfox <版本>`）与可执行文件路径，刷新按钮重新列出插件并再次询问各项目。
-- `overviewActivity`（只在有排队或运行中的任务时）：这些任务按[任务列表](#任务)的行显示，页眉带 `tasksAll`。
+- `overviewActivity`（有安装在排队或运行、或本次启动后结束过，或有其他任务在排队或运行时）：所有环境安装的
+  [传送带](design-system.md#图画)，点击打开[任务列表](#任务)；它下面一排筹码写出所展示安装的各阶段（解析、带百分比的下载、
+  校验、解包、已安装，标出已完成、进行中、失败或取消的那个）；排队与运行中的任务按任务列表的行显示，页眉带 `tasksAll`。
+  没有安装时不画传送带。
 - `overviewAttention`（待处理）：
   - 每个缺版本的[项目](#项目)一项：`overviewMissing`、缺少的版本（`golang 1.27.0, nodejs 22`），安装能补上其中一些时带
     `overviewInstall`（补齐）。点击打开该项目；
@@ -90,8 +93,11 @@ vfox 运行在电脑上和它的[运行环境](environments.md)中。页面一�
   - 没有可报告的内容时是一项 `doctorNoProblems` 加 `doctorCheck`。
 
   [只读](#运行环境)的 vfox 没有健康检查：这一组只在有项目缺版本时出现。
-- `overviewInUse`（在用版本）：有使用中版本的插件（头像、版本），点击在工具链中打开（没有时显示 `homeActiveEmpty`）；随后是每个有
-  `.vfox.toml` 的项目，写出每个工具的版本，缺失的后面带 `✕`，点击打开该项目。
+- `overviewInUse`（在用版本）：在用内容画成环境的[地图](design-system.md#图画)或列成列表，页眉在两者间切换
+  （`viewMap` 与 `viewList`，记为设置 `overviewList`）。点击地图打开节点所代表的东西：项目；全局版本打开工具链；版本或
+  插件打开该插件；缺失的打开第一个缺它的项目。列表是有使用中版本的插件（头像、版本），点击在工具链中打开（没有时显示
+  `homeActiveEmpty`）；随后是每个有 `.vfox.toml` 的项目，写出每个工具的版本，缺失的后面带 `✕`，点击打开该项目。没有可画
+  的内容时只显示列表，不提供切换。
 - 一张卡：说明终端怎样用上这些版本（`homeShellTitle`）：一个本机 Shell 的下拉框，
   `SHELL` 指出的那个排在最前，否则是系统惯用的（Windows 为 PowerShell，macOS 为 Zsh，其他为 Bash；见
   [CLI 契约](vfox-cli-contract.md#激活-shell)）；对所选 Shell 给出一句说明、带复制按钮的命令，Clink 另有
