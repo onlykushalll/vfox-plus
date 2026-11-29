@@ -16,6 +16,7 @@ package scene_test
 
 import (
 	"encoding/json"
+	"math"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -156,6 +157,31 @@ func TestTheMapOfAnEnvironment(t *testing.T) {
 	}
 	if !reflect.DeepEqual(m.Links, want) {
 		t.Errorf("links %+v", m.Links)
+	}
+}
+
+// The few nodes of a single row stand apart, as far as the plane allows them.
+func TestTheNodesOfASingleRowStandApart(t *testing.T) {
+	for names, want := range map[string][]float64{
+		"a":           {0},
+		"a b":         {-0.35, 0.35},
+		"a b c":       {-0.7, 0, 0.7},
+		"a b c d":     {-1, -1.0 / 3, 1.0 / 3, 1},
+		"a b c d e f": {-1, -0.6, -0.2, 0.2, 0.6, 1},
+	} {
+		var installed []core.InstalledSdk
+		for _, name := range strings.Fields(names) {
+			installed = append(installed, core.InstalledSdk{Name: name})
+		}
+		var got []float64
+		for _, n := range scene.NewMap(installed, nil, nil).Nodes {
+			if n.Kind == scene.KindPlugin {
+				got = append(got, n.X)
+			}
+		}
+		if !slices.EqualFunc(got, want, func(a, b float64) bool { return math.Abs(a-b) < 1e-9 }) {
+			t.Errorf("%q: %v, want %v", names, got, want)
+		}
 	}
 }
 

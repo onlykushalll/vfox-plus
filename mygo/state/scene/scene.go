@@ -310,8 +310,13 @@ func NewMap(installed []core.InstalledSdk, projects []Project, installs []Parcel
 	return b.layout()
 }
 
-// perRow is how many nodes a row of a plane holds before another one starts.
-const perRow = 6
+// perRow is how many nodes a row of a plane holds before another one starts, and
+// widestStep how far apart, of half the plane, the nodes of a single row stand at
+// most, so that their names have room in a narrow window.
+const (
+	perRow     = 6
+	widestStep = 0.7
+)
 
 // layout places the nodes of each plane, in an order that crosses few links: the
 // plugins by name, the versions under them, the newest first, and the top plane
@@ -379,6 +384,9 @@ func place(nodes []*Node) {
 		rowStep = min(0.6, 2/float64(rows-1))
 	}
 	step := 2 / float64(perRow-1)
+	if rows == 1 && len(nodes) > 1 {
+		step = min(widestStep, 2/float64(len(nodes)-1))
+	}
 	for i, n := range nodes {
 		row := i / perRow
 		inRow := min(perRow, len(nodes)-row*perRow)
