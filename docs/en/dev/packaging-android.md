@@ -193,7 +193,7 @@ tooling and to the pinned versions:
 - The `emulator` job starts the end-to-end build of the desktop application with
   `VFOX_PLUS_E2E_ADDRESSES=10.0.2.2`, the address at which the emulator reaches the runner,
   in a virtual display, against the fake vfox: the tabs hold what a person's do, SDKs that are
-  installed and plugins to offer. It starts an emulator (API 36, `google_apis`, x86_64, with a software
+  installed, projects (`vfxtool demo-projects`) and plugins to offer. It starts an emulator (API 36, `google_apis`, x86_64, with a software
   GPU), then runs `vfxtool phone-link`, which pairs with the desktop application and writes
   a pairing link for `10.0.2.2`, and `vfxtool measure-apk`. The tool installs the APK, starts
   it cold five times and measures it after each start (the line is the median, see

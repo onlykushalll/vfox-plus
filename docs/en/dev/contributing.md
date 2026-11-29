@@ -482,7 +482,8 @@ pictures of the [guide to the phone app](../user/android.md), in the session tha
 starts the end-to-end build of the desktop application against the fake vfox, as the pictures of the
 desktop are taken: a copy of `vfxtool` named `vfox` first on the `PATH`, `VFOX_PLUS_FIXTURES` and
 `VFOX_PLUS_FAKE_INVENTORY=profiles`, and a home of its own, so that the tabs show Node.js, Java and
-Flutter installed and a registry of plugins, as a person's do. `VFOX_PLUS_E2E_ADDRESSES=10.0.2.2` is the
+Flutter installed and a registry of plugins, as a person's do, with the two projects of the pictures of
+the desktop, which `vfxtool demo-projects DIRECTORY SETTINGS` makes and lists in the settings of that home. `VFOX_PLUS_E2E_ADDRESSES=10.0.2.2` is the
 address at which the emulator reaches the runner. The job runs `vfxtool phone-link` (which allows other
 devices and writes a pairing link for `10.0.2.2`), and then `vfxtool measure-apk --pictures DIR`. The
 tool installs the APK, starts the app cold, and pairs it through the deep link `vfoxplus://pair?link=…`:

@@ -61,6 +61,7 @@ func init() {
 	commands["appicon"] = appicon.Run
 	commands["webheap"] = webheap.Run
 	commands["screenshots"] = screenshots.Run
+	commands["demo-projects"] = screenshots.DemoProjects
 	commands["smoke-test"] = smoketest.Run
 	commands["e2e-run"] = e2erun.Run
 	commands["gateway-check"] = gatewaycheck.Run

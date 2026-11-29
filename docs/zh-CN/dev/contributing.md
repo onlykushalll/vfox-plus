@@ -365,7 +365,7 @@ unshare -rn sh -c 'ip link set lo up && ip addr add 192.168.1.20/32 dev lo &&
 
 （应用的构建就是上面那个；要在仓库根目录运行，命令靠它找假 vfox 的夹具；`--chrome` 和 `webheap` 一样指定 Chrome。）
 
-**Android。** [`phone.yml`](../../../.github/workflows/phone.yml) 的 `emulator` 任务，在驱动应用的那次会话里，拍[手机端 App 指南](../user/android.md)用的图。它对着假 vfox 启动桌面应用的端到端构建，做法与拍桌面图相同：一份名为 `vfox` 的 `vfxtool` 副本排在 `PATH` 最前，设 `VFOX_PLUS_FIXTURES` 与 `VFOX_PLUS_FAKE_INVENTORY=profiles`，家目录独立，于是各标签页显示的是已安装的 Node.js、Java、Flutter 和一个插件仓库，与真人看到的一样。`VFOX_PLUS_E2E_ADDRESSES=10.0.2.2` 是模拟器访问运行器用的地址。任务运行 `vfxtool phone-link`（允许其他设备，并为 `10.0.2.2` 写出配对链接），然后运行 `vfxtool measure-apk --pictures DIR`。后者安装 APK，冷启动应用，再经深链 `vfoxplus://pair?link=…` 与它配对：点按*信任并配对*，逐个访问四个标签页，并为每个标签页保存一张截图与一份无障碍树的导出。配对成功后，应用在日志里写一行 `vfoxplus: paired host=… fingerprint=…`，`measure-apk` 等的就是这一行。首屏是构件 `screenshot-android`；标签页的截图与导出、应用的日志、桌面应用的日志，以及配对后的内存，是构件 `phone-e2e-android`。
+**Android。** [`phone.yml`](../../../.github/workflows/phone.yml) 的 `emulator` 任务，在驱动应用的那次会话里，拍[手机端 App 指南](../user/android.md)用的图。它对着假 vfox 启动桌面应用的端到端构建，做法与拍桌面图相同：一份名为 `vfox` 的 `vfxtool` 副本排在 `PATH` 最前，设 `VFOX_PLUS_FIXTURES` 与 `VFOX_PLUS_FAKE_INVENTORY=profiles`，家目录独立，于是各标签页显示的是已安装的 Node.js、Java、Flutter 和一个插件仓库，与真人看到的一样，还有桌面图里的两个项目：`vfxtool demo-projects 目录 设置文件` 创建它们，并写进该家目录的设置。`VFOX_PLUS_E2E_ADDRESSES=10.0.2.2` 是模拟器访问运行器用的地址。任务运行 `vfxtool phone-link`（允许其他设备，并为 `10.0.2.2` 写出配对链接），然后运行 `vfxtool measure-apk --pictures DIR`。后者安装 APK，冷启动应用，再经深链 `vfoxplus://pair?link=…` 与它配对：点按*信任并配对*，逐个访问四个标签页，并为每个标签页保存一张截图与一份无障碍树的导出。配对成功后，应用在日志里写一行 `vfoxplus: paired host=… fingerprint=…`，`measure-apk` 等的就是这一行。首屏是构件 `screenshot-android`；标签页的截图与导出、应用的日志、桌面应用的日志，以及配对后的内存，是构件 `phone-e2e-android`。
 
 图是顺带拍下的，深色的图在系统的深色主题下拍，工具结束时会把主题还原。一共十一张：
 

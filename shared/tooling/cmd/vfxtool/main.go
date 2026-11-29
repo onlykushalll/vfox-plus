@@ -88,6 +88,7 @@ Commands:
   appicon             write the icons of the phone app (icon.png, icon-foreground.png) into a directory
   webheap             screenshot the web interface, with its JavaScript heap for local diagnosis (replaces shared/tooling/webheap/check.cjs)
   screenshots         capture page screenshots (replaces shared/tools/screenshots.sh)
+  demo-projects       make the projects of the pictures, and the settings of the application that list them
   smoke-test          start a graphical application and check that it stays up
   e2e-run             run an end-to-end scenario (replaces shared/e2e/run.sh)
   gateway-check       check the gateway (the Docker image vfox-plus-gateway) against the application

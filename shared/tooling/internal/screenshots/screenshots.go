@@ -182,6 +182,33 @@ func makeDemoProjects(directory string) error {
 	return nil
 }
 
+// DemoProjects implements `demo-projects <directory> <settings file>`: it makes the folders of the projects of the
+// pictures in the directory, which must not be there, and writes the settings of the application that list them to a new
+// file, for the pictures that `screenshots` does not take, as those of the phone app.
+func DemoProjects(args []string) error {
+	if len(args) != 2 {
+		return errors.New("Usage: demo-projects <directory> <settings file>")
+	}
+	directory, settings := args[0], args[1]
+	if err := makeDemoProjects(directory); err != nil {
+		return err
+	}
+	folders := make([]string, 0, len(demoProjects))
+	for _, project := range demoProjects {
+		folders = append(folders, filepath.Join(directory, project.name))
+	}
+	content, err := json.Marshal(map[string][]string{"projects": folders})
+	if err != nil {
+		return err
+	}
+	file, err := os.OpenFile(settings, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) //nolint:gosec // The argument names the file.
+	if err != nil {
+		return err
+	}
+	_, err = file.Write(content)
+	return errors.Join(err, file.Close())
+}
+
 // pages shows the pages against the fake vfox, in the light theme and in the
 // dark, and in Chinese.
 func pages(s *appsession.Session, c shooter) {

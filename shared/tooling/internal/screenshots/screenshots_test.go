@@ -15,6 +15,7 @@
 package screenshots
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -57,5 +58,38 @@ func TestRunFailsWhenTheApplicationCannotBeStarted(t *testing.T) {
 func TestRunWithoutAnApplication(t *testing.T) {
 	if err := Run([]string{t.TempDir()}); err == nil || !strings.Contains(err.Error(), "Usage") {
 		t.Fatalf("Run without an application = %v, want the usage", err)
+	}
+}
+
+func TestDemoProjectsAreMadeAndListed(t *testing.T) {
+	directory := filepath.Join(t.TempDir(), "demo")
+	settings := filepath.Join(t.TempDir(), "settings.json")
+	if err := DemoProjects([]string{directory, settings}); err != nil {
+		t.Fatalf("DemoProjects: %v", err)
+	}
+	content, err := os.ReadFile(settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var written struct {
+		Projects []string `json:"projects"`
+	}
+	if err := json.Unmarshal(content, &written); err != nil || len(written.Projects) != len(demoProjects) {
+		t.Fatalf("the settings are %s: %v", content, err)
+	}
+	for i, folder := range written.Projects {
+		file, err := os.ReadFile(filepath.Join(folder, ".vfox.toml"))
+		if err != nil || string(file) != demoProjects[i].file {
+			t.Errorf("the .vfox.toml of %s is %q: %v", folder, file, err)
+		}
+	}
+	// Neither the folders nor the settings of an earlier run are written over.
+	for _, args := range [][]string{{directory, filepath.Join(t.TempDir(), "new.json")}, {filepath.Join(t.TempDir(), "new"), settings}} {
+		if err := DemoProjects(args); err == nil {
+			t.Errorf("DemoProjects(%q) writes over what is there", args)
+		}
+	}
+	if err := DemoProjects([]string{directory}); err == nil || !strings.Contains(err.Error(), "Usage") {
+		t.Errorf("DemoProjects with one argument = %v, want the usage", err)
 	}
 }
