@@ -14,166 +14,192 @@
  * limitations under the License.
  */
 
-import { api, copyText, showError, snack, type Task } from "./api";
-import { el, esc, icon } from "./dom";
+// The tasks of vfox: their rows with the output, the list of all of them, and
+// what the page asks the application to do.
+
+import { html, nothing } from "lit-html";
+import { repeat } from "lit-html/directives/repeat.js";
+import { api, copyText, messageOf, showError, snack, type RunRequest, type Task } from "./api";
+import { loadTasks } from "./data";
+import { dockPage } from "./dock-model";
 import { taskPlace } from "./environment-text";
 import { t } from "./i18n";
-import { refresh } from "./main";
+import { update } from "./render";
+import { goBack, navigate } from "./router";
 import { state } from "./state";
 import { statusLabel, taskTitle } from "./task-text";
-import { stateBlock, wavy } from "./ui";
+import { icon, pageHeader, spinner, stateBlock, wavy } from "./ui";
 
-// ---------------- tasks ----------------
-function statusIcon(st: string): string {
-  return (
-    { queued: "hourglass-empty", running: "schedule", succeeded: "task-alt", failed: "error", cancelled: "close" }[st] ||
-    "info"
-  );
+export function isActive(task: Pick<Task, "status">): boolean {
+  return task.status === "queued" || task.status === "running";
 }
 
-export function renderTasks(): void {
-  const box = el("taskList");
-  (["taskCount", "taskCountM"] as const).forEach((id) => {
-    const badge = document.getElementById(id);
-    if (badge) {
-      const n = state.tasks.filter((x) => ["queued", "running"].includes(x.status)).length;
-      badge.hidden = n === 0;
-      badge.textContent = String(n);
-    }
-  });
-  if (!state.tasks.length) {
-    box.innerHTML = stateBlock("empty", "pending-actions", t("noTasks"), "", null);
+const STATUS: Record<Task["status"], { icon: string }> = {
+  queued: { icon: "hourglass-empty" },
+  running: { icon: "schedule" },
+  succeeded: { icon: "task-alt" },
+  failed: { icon: "error" },
+  cancelled: { icon: "close" },
+};
+
+function statusIcon(status: Task["status"]): string {
+  return STATUS[status]?.icon ?? STATUS.queued.icon;
+}
+
+/** The output of a task whose row is open: the answer of the application, or why there is none. */
+interface Output {
+  task: Task | null;
+  error: string;
+  loading: boolean;
+  again: boolean;
+}
+
+const outputs = new Map<number, Output>();
+
+async function readOutput(id: number): Promise<void> {
+  const output = outputs.get(id);
+  if (!output) return;
+  if (output.loading) {
+    output.again = true;
     return;
   }
-  box.innerHTML = state.tasks
-    .map((task) => {
-      const pct = task.progress != null ? Math.round(task.progress * 100) + "%" : "";
-      const running = ["queued", "running"].includes(task.status);
-      return (
-        '<button class="taskrow" data-open="' +
-        task.id +
-        '" aria-expanded="false">' +
-        icon(statusIcon(task.status)) +
-        '<span class="grow"><b>' +
-        esc(taskTitle(task)) +
-        '</b><span class="muted">' +
-        esc([taskPlace(state.environments, task.environment), statusLabel(task.status), pct].filter(Boolean).join(" · ")) +
-        "</span>" +
-        (running && task.progress != null ? wavy(task.progress, false) : "") +
-        (running && task.progress == null ? wavy(0, true) : "") +
-        "</span>" +
-        icon("keyboard-arrow-down", "sm muted") +
-        "</button>" +
-        '<div class="tasklog" data-log="' +
-        task.id +
-        '" hidden></div>'
-      );
-    })
-    .join("");
-  box.querySelectorAll("[data-open]").forEach(
-    (b) =>
-      ((b as HTMLButtonElement).onclick = () => {
-        openTask(parseInt((b as HTMLButtonElement).dataset.open || "0", 10));
-      }),
-  );
+  output.loading = true;
+  try {
+    output.task = (await api("/api/tasks/" + id)) as Task;
+    output.error = "";
+  } catch (error) {
+    output.error = messageOf(error);
+  }
+  output.loading = false;
+  update();
+  if (output.again) {
+    output.again = false;
+    await readOutput(id);
+  }
 }
 
-export async function openTask(id: number): Promise<void> {
-  const slot = document.querySelector("[data-log='" + id + "']") as HTMLElement | null;
-  const row = document.querySelector("[data-open='" + id + "']") as HTMLElement | null;
-  if (!slot) return;
-  if (!slot.hidden) {
-    slot.hidden = true;
-    slot.innerHTML = "";
-    if (row) row.setAttribute("aria-expanded", "false");
+/** Opens the output of a task, or closes it. */
+export function toggleOutput(id: number): void {
+  if (outputs.delete(id)) {
+    update();
     return;
   }
-  try {
-    const task = (await api("/api/tasks/" + id)) as Task & {
-      commandLine: string;
-      droppedLines: number;
-      hasFullLog: boolean;
-      log: string[];
-    };
-    if (row) row.setAttribute("aria-expanded", "true");
-    slot.hidden = false;
-    slot.innerHTML =
-      "<p class='muted'><code>" +
-      esc(task.commandLine) +
-      "</code></p>" +
-      (task.droppedLines
-        ? "<p class='muted'>" + esc(t("droppedHead") + task.droppedLines + t("droppedTail")) + "</p>"
-        : "") +
-      (task.hasFullLog
-        ? "<div class='row'><a class='btn text' download href='/api/tasks/" +
-          task.id +
-          "/log'>" +
-          esc(t("downloadLog")) +
-          "</a></div>"
-        : "") +
-      "<pre class='log'>" +
-      esc(task.log.join("\n")) +
-      "</pre><div class='row'>" +
-      (["queued", "running"].includes(task.status)
-        ? "<button class='btn danger' data-cancel='" + task.id + "'>" + esc(t("cancel")) + "</button>"
-        : "") +
-      (["failed", "cancelled"].includes(task.status)
-        ? "<button class='btn' data-retry='" + task.id + "'>" + esc(t("retry")) + "</button>"
-        : "") +
-      '<span class="grow"></span><button class="iconbtn sm" data-copy="1" title="' +
-      esc(t("log")) +
-      '">' +
-      icon("content-copy", "sm") +
-      "</button></div>";
-    const copy = slot.querySelector("[data-copy]");
-    if (copy) (copy as HTMLButtonElement).onclick = () => copyText(task.log.join("\n"));
-    const c = slot.querySelector("[data-cancel]");
-    if (c)
-      (c as HTMLButtonElement).onclick = async () => {
-        await api("/api/tasks/" + id + "/cancel", { method: "POST" });
-        refresh(false);
-      };
-    const r = slot.querySelector("[data-retry]");
-    if (r)
-      (r as HTMLButtonElement).onclick = async () => {
-        await api("/api/tasks/" + id + "/retry", { method: "POST" });
-        refresh(false);
-      };
-  } catch (e) {
-    showError(e instanceof Error ? e.message : String(e));
+  outputs.set(id, { task: null, error: "", loading: false, again: false });
+  update();
+  void readOutput(id);
+}
+
+/** Reads the output of the open rows again where the tasks changed, and forgets that of the tasks that are gone. */
+export function refreshOutputs(tasks: Task[]): void {
+  for (const [id, output] of outputs) {
+    const task = tasks.find((other) => other.id === id);
+    if (!task) outputs.delete(id);
+    else if (isActive(task) || output.task?.status !== task.status) void readOutput(id);
   }
 }
 
-export async function runTask(req: Record<string, string | boolean>): Promise<void> {
-  try {
-    await api("/api/tasks", { method: "POST", body: JSON.stringify(req) });
-    location.hash = "#/tasks";
-    await refresh(false);
-  } catch (e) {
-    showError(e instanceof Error ? e.message : String(e));
+function outputView(task: Task, output: Output) {
+  const detail = output.task;
+  if (!detail) {
+    return html`<div class="tasklog">${output.error ? html`<p class="bad">${output.error}</p>` : spinner(t("loading"), true)}</div>`;
   }
+  const log = (detail.log ?? []).join("\n");
+  return html`<div class="tasklog">
+    <p class="muted"><code>${detail.commandLine}</code></p>
+    ${detail.droppedLines ? html`<p class="muted">${t("droppedHead") + detail.droppedLines + t("droppedTail")}</p>` : nothing}
+    ${detail.hasFullLog
+      ? html`<div class="row"><a class="btn text" download href=${"/api/tasks/" + task.id + "/log"}>${t("downloadLog")}</a></div>`
+      : nothing}
+    ${log ? html`<pre class="log" tabindex="0">${log}</pre>` : nothing}
+    <div class="row">
+      ${isActive(task) ? html`<button type="button" class="btn danger" data-cancel=${task.id} @click=${() => cancelTask(task.id)}>${t("cancel")}</button>` : nothing}
+      ${task.status === "failed" || task.status === "cancelled"
+        ? html`<button type="button" class="btn" data-retry=${task.id} @click=${() => retryTask(task.id)}>${t("retry")}</button>`
+        : nothing}
+      <span class="grow"></span>
+      <button type="button" class="iconbtn sm" aria-label=${t("copy")} title=${t("copy")} @click=${() => copyText(log)}>${icon("content-copy", "sm")}</button>
+    </div>
+  </div>`;
 }
 
+/** A task as a row of a list, with its output when the row is open. */
+export function taskRow(task: Task) {
+  const output = outputs.get(task.id);
+  const percent = task.status === "running" && task.progress != null ? Math.round(task.progress * 100) + "%" : "";
+  const line = [taskPlace(state.environments, task.environment), statusLabel(task.status), percent].filter(Boolean).join(" · ");
+  return html`<button type="button" class="taskrow" data-open=${task.id} aria-expanded=${!!output} @click=${() => toggleOutput(task.id)}>
+      <span class=${"tstatus " + task.status}>${icon(statusIcon(task.status))}</span>
+      <span class="grow">
+        <b>${taskTitle(task)}</b>
+        <span class="muted">${line}</span>
+        ${task.status === "running" ? wavy(task.progress ?? null, taskTitle(task)) : nothing}
+      </span>
+      ${icon("keyboard-arrow-down", "sm muted turn")}
+    </button>
+    ${output ? outputView(task, output) : nothing}`;
+}
+
+/** The list of the tasks, or of some of them. */
+export function taskList(tasks: Task[], id?: string) {
+  return html`<div class="list grouped tasklist" id=${id ?? "taskList"}>${repeat(tasks, (task) => task.id, (task) => taskRow(task))}</div>`;
+}
+
+/** The list of all tasks, which a back button leaves to where it was opened from. */
+export function tasksPage() {
+  const finished = state.tasks.some((task) => !isActive(task));
+  return html`${pageHeader({
+    title: t("tasks"),
+    back: () => goBack({ page: "overview" }),
+    actions: html`<button type="button" class="btn text" id="clearBtn" ?disabled=${!finished} @click=${clearFinished}>
+      ${icon("check-circle", "sm")}<span>${t("clear")}</span>
+    </button>`,
+  })}
+  ${!state.tasksLoaded ? spinner() : state.tasks.length ? taskList(state.tasks) : stateBlock({ icon: "pending-actions", title: t("noTasks") })}`;
+}
+
+/** Queues a task; whether the application took it. The dock and the rows then show it. */
+export async function runTask(request: RunRequest): Promise<boolean> {
+  try {
+    await api("/api/tasks", { method: "POST", body: JSON.stringify(request) });
+  } catch (error) {
+    showError(messageOf(error));
+    return false;
+  }
+  await loadTasks();
+  return true;
+}
+
+async function change(path: string, method: "POST" | "DELETE"): Promise<void> {
+  try {
+    await api(path, { method });
+  } catch (error) {
+    showError(messageOf(error));
+  }
+  await loadTasks();
+}
+
+export function cancelTask(id: number): Promise<void> {
+  return change("/api/tasks/" + id + "/cancel", "POST");
+}
+
+export function retryTask(id: number): Promise<void> {
+  return change("/api/tasks/" + id + "/retry", "POST");
+}
+
+export function clearFinished(): Promise<void> {
+  return change("/api/tasks/finished", "DELETE");
+}
+
+/** Says in a snack bar how the tasks that went on ended. */
 export function watchTasks(tasks: Task[]): void {
-  tasks.forEach((task) => {
-    const prev = state.prevTasks[task.id];
+  for (const task of tasks) {
+    const previous = state.prevTasks[task.id];
+    if (!previous || !isActive({ status: previous }) || isActive(task)) continue;
+    // A failure on a page with the dock is said there, with the way to the tasks.
+    if (task.status === "failed" && dockPage(state.route.page)) continue;
     const place = taskPlace(state.environments, task.environment);
-    const say = (message: string) => snack((place ? place + ": " : "") + message, t("view"), () => (location.hash = "#/tasks"));
-    if (prev && ["queued", "running"].includes(prev) && ["succeeded"].includes(task.status)) say(t("taskSucceeded"));
-    if (prev && ["queued", "running"].includes(prev) && ["failed", "cancelled"].includes(task.status))
-      say(task.errorMessage || t("taskFailed"));
-  });
-  state.prevTasks = {};
-  tasks.forEach((task) => (state.prevTasks[task.id] = task.status));
-}
-
-export function initTasks(): void {
-  el("clearBtn").onclick = async () => {
-    try {
-      await api("/api/tasks/finished", { method: "DELETE" });
-      refresh(false);
-    } catch (e) {
-      showError(e instanceof Error ? e.message : String(e));
-    }
-  };
+    const message = task.status === "succeeded" ? t("taskSucceeded") : task.errorMessage || t("taskFailed");
+    snack((place ? place + ": " : "") + message, t("view"), () => navigate({ page: "tasks" }));
+  }
+  state.prevTasks = Object.fromEntries(tasks.map((task) => [task.id, task.status]));
 }

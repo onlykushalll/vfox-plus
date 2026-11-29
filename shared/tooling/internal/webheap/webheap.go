@@ -14,10 +14,11 @@
 
 // Package webheap implements `vfxtool webheap`: it drives the web interface (/app, which the
 // gateway serves) with the Chrome DevTools Protocol and writes the JavaScript heap at two points:
-// `webheap (app)` after the SDK list settles, and `webheap (app-settled)` after idling on the open
-// page, which catches leaks in the live event stream. It also takes the screenshots of the web
-// interface for the documentation. CI does not track the heap numbers; they are for local diagnosis
-// while the screenshots are for the docs.
+// `webheap (app)` after the versions in use of the overview settle, and
+// `webheap (app-settled)` after idling on the open page, which catches leaks in
+// the live event stream. It also takes the screenshots of the web interface for
+// the documentation. CI does not track the heap numbers; they are for local
+// diagnosis while the screenshots are for the docs.
 //
 // The caller starts the gateway (the program of mygo/cmd/vfox-plus-gateway) and passes its pairing
 // link. A gateway that is paired with no application yet gets the pairing link of the application
@@ -65,15 +66,17 @@ var auditScript string
 
 var windowSize = regexp.MustCompile(`^([0-9]{2,5}),([0-9]{2,5})$`)
 
-// tabs are the pages that -tab can open: the data-tab attributes of the
-// navigation of the web interface.
-var tabs = []string{"home", "sdks", "plugins", "tasks", "settings"}
+// tabs are the pages that -tab can open, by the names of their addresses: the
+// four destinations of the navigation, the registry of the plugins and the list
+// of the tasks.
+var tabs = []string{"overview", "projects", "toolchain", "registry", "tasks", "settings"}
 
 // The expressions that run in the page.
 const (
-	// sdkListReady is true once the SDK list shows its rows and no spinner.
-	sdkListReady = `(() => { const list = document.querySelector("#sdkList"); return list && list.children.length > 0 && !list.querySelector(".loader"); })()`
-	domNodes     = `document.querySelectorAll("*").length`
+	// overviewReady is true once the overview, which the app opens with, shows the
+	// versions in use and no spinner in their place.
+	overviewReady = `(() => { const list = document.querySelector("#inUseList"); return !!list && list.children.length > 0 && !list.querySelector(".loader"); })()`
+	domNodes      = `document.querySelectorAll("*").length`
 )
 
 // options is the command line.
@@ -114,11 +117,11 @@ func parseOptions(args []string) (options, error) {
 	flags.StringVar(&o.screenshot, "screenshot", "", "also write a PNG screenshot of the settled page to this `file`")
 	flags.StringVar(&o.audit, "audit", "", "also write the census of that page, in JSON, to this `file`: the words, the sentences, the contrast, the repeated buttons and icons, the sizes (with a -screenshot)")
 	flags.StringVar(&o.lang, "lang", "", "pin the interface language to `en|zh`")
-	flags.StringVar(&o.tab, "tab", "", "open this page before the screenshot: home, sdks, plugins, tasks or settings")
+	flags.StringVar(&o.tab, "tab", "", "open this page before the screenshot: "+strings.Join(tabs, ", "))
 	flags.StringVar(&o.scene, "scene", "", "play this scene before the screenshot, which opens a dialog, a tab of a plugin or the connections of the settings: "+strings.Join(sceneNames(), ", "))
 	flags.StringVar(&o.chrome, "chrome", "", "Chrome `executable` (default: $CHROME_BIN, then google-chrome, chromium, chromium-browser)")
 	window := flags.String("window", "1280,800", "browser window `WIDTH,HEIGHT`")
-	settle := flags.Float64("settle", 5, "`seconds` to settle after the SDK list loads, before the first measurement")
+	settle := flags.Float64("settle", 5, "`seconds` to settle after the overview loads, before the first measurement")
 	idle := flags.Float64("idle", 20, "`seconds` to idle on the open page before the second measurement")
 	timeout := flags.Float64("timeout", 180, "`seconds` that the whole run may take")
 	flags.BoolVar(&o.dark, "dark", false, "emulate the dark colour scheme for the screenshot")
@@ -196,14 +199,14 @@ func formatLines(heap, settled int64) string {
 //	-pairing URL       the one-time pairing link it printed
 //	-application URL   the pairing link of the application, pasted on the gateway's page when it is not paired yet
 //	-output FILE       gets `webheap (app): N bytes` and `webheap (app-settled): N bytes`
-//	-settle SECONDS    settle time after the SDK list loads (default 5)
+//	-settle SECONDS    settle time after the overview loads (default 5)
 //	-idle SECONDS      idle time on the open page before the second reading (default 20)
 //	-timeout SECONDS   time that the whole run may take (default 180)
 //	-screenshot FILE   also write a PNG of the settled page
 //	-audit FILE        and the census of that page, in JSON (audit.js)
 //	-lang en|zh        pin the interface language (default: the browser's)
 //	-window W,H        browser window (default 1280,800)
-//	-tab NAME          open home, sdks, plugins, tasks or settings before the screenshot
+//	-tab NAME          open overview, projects, toolchain, registry, tasks or settings before the screenshot
 //	-scene NAME        or play a scene: the details of a plugin, a dialog (see scenes.go)
 //	-dark              emulate the dark colour scheme for the screenshot
 //	-chrome PATH       Chrome executable (default: $CHROME_BIN, then PATH)
@@ -269,7 +272,7 @@ func evaluate[T any](s *session, expression string) (T, error) {
 // open navigates to address and waits for the page to load. It then checks
 // where the browser ended up, which is landing, or address when that is empty: a
 // gateway that redirects /app to its own page (the pairing link did not work)
-// would otherwise show as a long wait for an SDK list that never comes.
+// would otherwise show as a long wait for an overview that never comes.
 func (s *session) open(address, label, landing string) error {
 	if err := chromedp.Do(s.page, chromedp.Navigate(address)); err != nil {
 		return fmt.Errorf("cannot open %s: %w", label, err)
@@ -354,9 +357,9 @@ func (s *session) emulateDark() error {
 // capture writes a PNG of the page, on the page or in the scene that the options name.
 func (s *session) capture(ctx context.Context, o options) error {
 	if o.tab != "" {
-		// Open the page through whichever navigation is shown (rail or bar).
-		click := fmt.Sprintf(`[...document.querySelectorAll('[data-tab="%s"]')].find((b) => b.offsetParent)?.click()`, o.tab)
-		if _, err := evaluate[chromedp.Void](s, click); err != nil {
+		// By its address: the registry and the tasks have no destination in the navigation.
+		address := fmt.Sprintf(`location.hash = "#/%s"`, o.tab)
+		if _, err := evaluate[chromedp.Void](s, address); err != nil {
 			return err
 		}
 		if err := sleep(ctx, 1200*time.Millisecond); err != nil {
@@ -443,7 +446,7 @@ func measure(ctx context.Context, o options) (measurement, error) {
 			return found, fmt.Errorf("waiting for the app to reload: %w", err)
 		}
 	}
-	if err := s.waitFor(ctx, sdkListReady, "the SDK list"); err != nil {
+	if err := s.waitFor(ctx, overviewReady, "the overview"); err != nil {
 		return found, err
 	}
 	if err := sleep(ctx, o.settle); err != nil {

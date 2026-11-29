@@ -18,20 +18,22 @@
 // the strip of a narrow page, the sheet that chooses another one and starts one,
 // and what the pages say of a vfox that is read only or cannot run there.
 
-import { api, showError, snack, type Environment, type Environments, type VfoxStatus } from "./api";
-import { el, esc, icon } from "./dom";
+import { html, nothing, render } from "lit-html";
+import { repeat } from "lit-html/directives/repeat.js";
+import { api, messageOf, showError, snack, type Environment, type Environments, type VfoxStatus } from "./api";
+import { el } from "./dom";
 import { environmentAbout, environmentHealth, environmentIcon, environmentName, environmentState, findEnvironment, type Health } from "./environment-text";
-import { t } from "./i18n";
+import { t, tf } from "./i18n";
+import { openSheet } from "./overlay";
+import { update } from "./render";
 import { LOCAL } from "./scope";
-import { state } from "./state";
-import { openSheet, spinner, stateBlock } from "./ui";
+import { forgetEnvironmentData, state } from "./state";
+import { icon, spinner, stateBlock } from "./ui";
 
 const STORED = "vfox-plus-env";
 
-// The page shows another environment: the module that renders the pages is told.
+// The page shows another environment: the module that shows the pages is told.
 let changed: () => void = () => {};
-// The list of the sheet, while it is open.
-let picker: HTMLElement | null = null;
 // The environments that the page asked the computer to start.
 const starting = new Set<string>();
 
@@ -76,7 +78,7 @@ export async function loadEnvironments(): Promise<void> {
     selectEnvironment(LOCAL);
     return;
   }
-  renderEnvironments();
+  update();
 }
 
 export function selectEnvironment(id: string): void {
@@ -87,35 +89,57 @@ export function selectEnvironment(id: string): void {
   } catch {
     /* private mode */
   }
-  state.inventory = null;
-  state.detail = null;
-  state.detailName = null;
+  forgetEnvironmentData();
   changed();
-  renderEnvironments();
 }
 
-function healthMark(health: Health): string {
-  if (health === "warning" || health === "error") return '<span class="health ' + health + '">' + icon("warning", "sm") + "</span>";
-  return health ? '<span class="health ' + health + '"></span>' : "";
+function healthMark(health: Health) {
+  if (health === "warning" || health === "error") return html`<span class=${"health " + health}>${icon("warning", "sm")}</span>`;
+  return health ? html`<span class=${"health " + health}></span>` : nothing;
 }
 
-function tile(e: Environment, health: Health): string {
-  return '<span class="envtile">' + icon(environmentIcon(e)) + healthMark(health) + "</span>";
+function tile(e: Environment, health: Health) {
+  return html`<span class="envtile">${icon(environmentIcon(e))}${healthMark(health)}</span>`;
 }
 
-function switcherContent(e: Environment, line: string, health: Health): string {
-  return (
-    tile(e, health) +
-    '<span class="envtext"><b class="envname">' +
-    esc(environmentName(e)) +
-    "</b>" +
-    (line ? '<span class="envstate">' + esc(line) + "</span>" : "") +
-    "</span>" +
-    icon("unfold-more", "sm envmore")
-  );
+function switcherContent(e: Environment, line: string, health: Health) {
+  return html`${tile(e, health)}
+    <span class="envtext"><b class="envname">${environmentName(e)}</b>${line ? html`<span class="envstate">${line}</span>` : nothing}</span>
+    ${icon("unfold-more", "sm envmore")}`;
 }
 
-/** Draws the switcher, the strip, what the pages say of the environment and the sheet that is open. */
+function bannerContent(vfox: VfoxStatus) {
+  return html`${icon("warning")}
+    <span class="grow"><b>${tf("envReadOnlyTitle", { version: vfox.version })}</b><br>${t("envReadOnly")}</span>
+    <a class="btn text" target="_blank" rel="noopener noreferrer" href="https://vfox.dev/guides/quick-start.html">${icon("open-in-new", "sm")}${t("envUpgrade")}</a>`;
+}
+
+// In place of the pages about vfox, why it cannot run in another environment than the computer.
+function blockContent(e: Environment, vfox: VfoxStatus | undefined, availability: string) {
+  const name = environmentName(e);
+  const action = (label: string, run: () => void, disabled = false) =>
+    html`<button type="button" class="btn primary" data-act ?disabled=${disabled} @click=${run}>${label}</button>`;
+  if (availability === "stopped") {
+    const busy = isStarting(e);
+    return stateBlock({
+      icon: environmentIcon(e),
+      title: tf("envStoppedTitle", { name }),
+      body: t("envStoppedBody"),
+      actions: action(t(busy ? "envStarting" : "envStart"), () => void startEnvironment(e.id), busy),
+    });
+  }
+  if (availability === "checking") return html`${spinner()}<p class="muted centered">${t("envChecking")}</p>`;
+  const missing = availability === "notFound";
+  return stateBlock({
+    error: !missing,
+    icon: missing ? "search-off" : "error",
+    title: tf(missing ? "envNoVfoxTitle" : "envBrokenTitle", { name }),
+    body: missing ? t("envNoVfoxBody") : vfox?.error || "",
+    actions: action(t("retry"), () => void discover()),
+  });
+}
+
+/** Draws the switcher, the strip and what the pages say of the environment. */
 export function renderEnvironments(): void {
   const e = chosenEnvironment();
   const vfox = chosenVfox();
@@ -127,189 +151,103 @@ export function renderEnvironments(): void {
   const shortLine = (e.running || e.id === LOCAL) && vfox && short[vfox.availability] ? short[vfox.availability] : line;
   const switcher = el("envSwitch");
   switcher.hidden = !shown;
-  switcher.innerHTML = switcherContent(e, shortLine, health);
   switcher.setAttribute("aria-label", [environmentName(e), shortLine].filter(Boolean).join(", "));
+  render(switcherContent(e, shortLine, health), switcher);
   const strip = el("envStrip");
   strip.hidden = !shown;
   // The pages say the version of a vfox that is ready, and the banner that it is read only: the strip then says what the
   // environment is instead.
   const plain = health === "good" || health === "warning";
-  strip.innerHTML = switcherContent(e, plain ? environmentAbout(e) : line, plain ? "" : health);
+  render(switcherContent(e, plain ? environmentAbout(e) : line, plain ? "" : health), strip);
   switcher.title = strip.title = t("envSwitch");
-  renderBanner(e, vfox);
-  renderBlock(e, vfox);
-  drawPicker();
-}
 
-function renderBanner(e: Environment, vfox: VfoxStatus | undefined): void {
   const banner = el("envBanner");
   const outdated = vfox?.availability === "outdated" && (e.running || e.id === LOCAL);
   banner.hidden = !outdated;
   document.body.classList.toggle("env-readonly", outdated);
-  if (!outdated || !vfox) return;
-  banner.innerHTML =
-    icon("warning") +
-    '<span class="grow"><b>' +
-    esc(t("envReadOnlyTitle").replace("{version}", () => vfox.version)) +
-    "</b><br>" +
-    esc(t("envReadOnly")) +
-    '</span><a class="btn text" target="_blank" rel="noopener noreferrer" href="https://vfox.dev/guides/quick-start.html">' +
-    icon("open-in-new", "sm") +
-    esc(t("envUpgrade")) +
-    "</a>";
-}
+  render(outdated ? bannerContent(vfox!) : nothing, banner);
 
-/** In place of the pages about vfox, why it cannot run in another environment than the computer. */
-function renderBlock(e: Environment, vfox: VfoxStatus | undefined): void {
   const block = el("envBlock");
   const availability = vfox?.availability || (e.running ? "" : "stopped");
   const blocked = e.id !== LOCAL && ["stopped", "notFound", "broken", "checking"].includes(availability);
-  document.querySelector("main")?.classList.toggle("env-blocked", blocked);
   document.body.classList.toggle("env-blocked", blocked);
   block.hidden = !blocked;
-  if (!blocked) {
-    block.innerHTML = "";
-    return;
-  }
-  const name = () => environmentName(e);
-  let html: string;
-  if (availability === "stopped") {
-    html = stateBlock(
-      "empty",
-      environmentIcon(e),
-      t("envStoppedTitle").replace("{name}", name),
-      esc(t("envStoppedBody")),
-      t(isStarting(e) ? "envStarting" : "envStart"),
-    );
-  } else if (availability === "checking") {
-    html = spinner() + '<p class="muted envchecking">' + esc(t("envChecking")) + "</p>";
-  } else {
-    const missing = availability === "notFound";
-    html = stateBlock(
-      missing ? "empty" : "err",
-      missing ? "search-off" : "error",
-      t(missing ? "envNoVfoxTitle" : "envBrokenTitle").replace("{name}", name),
-      esc(missing ? t("envNoVfoxBody") : vfox?.error || ""),
-      t("retry"),
-    );
-  }
-  block.innerHTML = html;
-  const action = block.querySelector("[data-act]") as HTMLButtonElement | null;
-  if (action) {
-    action.disabled = availability === "stopped" && isStarting(e);
-    action.onclick = () => (availability === "stopped" ? startEnvironment(e.id) : discover());
-  }
+  render(blocked ? blockContent(e, vfox, availability) : nothing, block);
 }
 
 /** Has the computer look for the environments again, which checks vfox again where it did not work. */
 export async function discover(): Promise<void> {
   try {
     state.environments = (await api("/api/environments/refresh", { method: "POST" })) as Environments;
-  } catch (e) {
-    showError(e instanceof Error ? e.message : String(e));
+  } catch (error) {
+    showError(messageOf(error));
   }
-  renderEnvironments();
+  update();
 }
 
 export async function startEnvironment(id: string): Promise<void> {
   if (starting.has(id)) return;
   starting.add(id);
-  renderEnvironments();
+  update();
   try {
     state.environments = (await api("/api/environments/" + encodeURIComponent(id) + "/start", { method: "POST" })) as Environments;
     if (id === state.environment) {
-      state.inventory = null;
+      forgetEnvironmentData();
       changed();
     }
-  } catch (e) {
-    showError(e instanceof Error ? e.message : String(e));
+  } catch (error) {
+    showError(messageOf(error));
   } finally {
     starting.delete(id);
-    renderEnvironments();
+    update();
   }
 }
 
-function choice(e: Environment): string {
+function choice(e: Environment, close: () => void) {
   const chosen = e.id === state.environment;
   const busy = isStarting(e);
   const line = environmentState(e, e.vfox, busy);
   const health = environmentHealth(e, e.vfox, busy);
   const about = environmentAbout(e);
-  let end = chosen ? icon("check", "chosen") : "";
-  if (!e.running && e.id !== LOCAL) {
-    end =
-      '<button class="btn primary" data-start="' +
-      esc(e.id) +
-      '"' +
-      (busy ? " disabled" : "") +
-      ">" +
-      icon("play-arrow", "sm") +
-      esc(t(busy ? "envStarting" : "envStart")) +
-      "</button>";
-  }
-  return (
-    '<div class="item envitem' +
-    (chosen ? " chosen" : "") +
-    '"><button class="envpick" data-env="' +
-    esc(e.id) +
-    '" aria-current="' +
-    chosen +
-    '">' +
-    tile(e, health) +
-    '<span class="envtext"><b class="envname">' +
-    esc(environmentName(e)) +
-    "</b>" +
-    (about ? '<span class="envabout">' + esc(about) + "</span>" : "") +
-    (line ? '<span class="envstate ' + health + '">' + esc(line) + "</span>" : "") +
-    "</span></button>" +
-    end +
-    "</div>"
-  );
-}
-
-function drawPicker(): void {
-  if (!picker || !picker.isConnected || !document.getElementById("sheet")?.classList.contains("open")) {
-    picker = null;
-    return;
-  }
-  const list = state.environments;
-  picker.innerHTML =
-    (list?.discovering ? '<div class="row envdiscovering">' + spinner() + "<span>" + esc(t("envDiscovering")) + "</span></div>" : "") +
-    '<div class="list grouped envlist">' +
-    (list?.environments || []).map(choice).join("") +
-    "</div>";
-  picker.querySelectorAll("[data-env]").forEach(
-    (b) =>
-      ((b as HTMLButtonElement).onclick = () => {
-        document.getElementById("sheet")?.classList.remove("open");
-        picker = null;
-        selectEnvironment((b as HTMLButtonElement).dataset.env || LOCAL);
-      }),
-  );
-  picker.querySelectorAll("[data-start]").forEach(
-    (b) => ((b as HTMLButtonElement).onclick = () => startEnvironment((b as HTMLButtonElement).dataset.start || "")),
-  );
+  const stopped = !e.running && e.id !== LOCAL;
+  return html`<div class=${chosen ? "item envitem chosen" : "item envitem"}>
+    <button type="button" class="envpick" data-env=${e.id} aria-current=${chosen}
+      @click=${() => {
+        close();
+        selectEnvironment(e.id);
+      }}>
+      ${tile(e, health)}
+      <span class="envtext">
+        <b class="envname">${environmentName(e)}</b>
+        ${about ? html`<span class="envabout">${about}</span>` : nothing}
+        ${line ? html`<span class=${"envstate " + health}>${line}</span>` : nothing}
+      </span>
+    </button>
+    ${stopped
+      ? html`<button type="button" class="btn primary" data-start=${e.id} ?disabled=${busy} @click=${() => void startEnvironment(e.id)}>
+          ${icon("play-arrow", "sm")}${t(busy ? "envStarting" : "envStart")}</button>`
+      : chosen
+        ? icon("check", "chosen")
+        : nothing}
+  </div>`;
 }
 
 /** The sheet that chooses the environment, which looks for them again. */
 export function openEnvironmentPicker(): void {
-  openSheet(t("envTitle"), "unfold-more", (box, close) => {
-    box.innerHTML =
-      '<div id="envChoices"></div><div class="actions"><button class="btn text" id="envRefresh">' +
-      icon("refresh", "sm") +
-      esc(t("refresh")) +
-      '</button><button class="btn text" id="envClose">' +
-      esc(t("close")) +
-      "</button></div>";
-    picker = el("envChoices");
-    el("envRefresh").onclick = () => discover();
-    el("envClose").onclick = () => {
-      picker = null;
-      close();
-    };
-    drawPicker();
-    discover();
+  openSheet({
+    title: () => t("envTitle"),
+    icon: "unfold-more",
+    body: (close) => {
+      const list = state.environments;
+      return html`${list?.discovering ? html`<div class="row envdiscovering">${spinner(t("envDiscovering"), true)}<span>${t("envDiscovering")}</span></div>` : nothing}
+        <div class="list grouped envlist" id="envChoices">${repeat(list?.environments ?? [], (e) => e.id, (e) => choice(e, close))}</div>
+        <div class="actions">
+          <button type="button" class="btn text" id="envRefresh" @click=${() => void discover()}>${icon("refresh", "sm")}${t("refresh")}</button>
+          <button type="button" class="btn text" id="envClose" data-autofocus @click=${close}>${t("close")}</button>
+        </div>`;
+    },
   });
+  void discover();
 }
 
 export function initEnvironments(onChange: () => void): void {

@@ -14,44 +14,56 @@
  * limitations under the License.
  */
 
-import type { Environments, Inventory, Task, TaskStatus, WebState, Pairing, Profile, PluginInfo, VersionEntry } from "./api";
+import type { DoctorReport, Environments, Inventory, Pairing, Projects, Task, TaskStatus, WebState } from "./api";
+import type { Route } from "./route";
 import { LOCAL } from "./scope";
+import type { DetailState } from "./sdk-data";
 
-// The mutable session state of the single page. One object on purpose: every
-// tab reads the same inventory, tasks and detail, like the single page it is.
-export type TabName = "home" | "sdks" | "plugins" | "tasks" | "settings";
-
-export interface DetailState {
-  name: string;
-  tab: "installed" | "available" | "options";
-  info: PluginInfo | null;
-  profile: Profile | null;
-  versions: VersionEntry[] | null;
-  error: string | null;
-  search: string;
-  facets: Record<string, Record<string, boolean>>;
-  query: string;
-  limit: number;
+/** What the doctor of vfox said of the environment last. */
+export interface Doctor {
+  report: DoctorReport | null;
+  error: string;
   loading: boolean;
-  token: number;
-  installedKey?: string;
+  /** Whether something changed since the report, which the page asks for again once it shows it. */
+  stale: boolean;
 }
 
+export function emptyDoctor(): Doctor {
+  return { report: null, error: "", loading: false, stale: true };
+}
+
+// The mutable session state of the single page. One object on purpose: every
+// page reads the same inventory, tasks and projects, like the single page it is.
 export const state = {
-  tab: null as TabName | null,
+  route: { page: "overview" } as Route,
+  /** The destination that the navigation marks, which the tasks keep from where they were opened. */
+  destination: "overview" as "overview" | "projects" | "toolchain" | "settings",
   /** The ID of the environment whose vfox the page shows. */
   environment: LOCAL as string,
   environments: null as Environments | null,
   inventory: null as Inventory | null,
   tasks: [] as Task[],
+  tasksLoaded: false,
   prevTasks: {} as Record<number, TaskStatus>,
+  projects: null as Projects | null,
+  projectsError: "",
+  doctor: emptyDoctor(),
+  /** The plugin whose details the toolchain shows. */
   detail: null as DetailState | null,
-  detailName: null as string | null,
   web: null as WebState | null,
   pairing: null as Pairing | null,
   live: false,
   langMode: "system" as string,
 };
+
+/** What the pages showed of an environment, which another one starts anew. */
+export function forgetEnvironmentData(): void {
+  state.inventory = null;
+  state.projects = null;
+  state.projectsError = "";
+  state.doctor = emptyDoctor();
+  state.detail = null;
+}
 
 // setLive notes whether the events of the application arrive; while they do not,
 // the page says that it reconnects.

@@ -14,209 +14,181 @@
  * limitations under the License.
  */
 
-import { api, confirmDlg, copyText, showError, snack } from "./api";
-import type { Pairing } from "./api";
-import { el, esc, icon } from "./dom";
+// The settings: how other devices connect, the application on the computer, and
+// the configuration of vfox.
+
+import { html, nothing } from "lit-html";
+import { live } from "lit-html/directives/live.js";
+import { repeat } from "lit-html/directives/repeat.js";
+import { api, confirmDlg, copyText, messageOf, showError, snack, type ConfigEntry, type Pairing, type WebState } from "./api";
+import { refreshAll } from "./data";
 import { environmentName } from "./environment-text";
 import { chosenEnvironment } from "./environments";
 import { setLang, systemLang, t, type Lang } from "./i18n";
-import { refresh } from "./main";
+import { openMenu } from "./overlay";
+import { update } from "./render";
 import { LOCAL } from "./scope";
+import { vfoxConfig } from "./sdk-options";
 import { state } from "./state";
-import { openMenu } from "./ui";
+import { icon, pageHeader, spinner } from "./ui";
 
-/* ---------------- settings ---------------- */
-export function renderSettings(): void {
-  loadWeb();
+/** The settings of the application that the page edits, and the drafts of the fields that are typed into. */
+interface Fields {
+  vfoxExecutable: string;
+  environment: string;
+  language: string;
+}
+
+const fields: Fields = { vfoxExecutable: "", environment: "", language: "system" };
+// Whether the settings are to be read again, for a change of them or of the environment.
+let stale = true;
+
+/** Has the page read the settings again, once it shows them. */
+export function settingsChanged(): void {
+  stale = true;
+}
+
+/** Forgets the settings of an environment that is shown no longer. */
+export function forgetSettings(): void {
+  fields.vfoxExecutable = "";
+  fields.environment = "";
+  stale = true;
+}
+
+async function loadSettings(): Promise<void> {
   // The executable and the variables of another environment than the computer are its own.
   const environment = state.environment;
-  const of = environment === LOCAL ? "" : " · " + environmentName(chosenEnvironment());
-  el("l-vfox").textContent = t("vfoxExecutable") + of;
-  el("l-env").textContent = t("extraEnv") + of;
-  api("/api/settings")
-    .then((s: { vfoxExecutable?: string; language?: string; extraEnvironment?: Record<string, string> }) => {
-      if (environment !== state.environment) return;
-      if (document.activeElement !== document.getElementById("setVfox"))
-        (document.getElementById("setVfox") as HTMLInputElement).value = s.vfoxExecutable || "";
-      document.querySelectorAll("#langSeg button").forEach((b) =>
-        b.setAttribute("aria-pressed", String((b as HTMLButtonElement).dataset.l === (s.language || "system"))),
-      );
-      if (document.activeElement !== document.getElementById("setEnv"))
-        (document.getElementById("setEnv") as HTMLTextAreaElement).value = Object.entries(s.extraEnvironment || {})
-          .map(([k, v]) => k + "=" + v)
-          .join("\n");
-    })
-    .catch(() => {});
-  const inv = state.inventory;
-  const box = el("configList");
-  if (!inv) return;
-  const sec = inv.config;
-  if (!sec || (sec.loading && !sec.value && !sec.error)) {
-    box.innerHTML = '<p class="muted">' + esc(t("loading")) + "</p>";
-    return;
+  try {
+    const settings = (await api("/api/settings")) as { vfoxExecutable?: string; language?: string; extraEnvironment?: Record<string, string> };
+    if (environment !== state.environment) return;
+    // A field that is being typed into keeps what it has.
+    const focused = document.activeElement?.id;
+    if (focused !== "setVfox") fields.vfoxExecutable = settings.vfoxExecutable || "";
+    fields.language = settings.language || "system";
+    if (focused !== "setEnv") {
+      fields.environment = Object.entries(settings.extraEnvironment || {})
+        .map(([k, v]) => k + "=" + v)
+        .join("\n");
+    }
+    update();
+  } catch {
+    /* the fields keep what they had */
   }
-  if (sec.error && (!sec.value || !sec.value.length)) {
-    box.innerHTML = '<p class="bad">' + esc(sec.error) + "</p>";
-    return;
-  }
-  box.innerHTML = (sec.value || [])
-    .map(
-      (c) =>
-        '<div class="confrow"><span class="grow"><code>' +
-        esc(c.Key) +
-        "</code><span class=\"muted\">" +
-        esc(c.Value || t("empty")) +
-        '</span></span><button class="iconbtn sm" data-more="' +
-        esc(c.Key) +
-        '" title="' +
-        esc(t("actions")) +
-        '">' +
-        icon("more-vert", "sm") +
-        "</button></div>",
-    )
-    .join("");
-  box.querySelectorAll("[data-more]").forEach(
-    (b) =>
-      ((b as HTMLButtonElement).onclick = (ev) => {
-        const key = (b as HTMLButtonElement).dataset.more || "";
-        const cur = (((sec.value || []).find((x) => x.Key === key) || {}).Value as string | undefined) || "";
-        openMenu(ev.currentTarget as Element, [
-          {
-            icon: "tune",
-            label: t("edit"),
-            onclick: async () => {
-              const v = prompt(key, cur);
-              if (v == null) return;
-              try {
-                await vfoxConfig(key, v);
-                refresh(false);
-              } catch (e) {
-                showError(e instanceof Error ? e.message : String(e));
-              }
-            },
-          },
-          {
-            icon: "history",
-            label: t("reset"),
-            danger: true,
-            onclick: async () => {
-              try {
-                await vfoxConfig(key, null);
-                refresh(false);
-              } catch (e) {
-                showError(e instanceof Error ? e.message : String(e));
-              }
-            },
-          },
-        ]);
-      }),
-  );
-}
-
-async function vfoxConfig(key: string, value: string | null): Promise<unknown> {
-  if (value == null) return api("/api/config?key=" + encodeURIComponent(key), { method: "DELETE" });
-  return api("/api/config", { method: "PUT", body: JSON.stringify({ key, value }) });
-}
-
-/* ---------------- connections ---------------- */
-function webRow(ic: string, title: string, control: string, extra?: string, help?: string): string {
-  return (
-    '<div class="rowitem"><span class="icon-tile">' +
-    icon(ic) +
-    '</span><span class="grow"><span class="t-title-m">' +
-    esc(title) +
-    "</span>" +
-    (help ? '<span class="muted t-body">' + esc(help) + "</span>" : "") +
-    (extra || "") +
-    "</span>" +
-    control +
-    "</div>"
-  );
-}
-
-function webSwitch(id: string, on: boolean, title: string): string {
-  return (
-    "<button class='switch' role='switch' id='" +
-    id +
-    "' aria-checked='" +
-    (on ? "true" : "false") +
-    "' aria-label='" +
-    esc(title) +
-    "'></button>"
-  );
 }
 
 export function loadWeb(): void {
   api("/api/web")
-    .then((web) => {
+    .then((web: WebState) => {
       state.web = web;
-      renderWeb();
+      update();
     })
     .catch(() => {
       /* the card keeps what it had */
     });
 }
 
-export async function putWeb(change: Record<string, unknown>): Promise<void> {
-  try {
-    state.web = await api("/api/web", { method: "PUT", body: JSON.stringify(change) });
-  } catch (e) {
-    showError(e instanceof Error ? e.message : String(e));
-  }
-  renderWeb();
+/** Reads what the page of the settings shows and is out of date. */
+export function reconcileSettings(): void {
+  if (!stale) return;
+  stale = false;
+  void loadSettings();
+  loadWeb();
 }
 
-export function renderWeb(): void {
-  const web = state.web;
-  if (!web) return;
-  let h = webRow("devices", t("webRemote"), webSwitch("webRemote", web.remote, t("webRemote")));
-  if (web.remote) {
-    h += webRow(
-      "tune",
-      t("webPort"),
-      "<input id='webPort' type='number' min='1024' max='65535' value='" +
-        esc(web.port) +
-        "' aria-label='" +
-        esc(t("webPort")) +
-        "'>",
-      "",
-      t("webPortHelp"),
-    );
-    if (web.error) {
-      h += '<div class="rowitem"><span class="bad t-label">' + esc(t("webError")) + " " + esc(web.error) + "</span></div>";
-    } else if (web.listening) {
-      // The code is the pairing: the link and the fingerprint are for whoever
-      // wants to check them, and stay folded away.
-      h += webRow(
-        "hub",
-        t("webPairBtn"),
-        "<button class='btn tonal' id='webPair'>" + esc(t("pairShowCode")) + "</button>",
-      );
-    }
+async function save(body: Record<string, unknown>): Promise<void> {
+  try {
+    await api("/api/settings", { method: "PUT", body: JSON.stringify(body) });
+  } catch (error) {
+    showError(messageOf(error));
   }
-  h += webRow("eco", t("webLight"), webSwitch("webLight", web.lightweight, t("webLight")), "", t("webLightHelp"));
-  h += webRow("power", t("webQuit"), "<button class='btn danger' id='webQuit'>" + esc(t("webQuitBtn")) + "</button>");
-  el("webList").innerHTML = h;
-  el("webRemote").onclick = async () => {
-    if (!web.remote && !(await confirmDlg(t("webRemoteTitle"), t("webRemoteBody"), t("webRemoteOk"), false))) return;
-    state.pairing = null;
-    putWeb({ remote: !web.remote });
-  };
-  el("webLight").onclick = () => putWeb({ lightweight: !web.lightweight });
-  el("webQuit").onclick = async () => {
-    if (!(await confirmDlg(t("webQuitTitle"), t("webQuitBody"), t("webQuitBtn"), true))) return;
-    try {
-      await api("/api/quit", { method: "POST" });
-      snack(t("webQuitting"));
-    } catch (e) {
-      showError(e instanceof Error ? e.message : String(e));
-    }
-  };
-  const port = document.getElementById("webPort") as HTMLInputElement | null;
-  if (port) port.onchange = () => putWeb({ port: parseInt(port.value, 10) || 0 });
-  const pair = document.getElementById("webPair");
-  if (pair) (pair as HTMLButtonElement).onclick = () => showPairing("");
-  renderPairing();
+  stale = true;
+  void refreshAll();
+}
+
+/** The lines `KEY=value` of the field of the variables. */
+export function parseEnvironment(text: string): Record<string, string> {
+  const variables: Record<string, string> = {};
+  for (const line of text.split("\n")) {
+    const i = line.indexOf("=");
+    if (i > 0) variables[line.slice(0, i).trim()] = line.slice(i + 1);
+  }
+  return variables;
+}
+
+// ---- connections ----
+
+interface WebRow {
+  icon: string;
+  title: string;
+  control: unknown;
+  help?: string;
+}
+
+function webRow(row: WebRow) {
+  return html`<div class="rowitem">
+    <span class="icon-tile">${icon(row.icon)}</span>
+    <span class="grow"><span class="t-title-m">${row.title}</span>${row.help ? html`<span class="muted t-body">${row.help}</span>` : nothing}</span>
+    ${row.control}
+  </div>`;
+}
+
+const webSwitch = (id: string, on: boolean, title: string, toggle: () => void) =>
+  html`<button type="button" class="switch" role="switch" id=${id} aria-checked=${on} aria-label=${title} @click=${toggle}></button>`;
+
+export async function putWeb(change: Record<string, unknown>): Promise<void> {
+  try {
+    state.web = (await api("/api/web", { method: "PUT", body: JSON.stringify(change) })) as WebState;
+  } catch (error) {
+    showError(messageOf(error));
+  }
+  update();
+}
+
+async function toggleRemote(web: WebState): Promise<void> {
+  if (!web.remote && !(await confirmDlg(t("webRemoteTitle"), t("webRemoteBody"), t("webRemoteOk"), false))) return;
+  state.pairing = null;
+  await putWeb({ remote: !web.remote });
+}
+
+async function quit(): Promise<void> {
+  if (!(await confirmDlg(t("webQuitTitle"), t("webQuitBody"), t("webQuitBtn"), true))) return;
+  try {
+    await api("/api/quit", { method: "POST" });
+    snack(t("webQuitting"));
+  } catch (error) {
+    showError(messageOf(error));
+  }
+}
+
+function webRows(web: WebState) {
+  const port = html`<input id="webPort" type="number" min="1024" max="65535" .value=${live(String(web.port))} aria-label=${t("webPort")}
+    @change=${(event: Event) => putWeb({ port: parseInt((event.target as HTMLInputElement).value, 10) || 0 })}>`;
+  const pair = html`<button type="button" class="btn tonal" id="webPair" @click=${() => showPairing("")}>${t("pairShowCode")}</button>`;
+  return html`${webRow({
+      icon: "devices",
+      title: t("webRemote"),
+      control: webSwitch("webRemote", web.remote, t("webRemote"), () => toggleRemote(web)),
+    })}
+    ${web.remote
+      ? html`${webRow({ icon: "tune", title: t("webPort"), control: port, help: t("webPortHelp") })}
+          ${web.error
+            ? html`<div class="rowitem"><span class="bad t-label">${t("webError") + " " + web.error}</span></div>`
+            : web.listening
+              ? // The code is the pairing: the link and the fingerprint are for whoever wants to check them, and stay folded away.
+                webRow({ icon: "hub", title: t("webPairBtn"), control: pair })
+              : nothing}`
+      : nothing}
+    ${webRow({
+      icon: "eco",
+      title: t("webLight"),
+      control: webSwitch("webLight", web.lightweight, t("webLight"), () => putWeb({ lightweight: !web.lightweight })),
+      help: t("webLightHelp"),
+    })}
+    ${webRow({
+      icon: "power",
+      title: t("webQuit"),
+      control: html`<button type="button" class="btn danger" id="webQuit" @click=${quit}>${t("webQuitBtn")}</button>`,
+    })}`;
 }
 
 export async function showPairing(host: string): Promise<void> {
@@ -225,75 +197,54 @@ export async function showPairing(host: string): Promise<void> {
     const pairing = (await api("/api/web/pairing", { method: "POST", body: JSON.stringify({ host }) })) as Pairing;
     pairing.host = host || (web && (web.publicAddress || web.addresses[0])) || "";
     state.pairing = pairing;
-  } catch (e) {
+  } catch (error) {
     state.pairing = null;
-    showError(e instanceof Error ? e.message : String(e));
+    showError(messageOf(error));
   }
-  renderPairing();
+  update();
 }
 
-export function renderPairing(): void {
-  const box = el("pairBox");
+/** The code that pairs a phone, as an image: an SVG in a data address, which runs nothing. */
+export function codeAddress(svg: string): string {
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+
+function pairBox() {
   const pairing = state.pairing;
   const web = state.web;
-  if (!pairing || !web || !web.listening) {
-    box.hidden = true;
-    box.innerHTML = "";
-    return;
-  }
+  if (!pairing || !web || !web.listening) return html`<div class="pairbox" id="pairBox" hidden></div>`;
   // The addresses a phone may reach, the public one first: the same link with
   // another address, and the same code.
   const choices: { value: string; label: string }[] = [];
   if (web.publicAddress) choices.push({ value: web.publicAddress, label: web.publicAddress.replace(/^https?:\/\//, "") });
   web.addresses.forEach((a) => choices.push({ value: a, label: a }));
-  const hosts =
-    choices.length > 1
-      ? "<div class='seg' id='pairHosts'>" +
-        choices
-          .map(
-            (c) =>
-              "<button data-host='" +
-              esc(c.value) +
-              "' aria-pressed='" +
-              (c.value === pairing.host) +
-              "'>" +
-              esc(c.label) +
-              "</button>",
-          )
-          .join("") +
-        "</div>"
-      : "";
-  box.innerHTML =
-    "<div class='qr'>" +
-    pairing.svg +
-    '</div><div class="muted t-label">' +
-    esc(t("pairScan")) +
-    "</div>" +
-    hosts +
-    '<div class="row"><button class="btn text" id="pairCopy">' +
-    esc(t("webCopyLink")) +
-    '</button><button class="btn text" id="pairClose">' +
-    esc(t("close")) +
-    "</button></div>" +
-    '<details class="tech"><summary>' +
-    esc(t("pairDetails")) +
-    "</summary><code>" +
-    esc(pairing.url) +
-    '</code><p class="muted t-label">' +
-    esc(t("webFingerprint")) +
-    "</p><code>" +
-    esc(web.fingerprint) +
-    "</code></details>";
-  box.hidden = false;
-  el("pairCopy").onclick = () => copyText(pairing.url);
-  el("pairClose").onclick = () => {
-    state.pairing = null;
-    renderPairing();
-  };
-  box.querySelectorAll("[data-host]").forEach(
-    (b) => ((b as HTMLButtonElement).onclick = () => showPairing((b as HTMLButtonElement).dataset.host || "")),
-  );
+  return html`<div class="pairbox" id="pairBox">
+    <div class="qr"><img src=${codeAddress(pairing.svg)} alt=${t("pairScan")}></div>
+    <div class="muted t-label">${t("pairScan")}</div>
+    ${choices.length > 1
+      ? html`<div class="seg" id="pairHosts" role="group" aria-label=${t("address")}>${repeat(
+          choices,
+          (c) => c.value,
+          (c) => html`<button type="button" data-host=${c.value} aria-pressed=${c.value === pairing.host} @click=${() => showPairing(c.value)}>${c.label}</button>`,
+        )}</div>`
+      : nothing}
+    <div class="row">
+      <button type="button" class="btn text" id="pairCopy" @click=${() => copyText(pairing.url)}>${t("webCopyLink")}</button>
+      <button type="button" class="btn text" id="pairClose" @click=${() => {
+        state.pairing = null;
+        update();
+      }}>${t("close")}</button>
+    </div>
+    <details class="tech">
+      <summary>${t("pairDetails")}</summary>
+      <code>${pairing.url}</code>
+      <p class="muted t-label">${t("webFingerprint")}</p>
+      <code>${web.fingerprint}</code>
+    </details>
+  </div>`;
 }
+
+// ---- the application ----
 
 export function setPageLang(mode: string): void {
   state.langMode = mode;
@@ -305,50 +256,93 @@ export function setPageLang(mode: string): void {
   }
 }
 
-export function wireLanguageSegs(renderChrome: () => void, refreshFn: (full: boolean) => Promise<void>): void {
-  document.querySelectorAll("#pageLangSeg button").forEach(
-    (b) =>
-      ((b as HTMLButtonElement).onclick = async () => {
-        setPageLang((b as HTMLButtonElement).dataset.l || "system");
-        renderChrome();
-        refreshFn(true);
-      }),
-  );
-  document.querySelectorAll("#langSeg button").forEach(
-    (b) =>
-      ((b as HTMLButtonElement).onclick = async () => {
-        try {
-          await api("/api/settings", { method: "PUT", body: JSON.stringify({ language: (b as HTMLButtonElement).dataset.l }) });
-        } catch (err) {
-          showError(err instanceof Error ? err.message : String(err));
-        }
-      }),
+function applicationLanguage(language: string): void {
+  fields.language = language;
+  update();
+  void api("/api/settings", { method: "PUT", body: JSON.stringify({ language }) })
+    .catch((error: unknown) => showError(messageOf(error)))
+    .finally(() => {
+      stale = true;
+      update();
+    });
+}
+
+function segment(id: string, label: string, choices: [string, string][], chosen: string, choose: (value: string) => void) {
+  return html`<div class="seg" id=${id} role="group" aria-labelledby=${label}>${choices.map(
+    ([value, text]) => html`<button type="button" data-l=${value} aria-pressed=${chosen === value} @click=${() => choose(value)}>${text}</button>`,
+  )}</div>`;
+}
+
+// ---- the configuration of vfox ----
+
+async function editConfig(entry: ConfigEntry): Promise<void> {
+  const value = prompt(entry.Key, entry.Value);
+  if (value != null) await vfoxConfig(entry.Key, value);
+}
+
+function configList() {
+  const section = state.inventory?.config;
+  if (!section || (section.loading && !section.value && !section.error)) return spinner();
+  if (section.error && !section.value?.length) return html`<p class="bad">${section.error}</p>`;
+  return repeat(
+    section.value ?? [],
+    (c) => c.Key,
+    (c) => html`<div class="confrow">
+      <span class="grow"><code>${c.Key}</code><span class="muted">${c.Value || t("empty")}</span></span>
+      <button type="button" class="iconbtn sm" data-more=${c.Key} aria-haspopup="menu" aria-expanded="false" aria-label=${t("actions")} title=${t("actions")}
+        @click=${(event: Event) =>
+          openMenu(event.currentTarget as Element, [
+            { icon: "tune", label: t("edit"), onclick: () => void editConfig(c) },
+            { icon: "history", label: t("reset"), danger: true, onclick: () => void vfoxConfig(c.Key, null) },
+          ])}>${icon("more-vert", "sm")}</button>
+    </div>`,
   );
 }
 
-export function initSettings(): void {
-  el("saveVfox").onclick = async () => {
-    try {
-      await api("/api/settings", {
-        method: "PUT",
-        body: JSON.stringify({ vfoxExecutable: (el("setVfox") as HTMLInputElement).value.trim() }),
-      });
-      refresh(false);
-    } catch (e) {
-      showError(e instanceof Error ? e.message : String(e));
-    }
-  };
-  el("saveEnv").onclick = async () => {
-    const env: Record<string, string> = {};
-    ((el("setEnv") as HTMLTextAreaElement).value || "").split("\n").forEach((line) => {
-      const i = line.indexOf("=");
-      if (i > 0) env[line.slice(0, i).trim()] = line.slice(i + 1);
-    });
-    try {
-      await api("/api/settings", { method: "PUT", body: JSON.stringify({ extraEnvironment: env }) });
-      refresh(false);
-    } catch (e) {
-      showError(e instanceof Error ? e.message : String(e));
-    }
-  };
+export function settingsPage() {
+  // The labels of the settings that are of the environment name it, when it is not the computer.
+  const of = state.environment === LOCAL ? "" : " · " + environmentName(chosenEnvironment());
+  return html`${pageHeader({ title: t("settings") })}
+    <h2 class="sectionlabel" id="h-web">${t("webH")}</h2>
+    <div class="pane" id="webCard">
+      <div class="list" id="webList">${state.web ? webRows(state.web) : spinner()}</div>
+      ${pairBox()}
+    </div>
+    <h2 class="sectionlabel" id="h-gui">${t("app")}</h2>
+    <div class="pane">
+      <div class="rowitem">
+        <span class="icon-tile">${icon("terminal")}</span>
+        <span class="grow">
+          <label class="t-title-m" id="l-vfox" for="setVfox">${t("vfoxExecutable") + of}</label>
+          <input id="setVfox" class="mono" size="30" .value=${live(fields.vfoxExecutable)} @input=${(event: Event) => (fields.vfoxExecutable = (event.target as HTMLInputElement).value)}>
+        </span>
+        <button type="button" id="saveVfox" class="btn tonal" @click=${() => save({ vfoxExecutable: fields.vfoxExecutable.trim() })}>${t("save")}</button>
+      </div>
+      <div class="rowitem">
+        <span class="icon-tile">${icon("translate")}</span>
+        <div class="grow stack">
+          <span class="t-title-m" id="l-lang">${t("applicationLanguage")}</span>
+          ${segment("langSeg", "l-lang", [["system", t("langSystem")], ["english", "English"], ["simplifiedChinese", "简体中文"]], fields.language, applicationLanguage)}
+        </div>
+      </div>
+      <div class="rowitem">
+        <span class="icon-tile">${icon("language")}</span>
+        <div class="grow stack">
+          <span class="t-title-m" id="l-pageLang">${t("pageLang")}</span>
+          ${segment("pageLangSeg", "l-pageLang", [["system", t("langSystem")], ["en", "English"], ["zh", "简体中文"]], state.langMode, (value) => {
+            setPageLang(value);
+            update();
+            void refreshAll();
+          })}
+        </div>
+      </div>
+      <div class="rowitem col">
+        <span class="row"><span class="icon-tile">${icon("data-object")}</span><label class="t-title-m" id="l-env" for="setEnv">${t("extraEnv") + of}</label></span>
+        <textarea id="setEnv" rows="3" placeholder="KEY=value" .value=${live(fields.environment)}
+          @input=${(event: Event) => (fields.environment = (event.target as HTMLTextAreaElement).value)}></textarea>
+        <div><button type="button" id="saveEnv" class="btn tonal" @click=${() => save({ extraEnvironment: parseEnvironment(fields.environment) })}>${t("save")}</button></div>
+      </div>
+    </div>
+    <h2 class="sectionlabel" id="h-config">${t("config")}</h2>
+    <div class="pane"><div class="list" id="configList">${configList()}</div></div>`;
 }

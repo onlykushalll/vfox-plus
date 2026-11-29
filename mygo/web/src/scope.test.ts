@@ -33,6 +33,14 @@ describe("scopedPath", () => {
     expect(scopedPath("/api/plugins", "POST", box)).toBe(under + "/plugins");
     expect(scopedPath("/api/inventory", "GET", "wsl:Ubuntu 24.04")).toBe("/api/environments/wsl%3AUbuntu%2024.04/inventory");
   });
+  it("asks the projects of the environment that is shown", () => {
+    expect(scopedPath("/api/projects", "GET", LOCAL)).toBe("/api/projects");
+    expect(scopedPath("/api/projects", "GET", box)).toBe(under + "/projects");
+    expect(scopedPath("/api/projects", "POST", box)).toBe(under + "/projects");
+    expect(scopedPath("/api/projects?path=%2Fwork%2Fapp", "DELETE", box)).toBe(under + "/projects?path=%2Fwork%2Fapp");
+    expect(scopedPath("/api/projects/install", "POST", box)).toBe(under + "/projects/install");
+    expect(scopedPath("/api/sdks/java/detect", "GET", box)).toBe(under + "/sdks/java/detect");
+  });
   it("lists the tasks of every environment, whatever is shown", () => {
     for (const environment of [LOCAL, box]) {
       expect(scopedPath("/api/tasks", "GET", environment)).toBe("/api/tasks?environment=all");

@@ -14,16 +14,9 @@
  * limitations under the License.
  */
 
-// The small DOM kit of the page: escaping, icons and avatars. Everything the
-// page writes into HTML goes through esc, in double- and single-quoted
-// attributes alike (see esc.test.ts: both quotes must be escaped).
-export function esc(s: unknown): string {
-  return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c] as string));
-}
-
-export function icon(name: string, cls?: string): string {
-  return '<svg class="ic' + (cls ? " " + cls : "") + '" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
-}
+// The small helpers of the page that need no template: the elements of the page,
+// the look of an avatar, and texts. The page writes no HTML strings: lit-html
+// puts every value into the page as text or as an attribute (see views.test.ts).
 
 // stableHash is the hash of a name that picks the shape and the colours of its avatar, the same
 // as on the desktop (kit.StableHash): FNV-1a over the UTF-16 code units.
@@ -36,14 +29,22 @@ export function stableHash(name: string): number {
   return h;
 }
 
-export function avatar(name: string, lg?: boolean): string {
+const TONES = ["av-p", "av-s", "av-t"];
+
+/** The classes of the avatar of a name: one of three colour pairs, and one of twelve shapes. */
+export function avatarClass(name: string): string {
   const h = stableHash(name);
-  const tones = ["av-p", "av-s", "av-t"];
-  return (
-    '<span class="avatar ' + tones[h % 3] + " av-" + (h % 12) + (lg ? " lg" : "") + '" aria-hidden="true"><span>' +
-    esc((name || "?")[0].toUpperCase()) +
-    "</span></span>"
-  );
+  return "avatar " + TONES[h % 3] + " av-" + (h % 12);
+}
+
+/** The initial that an avatar shows. */
+export function initial(name: string): string {
+  return (name || "?")[0].toUpperCase();
+}
+
+/** The classes of the tile of a project, one of the three colour pairs by its name, so that projects are told apart. */
+export function tileClass(name: string): string {
+  return "ptile " + TONES[stableHash(name) % 3];
 }
 
 /** The localized text of a model value: {zh,en} or a plain string. */
@@ -59,10 +60,6 @@ export function el<T extends HTMLElement>(id: string): T {
   return e as T;
 }
 
-export function setPressed(button: Element | null, on: boolean): void {
-  if (button) button.setAttribute("aria-pressed", String(on));
-}
-
 /** An alias of a version, as `vfox alias list` has it and the web API gives it. */
 export interface VersionAlias {
   sdk: string;
@@ -70,10 +67,7 @@ export interface VersionAlias {
   target: string;
 }
 
-/** The aliases that name a version of a plugin, as `@j17, @lts`; vfox says the target as `plugin@version`. */
-export function aliasesOf(aliases: VersionAlias[], sdk: string, version: string): string {
-  return aliases
-    .filter((a) => a.sdk === sdk && (a.target === sdk + "@" + version || a.target === version))
-    .map((a) => "@" + a.alias)
-    .join(", ");
+/** The aliases that name a version of a plugin; vfox says the target as `plugin@version`. */
+export function aliasesOf(aliases: VersionAlias[], sdk: string, version: string): string[] {
+  return aliases.filter((a) => a.sdk === sdk && (a.target === sdk + "@" + version || a.target === version)).map((a) => a.alias);
 }

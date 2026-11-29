@@ -76,7 +76,7 @@ func TestTheInterfaceNeedsAPairedBrowserAndAPairedGateway(t *testing.T) {
 	if status != http.StatusOK {
 		t.Fatalf("the interface answers %d", status)
 	}
-	for _, want := range []string{"vfox-plus", "/api/events", "taskCount", "sdkList"} {
+	for _, want := range []string{"vfox-plus", "/api/events", "/api/projects", "dockContent", "sdkList"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the page must contain %q", want)
 		}

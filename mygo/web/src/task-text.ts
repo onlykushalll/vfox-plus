@@ -25,7 +25,8 @@ const OPERATIONS: Record<string, Key> = {
   install: "install",
   installUse: "installUse",
   uninstall: "uninstall",
-  use: "use",
+  // The use of a version is of the global scope, or of a project.
+  use: "taskUse",
   unuse: "unuse",
   addPlugin: "add",
   removePlugin: "remove",

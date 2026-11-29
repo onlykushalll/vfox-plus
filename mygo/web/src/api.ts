@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { esc } from "./dom";
+import type { VersionAlias } from "./dom";
 import { t } from "./i18n";
 import { webAddress } from "./links";
 import { scopedPath } from "./scope";
@@ -27,6 +27,70 @@ export interface InstalledSdk {
   Versions: string[];
   HasCurrent: boolean;
   Current: string;
+  /** What vfox says of versions besides their names, by name; left out when there is nothing. */
+  Marks?: Record<string, VersionMarks>;
+}
+
+/** What `vfox list` says of an installed version besides its name. */
+export interface VersionMarks {
+  /** The directory that a linked version points to. */
+  LinkedTo?: string;
+  /** The version that a copy under another name holds. */
+  CopyOf?: string;
+  /** The aliases that stand for the version. */
+  Aliases?: string[];
+}
+
+/** A version that a project asks for, and how vfox answers it (see the API of projects). */
+export interface ProjectTool {
+  sdk: string;
+  required: string;
+  /** The version that vfox puts in effect in the project, left out when it cannot. */
+  current?: string;
+  /** Whether the plugin is added. */
+  plugin: boolean;
+  /** Installed versions that could stand for a required version that vfox cannot use. */
+  candidates?: string[];
+}
+
+export interface Project {
+  path: string;
+  name: string;
+  /** "container" for the project of a development container. */
+  source: "added" | "container";
+  loading: boolean;
+  error?: string;
+  /** Whether it has a .vfox.toml. */
+  file: boolean;
+  tools: ProjectTool[];
+  /** How many tools vfox cannot put in effect. */
+  missing: number;
+}
+
+export interface Projects {
+  projects: Project[];
+  /** Folders that the computer suggests to add. */
+  suggestions: string[];
+}
+
+/** An SDK on the computer that a plugin found and vfox can link. */
+export interface Detected {
+  version: string;
+  path: string;
+  note?: string;
+}
+
+export interface Finding {
+  id: string;
+  severity: string;
+  sdk: string;
+  version: string;
+  message: string;
+}
+
+export interface DoctorReport {
+  ok: boolean;
+  findings: Finding[];
 }
 
 export interface RegistryEntry {
@@ -106,6 +170,7 @@ export interface Task {
   droppedLines: number;
   hasFullLog: boolean;
   log: string[];
+  createdAt?: string;
 }
 
 export interface WebState {
@@ -196,12 +261,31 @@ export interface Profile {
 }
 
 export interface PluginInfo {
+  /** The version of the plugin itself. */
+  Version?: string;
   Description: string;
   Homepage: string;
   InstallPath: string;
 }
 
-export type RunRequest = Record<string, string>;
+export type RunRequest = Record<string, string | boolean>;
+
+export type { VersionAlias };
+
+/** A call that the application refused, with the status of the answer. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+/** What went wrong, as the page says it. */
+export function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
 
 export async function api(path: string, opts?: RequestInit): Promise<any> {
   const init: RequestInit = {
@@ -212,11 +296,11 @@ export async function api(path: string, opts?: RequestInit): Promise<any> {
   const r = await fetch(scopedPath(path, (init.method || "GET").toUpperCase(), state.environment), init);
   if (r.status === 401) {
     location.href = "/";
-    throw new Error(t("needSession"));
+    throw new ApiError(t("needSession"), r.status);
   }
   if (!r.ok) {
     const text = await r.text();
-    throw new Error(text || t("failed"));
+    throw new ApiError(text || t("failed"), r.status);
   }
   if (r.status === 204) return null;
   return r.json();
@@ -267,13 +351,19 @@ export function snack(msg: string, action?: string, onclick?: () => void): void 
   if (!box) return;
   const d = document.createElement("div");
   d.className = "snack";
-  d.innerHTML = "<span>" + esc(msg) + "</span>" + (action ? "<button>" + esc(action) + "</button>" : "");
+  d.setAttribute("role", "status");
+  const text = document.createElement("span");
+  text.textContent = msg;
+  d.appendChild(text);
   if (action) {
-    const b = d.querySelector("button");
-    if (b) b.onclick = () => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = action;
+    b.onclick = () => {
       dismiss();
       if (onclick) onclick();
     };
+    d.appendChild(b);
   }
   box.appendChild(d);
   let gone = false;

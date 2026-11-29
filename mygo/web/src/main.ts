@@ -15,111 +15,139 @@
  */
 
 import "./theme.css";
-import { api, showError } from "./api";
-import { el, esc } from "./dom";
+import { render } from "lit-html";
+import { initChrome, renderChrome } from "./chrome";
+import { loadInventory, loadProjects, loadTasks, onInventory, onTasks, refreshAll } from "./data";
+import { renderDock, seenFailures } from "./dock";
+import { el } from "./dom";
 import { initEnvironments, loadEnvironments, renderEnvironments, restoreEnvironment } from "./environments";
-import { setLang, systemLang, t } from "./i18n";
-import { currentRoute, switchTab } from "./router";
+import { setLang, systemLang, type Lang } from "./i18n";
+import { TWO_PANES, twoPanes } from "./layout";
+import { closeMenu, closeSheet, renderSheet } from "./overlay";
+import { overviewPage, reconcileOverview } from "./overview";
+import { projectsPage, reconcileProjects } from "./projects";
+import { registryPage } from "./registry";
+import { renderNow, setRenderer, update } from "./render";
+import { depthOf, destinationOf, routeHash, type Page, type Route } from "./route";
+import { navigate, startRouter } from "./router";
 import { eventEnvironment } from "./scope";
-import { setLive, state, type TabName } from "./state";
-import { renderHome, initHome } from "./home";
-import { initPlugins, renderPlugins } from "./plugins";
-import { initSdks, renderSdks, showDetail, showList, updateDetail } from "./sdks";
-import { initSettings, loadWeb, renderSettings, wireLanguageSegs } from "./settings";
-import { initTasks, renderTasks, watchTasks } from "./tasks";
+import { updateDetail } from "./sdk-data";
+import { forgetSettings, loadWeb, reconcileSettings, settingsChanged, settingsPage } from "./settings";
+import { setLive, state } from "./state";
+import { refreshOutputs, tasksPage, watchTasks } from "./tasks";
+import { reconcileToolchain, toolchainPage } from "./toolchain";
+import { takeOpening, transition, type Motion } from "./transition";
 
-// The static labels of the chrome, in the current language.
-function setText(id: string, text: string): void {
-  const e = document.getElementById(id);
-  if (e) e.textContent = text;
+const PAGES: Record<Page, () => unknown> = {
+  overview: overviewPage,
+  projects: projectsPage,
+  toolchain: toolchainPage,
+  registry: registryPage,
+  tasks: tasksPage,
+  settings: settingsPage,
+};
+
+// Asks what the page that is shown needs and does not have yet.
+function reconcile(): void {
+  switch (state.route.page) {
+    case "overview":
+      reconcileOverview();
+      break;
+    case "projects":
+      reconcileProjects();
+      break;
+    case "toolchain":
+      reconcileToolchain();
+      break;
+    case "settings":
+      reconcileSettings();
+      break;
+    case "tasks":
+      // Opening the list of the tasks shows every failure.
+      seenFailures().see(state.tasks);
+      break;
+  }
 }
 
-export function renderChrome(): void {
-  const names: Record<TabName, string> = {
-    home: t("home"),
-    sdks: t("sdks"),
-    plugins: t("plugins"),
-    tasks: t("tasks"),
-    settings: t("settings"),
-  };
-  document.querySelectorAll(".dest").forEach((b) => {
-    const s = b.querySelector(".lbl");
-    const tab = (b as HTMLButtonElement).dataset.tab as TabName | undefined;
-    if (s && tab && names[tab]) s.textContent = names[tab];
-  });
-  // Each page names itself once; the top bar carries the name on phones only.
-  setText("homeTitle", "vfox+");
-  setText("h-installed", t("sdks"));
-  setText("h-add", t("plugins"));
-  setText("addPluginLabel", t("addFromSource"));
-  setText("h-tasks", t("tasksH"));
-  setText("h-settings", t("settings"));
-  setText("h-web", t("webH"));
-  setText("h-gui", t("app"));
-  setText("h-config", t("config"));
-  setText("l-vfox", t("vfoxExecutable"));
-  setText("l-lang", t("applicationLanguage"));
-  setText("l-pageLang", t("pageLang"));
-  setText("l-env", t("extraEnv"));
-  setText("h-active", t("active"));
-  setText("h-doctor", t("doctorTitle"));
-  const langSystem = t("langSystem");
-  const langSystemButton = document.querySelector('#langSeg [data-l="system"]');
-  if (langSystemButton) langSystemButton.textContent = langSystem;
-  const pageSystemButton = document.querySelector('#pageLangSeg [data-l="system"]');
-  if (pageSystemButton) pageSystemButton.textContent = langSystem;
-  document.querySelectorAll("#pageLangSeg button").forEach((b) =>
-    b.setAttribute("aria-pressed", String((b as HTMLButtonElement).dataset.l === state.langMode)),
-  );
-  const updateAll = document.querySelector("#updateAllBtn span");
-  if (updateAll) updateAll.textContent = t("updateAll");
-  const saveVfox = document.getElementById("saveVfox");
-  if (saveVfox) saveVfox.textContent = t("save");
-  const saveEnv = document.getElementById("saveEnv");
-  if (saveEnv) saveEnv.textContent = t("save");
-  const clear = document.querySelector("#clearBtn span");
-  if (clear) clear.textContent = t("clear");
-  document.querySelectorAll("#fabAdd span:last-child, #fabAddM span:last-child").forEach((e) => {
-    e.textContent = t("add");
-  });
-  (document.getElementById("sdkSearch") as HTMLInputElement).placeholder = t("searchSdks");
-  (document.getElementById("pluginSearch") as HTMLInputElement).placeholder = t("searchPlugins");
-  setText("offlineText", t("reconnecting"));
-  setText("h-shell", t("shellTitle"));
-  setText("shellScriptLabel", t("shellGetScript"));
-  const pageTitle = document.getElementById("pageTitle");
-  if (pageTitle) pageTitle.textContent = t(state.tab === "sdks" ? "sdks" : state.tab || "home");
+function renderAll(): void {
+  reconcile();
+  renderChrome();
   renderEnvironments();
+  const page = state.route.page;
+  for (const section of document.querySelectorAll<HTMLElement>("#pages > .page")) {
+    section.classList.toggle("active", section.id === "page-" + page);
+  }
+  render(PAGES[page](), el("page-" + page));
+  renderDock();
+  renderSheet();
 }
 
-/* The data of the page: inventory, tasks, and the detail that is open. */
-export async function refresh(full: boolean): Promise<void> {
-  // An answer about another environment than the one that is shown by then is dropped.
-  const environment = state.environment;
-  try {
-    const inv = await api("/api/inventory");
-    if (environment !== state.environment) return;
-    state.inventory = inv;
-    renderHome(inv);
-    renderSdks();
-    renderPlugins();
-    renderSettings();
-    renderEnvironments();
-    const sub = document.getElementById("homeSub");
-    if (sub) sub.textContent = inv.vfox.version ? "vfox " + inv.vfox.version : t("vfoxMissing");
-  } catch (e) {
-    showError(e instanceof Error ? e.message : String(e));
+/** How the page changes from one route to another. */
+function motionBetween(from: Route, to: Route, back: boolean): Motion {
+  if (to.page === "tasks") return "forward";
+  if (from.page === "tasks") return "back";
+  if (destinationOf(from) !== destinationOf(to)) return "destination";
+  // Beside the list, what the details show fades through in their pane.
+  if (twoPanes() && from.page === to.page && (to.page === "projects" || to.page === "toolchain")) return "detail";
+  if (to.page === "registry") return "forward";
+  if (from.page === "registry") return to.page === "toolchain" && !to.sdk ? "back" : "forward";
+  if (depthOf(to) > depthOf(from)) return "forward";
+  if (depthOf(to) < depthOf(from)) return "back";
+  return back ? "back" : "detail";
+}
+
+// Where each page was scrolled to when it was left.
+const scrolls = new Map<string, number>();
+
+function scrollTo(route: Route, back: boolean, motion: Motion): void {
+  if (back) {
+    window.scrollTo(0, scrolls.get(routeHash(route)) ?? 0);
+    return;
   }
-  try {
-    const tasks = await api("/api/tasks");
-    watchTasks(tasks);
-    state.tasks = tasks;
-    renderTasks();
-  } catch (e) {
-    showError(e instanceof Error ? e.message : String(e));
+  if (motion !== "detail") {
+    window.scrollTo(0, 0);
+    return;
   }
-  if (full && state.detail) showDetail(state.detail.name, true);
-  else if (state.detail) updateDetail();
+  // The list keeps its place, and the top of the details is shown.
+  const pane = document.querySelector<HTMLElement>("#pages > .page.active .pane-detail");
+  if (pane && pane.getBoundingClientRect().top < 0) pane.scrollIntoView({ block: "start" });
+}
+
+let started = false;
+
+function applyRoute(route: Route, back: boolean): void {
+  const previous = state.route;
+  const motion: Motion = started ? motionBetween(previous, route, back) : "none";
+  const opening = takeOpening();
+  if (started) scrolls.set(routeHash(previous), window.scrollY);
+  started = true;
+  closeMenu();
+  closeSheet();
+  transition(
+    motion,
+    () => {
+      state.route = route;
+      state.destination = destinationOf(route) ?? state.destination;
+      // Without the room for both, the list leaves the plugin that was open: opening it again reads it anew.
+      if (route.page === "toolchain" && !route.sdk && !twoPanes()) state.detail = null;
+      renderNow();
+      scrollTo(route, back, motion);
+    },
+    // An item of a list grows into the page of its details.
+    motion === "forward" && opening
+      ? { from: opening, to: () => document.querySelector<HTMLElement>("#pages > .page.active .detailhead") }
+      : undefined,
+  );
+}
+
+// The pages show another environment: they forget what they showed of the last one.
+function showEnvironment(): void {
+  forgetSettings();
+  const route = state.route;
+  if (route.page === "projects" && route.project !== null) navigate({ page: "projects", project: null }, { replace: true });
+  else if (route.page === "toolchain" && route.sdk !== null) navigate({ page: "toolchain", sdk: null, download: false }, { replace: true });
+  update();
+  void refreshAll();
 }
 
 function connectEvents(): void {
@@ -138,42 +166,31 @@ function connectEvents(): void {
   };
   // The events of another environment than the one that is shown change the list of them only.
   const shown = (event: Event) => eventEnvironment((event as MessageEvent<string>).data) === state.environment;
-  es.addEventListener("task", () => refresh(false));
+  es.addEventListener("task", () => void loadTasks());
   es.addEventListener("inventory", (event) => {
-    if (shown(event)) refresh(false);
+    if (!shown(event)) return;
+    state.doctor.stale = true;
+    settingsChanged();
+    void loadInventory();
+  });
+  es.addEventListener("projects", (event) => {
+    if (shown(event)) void loadProjects();
   });
   es.addEventListener("vfox", (event) => {
-    loadEnvironments();
-    if (shown(event)) refresh(false);
+    void loadEnvironments();
+    if (!shown(event)) return;
+    state.doctor.stale = true;
+    settingsChanged();
+    void loadInventory();
+    void loadProjects();
   });
-  es.addEventListener("environments", () => loadEnvironments());
+  es.addEventListener("environments", () => {
+    void loadEnvironments();
+    // The folders that the computer suggests are those of its development containers.
+    void loadProjects();
+  });
   es.addEventListener("web", () => loadWeb());
-  es.addEventListener("hello", () => loadEnvironments().then(() => refresh(true)));
-}
-
-// The pages show another environment: they forget what they showed of the last one.
-function showEnvironment(): void {
-  const loading = '<p class="muted">' + esc(t("loading")) + "</p>";
-  (["homeActive", "homeDoctor", "sdkList", "pluginList", "configList"] as const).forEach((id) => (el(id).innerHTML = loading));
-  el("shellCard").hidden = true;
-  el("sdkDetail").innerHTML = "";
-  const sub = document.getElementById("homeSub");
-  if (sub) sub.textContent = t("loading");
-  document.querySelector("#tab-sdks")?.classList.remove("detail-open");
-  if (location.hash.startsWith("#/sdk/")) location.hash = "#/sdks";
-  refresh(true);
-}
-
-function route(): void {
-  const r = currentRoute();
-  if (r.sdk) {
-    showDetail(decodeURIComponent(r.sdk), false);
-    switchTab("sdks", false);
-    return;
-  }
-  // The page first, so that the list of the SDKs knows that it is the one that is shown (it opens a plugin beside itself).
-  switchTab(r.tab, false);
-  if (r.tab === "sdks") showList(false);
+  es.addEventListener("hello", () => void loadEnvironments().then(() => refreshAll()));
 }
 
 function applyTheme(): void {
@@ -197,41 +214,19 @@ try {
   }
   const mode = stored || "system";
   state.langMode = mode;
-  setLang(mode === "system" ? systemLang() : (mode as "en" | "zh"));
+  setLang(mode === "system" ? systemLang() : (mode as Lang));
 }
 restoreEnvironment();
-renderChrome();
-wireLanguageSegs(renderChrome, refresh);
+setRenderer(renderAll);
+initChrome();
 initEnvironments(showEnvironment);
-initHome();
-initSdks();
-initPlugins();
-initTasks();
-initSettings();
-document.querySelectorAll(".dest").forEach((b) => {
-  (b as HTMLButtonElement).onclick = () => {
-    const tab = (b as HTMLButtonElement).dataset.tab;
-    if (tab === "sdks") location.hash = "#/sdks";
-    else location.hash = "#/" + tab;
-  };
+onInventory(updateDetail);
+onTasks((tasks) => {
+  watchTasks(tasks);
+  refreshOutputs(tasks);
 });
-(["fabAdd", "fabAddM"] as const).forEach((id) => {
-  const f = document.getElementById(id) as HTMLButtonElement | null;
-  if (f)
-    f.onclick = () => {
-      location.hash = "#/plugins";
-      window.setTimeout(() => (document.getElementById("addSource") as HTMLInputElement).focus(), 60);
-    };
-});
-(document.getElementById("railToggle") as HTMLButtonElement).onclick = (event) => {
-  const expanded = !!document.getElementById("rail")?.classList.toggle("expanded");
-  const toggle = event.currentTarget as HTMLButtonElement;
-  toggle.setAttribute("aria-expanded", String(expanded));
-  toggle.querySelector("use")?.setAttribute("href", expanded ? "#i-menu-open" : "#i-menu");
-};
-addEventListener("hashchange", route);
-addEventListener("popstate", route);
-route();
+matchMedia(TWO_PANES).addEventListener("change", update);
+startRouter(applyRoute);
 // The environments come first: the page may have shown one that the computer no longer has.
-loadEnvironments().then(() => refresh(true));
+void loadEnvironments().then(() => refreshAll());
 connectEvents();

@@ -50,3 +50,17 @@ export function systemLang(): Lang {
 export function t(k: Key): string {
   return catalogs[lang][k] ?? en[k] ?? k;
 }
+
+/**
+ * The message with its {names} replaced by the values. A function replaces them,
+ * so that no `$` of a value, such as a path, is read as a pattern, and a name that
+ * is not given stays.
+ */
+export function tf(k: Key, values: Record<string, string | number>): string {
+  return t(k).replace(/\{(\w+)\}/g, (all, name: string) => (Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : all));
+}
+
+/** The message that counts: the one for one, or the one for any other number, which has it as {n}. */
+export function tn(one: Key, many: Key, n: number, values: Record<string, string | number> = {}): string {
+  return tf(n === 1 ? one : many, { ...values, n });
+}

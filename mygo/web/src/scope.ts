@@ -21,7 +21,7 @@
 export const LOCAL = "local";
 
 // The calls about vfox, which every environment has under its own route.
-const SCOPED = /^\/api\/(inventory|doctor|plugins|settings|config)$/;
+const SCOPED = /^\/api\/(inventory|doctor|plugins|settings|config|projects|projects\/install)$/;
 
 /**
  * The address of a call of the page. The calls about vfox go to the routes of the

@@ -14,164 +14,142 @@
  * limitations under the License.
  */
 
-import { esc, icon } from "./dom";
+// The shared pieces of the pages, as templates of lit-html: icons and avatars,
+// progress, states, chips and headers.
+
+import { html, nothing } from "lit-html";
+import { ifDefined } from "lit-html/directives/if-defined.js";
+import type { Section } from "./api";
+import { avatarClass, initial, tileClass, txt } from "./dom";
 import { t } from "./i18n";
 
-// Shared rendering pieces: menus, sheets, progress, states and chips.
-
-export function wavy(progress: number | null, indeterminate: boolean): string {
-  const wave =
-    '<svg width="120" height="8" viewBox="0 0 120 8" preserveAspectRatio="none"><path d="M0 4 Q 10 0 20 4 T 40 4 T 60 4 T 80 4 T 100 4 T 120 4" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>';
-  if (indeterminate)
-    return '<div class="wavy ind" role="progressbar"><div class="fill" style="color:var(--m3-primary)">' + wave + "</div></div>";
-  const p = Math.max(0, Math.min(1, progress == null ? 0 : progress));
-  return (
-    '<div class="wavy" role="progressbar" aria-valuenow="' +
-    Math.round(p * 100) +
-    '"><div class="fill" style="--p:1;width:' +
-    p * 100 +
-    '%;color:var(--m3-primary)">' +
-    wave +
-    "</div>" +
-    (p > 0.02 && p < 0.999 ? '<span class="stop"></span>' : "") +
-    "</div>"
-  );
+export function icon(name: string, cls = "") {
+  return html`<svg class=${cls ? "ic " + cls : "ic"} aria-hidden="true"><use href=${"#i-" + name}></use></svg>`;
 }
 
-export function spinner(): string {
-  return '<div class="loader" role="progressbar" aria-label="' + esc(t("loading")) + '"><div class="blob"></div></div>';
+/** The avatar of a plugin. */
+export function avatar(name: string, large = false) {
+  return html`<span class=${avatarClass(name) + (large ? " lg" : "")} aria-hidden="true"><span>${initial(name)}</span></span>`;
 }
 
-export function stateBlock(kind: string, ic: string, title: string, body: string, actionLabel: string | null): string {
-  return (
-    '<div class="state' +
-    (kind === "err" ? " err" : "") +
-    '"><div class="shape">' +
-    icon(ic) +
-    "</div><h3>" +
-    esc(title) +
-    '</h3><div class="t-body">' +
-    body +
-    "</div>" +
-    (actionLabel ? '<button class="btn" data-act="1">' + esc(actionLabel) + "</button>" : "") +
-    "</div>"
-  );
+/** The tile of a project: a folder on a square of the colour of its name. */
+export function projectTile(name: string, large = false) {
+  return html`<span class=${tileClass(name) + (large ? " lg" : "")} aria-hidden="true">${icon("folder")}</span>`;
 }
 
-export interface SectionState<T> {
-  value: T[] | null;
-  loading?: boolean;
-  error?: string;
+function wave() {
+  return html`<svg width="120" height="8" viewBox="0 0 120 8" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 4 Q 10 0 20 4 T 40 4 T 60 4 T 80 4 T 100 4 T 120 4" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"></path>
+  </svg>`;
 }
 
-export function sectionStatus<T>(sec: SectionState<T> | undefined): string {
-  if (!sec) return '<p class="muted">' + esc(t("loading")) + "</p>";
-  if (sec.loading && (!sec.value || !sec.value.length)) return spinner();
-  if (sec.error && (!sec.value || !sec.value.length))
-    return stateBlock("err", "error", t("failed"), esc(sec.error), t("refresh"));
-  return "";
+/** The wavy progress bar: how far something is, from 0 to 1, or that it goes on (null). */
+export function wavy(progress: number | null, label: string) {
+  if (progress == null) {
+    return html`<div class="wavy ind" role="progressbar" aria-label=${label}><div class="fill">${wave()}</div></div>`;
+  }
+  const p = Math.max(0, Math.min(1, progress));
+  return html`<div class="wavy" role="progressbar" aria-label=${label} aria-valuemin="0" aria-valuemax="100" aria-valuenow=${Math.round(p * 100)}>
+    <div class="fill" style=${"width:" + p * 100 + "%"}>${wave()}</div>
+    ${p > 0.02 && p < 0.999 ? html`<span class="stop"></span>` : nothing}
+  </div>`;
 }
 
-export function wireStateRetry(root: ParentNode, fn: () => void): void {
-  const b = root.querySelector("[data-act]");
-  if (b) (b as HTMLButtonElement).onclick = fn;
+export function spinner(label = t("loading"), small = false) {
+  return html`<div class=${small ? "loader sm" : "loader"} role="progressbar" aria-label=${label}><div class="blob"></div></div>`;
 }
 
-export function section(title: string, rows: string): string {
-  return '<div class="t-title-m" style="margin-top:20px">' + esc(title) + '</div><div class="list">' + rows + "</div>";
+export interface State {
+  /** An error, which colours the shape. */
+  error?: boolean;
+  icon: string;
+  title: string;
+  body?: unknown;
+  /** The buttons, under the text. */
+  actions?: unknown;
 }
 
-export function chip(id: string, label: string, on: boolean, attr?: string): string {
-  return (
-    '<button class="chip" ' +
-    (attr || "") +
-    ' data-id="' +
-    esc(id) +
-    '" aria-pressed="' +
-    (on ? "true" : "false") +
-    '"><span class="ck">' +
-    icon("check", "sm") +
-    "</span><span>" +
-    esc(label) +
-    "</span></button>"
-  );
+/** An empty or failed state: an icon on a large shape, what it is, and what to do. */
+export function stateBlock(state: State) {
+  return html`<div class=${state.error ? "state err" : "state"}>
+    <div class="shape">${icon(state.icon)}</div>
+    <h2>${state.title}</h2>
+    ${state.body ? html`<div class="t-body">${state.body}</div>` : nothing}
+    ${state.actions ? html`<div class="stateactions">${state.actions}</div>` : nothing}
+  </div>`;
 }
 
-export function tagList(words: string[]): string {
-  return words.filter(Boolean).map((w) => '<span class="tag">' + esc(w) + "</span>").join(" ");
+/** What a section of the inventory shows in place of its list while it loads or failed, null once it has its list. */
+export function sectionStatus<T>(section: Section<T> | undefined, retry: () => void) {
+  if (!section) return spinner();
+  const empty = !section.value || !section.value.length;
+  if (section.loading && empty) return spinner();
+  if (section.error && empty) {
+    return stateBlock({
+      error: true,
+      icon: "error",
+      title: t("failed"),
+      body: section.error,
+      actions: html`<button type="button" class="btn" @click=${retry}>${t("refresh")}</button>`,
+    });
+  }
+  return null;
 }
 
+export interface Chip {
+  label: string;
+  pressed: boolean;
+  onClick: () => void;
+  /** Values that the tools which drive the page find a chip by. */
+  value?: string;
+  name?: string;
+  data?: string;
+}
+
+/** A filter chip. */
+export function chip(c: Chip) {
+  return html`<button type="button" class="chip" aria-pressed=${c.pressed} data-v=${ifDefined(c.value)} data-name=${ifDefined(c.name)}
+    data-value=${ifDefined(c.data)} @click=${c.onClick}><span class="ck">${icon("check", "sm")}</span><span>${c.label}</span></button>`;
+}
+
+/** A small label, filled when it marks the version that is in use. */
+export function tag(label: string, current = false) {
+  return html`<span class=${current ? "tag cur" : "tag"}>${label}</span>`;
+}
+
+/** The line of a version name that a profile takes apart: its source and its flavors. */
 export function partsLine(parts: { source?: { name: { en: string; zh: string } }; flavors?: string[] } | undefined, lang: string): string {
   if (!parts) return "";
   const names: string[] = [];
-  if (parts.source) {
-    const n = parts.source.name;
-    names.push(lang === "zh" && n.zh ? n.zh : n.en);
-  }
-  for (const f of parts.flavors || []) names.push(f);
+  if (parts.source) names.push(txt(parts.source.name, lang));
+  names.push(...(parts.flavors || []));
   return names.filter(Boolean).join(" · ");
 }
 
-export interface MenuItem {
-  id?: string;
-  icon: string;
-  label: string;
-  danger?: boolean;
-  onclick?: () => void;
+export interface PageHeader {
+  title: string;
+  subtitle?: string;
+  /** The page above this one: the header has a back button. */
+  back?: () => void;
+  backId?: string;
+  actions?: unknown;
 }
 
-export function openMenu(anchor: Element, items: MenuItem[]): void {
-  const menu = document.getElementById("menu");
-  if (!menu) return;
-  menu.innerHTML = "";
-  items.forEach((it) => {
-    const b = document.createElement("button");
-    if (it.danger) b.className = "danger";
-    if (it.id) b.setAttribute("data-item", it.id);
-    b.innerHTML = icon(it.icon) + "<span>" + esc(it.label) + "</span>";
-    b.onclick = () => {
-      closeMenu();
-      if (it.onclick) it.onclick();
-    };
-    menu.appendChild(b);
-  });
-  const r = anchor.getBoundingClientRect();
-  menu.classList.add("open");
-  const mw = 220,
-    mh = items.length * 48 + 16;
-  menu.style.minWidth = mw + "px";
-  let x = Math.min(r.left, window.innerWidth - mw - 8);
-  let y = r.bottom + 6;
-  if (y + mh > window.innerHeight - 8) y = Math.max(8, r.top - mh - 6);
-  menu.style.left = Math.max(8, x) + "px";
-  menu.style.top = y + "px";
-  window.setTimeout(() => document.addEventListener("click", closeMenu, { once: true }), 0);
+/** The header of a page: a back button below the first page of a destination, the title, and the actions. */
+export function pageHeader(h: PageHeader) {
+  return html`<header class=${h.back ? "pagehead sub" : "pagehead"}>
+    ${h.back
+      ? html`<button type="button" class="iconbtn back" id=${ifDefined(h.backId)} aria-label=${t("back")} title=${t("back")} @click=${h.back}>${icon("arrow-back")}</button>`
+      : nothing}
+    <div class="headtext">
+      <h1 class="pagetitle">${h.title}</h1>
+      ${h.subtitle ? html`<div class="muted t-body subtitle">${h.subtitle}</div>` : nothing}
+    </div>
+    ${h.actions ? html`<div class="headactions">${h.actions}</div>` : nothing}
+  </header>`;
 }
 
-export function closeMenu(): void {
-  document.getElementById("menu")?.classList.remove("open");
-}
-
-export function openSheet(title: string, ic: string, build: (box: HTMLElement, close: () => void) => void): () => void {
-  const scrim = document.getElementById("sheet");
-  const box = document.getElementById("sheetBody");
-  if (!scrim || !box) return () => {};
-  (document.getElementById("sheetIcon") as HTMLElement).innerHTML = ic ? icon(ic) : "";
-  (document.getElementById("sheetTitle") as HTMLElement).textContent = title;
-  box.innerHTML = "";
-  const close = () => {
-    scrim.classList.remove("open");
-    scrim.onclick = null;
-    document.removeEventListener("keydown", onKey);
-  };
-  const onKey = (ev: KeyboardEvent) => {
-    if (ev.key === "Escape") close();
-  };
-  document.addEventListener("keydown", onKey);
-  scrim.onclick = (ev) => {
-    if (ev.target === scrim) close();
-  };
-  scrim.classList.add("open");
-  build(box, close);
-  return close;
+/** The title of a group of a page, with the action of the group at its end. */
+export function groupHeader(title: string, action?: unknown, id?: string) {
+  return html`<div class="grouphead"><h2 class="sectionlabel" id=${ifDefined(id)}>${title}</h2>${action ?? nothing}</div>`;
 }

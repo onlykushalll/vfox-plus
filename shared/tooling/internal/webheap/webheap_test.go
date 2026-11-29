@@ -37,16 +37,19 @@ import (
 // The tests that run the tool drive a real Chrome (the one that chrome.Find
 // finds: -chrome, $CHROME_BIN, or a name in PATH) against a small page that
 // does what the web interface does for the tool: it sets the session cookie at
-// the pairing link, lists SDKs after a moment, and reports to the server what
-// the tool does to it. They are skipped on a machine without a Chrome.
+// the pairing link, lists the versions in use after a moment, shows the plugins
+// of the toolchain, and reports to the server what the tool does to it. They are
+// skipped on a machine without a Chrome.
 
 // testPage is the web interface of the tests.
 const testPage = `<!doctype html><meta charset="utf-8"><title>vfox-plus</title>
 <nav>
-  <button data-tab="home">Home</button><button data-tab="sdks">SDKs</button><button data-tab="plugins">Plugins</button>
-  <button data-tab="tasks">Tasks</button><button data-tab="settings">Settings</button>
+  <button data-tab="overview">Overview</button><button data-tab="projects">Projects</button>
+  <button data-tab="toolchain">Toolchain</button><button data-tab="settings">Settings</button>
 </nav>
-<div id="sdkList"><div class="loader"></div></div>
+<button type="button">Refresh</button>
+<div id="inUseList"><div class="loader"></div></div>
+<div id="sdkList"></div>
 <div id="sdkDetail"></div>
 <script>
 const note = (what) => navigator.sendBeacon("/note?" + encodeURIComponent(what));
@@ -55,26 +58,32 @@ note("dark-at-start=" + dark.matches);
 dark.addEventListener("change", (e) => note("dark=" + e.matches));
 const lang = localStorage.getItem("vfox-plus-lang");
 if (lang) note("lang=" + lang);
-for (const button of document.querySelectorAll("nav [data-tab]")) button.onclick = () => note("tab=" + button.dataset.tab);
+addEventListener("hashchange", () => note("page=" + location.hash.slice(2)));
+for (const button of document.querySelectorAll("nav [data-tab]")) {
+  button.onclick = () => { note("tab=" + button.dataset.tab); if (button.dataset.tab === "toolchain") showToolchain(); };
+}
 const showList = LISTED;
 setTimeout(() => {
   if (!showList) return;
+  document.getElementById("inUseList").innerHTML = '<div class="item">nodejs 24.11.1</div>';
+}, 200);
+function showToolchain() {
   const list = document.getElementById("sdkList");
   list.innerHTML = "";
-  for (const name of ["nodejs", "java"]) {
+  for (const name of showList ? ["nodejs", "java"] : []) {
     const row = document.createElement("div");
     row.dataset.sdk = name;
     row.textContent = name;
     row.onclick = () => openDetail(name);
     list.append(row);
   }
-}, 200);
+}
 function openDetail(name) {
   note("sdk=" + name);
   // As the page does: the row of the plugin is the current one, and the details are headed with its name.
   for (const row of document.querySelectorAll("[data-sdk]")) row.setAttribute("aria-current", String(row.dataset.sdk === name));
   document.getElementById("sdkDetail").innerHTML =
-    '<div class="t-title-l"><code>' + name + '</code></div><div id="detailTabs"><button data-tab="installed">Installed</button><button data-tab="options">Options</button></div><div id="body"></div>';
+    '<div class="t-title-l"><code>' + name + '</code></div><div id="detailTabs"><button data-tab="versions">Versions</button><button data-tab="options">Options</button></div><div id="body"></div>';
   for (const button of document.querySelectorAll("#detailTabs [data-tab]")) {
     button.onclick = () => { note("detail=" + button.dataset.tab); if (button.dataset.tab === "options") showOptions(); };
   }
@@ -104,8 +113,8 @@ type serverMode int
 const (
 	serving   serverMode = iota // the way it should work
 	redirects                   // sends /app to the page of the gateway, as for an unpaired browser
-	neverList                   // shows no SDK list, ever
-	noScenes                    // lists no SDK to click
+	neverList                   // shows no versions in use, ever
+	noScenes                    // lists no plugin to click
 	clipped                     // has a title and a button whose text does not fit, and some that do not count
 	unpaired                    // paired with no application: its page has the form that pairs it, and /app waits for that
 	refusing                    // paired with no application, and its form refuses the link of the application
@@ -185,8 +194,9 @@ func newServer(t *testing.T, mode serverMode) *server {
 			return
 		}
 		if mode == noScenes {
-			// The list has rows, but not the ones that the scenes click.
-			_, _ = fmt.Fprint(w, strings.Replace(testPage, `<div class="loader"></div>`, `<div class="row">only this</div>`, 1))
+			// The overview has its rows, and the toolchain has no plugin that a scene could click.
+			page := strings.Replace(testPage, `<div class="loader"></div>`, `<div class="item">only this</div>`, 1)
+			_, _ = fmt.Fprint(w, strings.Replace(page, "LISTED", "false", 1))
 			return
 		}
 		_, _ = fmt.Fprint(w, strings.Replace(testPage, "LISTED", listed, 1))
@@ -394,7 +404,7 @@ func TestRunCleansUp(t *testing.T) {
 func TestRunScreenshot(t *testing.T) {
 	s := newServer(t, serving)
 	shot := filepath.Join(t.TempDir(), "shots", "webapp.png")
-	got := runTool(t, s, "-screenshot", shot, "-lang", "zh", "-tab", "plugins", "-dark", "-window", "412,915")
+	got := runTool(t, s, "-screenshot", shot, "-lang", "zh", "-tab", "registry", "-dark", "-window", "412,915")
 	if got.err != nil {
 		t.Fatal(got.err)
 	}
@@ -409,8 +419,8 @@ func TestRunScreenshot(t *testing.T) {
 	}
 	// The language is pinned, the page of the tab is open, and the colour scheme is dark from the first frame: a page
 	// that starts light and turns dark runs the transitions of its colours, which a screenshot catches half way.
-	notes := s.seen(t, "dark-at-start=true", "lang=zh", "tab=plugins")
-	for _, want := range []string{"dark-at-start=true", "lang=zh", "tab=plugins"} {
+	notes := s.seen(t, "dark-at-start=true", "lang=zh", "page=registry")
+	for _, want := range []string{"dark-at-start=true", "lang=zh", "page=registry"} {
 		if !contains(notes, want) {
 			t.Errorf("the page did not hear %q: %q", want, notes)
 		}
@@ -425,8 +435,8 @@ func TestRunScreenshot(t *testing.T) {
 func TestRunTakesTheCensusOfThePageThatItShoots(t *testing.T) {
 	s := newServer(t, serving)
 	directory := t.TempDir()
-	shot, census := filepath.Join(directory, "plugins.png"), filepath.Join(directory, "census", "plugins.json")
-	got := runTool(t, s, "-screenshot", shot, "-audit", census, "-tab", "plugins", "-dark", "-window", "412,915")
+	shot, census := filepath.Join(directory, "registry.png"), filepath.Join(directory, "census", "registry.json")
+	got := runTool(t, s, "-screenshot", shot, "-audit", census, "-tab", "registry", "-dark", "-window", "412,915")
 	if got.err != nil {
 		t.Fatal(got.err)
 	}
@@ -504,7 +514,7 @@ func TestRunPlaysTheSceneBeforeTheScreenshot(t *testing.T) {
 		t.Fatalf("the screenshot: %v", err)
 	}
 	// The plugin, its tab and the dialog, in the order of a person.
-	want := []string{"sdk=nodejs", "detail=options", "var=VFOX_NODEJS_MIRROR", "preset=npmmirror"}
+	want := []string{"tab=toolchain", "sdk=nodejs", "detail=options", "var=VFOX_NODEJS_MIRROR", "preset=npmmirror"}
 	notes := s.seen(t, want...)
 	last := -1
 	for _, w := range want {
@@ -521,7 +531,7 @@ func TestRunFailsWhenTheSceneFindsNothingToClick(t *testing.T) {
 	// The budget is the whole run, and it includes the start of Chrome, which a loaded machine can take
 	// longer than 5 seconds to finish.
 	got := runTool(t, newServer(t, noScenes), "-screenshot", shot, "-scene", "options", "-timeout", "30")
-	if got.err == nil || !strings.Contains(got.err.Error(), "the scene options (step 1") {
+	if got.err == nil || !strings.Contains(got.err.Error(), "the scene options (step 2") {
 		t.Errorf("got %v, want the step that found nothing", got.err)
 	}
 	if _, err := os.Stat(shot); err == nil {
@@ -537,7 +547,7 @@ func TestRunFailures(t *testing.T) {
 		want  string
 	}{
 		{"the app sends an unpaired browser away", redirects, nil, "the pairing page did not open: the browser ended up on " + "http://127.0.0.1:"},
-		{"the SDK list never comes", neverList, []string{"-timeout", "30"}, "timed out waiting for the SDK list"},
+		{"the overview never comes", neverList, []string{"-timeout", "30"}, "timed out waiting for the overview"},
 	} {
 		t.Run(tc.label, func(t *testing.T) {
 			started := time.Now()
