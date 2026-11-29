@@ -6,20 +6,22 @@ This document describes what vfox-plus shows and does.
 Visual details — colours, shapes, type and motion — are in
 [the design system](design-system.md); texts are in
 [`shared/i18n`](../../../shared/i18n) and referred to here by their keys, such as
-`navHome`. Icons are referred to by their names in
-[`shared/icons.json`](../../../shared/icons.json), such as `sdks`.
+`navOverview`. Icons are referred to by their names in
+[`shared/icons.json`](../../../shared/icons.json), such as `toolchain`.
 
 ## Window and navigation
 
-The application has five top-level destinations:
+The application has four top-level destinations:
 
-| Destination | Label key     | Icon       | Purpose                                              |
-| ----------- | ------------- | ---------- | ---------------------------------------------------- |
-| Home        | `navHome`     | `home`     | What is in use and how healthy it is.                |
-| SDKs        | `navSdks`     | `sdks`     | Installed plugins and their versions.                |
-| Plugins     | `navPlugins`  | `plugins`  | The plugin registry.                                 |
-| Tasks       | `navTasks`    | `tasks`    | Running and finished operations. Shows a badge with the number of queued and running tasks. |
-| Settings    | `navSettings` | `settings` | Appearance, language, other devices, vfox executable, vfox configuration, about. |
+| Destination | Label key      | Icon        | Purpose                                                                          |
+| ----------- | -------------- | ----------- | -------------------------------------------------------------------------------- |
+| Overview    | `navOverview`  | `overview`  | What runs, what needs attention and what is in use.                              |
+| Projects    | `navProjects`  | `projects`  | The folders whose `.vfox.toml` names versions, and what they miss.               |
+| Toolchain   | `navToolchain` | `toolchain` | The installed plugins and their versions, and the plugin registry.               |
+| Settings    | `navSettings`  | `settings`  | Appearance, language, other devices, vfox executable, vfox configuration, about. |
+
+The [tasks](#tasks) have no destination: the [task dock](#task-dock) and the overview open
+their list.
 
 The layout follows the Material 3 window size classes of the window width:
 
@@ -27,8 +29,7 @@ The layout follows the Material 3 window size classes of the window width:
 - **Medium and wider** (≥ 600 dp): the navigation rail at the start. Its menu
   button toggles between the collapsed rail (labels below icons) and the
   expanded rail (labels next to icons); the choice is remembered
-  (`railExpanded`). The rail holds a floating action button, `navAddPlugin`,
-  that opens Plugins.
+  (`railExpanded`).
 
 Pages sit on rounded panes, 16 dp from the window edges. Switching destinations
 fades through where the interface draws transitions (the web interface), and switches
@@ -48,12 +49,10 @@ Every view that loads data has four states:
   (`sdksLoadError`, …), vfox's error message and a retry button
   (`actionRetry`).
 - **Empty**: an icon on an expressive shape, a title, an explanation and the
-  action that resolves it (for example `sdksEmptyTitle` with a button to
-  Plugins).
+  action that resolves it (for example `sdksEmptyTitle` with `navAddPlugin`).
 - **Content**. While reloading, the previous content stays visible.
 
-Long-running operations never block the interface: they become tasks (see
-[Tasks](#tasks)).
+Long-running operations never block the interface: they become [tasks](#tasks).
 
 While the web interface does not receive the events of the application, a chip at
 the top says that it reconnects (`reconnecting`); it goes away when they arrive
@@ -63,7 +62,8 @@ pages show may be old.
 ## Environments
 
 vfox runs on the computer and in its [environments](environments.md). The pages show one of them,
-the computer at first; Home, SDKs, Plugins and Settings are of that one, and Tasks of all. The
+the computer at first; Overview, Projects, Toolchain and Settings are of that one, and the tasks of
+all. The
 interfaces offer the choice of another one on a computer with more than one environment, and while
 they show another one than the computer:
 
@@ -82,8 +82,8 @@ they show another one than the computer:
   computer looks for them (`environmentDiscovering`) and has *Refresh*. The desktop and the web
   interface look again as they open it. The web interface remembers the choice in the browser.
 
-An environment other than the computer whose vfox cannot run shows a status in place of its Home,
-SDKs and Plugins pages; Settings and Tasks stay reachable:
+An environment other than the computer whose vfox cannot run shows a status in place of its
+Overview, Projects and Toolchain; Settings and the list of the tasks stay reachable:
 
 - stopped: `environmentStoppedTitle` / `environmentStoppedBody` with `environmentStart`. Nothing
   starts an environment but this button and the one in the dialog;
@@ -96,7 +96,7 @@ SDKs and Plugins pages; Settings and Tasks stay reachable:
 A vfox older than 1.1.0, on the computer too, is **read only**: the pages show what it lists, a
 banner above them says so (`environmentReadOnlyTitle`, `environmentReadOnly`) with
 `environmentUpgrade`, which opens the installation guide, and a change says why it is refused instead
-of becoming a task. Its Home has no health card.
+of becoming a task. Its overview has no health findings.
 
 In another environment than the computer, a field that takes a directory takes a path inside it
 (`environmentPathInside`). The desktop's browse button is there when the environment sees the files of
@@ -114,24 +114,33 @@ version it shows `vfoxBrokenTitle` / `vfoxBrokenBody` with the same actions.
 Settings stay reachable in every case. This is the computer's vfox; the others say
 [their own state](#environments), and an older vfox than 1.1.0 is read only.
 
-## Home
+## Overview
 
-- Header: the application name, `vfox <version> · <executable path>`, and a
-  refresh button.
-- `homeActiveTitle`: a segmented list of the plugins that have a version in use,
-  with their avatar and version. Tapping an item opens it on the SDKs page.
-  Without any, the list shows `homeActiveEmpty`.
-- `doctorTitle`: the health of vfox and of the installed SDKs, from `vfox doctor --json`
-  (see [the CLI contract](vfox-cli-contract.md#health-aliases-and-linked-versions)).
-  It is there while vfox is available, asks by itself the first time, and asks again
-  when a task finishes. With nothing to report it is one item, `doctorNoProblems`,
-  with `doctorCheck`, which asks again. Otherwise there is one item for each of the
-  first five findings: its message, `<plugin>@<version> · <severity>` and, for
-  `sdk.no-receipt`, `doctorAdopt` (`vfox doctor --adopt <plugin>@<version>`), for
-  `sdk.drift`, `versionReinstall`; `doctorProblems` counts them all. What vfox finds
-  about the process that asked, that its shell is not activated, is not among them
-  (the card below shows how to activate a terminal). A failure to ask shows its
-  message with `doctorCheck`.
+- Header: `navOverview`, `homeSubtitle` (`vfox <version>`) with the executable path, and
+  a refresh button that lists the plugins and asks about the projects again.
+- `overviewActivity`, while tasks are queued or running: those tasks as rows of the
+  [list of the tasks](#tasks), with `tasksAll` at the header.
+- `overviewAttention`:
+  - an item for each [project](#projects) that misses versions: `overviewMissing`, the
+    missing versions (`golang 1.27.0, nodejs 22`) and, when installing puts some of them
+    right, `overviewInstall`. Tapping it opens the project;
+  - the health of vfox and of the installed SDKs, from `vfox doctor --json` (see
+    [the CLI contract](vfox-cli-contract.md#health-aliases-and-linked-versions)). vfox is
+    asked by itself the first time, again when a task finishes, and by the button of the
+    header. There is an item for each of the first five findings: its message,
+    `<plugin>@<version> · <severity>` and, for `sdk.no-receipt`, `doctorAdopt`
+    (`vfox doctor --adopt <plugin>@<version>`), for `sdk.drift`, `versionReinstall`;
+    `doctorProblems` counts them all. What vfox finds about the process that asked, that
+    its shell is not activated, is not among them (the card below shows how to activate a
+    terminal). A failure to ask shows its message with `doctorCheck`;
+  - with nothing to report, one item, `doctorNoProblems`, with `doctorCheck`.
+
+  A vfox that is [read only](#environments) has no health check: the group is then there
+  only when a project misses versions.
+- `overviewInUse`: the plugins that have a version in use, with their avatar and version,
+  which open them in the toolchain (`homeActiveEmpty` without any), and then each project
+  that has a `.vfox.toml`, with the version of each of its tools, a `✕` after a missing
+  one, which opens it.
 - A card that says how a terminal comes to use these versions (`homeShellTitle`):
   a dropdown of the shells of the machine, the one that `SHELL` names first, or the
   usual one of the system (PowerShell on Windows, Zsh on macOS, Bash elsewhere;
@@ -142,11 +151,55 @@ Settings stay reachable in every case. This is the computer's vfox; the others s
   `~/.config/fish/config.fish`, `$PROFILE`), `homeShellOnce` for Nushell, whose
   command is run once, and `homeShellScript` for Clink. The choice is not
   remembered.
+- `overviewRecent`, while nothing is queued or running: the three latest finished tasks,
+  with `tasksAll`.
 
-The page has no counts of what its lists hold and no shortcut to a page that the
-navigation reaches (Plugins; the vfox documentation is in the settings).
+The page has no counts of what the lists hold and no shortcut to a page that the
+navigation reaches.
 
-## SDKs
+## Projects
+
+A project is a folder whose `.vfox.toml` names the versions that vfox puts in effect in it.
+The projects of an environment are the folder of the project of a development container,
+once the application connected to it, and then the folders that the person added, which
+the settings keep for each [environment](environments.md). What a project asks for, and
+what it misses, is what vfox says in its folder (see
+[the CLI contract](vfox-cli-contract.md#projects)); it is asked when the project is first
+shown and again when a task of the environment finishes.
+
+A list-detail layout, side by side from 840 dp as the [toolchain](#toolchain) is, and one
+pane at a time below, where the detail has a back button.
+
+- **List**: the header `navProjects` with `projectsAdd`; an item for each project with a
+  folder icon, its name, its path in one line and how it is: `projectsMissing` in the error
+  colour, `projectsTools`, `projectsNoFile`, `projectsChecking` or the error. The project
+  of a development container is tagged `projectsContainerTag`. Under the list,
+  `projectsSuggestions`: the folders of the projects of the development containers that the
+  computer made (for a distribution, those that its Docker made) and that are not listed,
+  each with `projectsAddSuggestion`. A container has no suggestions.
+- **Empty**: `projectsEmptyTitle` / `projectsEmptyBody` on a flower shape with
+  `projectsAdd`, and the suggestions under it.
+- **Detail**: a folder icon, the name, the path (selectable, monospaced), a refresh button
+  and, for an added project, a menu with `projectsRemove` (the files stay). When
+  installing puts something right, the filled button `projectsInstallMissing` queues
+  `vfox install --yes <plugin>@<version>` for each such tool; vfox adds a missing plugin
+  itself. Then a segmented list of the tools: avatar, `<plugin> <version>`, and
+  `projectsUses`, `projectsNotInstalled`, `projectsPluginMissing` or
+  `projectsCandidates` (installed versions that a version written in part, or an alias,
+  names). At the end of an item: a check mark when all is well, the progress of a task
+  that installs it, `projectsInstall`, or `projectsUse` for a candidate (a split button
+  when there are several), which queues `vfox use --project <plugin>@<version>` in the
+  folder. An item whose plugin is added opens it in the toolchain. Under the list,
+  `projectsAddTool` opens a dialog (`projectsAddToolTitle`) that picks an installed plugin
+  and one of its versions and queues its use in the project.
+  Without a `.vfox.toml`: `projectsNoFileTitle` / `projectsNoFileBody` with
+  `projectsAddTool`. A folder that cannot be read: `projectsError`, the reason and a retry.
+- **Add a project** (`projectsAddTitle`): the field `projectsPath`, which takes the full
+  path of a folder of the environment (`projectsPathAbsolute`, `useProjectInvalid`), a
+  browse button where the environment can show a chooser, and a filter chip for each
+  suggestion. The web interface and the phone app add suggested folders only.
+
+## Toolchain
 
 A list-detail layout. When the page is at least 840 dp wide, the list (360 dp)
 and the detail pane are side by side. The detail pane is never empty: until a
@@ -159,7 +212,9 @@ has a back button.
 
 ### List
 
-- Header with a refresh button and a search bar (`sdksSearchHint`) that filters
+- Header `navToolchain` with a refresh button, *Update all plugins* (`pluginsUpdateAll`,
+  a loading indicator while it runs) and `navAddPlugin`, which opens the
+  [plugin registry](#plugin-registry), and a search bar (`sdksSearchHint`) that filters
   by name.
 - A segmented list of the installed plugins: avatar, name, current version
   (`sdksCurrent` or `sdksNoCurrent`) and number of installed versions
@@ -173,31 +228,41 @@ has a back button.
   update the plugin (`sdkUpdatePlugin`; replaced by a loading indicator while it
   runs) and a menu with `actionOpenHomepage` and `sdkRemovePlugin`. On narrow
   panes the actions move to a row above the avatar.
-- A connected button group switches between `sdkTabInstalled` (with the count)
-  and `sdkTabAvailable`, and, for a plugin that has a
-  [profile](architecture.md#plugin-profiles), `sdkTabOptions` (icon `options`).
-  The tabs fade through.
+- The main action, a filled split button `toolchainAddVersion`: pressing it shows the
+  [versions to download](#versions-to-download), and its menu has `toolchainDownload`,
+  `toolchainLinkExisting` ([link one](#linking-an-install)) and `availableInstallByName`
+  (the [install by name dialog](#choices-and-names)).
+- For a plugin that has a [profile](architecture.md#plugin-profiles), a connected button
+  group switches between `sdkTabVersions` and `sdkTabOptions` (icon `options`). The tabs
+  fade through.
 
-**Installed** lists the installed versions, newest first:
+**Versions** lists the installed versions, newest first, each with tags that say how it is
+used: `versionGlobal` for the current one, `versionInProject` for each project that uses
+it, `versionLinked` (the second line ends with the folder that it points at),
+`versionCopyOf`, and `@<alias>` for each alias.
 
-- The current version has a filled `current` icon, an emphasized label and the
-  tag `versionInUse`; its menu offers `versionUseInProject`, `versionUnuse`,
-  `versionCopyPath`, `versionReinstall` (`vfox install --reinstall`), `aliasSet`
-  (the [alias dialog](#choices-and-names)) and `versionUninstall`.
+- The current version has a filled `current` icon and an emphasized label; its menu offers
+  `versionUseInProject`, `versionUnuse`, `versionCopyPath`, `versionReinstall`
+  (`vfox install --reinstall`), `aliasSet` (the [alias dialog](#choices-and-names)) and
+  `versionUninstall`.
 - Other versions have a split button: `versionUse` makes the version the global
   default; its menu offers `versionUseGlobally` and `versionUseInProject`.
   Their overflow menu offers `versionCopyPath`, `versionReinstall`, `aliasSet` and
   `versionUninstall`.
-- A version that has an alias (`vfox alias`) shows `@<alias>` at the end of its second
-  line. Linked versions keep the name that the user gave them.
 - While a task runs for a version, its actions are replaced by a loading
   indicator.
-- Empty: `sdkInstalledEmpty` with `sdkBrowseVersions`.
+- Empty: `sdkInstalledEmpty` with `sdkBrowseVersions`. For a plugin that can find installs
+  that are on the machine, `detectTitle` comes first, as in [Linking an
+  install](#linking-an-install).
 - For a plugin with a profile, a version name is taken apart under its
   title: the distribution (`Temurin`, `OpenJDK`) and the flavours (`JavaFX`,
   `x64`, `OpenHarmony`) as a second line.
 
-**Available** runs `vfox search` the first time it is opened. The first row holds:
+#### Versions to download
+
+The view replaces the tabs, under a button that leads back to the versions (`sdkVersions`)
+and the title `toolchainDownloadTitle`. It runs `vfox search` the first time it is opened.
+The first row holds:
 
 - the **search button** `availableChoiceButton` ("Distribution: Temurin"; the
   label of the choice is the profile's, the icon `registry`), which opens the
@@ -206,19 +271,11 @@ has a back button.
   `vfox search` and is kept in the settings (`searches`) per plugin, so that it
   survives a restart and is the same in the web interface, and the list of the earlier
   choice goes away at once;
-- at its end, the icon button `availableMoreWays` with the menu of the other ways
-  to add an SDK:
-  - `availableInstallByName` opens the [install by name dialog](#choices-and-names);
-  - `linkDetect` queues `vfox link --detect --yes <plugin>`: the plugin finds the
-    SDKs that are already on the machine and vfox links them, instead of
-    downloading them again. A plugin whose files show that it cannot detect does
-    not offer it (see [profiles](profiles.md#where-profiles-come-from)); one whose
-    files do not tell says so in the task;
-  - `linkManual` opens the [link dialog](#choices-and-names), for an SDK in a
-    directory that the user names.
+- `availableInstallByName`, which opens the [install by name dialog](#choices-and-names),
+  for a version that the list does not show.
 
 The row stays while the list loads or fails, so that another choice can be made, and
-an SDK that the list does not have can be added. Then:
+a version that the list does not have can be installed. Then:
 
 - A filter field (`availableSearchHint`) matching versions and notes, a
   connected button group `availableFilterAll` / `availableFilterTagged`
@@ -238,6 +295,25 @@ an SDK that the list does not have can be added. Then:
   --use`: it makes the version the global default once it is installed); for an
   installed version, a disabled `versionInstalled`; while installing, a wavy
   progress indicator with `taskDownloading` and a cancel button.
+
+#### Linking an install
+
+An SDK that is already on the machine is linked instead of downloaded. For a plugin that
+can find such installs (its files do not show that it cannot; see
+[profiles](profiles.md#where-profiles-come-from)), vfox is asked for them without linking
+any (`vfox link --detect <plugin>`, see
+[the CLI contract](vfox-cli-contract.md#projects)): `detectLoading` while it looks, then
+each install with its version, path and note and `detectLink`, which queues
+`vfox link <plugin>@<version> <path>`; `detectNone` without any, and
+`detectUnsupported` for a plugin that says that it cannot look.
+
+- On the page of a plugin with no installed version, under `detectTitle`, with a refresh
+  button and, when nothing is found, `detectChooseFolder`.
+- In the dialog `linkExistingTitle` of `toolchainLinkExisting`, which ends with
+  `detectChooseFolder`.
+
+`detectChooseFolder`, and `toolchainLinkExisting` for a plugin that cannot find installs,
+open the [link dialog](#choices-and-names).
 
 **Options** is built from the profile of the plugin, in segmented lists. It holds
 settings and what no control says; what a button or a dialog already says is not
@@ -292,13 +368,13 @@ Dialogs scale in on a spring.
   typed. An empty name (`installNameRequired`) or one that has a space or a dash in
   front (`installNameInvalid`) is refused. A switch `installUseAfter`, off at first,
   adds `--use`. The confirmation queues `vfox install --yes [--use] <plugin>@<name>`
-  and shows Tasks.
+  and shows the list of the tasks.
 - **Link** (`linkPath…`): the name that vfox lists the version under
   (`linkVersionField`, with the rules of a version name) and the directory that holds
   the SDK (`linkPathField`, with a browse button; it is required), and a switch
   `linkForce`, off at first, that points an already linked version somewhere else
   (`--force`). The confirmation queues `vfox link [--force] <plugin>@<version> <path>`
-  and shows Tasks.
+  and shows the list of the tasks.
 - **Alias** (`aliasSet`): the alias (`aliasField`, with `aliasHint` in the empty field) and the version it
   names (`linkVersionField`, which starts with the version of the row that opened
   the dialog, or else the current one). Both follow the rules of a version name.
@@ -318,26 +394,46 @@ Dialogs scale in on a spring.
   (`variableConfirmBody`), with `variableConfirmAction` and Cancel. A value that
   the user types is theirs and asks nothing.
 
-## Plugins
+## Plugin registry
 
-- Header: `pluginsTitle`; actions: update all plugins,
-  refresh, and `pluginsAddCustom`.
+A page of the toolchain, which `navAddPlugin` opens; its back button, and choosing the
+toolchain in the navigation, return to the installed plugins.
+
+- Header: `pluginsTitle`; actions: refresh and `pluginsAddCustom`.
 - A search bar (`pluginsSearchHint`, matching name and homepage) and a
   connected button group `pluginsFilterAll` / `pluginsFilterOfficial` /
   `pluginsFilterCommunity`.
 - A responsive grid of cards: avatar, name, a `verified` icon for official
   plugins (tooltip `pluginsOfficial`), the repository path, a button that opens
   the homepage, and `pluginsAdd` — or `pluginsAdded` for installed plugins,
-  which opens the plugin on the SDKs page.
+  which opens the plugin in the toolchain.
 - `pluginsAddCustom` asks for a source (URL or path of a `.zip` archive or a
   `.lua` script, with a file chooser limited to these types, labelled
   `pluginsCustomFileType`) and an optional alias. vfox moves local `.lua` files
   away, so the application passes it a temporary copy (see
   [the CLI contract](vfox-cli-contract.md#known-quirks)).
 
+## Task dock
+
+A bar under the pages that says what runs and opens the [list of the tasks](#tasks), above
+the navigation bar on a narrow window. It is on every page but the overview and the list,
+which show the work themselves, while a task runs or waits, or while a task failed that
+was not seen. Where the interface draws transitions, it collapses into and out of the page.
+
+- While tasks run: the loading indicator, the title of the newest running task (with its
+  environment on a computer with more than one), `taskDownloading` or `taskStatusRunning`
+  (`taskStatusQueued` while it waits), then `tasksDockRunning` for the others that run and
+  `tasksDockQueued` for those that wait, a wavy progress bar when the progress is known,
+  and the buttons `actionCancel` and `taskView`.
+- With nothing queued or running but a failure that was not seen: the error icon,
+  `taskFailed`, vfox's message in at most two lines, `taskView` and `tasksDockDismiss`.
+  A failure is seen once the list of the tasks was open, or once the dock was dismissed.
+
 ## Tasks
 
-A segmented list of the tasks of every [environment](#environments), newest
+The list of the tasks of every [environment](#environments), which the dock, `tasksAll` of
+the overview and the snack bars open. Its back button returns to the page that it was
+opened from, whose destination stays selected in the navigation. A segmented list, newest
 first, with `tasksClearFinished` in the header. Each task shows:
 
 - a status: loading indicator (running), `queued`, `succeeded`, `error`, or
@@ -354,7 +450,8 @@ first, with `tasksClearFinished` in the header. Each task shows:
 When a task finishes while another page is shown, a snack bar reports it
 (`taskSucceeded`), naming its environment on a computer with more than one
 (`taskInEnvironment`). Failures (`taskFailed` plus vfox's message) stay until
-dismissed and offer `taskView`, which opens Tasks.
+dismissed and offer `taskView`, which opens the list, except on a page whose dock says
+them. Snack bars sit above the dock.
 
 ## Settings
 
@@ -422,14 +519,13 @@ Grouped in segmented lists:
 
 ## Phone app
 
-The phone app ([`mygo/phone`](../../../mygo/phone)) shows the five tabs of the window with the same
-names and icons: Home, SDKs, Plugins, Tasks and Settings. On a phone they are a navigation bar at the
-bottom of the screen, as the compact layout above describes. The tasks tab shows the same badge of
-queued and running tasks.
+The phone app ([`mygo/phone`](../../../mygo/phone)) shows the four destinations of the window with the
+same names and icons, as a navigation bar at the bottom of the screen, as the compact layout above
+describes, with the [task dock](#task-dock) above it.
 
-The tabs show one [environment](#environments) of the computer at a time, with the strip and the
-dialog above; a tab about a vfox that cannot run there says why, and Tasks names the environment of
-each task on a computer with more than one.
+The destinations show one [environment](#environments) of the computer at a time, with the strip and the
+dialog above; a destination about a vfox that cannot run there says why, and the list of the tasks names the
+environment of each task on a computer with more than one.
 
 The pages above the tabs are the detail of an SDK, a task with its output, the full log of a task, and
 the pairing page. A paired phone shows nothing above the tabs, except while it checks the saved computer

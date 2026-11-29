@@ -258,6 +258,7 @@ EPL-2.0）。X 类（GPL、AGPL 等强 copyleft）排除在外。
 B 类依赖按自身许可证及其条件发布（声明保留、源码可得）；应用原样链接。应用框架
 mygo 为 MIT 许可证，其链接的 Go 模块 purego 为 Apache License 2.0，文本塑形
 `go-text/typesetting` 为 Unlicense 或 BSD，`golang.org/x` 模块与 Go 标准库为 BSD；
+TOML 解析器 `BurntSushi/toml`（MIT，vfox 用的同一个）读取项目的 `.vfox.toml`；
 二维码编码器 `skip2/go-qrcode`（MIT）把设置里的配对链接编码成
 二维码供手机端扫描；二维码解码器 `makiuchi-d/gozxing`（MIT，ZXing 的 Go 移植）读取照片里的二维码，供手机端配对；`mygo/ui/mcu` 与 `mygo/ui/shapes` 中的移植代码来自 Apache License 2.0 与 MIT 许可证
 的库，声明随应用发布（[`mygo/NOTICE.txt`](../../../mygo/NOTICE.txt)）。应用不链接 LGPL 的

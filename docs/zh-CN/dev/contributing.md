@@ -370,7 +370,7 @@ unshare -rn sh -c 'ip link set lo up && ip addr add 192.168.1.20/32 dev lo &&
 
 ```sh
 curl -s -F key=6d207e02198a847aa98d0a2a901485a5 -F action=upload -F format=json \
-  -F source=@dist/sandbox/mygo/screenshots/home.png https://freeimage.host/api/1/upload |
+  -F source=@dist/sandbox/mygo/screenshots/overview.png https://freeimage.host/api/1/upload |
   jq -r '.image.url'
 ```
 

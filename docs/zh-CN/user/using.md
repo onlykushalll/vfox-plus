@@ -2,7 +2,7 @@
 
 > [English](../../en/user/using.md)
 
-应用有五个去向：主页、SDK、插件、任务与设置。宽窗口在侧边栏，窄窗口在底部栏。
+应用有四个去向：总览、项目、工具链与设置。宽窗口在侧边栏，窄窗口在底部栏。有任务运行时，页面底部的任务条说明它们在做什么。
 
 ## 运行环境
 
@@ -14,29 +14,42 @@
 - 其他环境的项目文件夹或 SDK 目录是环境内部的路径。当环境能看到你的文件时（发行版挂载的盘、挂载进容器的文件夹），浏览按钮可以直接选取。
 - 任务列表显示所有环境的任务，不同环境的任务并行执行。
 
-## 主页
+## 总览
 
 - vfox 版本与可执行文件位置，带刷新按钮。
-- 有在用版本的插件列表，点开进入该插件的 SDK 页。
-- 健康检查（**健康**）：`vfox doctor` 发现漂移或旧安装时，可**检查健康**、**纳入**、**重装**。
+- **进行中**：有任务在运行或排队时列出它们。
+- **待处理**：缺版本的项目，安装能补上时带**补齐**；以及 vfox 与已装 SDK 的健康状况，`vfox doctor`
+  发现漂移或旧安装时可**检查健康**、**纳入**、**重装**。
+- **在用版本**：有在用版本的插件，以及你的项目和其中每个工具的版本；点开进入对应页面。
 - 终端里如何使用这些版本：选择你的 shell（Bash、Zsh、fish、PowerShell、Nushell 或 Clink，你的排在最前），
   给出写入其启动文件的那一行或要运行的命令，带复制按钮。
+- **最近任务**：没有任务运行时显示。
 
-## SDK
+## 项目
 
-已安装插件列表，标出当前版本。链接版本显示其目录，卸载只删链接；别名当版本用。点一个看详情：描述、主页与两个页签（应用认识的插件有三个页签，
-见 [Java、Node.js、Flutter、Gradle、Go 与 Python](#javanodejsfluttergradlego-与-python)）。宽窗口里详情始终是打开的，
-你没选时是在用的那个插件。
+添加项目文件夹，查看它的 `.vfox.toml` 要求哪些版本，以及 vfox 在那里能用哪些。开发容器的项目文件夹会被建议。电脑上可以
+添加任意文件夹；网页界面与手机端应用只能添加建议的文件夹。
 
-**已安装**列出已装版本，最新在前。当前版本有标记，其它版本可设为全局默认。
-每个版本还可固定到某个项目（在其目录下）、复制安装路径、重装、命名别名或卸载。移除插件本身会
-删掉它的全部版本，操作前会确认。
+- **补齐缺失**安装每个缺失的版本（缺的插件 vfox 会先添加），每个工具也有自己的**安装**。
+- 版本只写了一部分（如 `nodejs = "22"`）或写别名时，vfox 无法使用它；**使用 22.21.0** 把它指到的已安装版本写入项目。
+- **添加工具**让项目使用某个插件的已安装版本。
+- **从列表移除**只忘掉项目，文件保留。
 
-**可安装**搜索能装的版本：按文本过滤，只看带备注（如 LTS）的或只看已安装的。
-安装显示实时下载进度，可取消。列表里每个版本都有**安装**，旁边的菜单里有**安装并使用**。列表上方那一行
-末尾的菜单（**更多添加方式**）是其他添加方式：**按名称安装…** 用 vfox 能理解的名称安装列表里没有的版本，
-例如用 `24` 安装最新的 Node.js 24，勾选**安装后使用**可一次装好即用；**探测并链接**把机器上已有的纳入管理
-（`vfox link --detect`）；**链接已有…**按你写的目录与版本名链接。
+## 工具链
+
+已安装插件列表，标出当前版本，带**更新全部插件**与打开插件仓库的**添加插件**。点一个看详情：描述、主页、**添加版本**，
+应用认识的插件（见 [Java、Node.js、Flutter、Gradle、Go 与 Python](#javanodejsfluttergradlego-与-python)）还有两个页签
+**版本**与**选项**。宽窗口里详情始终是打开的，你没选时是在用的那个插件。
+
+**版本**列出已装版本，最新在前，标签说明每个版本的用途：**全局**、**项目：**某项目、**链接**、**副本**与 `@别名`。当前版本有标记，
+其它版本可设为全局默认。每个版本还可固定到某个项目（在其目录下）、复制安装路径、重装、命名别名或卸载。链接版本显示它指向的
+文件夹，卸载只删链接；别名当版本用，**选项**页签列出、命名与删除别名。移除插件本身会删掉它的全部版本，操作前会确认。
+
+**添加版本**显示可下载的版本：按文本过滤，只看带备注（如 LTS）的或只看已安装的。安装显示实时下载进度，可取消。列表里每个版本
+都有**安装**，旁边的菜单里有**安装并使用**。**按名称安装…** 用 vfox 能理解的名称安装列表里没有的版本，例如用 `24` 安装最新的
+Node.js 24，勾选**安装后使用**可一次装好即用。**添加版本**菜单里的**链接本机已有…**把机器上已有的 SDK 纳入管理，不必重下：能
+查找的插件会列出找到的安装（`vfox link --detect`），逐个**链接**；**选择文件夹…**按你写的目录与版本名链接。没有任何已装版本的
+插件，页面上直接显示找到的安装。
 
 ### Java、Node.js、Flutter、Gradle、Go 与 Python
 
@@ -59,7 +72,7 @@
 - **按名称安装。** 有些名称由 vfox 在安装时解析：`24` 是最新的 Node.js 24，`latest` 是所有版本中最新的，
   `stable` 与 `beta` 是 Flutter 通道当前指向的版本，`21-tem` 是最新的 Temurin 21，`21-zulu-fx` 是带
   JavaFX 的 Zulu 21，`28.ea-open` 是抢先体验版的 OpenJDK，`3.13` 是最新的 Python 3.13，`3.13t` 是它的自由线程版，`latest` 是最新的 Gradle、Go 或标准 CPython 版本。对话框会为该插件给出这样的名称，并说明
-  各自的含义。通道会被它指向的版本替换，之后在**已安装**里看到的就是那个版本名。
+  各自的含义。通道会被它指向的版本替换，之后在**版本**里看到的就是那个版本名。
 - **已安装的名称。** 已安装的 Java 版本会标出发行版（带 JavaFX 时也标出），已安装的 Flutter 版本会标出架构。链接版本保留你起的名称（如 `17-system`）。
 
 | 中文界面里的 Java | 中文界面里的选项 |
@@ -76,7 +89,7 @@
   Node.js 与 Python 还有“文件里写的版本怎么选”的选项。
 - **须知**：容易让人意外、又没有按钮能说明的几件事，例如不写发行版的 Java 是 jdk.java.net 上的 OpenJDK，只保留
   最新的版本；又如 vfox 管理的 Flutter 不能原地升级，又如部分版本号（如 `3.13`）不会选中自由线程版（`3.13t`）或预发布版。名称怎么写、常用的名称，在**按名称安装**对话框里。
-- **纳入、漂移与盖住**：机器上已有 JDK、Gradle、Flutter、Go 或 Python 时，**探测并链接**纳入管理，不必重下；SDK 被原地改动时主页**健康**与 `vfox use` 报告漂移（**重装**，旧安装用**纳入**）；别的工具盖住 vfox 的版本时健康检查指明是谁与做法（`path.mode`、`path.preserve`）。
+- **纳入、漂移与盖住**：机器上已有 JDK、Gradle、Flutter、Go 或 Python 时，**链接本机已有…**纳入管理，不必重下；SDK 被原地改动时总览**待处理**与 `vfox use` 报告漂移（**重装**，旧安装用**纳入**）；别的工具盖住 vfox 的版本时健康检查指明是谁与做法（`path.mode`、`path.preserve`）。
 - **文档**：该插件讲解自身的页面，使用你的语言。
 
 页签的内容来自插件的[配置档案](../dev/profiles.md)。应用内置 version-fox 组织插件的档案，并从在线目录更新（最多每天
@@ -92,7 +105,7 @@
 - **筛选 Chip。** Windows 上 PHP 有一个“构建”筛选，带 TS 与 NTS 两个 Chip。Linux 和 macOS 没有这个筛选。
 - **构建选项。** 在 Linux 和 macOS 上，**选项**页签列出 PEAR、mhash 与 PCRE JIT，各有一个**更改**按钮。PHP 7.4 及以后默认不包含 PEAR，`PHP_WITH_PEAR=yes` 才会构建 `pear` 与 `pecl`；PHP 8.4 及以后默认不包含 mhash 函数，`PHP_WITH_MHASH=yes` 才会构建。两者设置后 configure 都会打印弃用警告。PCRE JIT 默认开启。
 - **自由文本的选项。** `PHP_CONFIGURE_OPTIONS` 与 `MAKEFLAGS` 接受任意文本，所以**选项**页签不提供它们。请在*设置 → 环境变量*里以 `KEY=VALUE` 的形式设置；应用会把这一列表传给每条 vfox 命令。
-- **探测并链接。** 会纳入 `M2_HOME` 与 `MAVEN_HOME` 指向的 Maven，以及系统软件包、Homebrew、SDKMAN、asdf、mise、Scoop 与 Chocolatey 装的 Maven；Maven 1 探测不到，请用**链接已有…**。PHP 也会纳入机器上已有的 PHP，需要 vfox 1.1.0 或更高版本。
+- **本机已有的安装。** **链接本机已有…**会列出 `M2_HOME` 与 `MAVEN_HOME` 指向的 Maven，以及系统软件包、Homebrew、SDKMAN、asdf、mise、Scoop 与 Chocolatey 装的 Maven；Maven 1 探测不到，请用**选择文件夹…**。PHP 也会列出机器上已有的 PHP。两者都需要 vfox 1.1.0 或更高版本。
 - **Java 运行时。** Maven 需要 Java 运行时，但插件不会安装它：把 JDK 放进 `PATH` 或设置 `JAVA_HOME`。Maven 1.1 只能在 JDK 8 上运行。
 - **构建耗时。** 在 Linux 和 macOS 上，PHP 从源码编译，需要一段时间。编译前会先检查依赖并列出缺少的软件包，缺少时不会开始编译。
 - **Windows 运行库。** 在 Windows 上，缺少 Visual C++ 2015-2022 运行库时，安装会在 Windows 请求授权后将其添加。
@@ -106,7 +119,7 @@
 - **Dart 的通道。** `stable`、`dev` 与 `beta` 安装该通道上最新的版本，在安装时解析。同时发布在多个通道上的版本会为每个通道各列一次，所以 `vfox search dart` 可能出现两个相同的版本号，注记里写有通道；**通道**筛选可以选择其一。`latest` 是列表中版本号最大的版本，可能是 dev 构建；最新的稳定版请用 `stable`。插件不安装 arm64 构建，尽管 Dart 的官方归档里有 Linux、macOS 和 Windows 的 arm64 SDK。
 - **Kotlin。** 版本要完整写出，如 `2.1.0`；`latest` 是 Kotlin 发布页面上最新的版本。若该页面无法读取，搜索与安装会报出原因，而不会猜测版本。有预编译包的平台会一并安装 Kotlin/Native。`kotlinc` 与 `kotlinc-native` 需要 PATH 上有 Java 17 或更高版本，插件不会安装。
 - **.NET 的名称与变体。** 通道或发行版如 `8`、`8.0` 或 `8.0.34` 会安装 SDK；`-runtime` 与 `-aspnetcore` 安装较小的发行版，**发行版**筛选可以按它们收窄列表。通道与 `latest` 选的是最新稳定版，只有通道里没有稳定版时才选预览版；`11.0.0-rc.3` 这样的完整版本号直接指定预览版。找不到适用于本机平台的匹配版本时，安装会报错并指出该版本，且不安装任何东西。插件会设置 `DOTNET_ROOT` 与 `PATH`；Linux 上的 SDK 还需要 ICU、libssl 与 zlib。
-- **纳入与变量。** **探测并链接**可纳入机器上已有的 SDK —— Dart SDK（包括 Flutter 自带的）、来自 SDKMAN、asdf、mise、Homebrew、IDE 自带与 `KOTLIN_HOME` 的 Kotlin 编译器，以及 `DOTNET_ROOT` 与 `DOTNET_HOME` 指向的 .NET SDK —— 需要 vfox 1.1.0 或更高版本。这三个插件不读取变量，也没有旧版版本文件，所以**选项**页签只有说明、可安装的名称与文档。
+- **本机已有的安装与变量。** **链接本机已有…**会列出机器上已有的 SDK —— Dart SDK（包括 Flutter 自带的）、来自 SDKMAN、asdf、mise、Homebrew、IDE 自带与 `KOTLIN_HOME` 的 Kotlin 编译器，以及 `DOTNET_ROOT` 与 `DOTNET_HOME` 指向的 .NET SDK —— 需要 vfox 1.1.0 或更高版本。这三个插件不读取变量，也没有旧版版本文件，所以**选项**页签只有说明、可安装的名称与文档。
 
 ### CMake
 
@@ -114,7 +127,7 @@
 
 - **名称。** 版本要完整写出，如 `3.31.6`；候选版写成 `4.5.0-rc1`。`3.31` 这样的版本线不是发行版，安装会失败。`latest` 安装最新的正式版。
 - **候选版。** 插件把候选版排在它所属的正式版之后；还没有正式版的候选版排在最后，所以只要列表里有正式版，`latest` 就是正式版。**候选版**筛选为 `rc1` 到 `rc6` 各设一个 Chip，保留以它结尾的版本。
-- **探测并链接。** 会纳入 `PATH`、`CMAKE_HOME`、常见的系统位置里的 CMake，以及 Homebrew、Scoop 或 Chocolatey 装的 CMake。`CMAKE_HOME` 请在*设置 → 环境变量*里以 `KEY=VALUE` 的形式设置：应用会把这一列表传给每条 vfox 命令。
+- **本机已有的安装。** **链接本机已有…**会列出 `PATH`、`CMAKE_HOME`、常见的系统位置里的 CMake，以及 Homebrew、Scoop 或 Chocolatey 装的 CMake。`CMAKE_HOME` 请在*设置 → 环境变量*里以 `KEY=VALUE` 的形式设置：应用会把这一列表传给每条 vfox 命令。
 - **要求。** 插件需要 vfox 1.1.0 或更高版本，并要能访问 jsDelivr（版本列表）与 cmake.org（安装包），没有可设置的镜像。它不读取变量，也没有旧版版本文件，所以**选项**页签只有说明、可安装的名称与文档。
 
 ### Erlang 与 Clang
@@ -129,7 +142,7 @@
 - **Windows。** 在 Windows 上，`vfox exec clang@23.1.6 -- clang` 会运行 shell 的 PATH 上的 clang（如果有，例如 LLVM 安装程序装的），而不是 vfox 装的那个；`-- clang.exe` 运行的是 vfox 装的那个（[vfox#787](https://github.com/version-fox/vfox/issues/787)）。在 Windows arm64 上安装停止：插件只读取 pixi 的 x86-64 Windows 压缩包，而 README 只列出 Windows x86_64（[vfox-clang #17](https://github.com/version-fox/vfox-clang/issues/17)）。
 - **Clang 的 GitHub 地址。** 插件用 `GITHUB_URL` 获取版本列表与 pixi 的下载。它没有预设，请在*设置 → 环境变量*里把它设为保持 GitHub 路径的镜像。镜像最好也提供每个压缩包旁边的 `.sha256` 文件：没有它时，安装会提示未提供校验和；镜像返回其他错误时，安装会停止。
 - **pixi 的校验和。** Clang 安装时下载的 pixi 压缩包，会在解压之前按 pixi 在旁边发布的 SHA-256 校验。pixi 没有发布时，安装会打印 `WARNING: Checksum is not provided, skip verify...` 并跳过校验；读不到 SHA-256 时，安装停止。
-- **探测并链接。** `vfox link --detect clang` 会找出机器上已有的 clang，如 conda、Homebrew 与系统 llvm 目录中的安装，并链接它们，而不再安装一份。需要 vfox 1.1.0 或更高版本。在 Linux、macOS 与 Windows 上检查过。在 macOS 上它找到了 Homebrew 的 llvm；在 Windows（x86-64 与 arm64）上它找到了 LLVM 安装程序装的 clang 与 Visual Studio 自带的 clang。不加 `-y` 时不会链接任何东西。
+- **本机已有的安装。** **链接本机已有…**运行的 `vfox link --detect clang` 会找出机器上已有的 clang，如 conda、Homebrew 与系统 llvm 目录中的安装，并链接它们，而不再安装一份。需要 vfox 1.1.0 或更高版本。在 Linux、macOS 与 Windows 上检查过。在 macOS 上它找到了 Homebrew 的 llvm；在 Windows（x86-64 与 arm64）上它找到了 LLVM 安装程序装的 clang 与 Visual Studio 自带的 clang。不加 `-y` 时不会链接任何东西。
 - **家目录。** 源码编译 Erlang/OTP 时，若安装路径含单引号、双引号、美元符号、反引号、空格、制表符或换行符，会在下载之前停止并说明是哪个字符。安装路径位于 `VFOX_HOME` 下；未设置 `VFOX_HOME` 时，位于用户主目录下的 vfox 目录中。把 `VFOX_HOME` 设为不含这些字符的路径后，检查即可通过。预编译构建可以在含空格的路径下安装。
 
 ### Elixir
@@ -141,7 +154,7 @@
 - **校验和。** 预编译构建会按 hex.pm 的 `builds.txt` 为它发布的 SHA-256 校验。索引中没有 SHA-256 的构建，会带警告安装，并且不做校验。
 - **版本。** `latest` 是列表的第一行：Linux 上是 `1.20-latest`，检查时它运行为 1.20.5。使用预编译构建时，`latest` 会在下载前停止，请输入 `1.20.5-otp-29` 这样的构建名称。请完整写出版本，如 `1.20.5`。源码构建中，`1.16` 这样的部分版本号不是发行版，因为它的标签不存在。
 - **搜索。** 无论选项如何，`vfox search elixir` 都列出发行版；`vfox search elixir hex` 列出预编译构建。插件文档说 vfox 对每次搜索的列表最多保留 12 小时。
-- **探测并链接。** `vfox link --detect elixir` 会找出机器上已有的 Elixir 安装，来自 asdf、mise、Homebrew、Scoop、系统目录与 PATH，并链接它们，而不再安装一份。需要 vfox 1.1.0 或更高版本。在 Linux 上检查过；在 macOS 与 Windows 上只运行了探测，那里没有其他 Elixir，所以没有找到可链接的安装。
+- **本机已有的安装。** **链接本机已有…**运行的 `vfox link --detect elixir` 会找出机器上已有的 Elixir 安装，来自 asdf、mise、Homebrew、Scoop、系统目录与 PATH，并链接它们，而不再安装一份。需要 vfox 1.1.0 或更高版本。在 Linux 上检查过；在 macOS 与 Windows 上只运行了探测，那里没有其他 Elixir，所以没有找到可链接的安装。
 - **文档。** **选项**页签链接到 vfox-elixir 的文档网站（英文与简体中文），以及它的 README。
 
 ### etcd、Deno、Groovy、Scala 与 Zig
@@ -156,7 +169,7 @@
 - **校验和。** Deno 与 Groovy 在发行版提供校验文件时据此校验（Deno 为 `.sha256sum`，Groovy 为 `.sha256`），没有时会说明未校验。etcd 用其发行版的 `SHA256SUMS` 文件校验。没有该文件的 3.4.0 之前的发行版（如 0.3.0），会用插件固定的校验和检查，安装时会说明；3.4.0 及以后没有该文件的发行版会被拒绝。
 - **Deno。** 列表从 0.36.0 开始，它是 Linux x86-64 上第一个有下载文件的发行版。插件在解压后为 Deno 设置可执行位，所以 0.36.0 可以运行。0.2.3 之前的插件安装的 0.36.0 没有可执行位：请重新安装它。
 - **Zig。** 列表需要 ziglang.org：它无法访问时，整个列表都会失败。machengine.org 是可选的：无法访问时，列表只显示官方发行版，并给出警告。列表中没有的名称会被拒绝，什么也不会安装。vfox 1.1.0 的 `exec` 不接受 `latest`、`nightly` 或 Mach 名称，请用 `vfox list` 显示的版本名；`vfox use` 可以接受这些名称。ziglang.org 没有发布的 Mach 构建从 pkg.hexops.org 下载，仍然按索引中的校验和检查。
-- **探测并链接。** `vfox link --detect zig` 会找出机器上已有的 Zig 安装，来自 asdf、mise、zvm、Scoop、系统目录与 PATH，并链接它们，而不再安装一份。无法运行的 zig 不会被列出，vfox 管理的安装与 VFOX_HOME 下的任何内容也不会被列出。需要 vfox 1.1.0 或更高版本。在 Linux 与 Windows（x86-64 与 arm64）上检查过：Scoop 与 Program Files 中两个 zig 版本的副本被找到，vfox 自己的安装被排除。
+- **本机已有的安装。** **链接本机已有…**运行的 `vfox link --detect zig` 会找出机器上已有的 Zig 安装，来自 asdf、mise、zvm、Scoop、系统目录与 PATH，并链接它们，而不再安装一份。无法运行的 zig 不会被列出，vfox 管理的安装与 VFOX_HOME 下的任何内容也不会被列出。需要 vfox 1.1.0 或更高版本。在 Linux 与 Windows（x86-64 与 arm64）上检查过：Scoop 与 Program Files 中两个 zig 版本的副本被找到，vfox 自己的安装被排除。
 - **etcd。** 失败构建由 `BUILD_WITH_FAILPOINT=yes` 开启，它会按所选版本从源码构建，并启用 failpoint。需要 PATH 上有 Git、Go 和 GNU Make，并且比安装发行版耗时更长。在 Linux 与 macOS 上检查过：3.4.32、3.5.12、3.6.0 与 3.7.4 在 x86-64 Linux 上能构建出带 failpoint 的版本；3.5.12 在 arm64 Linux 与两种 Mac 上也能。没有 gofail 目标的发行版（如 3.5.5）会在克隆之前被拒绝，安装时会指出该版本；哪些发行版有 gofail 目标，见插件文档的 failpoint 页面。请用 `GOFAIL_HTTP` 检查结果。只有值 `yes` 会开启该构建：`1` 与 `YES` 会被拒绝，`no` 或留空则安装官方构建。**选项**页签不为它提供开关。从 0.2.5 起，这些拒绝不再打印 Lua 栈追踪（[vfox-etcd #31](https://github.com/version-fox/vfox-etcd/issues/31)）。
 - **Windows 上的 failpoint。** 在 Windows 上不构建 failpoint：安装会说明 `BUILD_WITH_FAILPOINT` 只支持 Linux 与 macOS，然后安装该版本的官方 Windows 构建；它按发行版的 SHA256SUMS 校验，并且不带 failpoint。
 - **Windows。** 在 Windows 上，`vfox exec` 按裸名找不到 `deno`、`etcd` 或 `zig`（[vfox#787](https://github.com/version-fox/vfox/issues/787)）。带 `.exe` 的名称可以运行它们，例如 `vfox exec deno@2.9.8 -- deno.exe --version`。
@@ -167,16 +180,19 @@
 
 Git Bash（随 Git for Windows 安装）会在 vfox 收到参数之前，改写以 `/` 开头的参数。因此 `vfox exec erlang@28.5.0.9 -- cmd.exe /c echo hi` 会打印 cmd 的横幅：cmd 收到的是 `C:/`，而不是 `/c`。在 Git Bash 中请写成 `//c`（`cmd.exe //c echo hi`），或为该命令设置 `MSYS_NO_PATHCONV=1`。PowerShell 与 cmd 原样传递 `/c`，vfox 也原样传递参数。
 
-## 插件
+## 插件仓库
+
+在工具链里点**添加插件**打开。
 
 - 搜索仓库，按官方/社区过滤。
 - 每张卡片说明插件是否已装，可打开其主页。
-- 从仓库、URL 或本地 `.zip`/`.lua` 文件添加插件，一键更新全部插件。
-- 已装插件提供更新与移除。
+- 从仓库、URL 或本地 `.zip`/`.lua` 文件添加插件。
+- 已装插件在自己的页面更新与移除，工具链里可一键更新全部插件。
 
 ## 任务
 
-安装（含安装并使用、重装、链接与探测链接、别名设置与删除、doctor 纳入）、卸载、切换、添加、移除、更新都会成为一条任务，最新在前。每条任务显示
+安装（含安装并使用、重装、链接与探测链接、别名设置与删除、doctor 纳入）、卸载、切换、添加、移除、更新都会成为一条任务，最新在前。有任务运行或排队时，
+页面底部的任务条显示正在运行的任务、进度与**取消**；失败后任务条一直提示，直到你看过。**查看**或总览上的**全部任务**打开列表：每条任务显示
 状态（排队、运行、成功、失败、已取消），运行中的安装有实时进度，输出日志附
 带丢弃行数；失败任务的完整日志保留在磁盘并显示位置。失败或取消的任务可重试，已完成的可以清除。在别的页面时任务完成会有
 消息提示。

@@ -56,7 +56,7 @@ vfox 运行在电脑上，以及电脑能进入的[运行环境](environments.md
 | `GET /api/environments` | 运行环境列表，电脑本身在前，其后是上一次[发现](environments.md#发现)找到的环境：`{environments, discovering}`。 |
 | `POST /api/environments/refresh` | 重新查找（需同源）并返回列表；超过两分钟返回 `504`。 |
 | `POST /api/environments/<id>/start` | 启动未运行的环境（需同源），运行后返回列表。失败返回 `502` 与 `{"error": "…"}`；电脑本身和未知 ID 返回 `404`。 |
-| `/api/environments/<id>/inventory`、`…/sdks/<name>/…`、`…/doctor`、`…/tasks`、`…/tasks/…`、`…/plugins`、`…/settings`、`…/config` | 该环境中与下文同名路由相同的路由。未知 ID 返回 `404`。 |
+| `/api/environments/<id>/inventory`、`…/sdks/<name>/…`、`…/projects`、`…/projects/install`、`…/doctor`、`…/tasks`、`…/tasks/…`、`…/plugins`、`…/settings`、`…/config` | 该环境中与下文同名路由相同的路由。未知 ID 返回 `404`。 |
 
 一个运行环境为 `{id, kind, name, detail?, project?, running, starting?, vfox?}`，例如 `{"id": "wsl:Ubuntu", "kind": "wsl", "name": "Ubuntu", "running": true, "vfox": {…}}`：`kind` 为 `local`、`wsl` 或 `container`；电脑本身的 `name` 为空，客户端称之为*这台电脑*；`detail` 是容器的镜像，前面带运行它的 Docker 所在发行版；`project` 是其项目文件夹；`vfox` 与[总览](#总览)中的相同，在有请求问过该环境的 vfox 后才出现。
 
@@ -71,7 +71,8 @@ vfox 运行在电脑上，以及电脑能进入的[运行环境](environments.md
 {
   "vfox": {"availability": "unknown|checking|ready|outdated|notFound|broken|stopped", "version": "1.1.0", "error": "",
     "activations": [{"shell": "bash", "name": "Bash", "kind": "startup", "file": "~/.bashrc", "command": "eval \"$(vfox activate bash)\""}]},
-  "installed": {"loading": false, "value": [{"Name": "nodejs", "Versions": ["24.11.1"], "Current": "24.11.1", "HasCurrent": true}]},
+  "installed": {"loading": false, "value": [{"Name": "nodejs", "Versions": ["24.11.1"], "Current": "24.11.1", "HasCurrent": true,
+    "Marks": {"24.11.1": {"Aliases": ["lts"]}}}]},
   "registry": {"loading": false, "value": [{"Name": "nodejs", "Homepage": "https://…", "Official": true}]},
   "config": {"loading": false, "value": [{"Key": "proxy.enable", "Value": "false"}]},
   "complete": true
@@ -79,7 +80,8 @@ vfox 运行在电脑上，以及电脑能进入的[运行环境](environments.md
 ```
 
 字段名沿用 Go 模型（`core.InstalledSdk`、`core.AvailablePlugin`、
-`core.ConfigEntry`）；`complete` 表示三节是否都在加载超时（2 分钟）内完成。`activations` 是运行 vfox 的那台电脑上
+`core.ConfigEntry`）。`Marks` 是 `vfox list` 在版本名之外对版本的说明，没有可说的内容时省略：`LinkedTo` 是链接版本指向的文件夹，
+`CopyOf` 是副本所拷贝的版本，`Aliases` 是别名。`complete` 表示三节是否都在加载超时（2 分钟）内完成。`activations` 是运行 vfox 的那台电脑上
 各 shell [激活 vfox](vfox-cli-contract.md#激活-shell) 的方法，该用户的 shell 排在最前（`vfox.Activation`）：`kind`
 为 `startup`（命令写入 `file`）、`once`（运行一次）或 `script`（命令给出 `url` 处脚本应放入的目录）。
 
@@ -92,6 +94,7 @@ vfox 运行在电脑上，以及电脑能进入的[运行环境](environments.md
 | `GET /api/sdks/<name>/profile` | 插件的配置档案，见下。没有档案的插件回答 404。 |
 | `PUT /api/sdks/<name>/search` | 选择插件列出什么：`{value}`，档案里某个选择项的值；插件的默认值也是一个选择，空值即默认值。应用把选择保存在设置里，从此插件列出的就是它，各个界面一致，重启后仍在。回答 `{value}`，即现在的选择。未知的值与没有 value 的请求体回答 400，搜索不带参数的插件（以及没有档案的插件）回答 404。 |
 | `GET /api/sdks/<name>/aliases` | 版本别名（`vfox.VersionAlias[]`）：`{sdk, alias, target, display}`。超时回答 504。 |
+| `GET /api/sdks/<name>/detect` | 插件找到、vfox 还不知道的本机安装，不链接任何东西（见 [CLI 契约](vfox-cli-contract.md#项目)）：`[{version, path, note?}]`。不能查找的插件回答 404；vfox 失败 502。链接其中一个是带其 `version` 与 `path` 的 `link` 任务。 |
 | `GET /api/doctor[?sdk=<name>[&version=<version>]]` | 健康检查（`vfox.DoctorReport`）：`{ok, findings: [{id, severity, sdk, version, message, hints, fix, ignored}]}`。超时回答 504。 |
 | `PUT /api/sdks/<name>/variables` | 设置档案里列出的一个环境变量：`{key, value}`，值为空即取消。插件不读取的变量、它不接受的值与没有 key 的请求体回答 400 并附原因，没有档案的插件回答 404。值会加入设置里的额外环境。值在变量的 `unvetted` 列表里时，客户端先展示并询问，再发送。 |
 
@@ -118,7 +121,7 @@ vfox 运行在电脑上，以及电脑能进入的[运行环境](environments.md
 
 `variables[].value` 是 vfox 现在运行时用的值，`installed` 把已安装版本的名称拆开。`search.current` 是插件现在列出的选择项的值。
 变量的 `kind` 是 `url`、`choice`、`toggle`（带 `on` 与 `off`，空的 `off` 表示取消变量）或 `text`；`unvetted` 列出来自应用未内置档案的值。
-`capabilities.detect` 为 false 表示插件无法检测本机已装的版本，这时不提供 `linkDetect`；缺少 `capabilities` 时客户端按 true 处理。
+`capabilities.detect` 为 false 表示插件无法检测本机已装的版本，这时客户端不去查找（`detect`），也不提供 `linkDetect`；缺少 `capabilities` 时客户端按 true 处理。
 旧版应用发送的 `naming`，新客户端会忽略。
 
 用别名添加的插件（`vfox add --alias coffee java`）在 `/api/sdks/<name>/…` 的每个路径里都以别名称呼，并带有它所自出插件的档案：
@@ -203,7 +206,7 @@ vfox 进程运行时另持所在环境的跨进程文件锁（设置旁，电脑
 `aliasSet` 与 `aliasUnset` 任务还带有 `alias`，即它所指的别名，任务标题会说出它。
 
 操作：`install`（sdk + version，可选 `use` 装后即用、`reinstall` 全新重装）、`uninstall`（sdk + version）、`use`
-（sdk + version，仅 `global` 作用域——浏览器说不出跑 vfox 机器上的目录）、
+（sdk + version，`global` 作用域，或带某个[已列出项目](#项目) `path` 的 `project` 作用域——请求说不出跑 vfox 机器上的其他目录）、
 `unuse`（sdk）、`add`（远端 URL `source` + 可选 `alias`；本地路径拒绝）、
 `remove`（sdk）、`update`（sdk，空即 `--all`）、`link`（sdk + version + `path`，可选 `force`）、
 `linkDetect`（sdk，可选 `yes`）、`aliasSet`（sdk + alias + version）、
@@ -214,6 +217,29 @@ vfox 进程运行时另持所在环境的跨进程文件锁（设置旁，电脑
 `POST /api/plugins`（会话，需同源）从 JSON 体 `{source, alias?}`（仅远端 URL）
 或 `multipart/form-data` 上传（`file` 加可选 `alias`，至多 33 MiB）添加插件。
 vfox 得到上传内容的一份副本，放在该环境中 vfox 临时目录下仅其用户可访问的新目录里，由任务终结器删除。201 返回该任务。
+
+## 项目
+
+一个运行环境的项目（见[界面规约](ui-spec.md#项目)）：`.vfox.toml` 指定了 vfox 在其中生效版本的文件夹。请求点名项目只是为了
+从应用持有的项目里挑一个，应用使用自己持有的路径；任何请求都不能让应用打开本机上它指定的文件夹。
+
+| 方法与路径 | 含义 |
+| --- | --- |
+| `GET /api/projects` | 各项目与 vfox 对每个项目的回答，以及电脑建议的文件夹，见下。最多等 vfox 到加载超时；仍在询问的项目带 `loading`。 |
+| `POST /api/projects` | 添加建议的（或已列出的）文件夹 `{path}`（需同源）。其他文件夹回答 400。回答列表。 |
+| `DELETE /api/projects?path=<path>` | 忘掉添加的项目，文件保留（需同源）。未列出的项目 404。回答列表。 |
+| `POST /api/projects/install` | 为已列出项目中只有安装能补上的每个版本排队 `vfox install`，`{path}`（需同源）：201 返回任务。未列出的项目 404，vfox 过旧 400。 |
+
+```json
+{"projects": [{"path": "/work/app", "name": "app", "source": "added", "loading": false, "file": true,
+  "tools": [{"sdk": "maven", "required": "3.9.16", "current": "3.9.16", "plugin": true},
+            {"sdk": "nodejs", "required": "22", "plugin": true, "candidates": ["22.21.0"]}], "missing": 1}],
+ "suggestions": ["/home/me/other"]}
+```
+
+`source` 为 `added`，开发容器的项目为 `container`（不能忘掉）。`error` 说明项目为何读不了。`file` 表示是否有
+`.vfox.toml`。没有 `current`（vfox 在该文件夹里生效的版本）的工具即缺失；缺失且没有 `candidates`（写法只写了一部分或用别名
+指到的已安装版本）时可以安装。`plugin` 表示插件是否已添加；安装会添加它。
 
 ## 设置与 vfox 配置
 
@@ -231,8 +257,9 @@ vfox 得到上传内容的一份副本，放在该环境中 vfox 临时目录下
 ## 事件
 
 `GET /api/events`（会话）是 server-sent-events 流。消息为 `event: <kind>` 加 JSON 负载：除电脑之外运行环境的
-`inventory` 与 `vfox` 带 `{"environment": "<id>"}` 外，都是 `{}`。客户端按类型重拉变化的内容。类型：`hello`
-（连接后）、`task`、`inventory`、`vfox`、`environments`（运行环境列表或是否正在查找变了）、`web`（其他设备的连接变了）。
+`inventory`、`vfox` 与 `projects` 带 `{"environment": "<id>"}` 外，都是 `{}`。客户端按类型重拉变化的内容。类型：`hello`
+（连接后）、`task`、`inventory`、`vfox`、`projects`（某运行环境的项目或 vfox 对其中一个的回答变了）、
+`environments`（运行环境列表或是否正在查找变了）、`web`（其他设备的连接变了）。
 每 25 秒 `: ping` 心跳注释，防止代理掐掉空闲连接。
 
 ## TLS

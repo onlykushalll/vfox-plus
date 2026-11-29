@@ -324,6 +324,40 @@ and are never written to `.vfox.toml`. Fixture: `alias-list`.
 aliases (`[alias: j17]`); the parser keeps only the version name.
 `vfox info --json` tells them apart with `origin` and `target`.
 
+### Projects
+
+A project is a folder with a `.vfox.toml`, whose `[tools]` names the version of each plugin, as a
+string or as a table with a `version`:
+
+```toml
+[tools]
+nodejs = "24.11.1"
+java = { version = "21-tem" }
+```
+
+The application reads the file, at most 256 KiB, with a TOML parser as vfox does, and then asks vfox
+what is in effect there: `vfox current`, run in the folder, prints each plugin with its version, or
+`N/A` where the version of the file cannot be used: it is not installed, or it is written in part
+(`21`) or as an alias, which vfox 1.1.0 does not resolve there. Such a tool is missing. For it the
+application offers the installed versions that the written version names in part or by an alias (`21`
+names `21.0.8`), to use in the project; without any, `vfox install --yes <plugin>@<version>`, which
+adds a missing plugin first. It never runs `vfox install --all`.
+
+What is already on the machine is listed, without linking anything, by `vfox link --detect <sdk>`
+without `--yes`, which exits with 1 since nobody can confirm it:
+
+```console
+$ vfox link --detect java
+Found:
+  java@21  /usr/lib/jvm/java-21  (Temurin (LTS))
+Use the -y flag to link what was found in non-interactive environments
+```
+
+The last line goes to standard error. Each install is `<sdk>@<version>`, two spaces, the path, which
+may hold spaces and parentheses, and optionally two spaces and a note in parentheses. A plugin without
+the `Detect` hook says that it `cannot detect SDKs installed elsewhere`. Without anything new, vfox
+exits with 0.
+
 ### PATH order
 
 `path.mode` decides what stays in front of the vfox directories: `legacy` keeps

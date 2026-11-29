@@ -143,11 +143,11 @@ person to understand, to judge or to act; what the layout already says is not sa
 ### Budgets
 
 The census of a screen is taken by `webheap -audit` for the web interface, and by `TestTheScreensAreWithinTheBudgets` for the desktop application
-([how to take them](contributing.md#auditing-the-interface)). The test draws 56 scenes in
+([how to take them](contributing.md#auditing-the-interface)). The test draws 72 scenes in
 fourteen windows: 1280 dp wide in the light and in the dark theme, 700, 412 and 360 dp wide (the
 narrowest that the application opens in), with the text that the system makes larger, 130 % and
 150 % at 360 dp, 150 % at 412 dp, and 200 % at 360, 700 and 1280 dp, and in Chinese, 360 dp wide at
-100 % and at 200 %, and 1280 dp wide. The 26 screens that are a dialog, a menu or a tooltip are drawn in three windows more, the
+100 % and at 200 %, and 1280 dp wide. The 30 screens that are a dialog, a menu or a tooltip are drawn in three windows more, the
 shortest that the application opens in, 360 by 480 dp, at 100 % and at 200 %, and a window as short and 1280 dp wide: the
 screen is reached in a window as tall as it needs, and the window is made shorter, as a person makes it, and a menu is opened
 from a button that has been scrolled to. What a dialog has below its fold is counted there, too: its content is scrolled to its end,
@@ -195,7 +195,7 @@ uses a version in a project has, at 200 % in a text that is wider by two fifths,
 card are copy, and the census counts them where it says that a text is cut, as it counts the text of a tooltip, which is the name of
 its button and goes on as many lines as it needs. What has a room that does not grow is read at 130 % at the
 most, and smaller where the longest of its labels does not fit the room, down to 100 %: the labels of the navigation bar, which
-has a fifth of the window for each, and those of the rail, which has its 96 dp. The bar is as high as its labels are, which a font may
+has a quarter of the window for each of its four destinations, and those of the rail, which has its 96 dp. The bar is as high as its labels are, which a font may
 set higher than they ask (Noto Sans, and the font that the Han characters of a Chinese label fall back to, by 2 to 3 dp): it grows by
 that, and is not a height that holds a line as high as it was meant to be. So is each item of the rail, and the count of a badge is as
 large as they are.
@@ -335,8 +335,9 @@ On the desktop and in the phone app none of these is drawn, for the memory that 
 above).
 
 - Between top-level destinations: **fade through**.
-- From the SDK list to an SDK on narrow windows: **shared axis**, horizontal.
-- Between SDKs in the detail pane: **fade through**.
+- From a list to one of its items on narrow windows, a plugin or a project: **shared axis**, horizontal.
+- Between plugins or projects in the detail pane: **fade through**.
+- The [task dock](#task-dock) collapses into and out of the page.
 - Pages opened from the application's own routes (licenses): **fade forwards**.
 
 ### Refresh rate
@@ -362,7 +363,7 @@ A frame has 8.3 ms at 120 Hz, and every client keeps within it:
 
 | Component | Specification | mygo |
 | --- | --- | --- |
-| Navigation rail (collapsed 96 dp, expanded 240 dp, with menu button and FAB) | [Navigation rail](https://m3.material.io/components/navigation-rail) | `NavRail` in `ui/kit/nav.go` |
+| Navigation rail (collapsed 96 dp, expanded 240 dp, with menu button) | [Navigation rail](https://m3.material.io/components/navigation-rail) | `NavRail` in `ui/kit/nav.go` |
 | Navigation bar (compact windows) | [Navigation bar](https://m3.material.io/components/navigation-bar) | `NavBar` in `ui/kit/nav.go` |
 | Connected button group (single selection) | [Button groups](https://m3.material.io/components/button-groups) | `ButtonGroup` in `ui/kit/group.go` |
 | Split button | [Split button](https://m3.material.io/components/split-button) | `Button` in `ui/kit/button.go` |
@@ -373,6 +374,7 @@ A frame has 8.3 ms at 120 Hz, and every client keeps within it:
 | Segmented lists | [Lists](https://m3.material.io/components/lists) | `ListGroup`, `ListItem` in `ui/kit/list.go` |
 | Filter chips | [Chips](https://m3.material.io/components/chips) | `FilterChip` in `ui/kit/chip.go` |
 | Search bar, cards, dialogs, menus, snack bars, switches, text fields | Material 3 | `SearchBar`, `Card`, `Menu`, dialogs and snack bars in `ui/kit`, themed in `ui/kit/theme.go` |
+| [Task dock](#task-dock) | [Cards](https://m3.material.io/components/cards) | `TaskDock` in `ui/kit/dock.go` |
 | [Environment](ui-spec.md#environments) switcher and items, with a health mark | [Navigation rail](https://m3.material.io/components/navigation-rail), [Lists](https://m3.material.io/components/lists) | `NavSwitcher` in `ui/kit/nav.go`, `ContextItem` in `ui/kit/context.go` |
 
 The switcher of the rail is a surface (`surfaceContainerHighest`, large corners) under the menu
@@ -384,13 +386,26 @@ dot for what does not run, and a warning sign for a limit or an error sign for a
 it has a limit. The badge of the environment that the pages show is filled with
 `primaryContainer`.
 
+### Task dock
+
+The [dock](ui-spec.md#task-dock) of the work that runs is a card of `surfaceContainerHigh` with large increased
+corners (20 dp), under the page, and above the navigation bar of a narrow window.
+
+- While tasks run: a loading indicator of 32 dp, the title in `titleSmall`, the state in `bodySmall`
+  (`onSurfaceVariant`), the buttons at its end, an icon button that cancels and a text button, and under them the
+  wavy progress indicator when the progress is known.
+- A failure: the filled error icon, and its message in `error`, an excerpt of at most two lines, which the list of
+  the tasks has in full.
+- The buttons go under the text where both do not fit, and snack bars sit above the dock (`kit.Env.Dock`).
+- The census takes it as fixed at the foot of the page, as the navigation bar is: a page ends above it.
+
 ### Phone app
 
 The phone app is a native mygo application (`mygo/phone`). It builds its screens
 from the components of `ui/kit`, the same components as the desktop application,
 in the same theme (seed colour `#F28C1B`). It shows no web page: it talks to the
 server for other devices through its API, and its screens follow the web interface
-(the home, SDKs, plugins, tasks and settings tabs, and the pairing screen). Its
+(the overview, projects, toolchain and settings destinations, the task dock, and the pairing screen). Its
 build and signing are in [packaging-android.md](packaging-android.md).
 
 ### Wavy progress indicator

@@ -77,7 +77,7 @@ other environment has them under `/api/environments/<id>/`, with its ID URL-enco
 | `GET /api/environments` | The environments, the computer first, then those that the last [discovery](environments.md#discovery) found: `{environments, discovering}`. |
 | `POST /api/environments/refresh` | Look for them again (same-origin) and answer the list; `504` when that takes more than two minutes. |
 | `POST /api/environments/<id>/start` | Start an environment that does not run (same-origin), and answer the list once it runs. A failure answers `502` with `{"error": "…"}`; the computer and an unknown ID `404`. |
-| `/api/environments/<id>/inventory`, `…/sdks/<name>/…`, `…/doctor`, `…/tasks`, `…/tasks/…`, `…/plugins`, `…/settings`, `…/config` | The route of that name below, of the environment. An unknown ID answers `404`. |
+| `/api/environments/<id>/inventory`, `…/sdks/<name>/…`, `…/projects`, `…/projects/install`, `…/doctor`, `…/tasks`, `…/tasks/…`, `…/plugins`, `…/settings`, `…/config` | The route of that name below, of the environment. An unknown ID answers `404`. |
 
 An environment is
 `{id, kind, name, detail?, project?, running, starting?, vfox?}`, such as
@@ -103,7 +103,8 @@ own loading and error state, like the desktop interface:
 {
   "vfox": {"availability": "unknown|checking|ready|outdated|notFound|broken|stopped", "version": "1.1.0", "error": "",
     "activations": [{"shell": "bash", "name": "Bash", "kind": "startup", "file": "~/.bashrc", "command": "eval \"$(vfox activate bash)\""}]},
-  "installed": {"loading": false, "value": [{"Name": "nodejs", "Versions": ["24.11.1"], "Current": "24.11.1", "HasCurrent": true}]},
+  "installed": {"loading": false, "value": [{"Name": "nodejs", "Versions": ["24.11.1"], "Current": "24.11.1", "HasCurrent": true,
+    "Marks": {"24.11.1": {"Aliases": ["lts"]}}}]},
   "registry": {"loading": false, "value": [{"Name": "nodejs", "Homepage": "https://…", "Official": true}]},
   "config": {"loading": false, "value": [{"Key": "proxy.enable", "Value": "false"}]},
   "complete": true
@@ -111,7 +112,9 @@ own loading and error state, like the desktop interface:
 ```
 
 Field names follow the Go models (`core.InstalledSdk`, `core.AvailablePlugin`,
-`core.ConfigEntry`); `complete` reports whether all three sections finished
+`core.ConfigEntry`). `Marks` says what `vfox list` says about a version besides its name, left out
+where it says nothing: `LinkedTo`, the folder that a linked version points to, `CopyOf`, the version
+that a copy holds, and `Aliases`. `complete` reports whether all three sections finished
 within the load timeout (2 minutes). `activations` are the ways to
 [activate vfox](vfox-cli-contract.md#activating-a-shell) in the shells of the
 computer that runs it, the shell of its user first (`vfox.Activation`): `kind`
@@ -127,6 +130,7 @@ is `startup` (the command goes into `file`), `once` (run it once) or `script`
 | `GET /api/sdks/<name>/profile` | The profile of the plugin, see below. Plugins without one answer 404. |
 | `PUT /api/sdks/<name>/search` | Choose what the plugin lists: `{value}`, the value of a choice of its profile; the default of the plugin is a choice too, and an empty value means it. The application keeps the choice in the settings, so that it is what the plugin lists from now on, in every interface and after a restart. Answers `{value}`, the choice now. An unknown value and a body without a value answer 400, a plugin whose search takes no argument (and one without a profile) 404. |
 | `GET /api/sdks/<name>/aliases` | Version aliases (`vfox.VersionAlias[]`): `{sdk, alias, target, display}`. Timeouts answer 504. |
+| `GET /api/sdks/<name>/detect` | The installs of the machine that the plugin finds and vfox does not know yet, without linking any (see [the CLI contract](vfox-cli-contract.md#projects)): `[{version, path, note?}]`. A plugin that cannot look answers 404; vfox failures 502. Linking one is the task `link` with its `version` and `path`. |
 | `GET /api/doctor[?sdk=<name>[&version=<version>]]` | Health (`vfox.DoctorReport`): `{ok, findings: [{id, severity, sdk, version, message, hints, fix, ignored}]}`. Timeouts answer 504. |
 | `PUT /api/sdks/<name>/variables` | Set one environment variable that the profile lists: `{key, value}`, an empty value takes it away. A variable the plugin does not read, a value it does not take and a body without a key answer 400 with the reason, a plugin without a profile 404. The value joins the extra environment of the settings. A client shows a value that is among the variable's `unvetted` ones and asks before it sends it. |
 
@@ -159,8 +163,8 @@ installed versions apart. `search.current` is the value of the choice that the p
 A variable's `kind` is `url`, `choice`, `toggle` (with `on` and `off`, where an empty `off`
 takes the variable away) or `text`, and `unvetted` lists the values that come from a profile
 that the application did not ship. `capabilities.detect` is false for a plugin that cannot
-find installs on the machine, for which `linkDetect` is not offered; a client takes a missing
-`capabilities` as true. A newer client ignores the `naming` that older applications send.
+find installs on the machine, for which a client does not look for them (`detect`) and does not offer
+`linkDetect`; a client takes a missing `capabilities` as true. A newer client ignores the `naming` that older applications send.
 
 A plugin that was added under an alias (`vfox add --alias coffee java`) is named by the
 alias in every path of `/api/sdks/<name>/…`, and has the profile of the plugin it was made
@@ -252,8 +256,8 @@ A task of `aliasSet` or `aliasUnset` also has `alias`, the alias that it names, 
 title of the task says.
 
 Operations: `install` (sdk + version, optional `use` to switch after installing and `reinstall` for a fresh copy), `uninstall` (sdk + version), `use`
-(sdk + version, only the `global` scope — browsers cannot name a directory
-on the machine that runs vfox), `unuse` (sdk), `add` (remote URL `source` +
+(sdk + version, the `global` scope, or the `project` scope with the `path` of a [listed project](#projects); a
+request cannot name another directory of the machine that runs vfox), `unuse` (sdk), `add` (remote URL `source` +
 optional `alias`; local paths are rejected), `remove` (sdk), `update` (sdk,
 or empty for `--all`), `link` (sdk + version + `path`, optional `force`),
 `linkDetect` (sdk, optional `yes`), `aliasSet` (sdk + alias + version),
@@ -266,6 +270,32 @@ or empty for `--all`), `link` (sdk + version + `path`, optional `force`),
 (`file` plus optional `alias`, at most 33 MiB). vfox gets a copy of an upload in
 a new directory, of its user only, of its temporary directory in the environment,
 which the task finalizer deletes. Answers 201 with the task.
+
+## Projects
+
+The projects of an environment (see [the interface](ui-spec.md#projects)): folders whose `.vfox.toml` names the
+versions that vfox puts in effect in them. A request names a project only to pick one that the application holds,
+whose own path it then uses; no request names a folder of the machine for the application to open.
+
+| Method and path | Meaning |
+| --- | --- |
+| `GET /api/projects` | The projects with what vfox says of each, and the folders that the computer suggests, see below. It waits for vfox up to the load timeout; a project still being asked about has `loading`. |
+| `POST /api/projects` | Add a suggested folder (or a listed one), `{path}` (same-origin). Another folder answers 400. Answers the list. |
+| `DELETE /api/projects?path=<path>` | Forget an added project, whose files stay (same-origin). 404 for a project that is not listed. Answers the list. |
+| `POST /api/projects/install` | Queue `vfox install` for each version of a listed project that only installing puts right, `{path}` (same-origin): 201 with the tasks. 404 for a project that is not listed, 400 where vfox is outdated. |
+
+```json
+{"projects": [{"path": "/work/app", "name": "app", "source": "added", "loading": false, "file": true,
+  "tools": [{"sdk": "maven", "required": "3.9.16", "current": "3.9.16", "plugin": true},
+            {"sdk": "nodejs", "required": "22", "plugin": true, "candidates": ["22.21.0"]}], "missing": 1}],
+ "suggestions": ["/home/me/other"]}
+```
+
+`source` is `added`, or `container` for the project of a development container, which cannot be forgotten.
+`error` says why a project cannot be read. `file` says whether it has a `.vfox.toml`. A tool is missing without
+`current`, the version that vfox puts in effect in the folder; it can be installed when it is missing and has no
+`candidates`, installed versions that the written version names in part or by an alias. `plugin` says whether the
+plugin is added; installing adds it.
 
 ## Settings and vfox configuration
 
@@ -283,11 +313,12 @@ which the task finalizer deletes. Answers 201 with the task.
 ## Events
 
 `GET /api/events` (session) is a server-sent-events stream. Messages are
-`event: <kind>` with a JSON payload, `{}` but for `inventory` and `vfox` of another
+`event: <kind>` with a JSON payload, `{}` but for `inventory`, `vfox` and `projects` of another
 environment than the computer, which name it: `{"environment": "<id>"}`. The
 client refetches what changed. Kinds: `hello` (after connecting), `task`,
-`inventory`, `vfox`, `environments` (the list of environments, or whether they are
-being looked for, changed) and `web` (the connections of other devices changed). A
+`inventory`, `vfox`, `projects` (the projects of an environment, or what vfox says of one, changed),
+`environments` (the list of environments, or whether they are being looked for, changed) and `web` (the
+connections of other devices changed). A
 `: ping` heartbeat comment every 25 seconds keeps proxies from closing idle
 connections.
 

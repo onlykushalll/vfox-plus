@@ -2,9 +2,10 @@
 
 > [简体中文](../../zh-CN/user/using.md)
 
-The application has five destinations: Home, SDKs, Plugins, Tasks and
+The application has four destinations: Overview, Projects, Toolchain and
 Settings. On wide windows they sit in the side rail; on narrow windows they
-move to the bottom bar.
+move to the bottom bar. While tasks run, a dock at the bottom of the pages
+says what they do.
 
 ## Environments
 
@@ -28,44 +29,64 @@ settings and tasks.
   folder mounted into a container), the browse button picks it for you.
 - The list of tasks shows the tasks of every environment, which run side by side.
 
-## Home
+## Overview
 
 - The vfox version and where its executable was found, with a refresh button.
-- The plugins that have a version in use; tapping one opens it on the SDKs
-  page.
-- The health of vfox and the installed SDKs (**Health**), with **Check health**,
-  **Adopt** and **Reinstall** where `vfox doctor` finds drift or old installs.
+- **Activity**: the tasks that are running or waiting, while there are any.
+- **Needs attention**: the projects that miss versions, with **Install** for those that
+  installing puts right, and the health of vfox and the installed SDKs, with **Check
+  health**, **Adopt** and **Reinstall** where `vfox doctor` finds drift or old installs.
+- **In use**: the plugins that have a version in use, and your projects with the version of
+  each of their tools; tapping one opens it.
 - How to use the versions in a terminal: choose your shell (Bash, Zsh, fish,
   PowerShell, Nushell or Clink; yours comes first) for the line to add to its
   startup file, or the command to run, with a copy button.
+- **Recent tasks**, when nothing is running.
 
-## SDKs
+## Projects
 
-A list of your installed plugins with their current version. Pick one to see
-its detail: description, homepage, and two tabs (three for the plugins that
-the application knows, see [Java, Node.js, Flutter, Gradle, Go and Python](#java-nodejs-flutter-gradle-go-and-python)).
+Add the folder of a project to see the versions that its `.vfox.toml` asks for, and which
+of them vfox can use there. The folders of the projects of your development containers are
+suggested. On a computer you can add any folder; the web interface and the phone app add
+suggested folders only.
+
+- **Install missing** installs every version that is missing (vfox adds a missing plugin
+  first), and each tool has its own **Install**.
+- Where a version is written in part, such as `nodejs = "22"`, or by an alias, vfox cannot
+  use it; **Use 22.21.0** writes an installed version that it stands for into the project.
+- **Add tool** has the project use an installed version of a plugin.
+- **Remove from list** forgets a project; its files stay.
+
+## Toolchain
+
+A list of your installed plugins with their current version, with **Update all plugins**
+and **Add plugin**, which opens the registry. Pick a plugin to see its detail: description,
+homepage, **Add version**, and, for the plugins that the application knows (see
+[Java, Node.js, Flutter, Gradle, Go and Python](#java-nodejs-flutter-gradle-go-and-python)),
+two tabs, **Versions** and **Options**.
 On a wide window the detail is always open, the plugin in use until you pick another.
 
-**Installed** lists the installed versions, newest first. The current version
-is marked; the others offer to become the global default. Each version can
+**Versions** lists the installed versions, newest first, with tags that say how each is
+used: **Global**, **In** *project*, **Linked**, **Copy of** a version, and `@alias`. The
+current version is marked; the others offer to become the global default. Each version can
 also be pinned to a project (in its own directory), have its install path
 copied, be reinstalled with a fresh copy, be named an alias, or be uninstalled.
-Linked versions show their directory
-(`17-system (linked → /opt/jdk)`); uninstalling one removes the link only.
-Aliases (`[alias: j17]`, `@j17` after the name) work wherever a version does;
-the **Options** tab lists, names and removes them. Removing the plugin
-itself deletes all its versions, after a confirmation.
+Linked versions show the folder that they point at; uninstalling one removes the link only.
+Aliases work wherever a version does; the **Options** tab lists, names and removes them.
+Removing the plugin itself deletes all its versions, after a confirmation.
 
-**Available** searches the versions you can install: filter by text, show
+**Add version** shows the versions you can download: filter by text, show
 only versions with a note (such as LTS) or only installed ones. Installing
 shows live download progress and can be cancelled. Each listed version offers
-**Install**, and **Install and use** in the menu next to it. The menu at the end of the
-row above the list (**More ways to add**) has the other ways to add an SDK:
+**Install**, and **Install and use** in the menu next to it.
 **Install by name…** installs a version that is not in the list by the name vfox
 understands, such as `24` for the newest Node.js 24, with **Use after install** to
-switch to it at once; **Detect and link** adopts what is already on the machine
-(`vfox link --detect`); **Link existing…** links a directory you name as the version
-you name.
+switch to it at once.
+**Link one on this computer…**, in the menu of **Add version**, takes an SDK that is on
+the machine already instead of downloading it again: for the plugins that can look for
+them, it lists what they find (`vfox link --detect`), each with **Link**, and
+**Choose a folder…** links a directory you name as the version you name. A plugin with no
+installed version shows what it finds on its page.
 
 ### Java, Node.js, Flutter, Gradle, Go and Python
 
@@ -99,7 +120,7 @@ made from:
   Temurin 21, `21-zulu-fx` Zulu 21 with JavaFX, `28.ea-open` an early-access
   OpenJDK, `3.13` the newest Python 3.13 and `3.13t` its newest free-threaded build, and `latest` the newest Gradle, Go or standard CPython release. The dialog suggests such names for the plugin and says what each one
   stands for. A channel is replaced by the release it points to, which is the
-  name that **Installed** shows afterwards.
+  name that **Versions** shows afterwards.
 - **Installed names.** An installed Java version names its distribution, with
   JavaFX if it has it, and an installed Flutter version its architecture.
   Linked versions keep the name you gave them (`17-system`, `brew`).
@@ -126,10 +147,10 @@ The **Options** tab holds what is particular to the plugin:
   newest releases, and that a Flutter that vfox manages is not upgraded in place, and that a partial name such as `3.13` never picks a free-threaded (`3.13t`) or pre-release build.
   How a name is written, and the common names, are in the **Install by name** dialog.
 - **Adopt, drift and shadowing**: when a JDK, Gradle, Flutter, Go or Python is already on
-  the machine, **Detect and link** adopts it instead of downloading it again;
-  when an SDK changes in place, the **Health** card on Home and `vfox use` report
+  the machine, **Link one on this computer…** takes it instead of downloading it again;
+  when an SDK changes in place, **Needs attention** on the overview and `vfox use` report
   drift (**Reinstall** it, **Adopt** older installs); when another
-  tool shadows the one of vfox, the health card names it and what to do
+  tool shadows the one of vfox, the health findings name it and what to do
   (`path.mode`, `path.preserve`).
 - **Documentation**: the pages of the plugin that explain it, in your language.
 
@@ -164,10 +185,10 @@ too:
 - **Free-text options.** `PHP_CONFIGURE_OPTIONS` and `MAKEFLAGS` take any text, so the
   **Options** tab does not offer them. Set them in *Settings → Environment variables* as
   `KEY=VALUE`: the application passes that list to every vfox command.
-- **Adopt.** **Detect and link** adopts the Mavens that `M2_HOME` and `MAVEN_HOME` name, and
-  those of the system package, Homebrew, SDKMAN, asdf, mise, Scoop and Chocolatey. Maven 1
-  is not found that way; use **Link existing…**. It also adopts a PHP that is already
-  installed, which needs vfox 1.1.0 or later.
+- **Installs on the machine.** **Link one on this computer…** lists the Mavens that `M2_HOME` and
+  `MAVEN_HOME` name, and those of the system package, Homebrew, SDKMAN, asdf, mise, Scoop and
+  Chocolatey. Maven 1 is not found that way; use **Choose a folder…**. It also lists a PHP that is
+  already installed. Both need vfox 1.1.0 or later.
 - **Java runtime.** Maven runs on a Java runtime that the plugin does not install: put a JDK
   on `PATH` or set `JAVA_HOME`. Maven 1.1 runs on JDK 8 only.
 - **Build time.** On Linux and macOS, PHP is compiled from its source, which takes a while.
@@ -203,7 +224,7 @@ three interfaces:
   platform fails the install with an error that names it, and installs nothing. The
   plugin sets `DOTNET_ROOT` and the `PATH`, and on Linux the SDK also needs ICU,
   libssl and zlib.
-- **Adopt and no variables.** **Detect and link** adopts SDKs already on the machine —
+- **Installs on the machine, and no variables.** **Link one on this computer…** lists the SDKs already on the machine —
   Dart SDKs including the one bundled with Flutter, Kotlin compilers from SDKMAN,
   asdf, mise, Homebrew, IDE bundles and `KOTLIN_HOME`, and .NET SDKs including those
   named by `DOTNET_ROOT` and `DOTNET_HOME` — and needs vfox 1.1.0 or later. These
@@ -222,7 +243,7 @@ all three interfaces:
   belongs to, and a candidate whose release is not out yet goes last, so `latest` is a
   release as long as the list has one. The **Release candidate** filter has a chip for
   each number, `rc1` to `rc6`, and keeps the versions that end in it.
-- **Adopt.** **Detect and link** adopts a CMake that is on `PATH`, in `CMAKE_HOME`, in the
+- **Installs on the machine.** **Link one on this computer…** lists a CMake that is on `PATH`, in `CMAKE_HOME`, in the
   usual system places, or installed by Homebrew, Scoop or Chocolatey. Set `CMAKE_HOME` in
   *Settings → Environment variables* as `KEY=VALUE`: the application passes that list to
   every vfox command.
@@ -285,7 +306,7 @@ arm64).
   that pixi publishes beside it, before vfox unpacks it. When pixi publishes none, the install
   prints `WARNING: Checksum is not provided, skip verify...` and skips the check; when the SHA-256
   cannot be read, the install stops.
-- **Detect and link.** `vfox link --detect clang` finds the clang installations that are already on the machine, such as those of conda, Homebrew and the system llvm directories, and links them instead of installing another copy. It needs vfox 1.1.0 or later. It was checked on Linux, on macOS and on Windows. On macOS the detection found Homebrew's llvm; on Windows,
+- **Installs on the machine.** `vfox link --detect clang`, which **Link one on this computer…** runs, finds the clang installations that are already on the machine, such as those of conda, Homebrew and the system llvm directories, and links them instead of installing another copy. It needs vfox 1.1.0 or later. It was checked on Linux, on macOS and on Windows. On macOS the detection found Homebrew's llvm; on Windows,
 on x86-64 and arm64, it found the clang of the LLVM installer and the one that Visual Studio bundles.
 Without `-y`, nothing is linked.
 - **Home directory.** A source build of Erlang/OTP is refused before the download starts when its install path contains an apostrophe, a double quote, a dollar sign, a backtick, a space, a tab or a newline; the refusal names the character. The install path is under `VFOX_HOME`, or, when `VFOX_HOME` is not set, under vfox's directory in your home directory. With a path that has none of those characters, the check passes. A prebuilt build works with a space in the path.
@@ -321,7 +342,7 @@ Windows x86-64 and arm64. On Windows the list is the one of the installers: `lat
 - **Searching.** `vfox search elixir` lists the releases whatever the option is, and
   `vfox search elixir hex` lists the pre-built builds. The plugin's documentation says that vfox
   keeps each list for up to 12 hours.
-- **Detect and link.** `vfox link --detect elixir` finds the Elixir installations already on the machine, from asdf, mise, Homebrew, Scoop, the system directories and PATH, and links them instead of installing another copy. It needs vfox 1.1.0 or later. It was checked on Linux; on macOS and on Windows the detection ran
+- **Installs on the machine.** `vfox link --detect elixir`, which **Link one on this computer…** runs, finds the Elixir installations already on the machine, from asdf, mise, Homebrew, Scoop, the system directories and PATH, and links them instead of installing another copy. It needs vfox 1.1.0 or later. It was checked on Linux; on macOS and on Windows the detection ran
   and found nothing, since no other Elixir is installed on those runners.
 - **Documentation.** The **Options** tab links to the documentation website of vfox-elixir,
   in English and in Simplified Chinese, and to its README.
@@ -369,7 +390,7 @@ interfaces, with the limits that their lists have today:
   does not take `latest`, `nightly` or a Mach name, so give it the version name that `vfox list`
   shows; `vfox use` takes these names. A Mach build that ziglang.org does not publish is
   downloaded from pkg.hexops.org, and its checksum is still checked.
-- **Detect and link.** `vfox link --detect zig` finds the Zig installations already on the machine, from asdf, mise, zvm, Scoop, the system directories and PATH, and links them instead of installing another copy. A zig that cannot run is not listed, and neither are the installs that vfox manages or anything under VFOX_HOME. It needs vfox 1.1.0 or later. It was checked on Linux and on Windows (x86-64 and arm64): copies of two
+- **Installs on the machine.** `vfox link --detect zig`, which **Link one on this computer…** runs, finds the Zig installations already on the machine, from asdf, mise, zvm, Scoop, the system directories and PATH, and links them instead of installing another copy. A zig that cannot run is not listed, and neither are the installs that vfox manages or anything under VFOX_HOME. It needs vfox 1.1.0 or later. It was checked on Linux and on Windows (x86-64 and arm64): copies of two
 zig versions in Scoop's apps directory and in Program Files were found, and vfox's own install was left out.
 - **etcd.** The failpoint build, switched on by `BUILD_WITH_FAILPOINT=yes`, builds the version
   you ask for from source with failpoints. It needs Git, Go and GNU Make on the `PATH`, and it
@@ -405,24 +426,28 @@ receives it. So `vfox exec erlang@28.5.0.9 -- cmd.exe /c echo hi` prints the cmd
 `MSYS_NO_PATHCONV=1` for that command. PowerShell and cmd pass `/c` on unchanged, and vfox passes
 its arguments on unchanged.
 
-## Plugins
+## Plugin registry
+
+**Add plugin** in the toolchain opens it.
 
 - Search the registry and filter official or community plugins.
 - Each card tells whether the plugin is already installed and opens its
   homepage.
 - Add a plugin from the registry, from a URL, or from a local `.zip` archive
-  or `.lua` script file — plus update all plugins at once.
-- Installed plugins offer update and remove.
+  or `.lua` script file.
+- Installed plugins offer update and remove on their page, and the toolchain updates all of
+  them at once.
 
 ## Tasks
 
 Every install (including install and use, reinstall, link and link detect, alias set and unset, doctor adopt), uninstall, switch, add, remove and update becomes a task,
-newest first. Each task shows its state (queued, running, succeeded, failed,
-cancelled), live progress for running installations, and the output log with
-a count of dropped earlier lines; a failed task keeps its full log on disk
-and shows where.
-Failed and cancelled tasks can be retried; finished ones can be cleared. When
-a task finishes while you look at another page, a message reports it.
+newest first. While tasks run or wait, a dock at the bottom of the pages shows the running
+one with its progress and **Cancel**; after a failure it says it until you have seen it.
+**View**, or **All tasks** on the overview, opens the list: each task shows its state
+(queued, running, succeeded, failed, cancelled), live progress for running installations,
+and the output log with a count of dropped earlier lines; a failed task keeps its full log
+on disk and shows where. Failed and cancelled tasks can be retried; finished ones can be
+cleared. When a task finishes while you look at another page, a message reports it.
 
 ## Settings
 

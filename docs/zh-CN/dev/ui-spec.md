@@ -5,27 +5,27 @@
 本文描述 vfox-plus 展示什么、做什么。
 视觉细节——颜色、形状、字体与动效——见
 [设计系统](design-system.md)；文本见
-[`shared/i18n`](../../../shared/i18n)，下文以键引用，如 `navHome`。图标以
-[`shared/icons.json`](../../../shared/icons.json) 中的名字引用，如 `sdks`。
+[`shared/i18n`](../../../shared/i18n)，下文以键引用，如 `navOverview`。图标以
+[`shared/icons.json`](../../../shared/icons.json) 中的名字引用，如 `toolchain`。
 
 ## 窗口与导航
 
-应用有 5 个顶级目的地：
+应用有 4 个顶级目的地：
 
 | 目的地 | 标签键 | 图标 | 用途 |
 | --- | --- | --- | --- |
-| Home | `navHome` | `home` | 在用的版本与健康状况。 |
-| SDKs | `navSdks` | `sdks` | 已安装插件及其版本。 |
-| Plugins | `navPlugins` | `plugins` | 插件仓库。 |
-| Tasks | `navTasks` | `tasks` | 运行中与已完成的操作。徽标显示排队与运行数。 |
-| Settings | `navSettings` | `settings` | 外观、语言、其他设备、vfox 可执行文件、vfox 配置、关于。 |
+| 总览 | `navOverview` | `overview` | 正在运行的、需要处理的和在用的版本。 |
+| 项目 | `navProjects` | `projects` | `.vfox.toml` 指定版本的文件夹，以及它们缺什么。 |
+| 工具链 | `navToolchain` | `toolchain` | 已安装插件及其版本，以及插件仓库。 |
+| 设置 | `navSettings` | `settings` | 外观、语言、其他设备、vfox 可执行文件、vfox 配置、关于。 |
+
+[任务](#任务)没有自己的目的地：它的列表从[任务条](#任务条)和总览打开。
 
 布局按窗口宽度的 Material 3 窗口尺寸类：
 
 - **Compact**（< 600 dp）：底部导航条。
 - **Medium 及以上**（≥ 600 dp）：起始边导航栏。菜单按钮在折叠栏（图标下标签）与
-  展开栏（图标旁标签）间切换；选择记住（`railExpanded`）。栏上有 FAB
-  `navAddPlugin`，打开 Plugins。
+  展开栏（图标旁标签）间切换；选择记住（`railExpanded`）。
 
 页面置于圆角面板，距窗口边缘 16 dp。目的地切换在会画转场的界面（网页界面）里用 fade through，在桌面与
 手机端应用上立即切换（见[设计系统](design-system.md#动效)）。选中目的地图标填充，其余描边。
@@ -40,30 +40,30 @@
 - **错误**：soft-burst 形上的错误图标、失败标题（如 `sdksLoadError`）、vfox 错误信息与
   重试按钮（`actionRetry`）。
 - **空**：expressive 形上的图标、标题、说明与解决动作（如 `sdksEmptyTitle` 配
-  Plugins 按钮）。
+  `navAddPlugin`）。
 - **内容**。重载时旧内容保留。
 
-长耗时操作永不阻塞界面：都成为任务（见[任务](#任务)）。
+长耗时操作永不阻塞界面：都成为[任务](#任务)。
 
 网页界面收不到应用的事件时，顶部出现一个小标签说明正在重新连接（`reconnecting`），事件恢复后消失。它是连接状态
 唯一的提示：它在的时候，页面上显示的内容可能是旧的。
 
 ## 运行环境
 
-vfox 运行在电脑上和它的[运行环境](environments.md)中。页面一次显示一个环境，起初是电脑本身；Home、SDKs、Plugins 与设置属于它，任务属于全部环境。电脑有多个运行环境时，以及显示电脑之外的环境时，界面提供切换：
+vfox 运行在电脑上和它的[运行环境](environments.md)中。页面一次显示一个环境，起初是电脑本身；总览、项目、工具链与设置属于它，任务属于全部环境。电脑有多个运行环境时，以及显示电脑之外的环境时，界面提供切换：
 
 - 带导航栏的窗口上，桌面与网页界面在栏的菜单按钮下方有一个**切换器**：种类图标（`envLocal`、`envWsl`、`envContainer`）与健康标记、名称（电脑本身为*这台电脑*，`environmentLocal`）和几个字的状态：可用 vfox 的版本、`environmentShortOutdated`、`environmentShortNoVfox`、`environmentShortBroken`、`environmentStopped`、`environmentStarting` 或 `environmentChecking`。tooltip 为 `environmentSwitch`。
 - 窄窗口与手机端应用在页面上方有一条**环境条**：名称与状态（vfox 可用或只读时改为说明它是什么：`environmentKindWsl`、`environmentKindContainer`，附镜像或发行版）和切换按钮。
 - 两者都打开运行环境**对话框**（`environmentTitle`）：列出各环境的种类、名称、说明与带标记的状态，当前显示的打勾，未运行的带 `environmentStart`；选择一个即显示它的页面。查找时有提示（`environmentDiscovering`），有*刷新*按钮；桌面与网页界面打开对话框时会重新查找。网页界面在浏览器里记住所选环境。
 
-电脑之外、vfox 无法运行的环境在 Home、SDKs、Plugins 处显示状态页，设置与任务照常可达：
+电脑之外、vfox 无法运行的环境在总览、项目与工具链处显示状态页，设置与任务列表照常可达：
 
 - 未运行：`environmentStoppedTitle` / `environmentStoppedBody`，配 `environmentStart`。除这个按钮和对话框里的启动按钮外，没有任何东西会启动环境；
 - 没有 vfox：`environmentNoVfoxTitle` / `environmentNoVfoxBody`，重试，桌面端还可前往设置；
 - vfox 无法运行或无法进入环境：`environmentBrokenTitle`、原因、重试，桌面端还可前往设置；
 - 检查 vfox 时：加载指示器配 `environmentChecking`。
 
-低于 1.1.0 的 vfox（电脑本身也一样）**只读**：页面照常显示它列出的内容，上方横幅说明（`environmentReadOnlyTitle`、`environmentReadOnly`），`environmentUpgrade` 打开安装指南；做改动时说明拒绝原因，不会变成任务。它的 Home 没有健康卡片。
+低于 1.1.0 的 vfox（电脑本身也一样）**只读**：页面照常显示它列出的内容，上方横幅说明（`environmentReadOnlyTitle`、`environmentReadOnly`），`environmentUpgrade` 打开安装指南；做改动时说明拒绝原因，不会变成任务。它的总览没有健康检查结果。
 
 在电脑之外的环境中，选目录的输入框填写环境内部的路径（`environmentPathInside`）。当环境能看到电脑上的文件时（发行版挂载的盘、容器的挂载），桌面端提供浏览按钮并转换所选路径，环境看不到时提示 `environmentPathHidden`。
 
@@ -75,28 +75,59 @@ vfox 运行在电脑上和它的[运行环境](environments.md)中。页面一�
 可执行文件报不出版本显示 `vfoxBrokenTitle` / `vfoxBrokenBody`，动作相同。
 设置页始终可达。以上是电脑本身的 vfox；其他环境显示[各自的状态](#运行环境)，低于 1.1.0 的 vfox 只读。
 
-## Home
+## 总览
 
-- 页眉：应用名、`vfox <版本> · <可执行文件路径>` 与刷新按钮。
-- `homeActiveTitle`：有使用中版本的插件分段列表，头像加版本。点项打开 SDKs 页对应项。
-  无则显示 `homeActiveEmpty`。
-- `doctorTitle`：vfox 与已安装 SDK 的健康状况，来自 `vfox doctor --json`
-  （见 [CLI 契约](vfox-cli-contract.md#健康别名与链接版本)）。vfox 可用时才有，第一次自己去问，
-  任务结束时再问一次。没有可报告的内容时是一项 `doctorNoProblems` 加 `doctorCheck`（再问一次）；
-  否则前五条结果各一项：其消息、`<插件>@<版本> · <严重程度>`，`sdk.no-receipt` 另有 `doctorAdopt`
-  （`vfox doctor --adopt <插件>@<版本>`），`sdk.drift` 另有 `versionReinstall`；`doctorProblems` 给出总数。
-  vfox 关于发问进程本身的结果（它的 shell 未激活）不列在其中（下面的卡片说明如何激活终端）。
-  询问失败时显示其消息与 `doctorCheck`。
+- 页眉：`navOverview`、`homeSubtitle`（`vfox <版本>`）与可执行文件路径，刷新按钮重新列出插件并再次询问各项目。
+- `overviewActivity`（只在有排队或运行中的任务时）：这些任务按[任务列表](#任务)的行显示，页眉带 `tasksAll`。
+- `overviewAttention`（待处理）：
+  - 每个缺版本的[项目](#项目)一项：`overviewMissing`、缺少的版本（`golang 1.27.0, nodejs 22`），安装能补上其中一些时带
+    `overviewInstall`（补齐）。点击打开该项目；
+  - vfox 与已安装 SDK 的健康状况，来自 `vfox doctor --json`（见 [CLI 契约](vfox-cli-contract.md#健康别名与链接版本)）。
+    第一次自动询问，任务结束时和点击页眉按钮时再问。前五条结果各一项：消息、`<插件>@<版本> · <严重程度>`，
+    `sdk.no-receipt` 另有 `doctorAdopt`（`vfox doctor --adopt <插件>@<版本>`），`sdk.drift` 另有 `versionReinstall`；
+    `doctorProblems` 给出总数。vfox 关于发问进程本身的结果（它的 shell 未激活）不列在其中（下面的卡片说明如何激活终端）。
+    询问失败时显示其消息与 `doctorCheck`；
+  - 没有可报告的内容时是一项 `doctorNoProblems` 加 `doctorCheck`。
+
+  [只读](#运行环境)的 vfox 没有健康检查：这一组只在有项目缺版本时出现。
+- `overviewInUse`（在用版本）：有使用中版本的插件（头像、版本），点击在工具链中打开（没有时显示 `homeActiveEmpty`）；随后是每个有
+  `.vfox.toml` 的项目，写出每个工具的版本，缺失的后面带 `✕`，点击打开该项目。
 - 一张卡：说明终端怎样用上这些版本（`homeShellTitle`）：一个本机 Shell 的下拉框，
   `SHELL` 指出的那个排在最前，否则是系统惯用的（Windows 为 PowerShell，macOS 为 Zsh，其他为 Bash；见
   [CLI 契约](vfox-cli-contract.md#激活-shell)）；对所选 Shell 给出一句说明、带复制按钮的命令，Clink 另有
   打开其脚本的按钮（`homeShellGetScript`）。启动文件里的一行（`~/.bashrc`、`~/.zshrc`、
   `~/.config/fish/config.fish`、`$PROFILE`）用 `homeShellBody`；Nushell 的命令只需运行一次，用
   `homeShellOnce`；Clink 用 `homeShellScript`。所选项不记住。
+- `overviewRecent`（没有排队或运行中的任务时）：最近完成的三个任务，带 `tasksAll`。
 
-页面上没有列表里数量的统计，也没有通往导航已能到达的页面的快捷入口（Plugins；vfox 文档在设置里）。
+页面上没有列表里数量的统计，也没有通往导航已能到达的页面的快捷入口。
 
-## SDKs
+## 项目
+
+项目是一个文件夹，它的 `.vfox.toml` 指定了 vfox 在其中生效的版本。一个运行环境的项目是：应用连接过开发容器后它的项目
+文件夹，然后是用户添加的文件夹（按[运行环境](environments.md)保存在设置里）。项目要求什么、缺什么，以 vfox 在该文件夹里的
+回答为准（见 [CLI 契约](vfox-cli-contract.md#项目)）；第一次显示项目时询问，该环境的任务结束时再问一次。
+
+列表-详情布局，与[工具链](#工具链)一样从 840 dp 起并排，更窄时一次一个窗格，详情带返回按钮。
+
+- **列表**：页眉 `navProjects` 带 `projectsAdd`；每个项目一项：文件夹图标、名称、单行路径与状态：错误色的
+  `projectsMissing`、`projectsTools`、`projectsNoFile`、`projectsChecking` 或错误信息。开发容器的项目带
+  `projectsContainerTag` 标记。列表下方是 `projectsSuggestions`：电脑创建的开发容器（对发行版则是它的 Docker 创建的）
+  中尚未列出的项目文件夹，各带 `projectsAddSuggestion`。容器没有建议。
+- **空**：花形上的 `projectsEmptyTitle` / `projectsEmptyBody` 配 `projectsAdd`，下方是建议。
+- **详情**：文件夹图标、名称、路径（可选中、等宽）、刷新按钮；手动添加的项目有菜单 `projectsRemove`（文件保留）。安装能补上
+  缺失时，填充按钮 `projectsInstallMissing` 为每个这样的工具排队 `vfox install --yes <插件>@<版本>`；缺的插件 vfox 会自己添加。
+  然后是工具的分段列表：头像、`<插件> <版本>`，以及 `projectsUses`、`projectsNotInstalled`、`projectsPluginMissing` 或
+  `projectsCandidates`（部分版本号或别名对应的已安装版本）。项尾：一切正常时是勾号，安装中显示任务进度，`projectsInstall`，
+  或使用候选版本的 `projectsUse`（多个候选时为拆分按钮），在该文件夹中排队 `vfox use --project <插件>@<版本>`。插件已添加的项
+  点击后在工具链中打开。列表下的 `projectsAddTool` 打开对话框（`projectsAddToolTitle`），选一个已安装插件及其一个版本，
+  排队在项目中使用。没有 `.vfox.toml` 时：`projectsNoFileTitle` / `projectsNoFileBody` 配 `projectsAddTool`。读不了的文件夹：
+  `projectsError`、原因与重试。
+- **添加项目**（`projectsAddTitle`）：字段 `projectsPath`，填该环境中文件夹的完整路径（`projectsPathAbsolute`、
+  `useProjectInvalid`），环境能弹出选择器时带浏览按钮，另为每个建议提供一个筛选 Chip。网页界面与手机端应用只能添加建议的
+  文件夹。
+
+## 工具链
 
 列表-详情布局。页宽 ≥ 840 dp 时列表（360 dp）与详情并排。详情窗格从不为空：没选插件时显示
 第一个有使用中版本的插件，没有就显示第一个插件（页面只是显示它，并不把它当作选中项），切换选中
@@ -105,7 +136,8 @@ fade through。完全没有插件时列表（此时是 `sdksEmptyTitle` 与它�
 
 ### 列表
 
-- 页眉刷新按钮与搜索栏（`sdksSearchHint`），按名过滤。
+- 页眉 `navToolchain`，带刷新按钮、*更新全部插件*（`pluginsUpdateAll`，运行时是加载指示器）与打开[插件仓库](#插件仓库)的
+  `navAddPlugin`，以及按名过滤的搜索栏（`sdksSearchHint`）。
 - 已安装插件分段列表：头像、名称、当前版本（`sdksCurrent` 或 `sdksNoCurrent`）与已安装
   版本数（`sdksVersionCount`）。选中项高亮。
 - 空：`sdksEmptyTitle` / `sdksEmptyBody` 配 `navAddPlugin`。
@@ -115,36 +147,37 @@ fade through。完全没有插件时列表（此时是 `sdksEmptyTitle` 与它�
 - 页眉：72 dp 头像、名称、当前版本标签与插件版本标签（`sdkPluginVersion`）、插件描述。
   动作：更新插件（`sdkUpdatePlugin`，运行时变加载指示器）与菜单
   `actionOpenHomepage`、`sdkRemovePlugin`。窄面板动作移至头像上行。
-- 连接按钮组在 `sdkTabInstalled`（带计数）与 `sdkTabAvailable` 间切换；有
-  [配置档案](architecture.md#插件配置档案)的插件还有 `sdkTabOptions`（图标 `options`）。页签淡入淡出切换。
+- 主操作是填充的拆分按钮 `toolchainAddVersion`：按下显示[可下载的版本](#下载版本)，菜单里有 `toolchainDownload`、
+  `toolchainLinkExisting`（[链接已装版本](#链接已装版本)）与 `availableInstallByName`
+  （[按名称安装对话框](#选择与名称)）。
+- 有[配置档案](architecture.md#插件配置档案)的插件，连接按钮组在 `sdkTabVersions` 与 `sdkTabOptions`
+  （图标 `options`）间切换。页签淡入淡出切换。
 
-**已安装**列出已安装版本，新版在前：
+**版本**列出已安装版本，新版在前，各带说明用途的标签：当前版本的 `versionGlobal`、每个使用它的项目的
+`versionInProject`、`versionLinked`（第二行以它指向的文件夹结尾）、`versionCopyOf`，以及每个别名的 `@<别名>`。
 
-- 当前版本有填充 `current` 图标、强调标签与 `versionInUse` 标记；菜单提供
+- 当前版本有填充 `current` 图标与强调标签；菜单提供
   `versionUseInProject`、`versionUnuse`、`versionCopyPath`、`versionReinstall`
   （`vfox install --reinstall`）、`aliasSet`（[别名对话框](#选择与名称)）与 `versionUninstall`。
 - 其它版本为分割按钮：`versionUse` 设全局默认；菜单提供 `versionUseGlobally` 与
   `versionUseInProject`。溢出菜单提供 `versionCopyPath`、`versionReinstall`、`aliasSet` 与
   `versionUninstall`。
-- 有别名（`vfox alias`）的版本在第二行末尾显示 `@<别名>`。链接版本保留用户起的名称。
 - 版本有任务运行时动作变加载指示器。
-- 空：`sdkInstalledEmpty` 配 `sdkBrowseVersions`。
+- 空：`sdkInstalledEmpty` 配 `sdkBrowseVersions`。能查找本机已装版本的插件，先显示 `detectTitle`（见[链接已装版本](#链接已装版本)）。
 - 有配置档案的插件，版本名称会被拆开，标题下第二行显示发行版（`Temurin`、`OpenJDK`）与
   类型（`JavaFX`、`x64`、`OpenHarmony`）。
 
-**可用**首次打开跑 `vfox search`。第一行放：
+#### 下载版本
+
+这个视图替换页签，上方是返回版本列表的按钮（`sdkVersions`）与标题 `toolchainDownloadTitle`。首次打开跑 `vfox search`。
+第一行放：
 
 - **搜索按钮** `availableChoiceButton`（“发行版：Temurin”；选择项的标签来自档案，图标 `registry`）。
   档案里有这样的搜索时（`java`），它会打开[选择对话框](#选择与名称)来决定搜索列出什么；所选值成为
   `vfox search` 的参数，按插件保存在设置里（`searches`），所以重启后仍在，Web 界面里也一样，之前选择的列表立即消失；
-- 行尾是图标按钮 `availableMoreWays`，菜单里是列表没有提供的其他添加方式：
-  - `availableInstallByName` 打开[按名称安装对话框](#选择与名称)；
-  - `linkDetect` 排队 `vfox link --detect --yes <插件>`：由插件找出机器上已有的 SDK，
-    vfox 把它们链接进来，不必再下载一遍。插件文件表明它不会探测时，不提供这一项（见[插件配置档案](profiles.md#档案从哪里来)）；
-    文件看不出来时，由任务说明；
-  - `linkManual` 打开[链接对话框](#选择与名称)，用于用户指明目录里的 SDK。
+- `availableInstallByName`，打开[按名称安装对话框](#选择与名称)，用于列表里没有的版本。
 
-列表加载中或失败时这一行仍在，方便改选，也方便添加列表里没有的 SDK。随后是：
+列表加载中或失败时这一行仍在，方便改选，也方便安装列表里没有的版本。随后是：
 
 - 过滤框（`availableSearchHint`，匹配版本与备注）、连接按钮组
   `availableFilterAll` / `availableFilterTagged`（有备注如 LTS）/
@@ -157,6 +190,18 @@ fade through。完全没有插件时列表（此时是 `sdksEmptyTitle` 与它�
   发行版标签。尾动作是一个拆分按钮：`versionInstall`，菜单里是 `versionInstallUse`（`vfox install --use`：
   装好后把该版本设为全局默认）；已安装为禁用 `versionInstalled`；安装中为波浪进度配
   `taskDownloading` 与取消按钮。
+
+#### 链接已装版本
+
+机器上已有的 SDK 可以链接进来，不必下载。能查找这类安装的插件（插件文件没有表明它不能；见
+[插件配置档案](profiles.md#档案从哪里来)），向 vfox 查询但不链接任何东西（`vfox link --detect <插件>`，见
+[CLI 契约](vfox-cli-contract.md#项目)）：查找时显示 `detectLoading`，之后每个安装列出版本、路径与说明，并带 `detectLink`，
+排队 `vfox link <插件>@<版本> <路径>`；没有时 `detectNone`，插件说自己不能查找时 `detectUnsupported`。
+
+- 没有任何已安装版本的插件页面上，在 `detectTitle` 下，带刷新按钮，找不到时带 `detectChooseFolder`。
+- `toolchainLinkExisting` 打开的对话框 `linkExistingTitle` 里，末尾是 `detectChooseFolder`。
+
+`detectChooseFolder`，以及不能查找安装的插件的 `toolchainLinkExisting`，打开[链接对话框](#选择与名称)。
 
 **选项**按插件的档案用分段列表构建。这里放设置，以及没有控件能说明的内容；按钮或对话框已经说过的不再重复
 （名称怎么写在“按名称安装”对话框里说明，简写是那里的 Chip）：
@@ -194,10 +239,10 @@ fade through。完全没有插件时列表（此时是 `sdksEmptyTitle` 与它�
   ，字段下是该插件档案里的指南（名称怎么写）；有档案的插件还有 `installNameExamples`，每个简写一个筛选 Chip，点击
   填入字段，并显示当前所输简写的含义。空名称（`installNameRequired`）、含空格或以短横线开头的名称
   （`installNameInvalid`）会被拒绝。开关 `installUseAfter`（默认关）加上 `--use`。确认后排队
-  `vfox install --yes [--use] <插件>@<名称>` 并切到任务页。
+  `vfox install --yes [--use] <插件>@<名称>` 并打开任务列表。
 - **链接**（`linkPath…`）：vfox 列出该版本用的名称（`linkVersionField`，规则同版本名称）与放着 SDK 的目录
   （`linkPathField`，带浏览按钮，必填），以及开关 `linkForce`（默认关），让已链接的版本指向别处
-  （`--force`）。确认后排队 `vfox link [--force] <插件>@<版本> <路径>` 并切到任务页。
+  （`--force`）。确认后排队 `vfox link [--force] <插件>@<版本> <路径>` 并打开任务列表。
 - **别名**（`aliasSet`）：别名（`aliasField`，空字段里是 `aliasHint`）与它指的版本（`linkVersionField`，初值是打开
   对话框那一行的版本，否则是当前版本）。两者都遵守版本名称的规则。确认后排队
   `vfox alias set <插件> <别名> <版本>`；`aliasUnset` 排队 `vfox alias unset <插件> <别名>`。
@@ -209,21 +254,34 @@ fade through。完全没有插件时列表（此时是 `sdksEmptyTitle` 与它�
   `warning` 图标的对话框，显示 `KEY=value`（`variableConfirmBody`），提供 `variableConfirmAction` 与取消。用户手动
   输入的值是自己的选择，不再询问。
 
-## Plugins
+## 插件仓库
 
-- 页眉：`pluginsTitle`；动作：更新全部插件、刷新、
-  `pluginsAddCustom`。
+工具链的一个页面，由 `navAddPlugin` 打开；它的返回按钮，以及在导航里选择工具链，都回到已安装插件。
+
+- 页眉：`pluginsTitle`；动作：刷新、`pluginsAddCustom`。
 - 搜索栏（`pluginsSearchHint`，匹配名称与主页）与连接按钮组
   `pluginsFilterAll` / `pluginsFilterOfficial` / `pluginsFilterCommunity`。
 - 响应式网格卡：头像、名称、官方 `verified` 图标（tooltip `pluginsOfficial`）、仓库路径、
-  打开主页按钮、`pluginsAdd`——已安装显示 `pluginsAdded`，点开 SDKs 页对应插件。
+  打开主页按钮、`pluginsAdd`——已安装显示 `pluginsAdded`，点击在工具链中打开该插件。
 - `pluginsAddCustom` 要来源（URL 或 `.zip` / `.lua` 文件路径，文件选择器限类型，
   标签 `pluginsCustomFileType`）与可选别名。vfox 会搬走本地 `.lua` 文件，故应用传
   临时拷贝（见 [CLI 契约](vfox-cli-contract.md#已知问题)）。
 
+## 任务条
+
+页面下方的一条栏，说明正在运行什么，并打开[任务列表](#任务)；窄窗口里在导航条上方。除总览与任务列表（它们自己显示工作）外的
+每个页面，在有任务运行或排队，或有未看过的失败时显示。会画转场的界面里，它在页面中收起与展开。
+
+- 任务运行时：加载指示器、最新运行任务的标题（电脑有多个运行环境时带环境名）、`taskDownloading` 或
+  `taskStatusRunning`（等待中时 `taskStatusQueued`），然后是其他运行中任务的 `tasksDockRunning` 与排队任务的
+  `tasksDockQueued`，进度已知时有波浪进度条，按钮是 `actionCancel` 与 `taskView`。
+- 没有排队或运行中的任务但有未看过的失败时：错误图标、`taskFailed`、最多两行 vfox 消息、`taskView` 与
+  `tasksDockDismiss`。打开过任务列表或关掉任务条后，失败即视为看过。
+
 ## 任务
 
-所有[运行环境](#运行环境)的任务分段列表，新在前，页眉 `tasksClearFinished`。每任务展示：
+所有[运行环境](#运行环境)的任务列表，由任务条、总览的 `tasksAll` 与 snack bar 打开。返回按钮回到打开它的页面，导航仍选中
+那个目的地。分段列表，新在前，页眉 `tasksClearFinished`。每任务展示：
 
 - 状态：加载指示器（运行中）、`queued`、`succeeded`、`error` 或 `cancel`（已取消）；
 - 标题（`taskInstall`、`taskUse` 等）与状态文本，电脑有多个运行环境时状态文本前带环境名；失败显示 vfox 错误信息；
@@ -233,7 +291,7 @@ fade through。完全没有插件时列表（此时是 `sdksEmptyTitle` 与它�
   （`taskDroppedLines`）。
 
 其它页时任务完成弹 snack bar（`taskSucceeded`），电脑有多个运行环境时带环境名（`taskInEnvironment`）。失败（`taskFailed` 加 vfox 消息）
-常驻至手动关闭，提供 `taskView` 打开 Tasks。
+常驻至手动关闭，提供打开任务列表的 `taskView`；任务条正在显示该失败的页面除外。snack bar 位于任务条上方。
 
 ## 设置
 
@@ -280,11 +338,11 @@ fade through。完全没有插件时列表（此时是 `sdksEmptyTitle` 与它�
 
 ## 手机端应用
 
-手机端应用（[`mygo/phone`](../../../mygo/phone)）的窗口是五个标签，名称与图标与桌面相同：主页、SDK、插件、任务、设置
-（英文界面为 Home、SDKs、Plugins、Tasks、Settings）。在手机上它们是屏幕底部的导航条，与上文的紧凑布局一样
-（手机端应用在任何宽度都用导航条）。任务标签显示排队与运行中任务的同一个徽标。
+手机端应用（[`mygo/phone`](../../../mygo/phone)）的窗口是四个目的地，名称与图标与桌面相同，在屏幕底部的导航条上，
+与上文的紧凑布局一样（手机端应用在任何宽度都用导航条），导航条上方是[任务条](#任务条)。
 
-各标签一次显示电脑的一个[运行环境](#运行环境)，带上述环境条与对话框；vfox 无法运行时标签说明原因，电脑有多个运行环境时任务标签写明每个任务所属的环境。
+各目的地一次显示电脑的一个[运行环境](#运行环境)，带上述环境条与对话框；vfox 无法运行时目的地说明原因，电脑有多个运行环境时
+任务列表写明每个任务所属的环境。
 
 标签上方的页面是 SDK 的详情、一个任务及其输出、任务的完整日志，以及配对页。已配对的手机在标签上方什么也不显示，除非它正在检查
 保存的电脑（*正在连接电脑…*，带进度指示）。电脑没有响应时，标签上方的条会显示 *电脑没有响应。请检查网络，并确认电脑上的 vfox+ 正在运行。*

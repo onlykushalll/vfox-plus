@@ -109,10 +109,10 @@ mygo：`mygo/ui/kit/theme.go` 的 `Emph`。
 ### 预算
 
 一个屏幕的普查，网页界面由 `webheap -audit` 做，桌面应用由
-`TestTheScreensAreWithinTheBudgets` 做（[怎么做](contributing.md#审查界面)）。这个测试在十四种窗口里画 56 个场景：
+`TestTheScreensAreWithinTheBudgets` 做（[怎么做](contributing.md#审查界面)）。这个测试在十四种窗口里画 72 个场景：
 1280 dp 宽的浅色和深色，700、412 和 360 dp 宽（应用能打开的最窄窗口），系统把文字放大之后的六种：
 360 dp 宽的 130 % 和 150 %，412 dp 宽的 150 %，以及 360、700 和 1280 dp 宽的 200 %，还有三种中文窗口：360 dp 宽的 100 % 和 200 %，
-以及 1280 dp 宽。其中 26 个是对话框、菜单或提示的屏幕，还要再多画在三种窗口里：应用能打开的最矮窗口，360 × 480 dp 的 100 % 和 200 %，
+以及 1280 dp 宽。其中 30 个是对话框、菜单或提示的屏幕，还要再多画在三种窗口里：应用能打开的最矮窗口，360 × 480 dp 的 100 % 和 200 %，
 以及一个同样矮、1280 dp 宽的：场景先在够高的窗口里走到它的屏幕，再把窗口缩矮，就像人会做的那样，菜单则是从滚动到了的按钮上打开的。
 对话框折叠线以下的内容也在这里数到：它的内容会滚到末尾，也会滚到开头和末尾之间的位置，页面上的列表也一样。
 任何一个超出预算，测试就失败。
@@ -149,7 +149,7 @@ mygo：`mygo/ui/kit/theme.go` 的 `Emph`。
 输入框的高度是它的标签加上它那一行所需要的（100 % 时 56 dp），标签和这一行一样宽，按钮旁边的位置不归它；标签是文案，
 字段有多宽就换几行，字段也随这些行长高（200 % 下、文字再宽五分之二时，"项目目录"要 252 dp，而项目里使用某个版本的对话框给字段 232 dp，
 于是它排成两行）。分组和卡片的标题也是文案，普查会像数提示文字那样数它们被截断的情形；提示是按钮的名字，需要几行就几行。位置本身不随文字变大的东西
-最多读到 130 %，最长的标签放不下时还要更小，最小到 100 %：底栏的标签（每个目的地占窗口的五分之一），以及侧栏的标签（侧栏只有 96 dp）。
+最多读到 130 %，最长的标签放不下时还要更小，最小到 100 %：底栏的标签（四个目的地各占窗口的四分之一），以及侧栏的标签（侧栏只有 96 dp）。
 底栏跟着标签长高，字体可以把一行排得比标签要求的更高（Noto Sans，以及中文标签里汉字回退到的那个字体，高 2 到 3 dp）：
 底栏随之长高，而不是一个只装得下“本该那么高”的一行的固定高度；侧栏的每一项也是，目的地上角标的数字和它们一样大。
 
@@ -249,8 +249,9 @@ mygo：`mygo/ui/kit/motion.go` 的弹簧与 `AnimateTo`，只在动时绘制，�
 桌面与手机端应用上这些转场都不画，因为图层占内存（见上）。
 
 - 顶级目的地之间：**fade through**。
-- 窄窗口 SDK 列表到 SDK：**shared axis** 横向。
-- 详情面板 SDK 之间：**fade through**。
+- 窄窗口里从列表到其中一项（插件或项目）：**shared axis** 横向。
+- 详情面板里插件之间、项目之间：**fade through**。
+- [任务条](#任务条)在页面里收起与展开。
 - 应用内路由打开的页面（许可证）：**fade forwards**。
 
 ### 刷新率
@@ -271,7 +272,7 @@ mygo：`mygo/ui/kit/motion.go` 的弹簧与 `AnimateTo`，只在动时绘制，�
 
 | 组件 | 规约 | mygo |
 | --- | --- | --- |
-| 导航栏（折叠 96 dp、展开 240 dp，带菜单按钮与 FAB） | [Navigation rail](https://m3.material.io/components/navigation-rail) | `ui/kit/nav.go` 的 `NavRail` |
+| 导航栏（折叠 96 dp、展开 240 dp，带菜单按钮） | [Navigation rail](https://m3.material.io/components/navigation-rail) | `ui/kit/nav.go` 的 `NavRail` |
 | 导航条（窄窗口） | [Navigation bar](https://m3.material.io/components/navigation-bar) | `ui/kit/nav.go` 的 `NavBar` |
 | 连接按钮组（单选） | [Button groups](https://m3.material.io/components/button-groups) | `ui/kit/group.go` 的 `ButtonGroup` |
 | 分割按钮 | [Split button](https://m3.material.io/components/split-button) | `ui/kit/button.go` 的 `Button` |
@@ -282,15 +283,27 @@ mygo：`mygo/ui/kit/motion.go` 的弹簧与 `AnimateTo`，只在动时绘制，�
 | 分段列表 | [Lists](https://m3.material.io/components/lists) | `ui/kit/list.go` 的 `ListGroup`、`ListItem` |
 | 筛选 Chip | [Chips](https://m3.material.io/components/chips) | `ui/kit/chip.go` 的 `FilterChip` |
 | 搜索栏、卡片、对话框、菜单、snack bar、开关、文本框 | Material 3 | `ui/kit` 的 `SearchBar`、`Card`、`Menu`、对话框与 snack bar，`ui/kit/theme.go` 定制 |
+| [任务条](#任务条) | [Cards](https://m3.material.io/components/cards) | `ui/kit/dock.go` 的 `TaskDock` |
 | [运行环境](ui-spec.md#运行环境)切换器与条目，带健康标记 | [Navigation rail](https://m3.material.io/components/navigation-rail)、[Lists](https://m3.material.io/components/lists) | `ui/kit/nav.go` 的 `NavSwitcher`、`ui/kit/context.go` 的 `ContextItem` |
 
 导航栏的切换器是菜单按钮下方的一块表面（`surfaceContainerHighest`，大圆角）：折叠时是 56 dp 的方块，图标在名称上方；展开时是一条带图标、名称、状态行和选择标志的栏，栏展开时两者交叉淡变。健康标记在图标右上角：可用为 `primary` 圆点，未运行为描边圆点，受限为警告标志、失败为错误标志（均为 `error` 色）；条目的状态在失败时用 `error` 色书写，受限时在前面加警告标志。页面当前显示的环境，其图标底色为 `primaryContainer`。
+
+### 任务条
+
+运行中工作的[任务条](ui-spec.md#任务条)是一张 `surfaceContainerHigh` 卡片，加大的大圆角（20 dp），在页面下方，窄窗口里在
+导航条上方。
+
+- 任务运行时：32 dp 的加载指示器，`titleSmall` 标题，`bodySmall`（`onSurfaceVariant`）状态，尾部按钮（取消的图标按钮与一个
+  文本按钮）；进度已知时下方是波浪进度。
+- 失败时：填充的错误图标，`error` 色的错误信息，最多两行的摘录（完整内容在任务列表里）。
+- 放不下时按钮排到文字下方；snack bar 在任务条上方（`kit.Env.Dock`）。
+- 普查把它当作固定在页面底部，和导航条一样：页面在它上方结束。
 
 ### 手机端应用
 
 手机端是 mygo 原生应用（`mygo/phone`）。界面由 `ui/kit` 的组件搭成，与桌面应用是同一套组件、
 同一主题（种子色 `#F28C1B`）。它不显示网页，而是通过远程服务的 API 工作，界面与网页界面的功能
-一致（首页、SDK、插件、任务、设置五个标签，以及配对页）。构建与签名见
+一致（总览、项目、工具链、设置四个目的地，任务条，以及配对页）。构建与签名见
 [packaging-android.md](packaging-android.md)。
 
 ### 波浪进度指示器

@@ -42,7 +42,10 @@ colour.
 
 - Manages vfox in every distribution of WSL and every development container
   besides the computer's, each on its own (see [Environments](using.md#environments)).
-- Shows the versions in use, and the health of your installed SDKs, at a glance.
+- Shows the versions in use, what needs attention and the health of your installed SDKs, at a
+  glance.
+- Knows your projects: the versions that their `.vfox.toml` asks for, which of them are
+  missing, and installs them or uses an installed one.
 - Installs, uninstalls and selects SDK versions, globally or for a project,
   with live download progress.
 - Browses the vfox plugin registry, adds plugins (also from a URL or a file),
@@ -77,7 +80,7 @@ separately (see the [vfox installation guide](https://vfox.dev/guides/quick-star
 | Guide | Content |
 | --- | --- |
 | [Install](install.md) | Get vfox-plus on Linux, Windows 11 or Android. |
-| [Use](using.md) | The desktop application: Home, SDKs, plugins, tasks and settings. |
+| [Use](using.md) | The desktop application: overview, projects, toolchain, tasks and settings. |
 | [Other devices and the lightweight mode](remote.md) | Let the gateway, phones and other computers connect, and keep vfox-plus running without its window. |
 | [The phone app](android.md) | Drive the vfox-plus on your PC from your phone. |
 | [The gateway (Docker)](gateway.md) | Show the interface of a vfox-plus in the browsers that you pair with a container. |

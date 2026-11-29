@@ -242,6 +242,33 @@ vfox 1.1.0 的键：
 
 `vfox list` 给链接版本加后缀，解析只取版本号。`vfox info --json` 用 `origin` 与 `target` 区分链接与安装。夹具：`info-json`。详见英文版。
 
+### 项目
+
+项目是带 `.vfox.toml` 的文件夹，`[tools]` 写明每个插件的版本，值是字符串或带 `version` 的表：
+
+```toml
+[tools]
+nodejs = "24.11.1"
+java = { version = "21-tem" }
+```
+
+应用像 vfox 一样用 TOML 解析器读取该文件（至多 256 KiB），再在该文件夹里问 vfox 哪些版本生效：在那里运行 `vfox current`
+会列出每个插件及其版本，文件里的版本无法使用时为 `N/A`：未安装，或只写了一部分（`21`）或写的是别名（vfox 1.1.0 在这里不解析它们）。
+这样的工具即缺失。对它，应用提供写法只写一部分或用别名指到的已安装版本（`21` 指 `21.0.8`）供项目使用；没有时提供
+`vfox install --yes <插件>@<版本>`，它会先添加缺少的插件。应用从不运行 `vfox install --all`。
+
+机器上已有的安装用不带 `--yes` 的 `vfox link --detect <sdk>` 列出，不链接任何东西；因为没有人能确认，它以 1 退出：
+
+```console
+$ vfox link --detect java
+Found:
+  java@21  /usr/lib/jvm/java-21  (Temurin (LTS))
+Use the -y flag to link what was found in non-interactive environments
+```
+
+最后一行写到标准错误。每个安装是 `<sdk>@<版本>`、两个空格、路径（可以含空格和括号），可选地再跟两个空格和括号里的说明。
+没有 `Detect` 钩子的插件会说它 `cannot detect SDKs installed elsewhere`。没有新发现时 vfox 以 0 退出。
+
 ## 命令
 
 改变状态的命令走任务队列，每个[运行环境](environments.md)一次一个，输出流式展示给用户。
