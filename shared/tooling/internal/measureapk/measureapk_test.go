@@ -366,6 +366,11 @@ type screenMachine struct {
 	// a screen: none is 0, which it reports when no field has the focus.
 	opensKeyboard map[string]bool
 	inputTypes    map[string]string
+	// late is how many dumps of the screen before a screen that a tap leads to still show, as a slow emulator does, and
+	// pending the screen that a late tap is on its way to, after wait more dumps.
+	late    map[string]int
+	pending string
+	wait    int
 	// strips is how many more dumps have the strip that says that the computer did not answer, over the page, as
 	// the app shows it for a moment when its connection is lost, and clean is how many dumps come before them.
 	strips, clean int
@@ -503,6 +508,14 @@ func (d *fakeDevice) adb(args ...string) ([]byte, error) {
 	case strings.HasPrefix(command, "shell cat "+screenFile) && d.machine != nil && d.machine.anr:
 		return []byte(notRespondingScreen), nil
 	case strings.HasPrefix(command, "shell cat "+screenFile) && d.machine != nil:
+		if m := d.machine; m.pending != "" {
+			if m.wait == 0 {
+				m.now, m.pending = m.pending, ""
+				m.ime = m.keyboard && m.opensKeyboard[m.now]
+			} else {
+				m.wait--
+			}
+		}
 		d.machine.seen = append(d.machine.seen, d.machine.now)
 		text := d.machine.screens[d.machine.now]
 		switch {
@@ -534,8 +547,12 @@ func (d *fakeDevice) adb(args ...string) ([]byte, error) {
 		}
 		if d.machine != nil && !d.machine.ime {
 			if to, ok := d.machine.next[d.machine.now][tap]; ok {
-				d.machine.now = to
-				d.machine.ime = d.machine.keyboard && d.machine.opensKeyboard[to]
+				if wait := d.machine.late[to]; wait > 0 {
+					d.machine.pending, d.machine.wait = to, wait
+				} else {
+					d.machine.now = to
+					d.machine.ime = d.machine.keyboard && d.machine.opensKeyboard[to]
+				}
 			}
 		}
 		return nil, nil
@@ -1508,6 +1525,7 @@ func TestAPictureWhoseElementIsMissingFailsAndKeepsTheScreen(t *testing.T) {
 		{"sdk", "Update", "button that updates the plugin", "sdk-update-not-found"},
 		{"toolchain", "Add plugin", "button that opens the registry", "registry-not-found"},
 		{"registry", "Add from source", "button that adds a plugin", "add-plugin-not-found"},
+		{"addplugin", "Cancel", "dialog that adds a plugin", "add-plugin-dialog-not-found"},
 		{"overview-end", "All tasks", "button that lists all tasks", "all-tasks-not-found"},
 		{"overview", "Toolchain", "toolchain tab", "tab-toolchain-not-found"},
 	} {
@@ -1533,6 +1551,25 @@ func TestAPictureWhoseElementIsMissingFailsAndKeepsTheScreen(t *testing.T) {
 				t.Errorf("the screen was not kept: %v", err)
 			}
 		})
+	}
+}
+
+// TestADialogThatOpensLateIsPicturedAndClosed is a slow emulator whose screens still show the registry after the tap that
+// opens the dialog that adds a plugin: the picture is of the dialog, which is closed before the run goes on.
+func TestADialogThatOpensLateIsPicturedAndClosed(t *testing.T) {
+	m := guideMachine()
+	m.now, m.late = "overview", map[string]int{"addplugin": 3}
+	d := &fakeDevice{machine: m}
+	dir := t.TempDir()
+	c := config{pictures: filepath.Join(dir, "pictures"), shots: filepath.Join(dir, "shots")}
+	if err := os.MkdirAll(c.pictures, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.session().morePictures(c); err != nil {
+		t.Fatal(err)
+	}
+	if got := readText(t, filepath.Join(c.pictures, addPluginPicture+".png")); !strings.Contains(got, "screen=addplugin") {
+		t.Errorf("the picture is %q, want the dialog", got)
 	}
 }
 

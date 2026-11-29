@@ -285,6 +285,11 @@ func (s *session) morePictures(c config) error {
 	if err := s.tapAndSettle(c, addPluginLabel, "button that adds a plugin", "add-plugin"); err != nil {
 		return err
 	}
+	// A slow emulator can open the dialog late, and its screen after what it covers: the picture and the closing of the
+	// dialog wait until it is there.
+	if err := s.awaitOnPage(c, cancelLabel, "dialog that adds a plugin", "add-plugin-dialog"); err != nil {
+		return err
+	}
 	if err := s.picture(c, addPluginPicture); err != nil {
 		return err
 	}
@@ -324,6 +329,26 @@ func (s *session) tapAndSettle(c config, pattern *regexp.Regexp, what, name stri
 	}
 	s.sleep(tabSettle)
 	return nil
+}
+
+// awaitOnPage waits until the screen has an element whose label matches pattern, which is what. A screen that does not
+// show it is kept as name-not-found beside the screenshots.
+func (s *session) awaitOnPage(c config, pattern *regexp.Regexp, what, name string) error {
+	deadline := s.now().Add(tabTimeout)
+	var last screen
+	for {
+		if shot, err := s.dump(); err == nil {
+			last = shot
+			if hasLabel(shot.elements, pattern) {
+				return nil
+			}
+		}
+		if !s.now().Before(deadline) {
+			s.keepDump(c.shots, name+"-not-found", last)
+			return fmt.Errorf("no %s within %s: the screen has %s", what, tabTimeout, labelsOf(last.elements))
+		}
+		s.sleep(pollInterval)
+	}
 }
 
 // goBack goes back with the key of Android, as a person does, and waits for the page that it goes back to.
