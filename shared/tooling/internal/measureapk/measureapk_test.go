@@ -371,6 +371,8 @@ type screenMachine struct {
 	late    map[string]int
 	pending string
 	wait    int
+	// lost is how many taps at some coordinates lead nowhere, as when the strip moves the page under them.
+	lost map[string]int
 	// strips is how many more dumps have the strip that says that the computer did not answer, over the page, as
 	// the app shows it for a moment when its connection is lost, and clean is how many dumps come before them.
 	strips, clean int
@@ -543,6 +545,10 @@ func (d *fakeDevice) adb(args ...string) ([]byte, error) {
 			if tap == waitTap && !d.machine.anrStays {
 				d.machine.anr = false
 			}
+			return nil, nil
+		}
+		if d.machine != nil && d.machine.lost[tap] > 0 {
+			d.machine.lost[tap]--
 			return nil, nil
 		}
 		if d.machine != nil && !d.machine.ime {
@@ -1573,6 +1579,52 @@ func TestADialogThatOpensLateIsPicturedAndClosed(t *testing.T) {
 	}
 }
 
+// TestATapThatOpensNothingIsMadeAgain is a tap that lands elsewhere, which happens when the emulator drops its network
+// between the dump and the tap and the strip moves the page: while the screen still shows what was tapped, the tool taps
+// it again, and after openAttempts taps it gives up.
+func TestATapThatOpensNothingIsMadeAgain(t *testing.T) {
+	for _, test := range []struct {
+		lost, taps int
+		err        string
+	}{
+		{1, 2, ""},
+		{openAttempts, openAttempts, "no button that adds a plugin"},
+	} {
+		t.Run(fmt.Sprintf("%d lost", test.lost), func(t *testing.T) {
+			m := guideMachine()
+			m.now, m.lost = "overview", map[string]int{"800 250": test.lost}
+			d := &fakeDevice{machine: m}
+			dir := t.TempDir()
+			c := config{pictures: filepath.Join(dir, "pictures"), shots: filepath.Join(dir, "shots")}
+			if err := os.MkdirAll(c.pictures, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			s := d.session()
+			var log strings.Builder
+			s.log = &log
+			err := s.morePictures(c)
+			switch {
+			case test.err == "" && err != nil:
+				t.Fatal(err)
+			case test.err != "" && (err == nil || !strings.Contains(err.Error(), test.err)):
+				t.Fatalf("morePictures = %v, want %s", err, test.err)
+			}
+			registry := 0
+			for _, tap := range d.taps {
+				if tap == "800 250" {
+					registry++
+				}
+			}
+			if registry != test.taps {
+				t.Errorf("the button of the registry was tapped %d times, want %d: %v", registry, test.taps, d.taps)
+			}
+			if !strings.Contains(log.String(), "tapping it again") {
+				t.Errorf("the tap that was made again is not in the log: %q", log.String())
+			}
+		})
+	}
+}
+
 // TestAButtonThatNeverComesAboveTheBarIsAnError is a button that stays under the bar of the tabs, however often the
 // page is swiped up.
 func TestAButtonThatNeverComesAboveTheBarIsAnError(t *testing.T) {
@@ -1602,7 +1654,7 @@ func TestAButtonThatNeverComesAboveTheBarIsAnError(t *testing.T) {
 func TestATapOnAPageWaitsForTheStripToGo(t *testing.T) {
 	d, s, _, c := pictureOfHome(t, 2)
 	d.machine.now = "toolchain"
-	if err := s.tapAndSettle(c, registryLabel, "button that opens the registry", "registry"); err != nil {
+	if err := s.tapAndSettle(c, registryButton); err != nil {
 		t.Fatal(err)
 	}
 	if want := []string{"800 250"}; !slices.Equal(d.taps, want) {
@@ -1640,7 +1692,7 @@ func TestATapBelowWaitsForTheStripToGo(t *testing.T) {
 func TestATapOnAPageThatKeepsTheStripFails(t *testing.T) {
 	d, s, _, c := pictureOfHome(t, 1000)
 	d.machine.now = "toolchain"
-	err := s.tapAndSettle(c, registryLabel, "button that opens the registry", "registry")
+	err := s.tapAndSettle(c, registryButton)
 	if err == nil || !strings.Contains(err.Error(), "did not answer") {
 		t.Fatalf("tapAndSettle = %v, want the strip that stays to be reported", err)
 	}

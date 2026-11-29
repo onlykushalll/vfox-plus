@@ -66,6 +66,21 @@ var (
 	allTasksLabel = regexp.MustCompile(`^(All tasks|全部任务)$`)
 )
 
+// control is what the pictures tap, or wait for as what a tap opens: what its label matches, what it is, which an error
+// says, and the name that a screen without it is kept under, as name-not-found.
+type control struct {
+	label      *regexp.Regexp
+	what, name string
+}
+
+var (
+	sdkRow          = control{sdkRowLabel, "row of the SDK", "sdk-row"}
+	updateButton    = control{updateLabel, "button that updates the plugin", "sdk-update"}
+	registryButton  = control{registryLabel, "button that opens the registry", "registry"}
+	addPluginButton = control{addPluginLabel, "button that adds a plugin", "add-plugin"}
+	addPluginDialog = control{cancelLabel, "dialog that adds a plugin", "add-plugin-dialog"}
+)
+
 // keyBack is the key of Android that goes back.
 const keyBack = "4"
 
@@ -83,6 +98,10 @@ const (
 	// dialogAttempts how many times the tool tries to close a dialog.
 	pictureAttempts = 3
 	dialogAttempts  = 3
+	// openAgain is how long after a tap the screen may still show what was tapped before it is tapped again, and
+	// openAttempts how many times a tap that opens a page or a dialog is made.
+	openAgain    = 10 * time.Second
+	openAttempts = 3
 	// messageStays is how long the tool waits for the message of a task that ended to leave the screen: the app
 	// shows it for 4 seconds.
 	messageStays = 10 * time.Second
@@ -262,13 +281,13 @@ func (s *session) morePictures(c config) error {
 	if err := s.openTab(c, "toolchain"); err != nil {
 		return err
 	}
-	if err := s.tapAndSettle(c, sdkRowLabel, "row of the SDK", "sdk-row"); err != nil {
+	if err := s.open(c, sdkRow, updateButton); err != nil {
 		return err
 	}
 	if err := s.picture(c, sdkPicture); err != nil {
 		return err
 	}
-	if err := s.tapAndSettle(c, updateLabel, "button that updates the plugin", "sdk-update"); err != nil {
+	if err := s.tapAndSettle(c, updateButton); err != nil {
 		return err
 	}
 	// The message that the task ended is not in the pictures that follow.
@@ -279,15 +298,12 @@ func (s *session) morePictures(c config) error {
 
 	// The dialog that adds a plugin, which has the source and, under it, the upload of a file: it is on the page of
 	// the registry, which the toolchain opens.
-	if err := s.tapAndSettle(c, registryLabel, "button that opens the registry", "registry"); err != nil {
-		return err
-	}
-	if err := s.tapAndSettle(c, addPluginLabel, "button that adds a plugin", "add-plugin"); err != nil {
+	if err := s.open(c, registryButton, addPluginButton); err != nil {
 		return err
 	}
 	// A slow emulator can open the dialog late, and its screen after what it covers: the picture and the closing of the
 	// dialog wait until it is there.
-	if err := s.awaitOnPage(c, cancelLabel, "dialog that adds a plugin", "add-plugin-dialog"); err != nil {
+	if err := s.open(c, addPluginButton, addPluginDialog); err != nil {
 		return err
 	}
 	if err := s.picture(c, addPluginPicture); err != nil {
@@ -319,33 +335,49 @@ func (s *session) morePictures(c config) error {
 	return s.picture(c, tasksPicture)
 }
 
-// tapAndSettle taps the element whose label matches pattern, which is what, and waits for what it opens. A screen that
-// does not show it is kept as name-not-found beside the screenshots.
-func (s *session) tapAndSettle(c config, pattern *regexp.Regexp, what, name string) error {
-	shot, err := s.tapOnPage(pattern, tabTimeout, what)
+// tapAndSettle taps the control and waits for what the tap does. A screen that does not show it is kept as
+// name-not-found beside the screenshots.
+func (s *session) tapAndSettle(c config, from control) error {
+	shot, err := s.tapOnPage(from.label, tabTimeout, from.what)
 	if err != nil {
-		s.keepDump(c.shots, name+"-not-found", shot)
+		s.keepDump(c.shots, from.name+"-not-found", shot)
 		return err
 	}
 	s.sleep(tabSettle)
 	return nil
 }
 
-// awaitOnPage waits until the screen has an element whose label matches pattern, which is what. A screen that does not
-// show it is kept as name-not-found beside the screenshots.
-func (s *session) awaitOnPage(c config, pattern *regexp.Regexp, what, name string) error {
-	deadline := s.now().Add(tabTimeout)
+// open taps from, and waits until the screen has to, which the tap opens. A tap can land elsewhere: when the emulator
+// drops its network for a moment between the dump and the tap, the app shows the strip above the page, which moves what
+// is under it. A screen that still shows from, without the strip, openAgain after the last tap is tapped again, up to
+// openAttempts times in all. A screen that does not show to is kept as name-not-found beside the screenshots.
+func (s *session) open(c config, from, to control) error {
+	if err := s.tapAndSettle(c, from); err != nil {
+		return err
+	}
+	tapped, taps := s.now(), 1
 	var last screen
 	for {
 		if shot, err := s.dump(); err == nil {
 			last = shot
-			if hasLabel(shot.elements, pattern) {
+			if hasLabel(shot.elements, to.label) {
 				return nil
 			}
+			again := taps < openAttempts && s.now().Sub(tapped) >= openAgain && !hasStrip(shot)
+			if target, ok := lowestClickable(shot.elements, from.label); ok && again {
+				fmt.Fprintf(s.log, "no %s after the tap on the %s (attempt %d of %d): tapping it again\n", to.what, from.what, taps, openAttempts)
+				x, y := target.center()
+				if _, err := s.adb("shell", fmt.Sprintf("input tap %d %d", x, y)); err != nil {
+					return err
+				}
+				tapped, taps = s.now(), taps+1
+				s.sleep(tabSettle)
+				continue
+			}
 		}
-		if !s.now().Before(deadline) {
-			s.keepDump(c.shots, name+"-not-found", last)
-			return fmt.Errorf("no %s within %s: the screen has %s", what, tabTimeout, labelsOf(last.elements))
+		if s.now().Sub(tapped) >= tabTimeout {
+			s.keepDump(c.shots, to.name+"-not-found", last)
+			return fmt.Errorf("no %s within %s: the screen has %s", to.what, tabTimeout, labelsOf(last.elements))
 		}
 		s.sleep(pollInterval)
 	}
