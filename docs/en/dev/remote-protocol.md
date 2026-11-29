@@ -115,7 +115,9 @@ Field names follow the Go models (`core.InstalledSdk`, `core.AvailablePlugin`,
 `core.ConfigEntry`). `Marks` says what `vfox list` says about a version besides its name, left out
 where it says nothing: `LinkedTo`, the folder that a linked version points to, `CopyOf`, the version
 that a copy holds, and `Aliases`. `complete` reports whether all three sections finished
-within the load timeout (2 minutes). `activations` are the ways to
+within the load timeout (2 minutes). A section that failed to load, such as the
+registry while the machine is offline, is not tried again for 3 seconds, so that a
+request within that time answers the same failure. `activations` are the ways to
 [activate vfox](vfox-cli-contract.md#activating-a-shell) in the shells of the
 computer that runs it, the shell of its user first (`vfox.Activation`): `kind`
 is `startup` (the command goes into `file`), `once` (run it once) or `script`
@@ -257,8 +259,8 @@ title of the task says.
 
 Operations: `install` (sdk + version, optional `use` to switch after installing and `reinstall` for a fresh copy), `uninstall` (sdk + version), `use`
 (sdk + version, the `global` scope, or the `project` scope with the `path` of a [listed project](#projects); a
-request cannot name another directory of the machine that runs vfox), `unuse` (sdk), `add` (remote URL `source` +
-optional `alias`; local paths are rejected), `remove` (sdk), `update` (sdk,
+request cannot name another directory of the machine that runs vfox), `unuse` (sdk), `add` (the name of a plugin of
+the registry, or a remote URL, as `source`, + optional `alias`; local paths are rejected), `remove` (sdk), `update` (sdk,
 or empty for `--all`), `link` (sdk + version + `path`, optional `force`),
 `linkDetect` (sdk, optional `yes`), `aliasSet` (sdk + alias + version),
 `aliasUnset` (sdk + alias), `doctorAdopt` (optional sdk + version). Unknown operations and missing fields answer 400.
@@ -279,7 +281,7 @@ whose own path it then uses; no request names a folder of the machine for the ap
 
 | Method and path | Meaning |
 | --- | --- |
-| `GET /api/projects` | The projects with what vfox says of each, and the folders that the computer suggests, see below. It waits for vfox up to the load timeout; a project still being asked about has `loading`. |
+| `GET /api/projects` | The projects with what vfox says of each, and the folders that the computer suggests, see below. It waits for vfox up to the load timeout; a project still being asked about has `loading`. With `?refresh=true`, vfox is asked again about every project, as their `.vfox.toml` files change by hand, too. |
 | `POST /api/projects` | Add a suggested folder (or a listed one), `{path}` (same-origin). Another folder answers 400. Answers the list. |
 | `DELETE /api/projects?path=<path>` | Forget an added project, whose files stay (same-origin). 404 for a project that is not listed. Answers the list. |
 | `POST /api/projects/install` | Queue `vfox install` for each version of a listed project that only installing puts right, `{path}` (same-origin): 201 with the tasks. 404 for a project that is not listed, 400 where vfox is outdated. |

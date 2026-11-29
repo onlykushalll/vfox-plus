@@ -81,7 +81,7 @@ vfox 运行在电脑上，以及电脑能进入的[运行环境](environments.md
 
 字段名沿用 Go 模型（`core.InstalledSdk`、`core.AvailablePlugin`、
 `core.ConfigEntry`）。`Marks` 是 `vfox list` 在版本名之外对版本的说明，没有可说的内容时省略：`LinkedTo` 是链接版本指向的文件夹，
-`CopyOf` 是副本所拷贝的版本，`Aliases` 是别名。`complete` 表示三节是否都在加载超时（2 分钟）内完成。`activations` 是运行 vfox 的那台电脑上
+`CopyOf` 是副本所拷贝的版本，`Aliases` 是别名。`complete` 表示三节是否都在加载超时（2 分钟）内完成。加载失败的一节（如电脑离线时的插件源）3 秒内不再重试，其间的请求得到同一个失败。`activations` 是运行 vfox 的那台电脑上
 各 shell [激活 vfox](vfox-cli-contract.md#激活-shell) 的方法，该用户的 shell 排在最前（`vfox.Activation`）：`kind`
 为 `startup`（命令写入 `file`）、`once`（运行一次）或 `script`（命令给出 `url` 处脚本应放入的目录）。
 
@@ -207,7 +207,7 @@ vfox 进程运行时另持所在环境的跨进程文件锁（设置旁，电脑
 
 操作：`install`（sdk + version，可选 `use` 装后即用、`reinstall` 全新重装）、`uninstall`（sdk + version）、`use`
 （sdk + version，`global` 作用域，或带某个[已列出项目](#项目) `path` 的 `project` 作用域——请求说不出跑 vfox 机器上的其他目录）、
-`unuse`（sdk）、`add`（远端 URL `source` + 可选 `alias`；本地路径拒绝）、
+`unuse`（sdk）、`add`（`source` 为插件源里的插件名或远端 URL，+ 可选 `alias`；本地路径拒绝）、
 `remove`（sdk）、`update`（sdk，空即 `--all`）、`link`（sdk + version + `path`，可选 `force`）、
 `linkDetect`（sdk，可选 `yes`）、`aliasSet`（sdk + alias + version）、
 `aliasUnset`（sdk + alias）、`doctorAdopt`（可选 sdk + version）。未知操作与缺字段回答 400。
@@ -225,7 +225,7 @@ vfox 得到上传内容的一份副本，放在该环境中 vfox 临时目录下
 
 | 方法与路径 | 含义 |
 | --- | --- |
-| `GET /api/projects` | 各项目与 vfox 对每个项目的回答，以及电脑建议的文件夹，见下。最多等 vfox 到加载超时；仍在询问的项目带 `loading`。 |
+| `GET /api/projects` | 各项目与 vfox 对每个项目的回答，以及电脑建议的文件夹，见下。最多等 vfox 到加载超时；仍在询问的项目带 `loading`。带 `?refresh=true` 时重新向 vfox 询问每个项目，因为它们的 `.vfox.toml` 也会被手工修改。 |
 | `POST /api/projects` | 添加建议的（或已列出的）文件夹 `{path}`（需同源）。其他文件夹回答 400。回答列表。 |
 | `DELETE /api/projects?path=<path>` | 忘掉添加的项目，文件保留（需同源）。未列出的项目 404。回答列表。 |
 | `POST /api/projects/install` | 为已列出项目中只有安装能补上的每个版本排队 `vfox install`，`{path}`（需同源）：201 返回任务。未列出的项目 404，vfox 过旧 400。 |

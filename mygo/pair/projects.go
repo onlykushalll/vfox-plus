@@ -61,8 +61,9 @@ type ProjectsDTO struct {
 }
 
 // projectsDTO lists the projects of model, with what vfox says of each that
-// answers in time.
-func projectsDTO(model *state.EnvModel) ProjectsDTO {
+// answers in time. With fresh, it asks vfox again about every one, as their
+// .vfox.toml files change by hand, too.
+func projectsDTO(model *state.EnvModel, fresh bool) ProjectsDTO {
 	model.Vfox.EnsureChecked()
 	usable := model.Vfox.Availability().Usable()
 	refs := model.Projects.List()
@@ -70,7 +71,14 @@ func projectsDTO(model *state.EnvModel) ProjectsDTO {
 	var loads []<-chan struct{}
 	if usable {
 		for _, ref := range refs {
-			resource, done := model.Projects.Ensure(ref.Path)
+			var resource *state.AsyncResource[state.Project]
+			var done <-chan struct{}
+			if fresh {
+				resource = model.Projects.Status(ref.Path)
+				done = resource.Load()
+			} else {
+				resource, done = model.Projects.Ensure(ref.Path)
+			}
 			resources, loads = append(resources, resource), append(loads, done)
 		}
 		awaitLoad(allDone(loads))
@@ -112,9 +120,9 @@ type projectRequest struct {
 	Path string `json:"path"`
 }
 
-// serveProjects lists the projects (GET), adds one that the computer suggests
-// (POST) and forgets one that was added (DELETE ?path=). A browser cannot name
-// another folder of the computer.
+// serveProjects lists the projects (GET, with ?refresh=true asking vfox again),
+// adds one that the computer suggests (POST) and forgets one that was added
+// (DELETE ?path=). A browser cannot name another folder of the computer.
 func (s *Server) serveProjects(writer http.ResponseWriter, request *http.Request) {
 	if !s.requireSession(writer, request) {
 		return
@@ -157,7 +165,7 @@ func (s *Server) serveProjects(writer http.ResponseWriter, request *http.Request
 		http.Error(writer, "Method not allowed.", http.StatusMethodNotAllowed)
 		return
 	}
-	writeJSON(writer, projectsDTO(model))
+	writeJSON(writer, projectsDTO(model, request.Method == http.MethodGet && request.URL.Query().Get("refresh") == "true"))
 }
 
 // listed is the folder of the project of model that folder names, as the list

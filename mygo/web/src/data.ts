@@ -96,10 +96,10 @@ export const loadTasks = coalesced(async () => {
   }
 });
 
-export const loadProjects = coalesced(async () => {
+async function readProjects(query = ""): Promise<void> {
   const environment = state.environment;
   try {
-    const projects = (await api("/api/projects")) as Projects;
+    const projects = (await api(`/api/projects${query}`)) as Projects;
     if (environment !== state.environment) return;
     state.projects = projects;
     state.projectsError = "";
@@ -108,7 +108,11 @@ export const loadProjects = coalesced(async () => {
     state.projectsError = messageOf(error);
   }
   update();
-});
+}
+
+export const loadProjects = coalesced(() => readProjects());
+/** Reads the projects anew, with what their .vfox.toml files say now: they change by hand, too. */
+export const reloadProjects = coalesced(() => readProjects("?refresh=true"));
 
 export const loadDoctor = coalesced(async () => {
   const environment = state.environment;

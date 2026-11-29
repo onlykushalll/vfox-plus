@@ -21,7 +21,7 @@
 import { html, nothing } from "lit-html";
 import { repeat } from "lit-html/directives/repeat.js";
 import type { InstalledSdk, Project, ProjectTool } from "./api";
-import { loadProjects } from "./data";
+import { loadProjects, reloadProjects } from "./data";
 import { t, tf } from "./i18n";
 import { twoPanes } from "./layout";
 import { openMenu, openSheet } from "./overlay";
@@ -123,7 +123,7 @@ function list(shown: string | null) {
       icon: "error",
       title: t("failed"),
       body: state.projectsError,
-      actions: html`<button type="button" class="btn" @click=${() => void loadProjects()}>${t("retry")}</button>`,
+      actions: html`<button type="button" class="btn" @click=${() => void reloadProjects()}>${t("retry")}</button>`,
     });
   }
   if (!projects.projects.length) {
@@ -276,7 +276,7 @@ function detail(path: string | null) {
         <code class="path">${project.path}</code>
       </div>
       <div class="headactions">
-        <button type="button" class="iconbtn" id="projectRefresh" aria-label=${t("refresh")} title=${t("refresh")} @click=${() => void loadProjects()}>${icon("refresh")}</button>
+        <button type="button" class="iconbtn" id="projectRefresh" aria-label=${t("refresh")} title=${t("refresh")} @click=${() => void reloadProjects()}>${icon("refresh")}</button>
         ${project.source === "added"
           ? html`<button type="button" class="iconbtn" id="projectMenu" aria-haspopup="menu" aria-label=${t("actions")} title=${t("actions")} @click=${menu}>${icon("more-vert")}</button>`
           : nothing}

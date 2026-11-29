@@ -103,6 +103,14 @@ func TestWebProjects(t *testing.T) {
 	if status, text = webGet(t, server.BaseURL()+"/api/sdks/golang/detect", session); status != http.StatusNotFound {
 		t.Errorf("a plugin that cannot detect: %d %s", status, text)
 	}
+	// A file that changed by hand shows once the page asks for it to be read again.
+	if err := os.WriteFile(filepath.Join(folder, ".vfox.toml"), []byte("[tools]\nmaven = \"3.9.16\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	status, projects, text = listed(http.MethodGet, "/api/projects?refresh=true", "")
+	if status != http.StatusOK || len(projects.Projects) != 1 || len(projects.Projects[0].Tools) != 1 || projects.Projects[0].Tools[0].Sdk != "maven" {
+		t.Errorf("read again: %d %s", status, text)
+	}
 	if status, _, text := listed(http.MethodDelete, "/api/projects?path=%2Fetc", ""); status != http.StatusNotFound {
 		t.Errorf("forget another: %d %s", status, text)
 	}
