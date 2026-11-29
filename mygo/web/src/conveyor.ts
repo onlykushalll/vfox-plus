@@ -19,7 +19,7 @@
 
 import type { Size } from "./camera";
 import { drawConveyor, type ConveyorTexts } from "./conveyor-draw";
-import { conveyorFrame, moves, newMemory, remember, YAW_RANGE } from "./conveyor-model";
+import { conveyorFrame, moves, newMemory, remember, restart, YAW_RANGE } from "./conveyor-model";
 import { t, tf, type Lang } from "./i18n";
 import type { Painter } from "./paint";
 import { Picture } from "./picture";
@@ -73,7 +73,7 @@ export class ConveyorPicture extends Picture {
   }
 
   protected draw(painter: Painter, now: number, size: Size): boolean {
-    remember(this.memory, shownParcel(this.shown), now);
+    if (remember(this.memory, shownParcel(this.shown), now)) restart(this.motions, now);
     const { yaw } = this.view(now);
     const frame = conveyorFrame(this.shown, this.memory, this.motions, now, { yaw, text: this.textSize, still: this.still });
     drawConveyor(painter, frame, size, texts());

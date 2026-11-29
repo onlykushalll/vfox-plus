@@ -168,6 +168,20 @@ describe("the keyboard", () => {
     expect(walk("version:java@21.0.9+10-tem", "right")).toBe("version:ruby@3.4.7");
   });
 
+  it("walks every node of a plane with rows, from one side to the other", () => {
+    // Two rows, whose nodes stand in a zigzag, and two nodes at the same place from the left.
+    const xs = [-0.95, -0.68, -0.4, -0.13, 0.14, 0.14, 0.68, 0.95];
+    const rows: SceneMap = {
+      nodes: xs.map((x, i) => ({ id: "plugin:" + i, layer: 2, kind: "plugin", label: "p" + i, sdk: "p" + i, state: "ready", x, z: i % 2 ? 0.6 : -0.6 })),
+      links: [],
+    };
+    const walked = ["plugin:0"];
+    for (let i = 1; i < xs.length; i++) walked.push(move(rows, walked[i - 1], "right"));
+    expect(walked).toEqual(rows.nodes.map((node) => node.id));
+    expect(move(rows, "plugin:7", "left")).toBe("plugin:6");
+    expect(move(rows, "plugin:0", "left")).toBe("plugin:0");
+  });
+
   it("goes down to the nearest node of the next plane, and up again", () => {
     expect(walk("global", "down")).toBe("version:ruby@3.4.7");
     expect(walk("global", "down", "down")).toBe("plugin:nodejs");

@@ -17,6 +17,7 @@
 // The drawing of the map of an environment, the same as the desktop's (mygo/ui/picture/atlas.go).
 
 import {
+  farthestFirst,
   CAPTION,
   labelRunes,
   NODE_SIZE,
@@ -66,8 +67,9 @@ export function drawAtlas(painter: Painter, frame: AtlasFrame, size: Size, texts
         const to = byId.get(link.to);
         if (from && to && to.layer === layer && from.layer === layer - 1) scene.link(from, to, link);
       }
-      for (const node of frame.map.nodes) {
-        if (node.layer === layer && node.id !== frame.lit) scene.node(node, scene.runes.get(node.id)!);
+      // The farthest first, so that a node of a row in front covers one behind it.
+      for (const node of farthestFirst(frame.map, frame.camera, layer)) {
+        if (node.id !== frame.lit) scene.node(node, scene.runes.get(node.id)!);
       }
     }
     // What is pointed at is over everything, with its whole name.

@@ -207,9 +207,15 @@ export abstract class Picture extends HTMLElement {
   }
 
   private onDown = (event: PointerEvent): void => {
+    if (!event.isPrimary) {
+      // A second finger pinches the page, which the first one was not turning it for.
+      this.turn.cancel();
+      this.invalidate();
+      return;
+    }
     if (event.button !== 0) return;
     const at = this.point(event);
-    this.turn.start(at.x, at.y, event.timeStamp);
+    this.turn.start(at.x, at.y, event.timeStamp, event.pointerType === "touch");
     try {
       this.setPointerCapture(event.pointerId);
     } catch {
@@ -220,6 +226,7 @@ export abstract class Picture extends HTMLElement {
   };
 
   private onMove = (event: PointerEvent): void => {
+    if (!event.isPrimary) return;
     const at = this.point(event);
     if (this.turn.pressed) {
       this.turn.move(at.x, at.y, event.timeStamp);
@@ -229,13 +236,14 @@ export abstract class Picture extends HTMLElement {
   };
 
   private onUp = (event: PointerEvent): void => {
+    if (!event.isPrimary) return;
     this.turn.end(event.timeStamp);
     if (event.pointerType !== "mouse") this.hover(null);
     this.invalidate();
   };
 
-  private onCancel = (): void => {
-    if (!this.turn.pressed) return;
+  private onCancel = (event: PointerEvent): void => {
+    if (!event.isPrimary || !this.turn.pressed) return;
     this.turn.cancel();
     this.hover(null);
     this.invalidate();

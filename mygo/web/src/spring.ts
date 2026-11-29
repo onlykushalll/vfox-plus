@@ -125,6 +125,11 @@ export class Motions {
   }
 
   /** Sets the value of `key` at once, as a drag moves it: its velocity follows, for a spring to take over. */
+  /** Puts a value at rest somewhere, from where it moves on to its next target. */
+  set(key: string, value: number, now: number): void {
+    this.channels.set(key, { value, velocity: 0, target: value, spring: SPRINGS.defaultSpatial, at: now, moving: false, jumped: false });
+  }
+
   jump(key: string, value: number, now: number): number {
     const channel = this.channels.get(key);
     if (!channel) {

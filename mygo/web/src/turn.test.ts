@@ -31,6 +31,15 @@ describe("turning a picture", () => {
     expect(turn.dragging).toBe(true);
   });
 
+  it("turns only sideways for a press of a touch", () => {
+    const turn = new Turn(limits, 0.46);
+    turn.start(0, 0, 0, true);
+    for (let i = 1; i <= 5; i++) turn.move(i * 8, i * 20, i * 10);
+    turn.end(55);
+    expect(turn.pitch).toBeCloseTo(0.46);
+    expect(turn.yaw).toBeGreaterThan(40 * TURN_PER_PIXEL);
+  });
+
   it("goes on the way it went once let go", () => {
     const turn = new Turn(limits, 0.46);
     turn.start(0, 0, 0);

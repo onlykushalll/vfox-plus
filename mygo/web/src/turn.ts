@@ -38,7 +38,7 @@ export class Turn {
   pitch: number;
   /** How far the pointer moved in the press that goes on, or went on last. */
   moved = 0;
-  private press: { x: number; y: number; samples: { at: number; x: number; y: number }[] } | null = null;
+  private press: { x: number; y: number; sideways: boolean; samples: { at: number; x: number; y: number }[] } | null = null;
 
   constructor(
     private readonly limits: TurnLimits,
@@ -56,8 +56,9 @@ export class Turn {
     return this.pressed && this.moved > CLICK_SLOP;
   }
 
-  start(x: number, y: number, at: number): void {
-    this.press = { x, y, samples: [{ at, x, y }] };
+  /** A press at (x, y), which turns the view sideways only where `sideways`, as one of a touch does. */
+  start(x: number, y: number, at: number, sideways = false): void {
+    this.press = { x, y, sideways, samples: [{ at, x, y }] };
     this.moved = 0;
   }
 
@@ -74,7 +75,7 @@ export class Turn {
     if (press.samples.length > 8) press.samples.shift();
     this.moved += Math.abs(dx) + Math.abs(dy);
     this.yaw += dx * TURN_PER_PIXEL;
-    this.pitch += dy * TILT_PER_PIXEL;
+    if (!press.sideways) this.pitch += dy * TILT_PER_PIXEL;
     this.clamp();
   }
 
@@ -84,7 +85,7 @@ export class Turn {
     if (this.moved > CLICK_SLOP) {
       const [vx, vy] = this.velocity(at);
       this.yaw += vx * TURN_PER_PIXEL * FLING_SECONDS;
-      this.pitch += vy * TILT_PER_PIXEL * FLING_SECONDS;
+      if (!this.press.sideways) this.pitch += vy * TILT_PER_PIXEL * FLING_SECONDS;
       this.clamp();
     }
     this.press = null;

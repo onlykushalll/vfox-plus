@@ -74,6 +74,11 @@ describe("the drawing of the conveyor", () => {
     }
   });
 
+  it("unpacks nothing of an installation that was cancelled", () => {
+    const cancelled: Pipeline = { queue: [], ended: [parcel({ status: "cancelled", stage: "unpack", progress: 1 })] };
+    expect(draw(cancelled, { after: 5000 }).calls()).toBe(draw(cancelled, { after: 5000, still: true }).calls());
+  });
+
   it("names the stations, the shelf, the parcel and how many wait", () => {
     const resolving = draw(stages[1][1], { after: 3000 }).texts;
     for (const text of ["Resolve", "Download", "Verify", "Unpack", "Versions", "java 21-tem", "3 waiting"]) expect(resolving).toContain(text);

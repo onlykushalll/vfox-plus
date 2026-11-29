@@ -597,7 +597,7 @@ code.key{font-size:12px;overflow-wrap:anywhere}
 /* ---------- the pictures of the overview (docs/en/dev/design-system.md#pictures) ---------- */
 /* Canvases as large as the desktop draws them: lower in a narrow window. A drag across turns them, and a swipe up or
    down scrolls the page. */
-vfox-conveyor,vfox-atlas{display:block;position:relative;border-radius:28px;background:var(--m3-surface-container-low);cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+vfox-conveyor,vfox-atlas{display:block;position:relative;border-radius:28px;background:var(--m3-surface-container-low);cursor:grab;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 vfox-conveyor{height:300px}
 vfox-atlas{height:380px}
 vfox-conveyor>canvas,vfox-atlas>canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit}

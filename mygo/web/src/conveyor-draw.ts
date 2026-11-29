@@ -356,7 +356,7 @@ class ConveyorScene {
   /** What the parcel unpacks, which flies to the shelf. */
   cubes(): void {
     const f = this.f;
-    if (f.still || !f.parcel || f.failed || f.station < 3 || f.tile > 0.99) return;
+    if (f.still || !f.parcel || !(f.running || f.done) || f.station < 3 || f.tile > 0.99) return;
     const { cs } = this.p;
     const colors = [cs.tertiaryContainer, cs.secondaryContainer, cs.primaryContainer, cs.primaryFixedDim];
     for (let k = 0; k < 4; k++) {

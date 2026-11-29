@@ -69,13 +69,17 @@ export function newMemory(): ConveyorMemory {
   return { task: 0, station: 0, status: "", since: null, ended: null, seen: false };
 }
 
-/** Notes what changed of the parcel that the conveyor shows. */
-export function remember(memory: ConveyorMemory, parcel: Parcel | null, now: number): void {
+/**
+ * Notes what changed of the parcel that the conveyor shows, and returns whether another parcel took the place of the one
+ * that it showed.
+ */
+export function remember(memory: ConveyorMemory, parcel: Parcel | null, now: number): boolean {
   const station = parcel ? stationOf(parcel) : STATION.resolve;
+  let next = false;
   if (parcel && (parcel.task !== memory.task || !memory.seen)) {
-    const fresh = memory.seen;
+    next = memory.seen;
     Object.assign(memory, { ...newMemory(), task: parcel.task, station, status: parcel.status, seen: true });
-    if (fresh) memory.since = now;
+    if (next) memory.since = now;
   }
   if (station !== memory.station) {
     memory.station = station;
@@ -86,6 +90,13 @@ export function remember(memory: ConveyorMemory, parcel: Parcel | null, now: num
     memory.status = status;
     if (status !== "queued" && status !== "running") memory.ended = now;
   }
+  return next;
+}
+
+/** Puts another parcel at the queue, closed and empty, rather than where the one before it ended. */
+export function restart(motions: Motions, now: number): void {
+  motions.set("x", QUEUE_X, now);
+  for (const key of ["fill", "lid", "gone", "errored", "tile"]) motions.set(key, 0, now);
 }
 
 /** The milliseconds since `at`, an hour for what happened before: its motion is over. */

@@ -15,7 +15,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { binSlide, conveyorCamera, conveyorFrame, moves, newMemory, QUEUE_X, remember, SHELF_X, STATION_X, type ConveyorMemory } from "./conveyor-model";
+import { binSlide, conveyorCamera, conveyorFrame, moves, newMemory, QUEUE_X, remember, restart, SHELF_X, STATION_X, type ConveyorMemory } from "./conveyor-model";
 import type { Parcel, Pipeline } from "./scene";
 import { Motions } from "./spring";
 
@@ -55,6 +55,24 @@ describe("what the conveyor remembers", () => {
     // One that appears already over ends from the moment that the picture learns of it.
     remember(memory, parcel({ task: 4, status: "failed", stage: "verify" }), 900);
     expect(memory).toMatchObject({ task: 4, since: 900, status: "failed" });
+  });
+});
+
+describe("another parcel", () => {
+  it("starts at the queue, closed and empty, rather than where the one before it ended", () => {
+    const motions = new Motions();
+    const memory = newMemory();
+    const options = { yaw: 0, text: 1, still: false };
+    const before = ended({ status: "succeeded", stage: "done" });
+    expect(remember(memory, before.ended[0], 0)).toBe(false);
+    conveyorFrame(before, memory, motions, 0, options);
+    const next = current({ task: 3, stage: "download", progress: 0.2 });
+    expect(remember(memory, next.current!, 1000)).toBe(true);
+    restart(motions, 1000);
+    const first = conveyorFrame(next, memory, motions, 1000, options);
+    expect([first.x, first.lid, first.gone, first.fill]).toEqual([QUEUE_X, 0, 0, 0]);
+    expect(conveyorFrame(next, memory, motions, 1100, options).x).toBeGreaterThan(QUEUE_X);
+    expect(remember(memory, next.current!, 1100)).toBe(false);
   });
 });
 

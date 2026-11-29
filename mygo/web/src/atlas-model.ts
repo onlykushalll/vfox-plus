@@ -92,6 +92,12 @@ export function place(camera: Camera, node: MapNode): Point {
   return camera.at(node.x * SPREAD_X, planeY(node.layer) + RISE, node.z * SPREAD_Z);
 }
 
+/** The nodes of the plane of a layer, those farther from the viewer first. */
+export function farthestFirst(map: SceneMap, camera: Camera, layer: number): MapNode[] {
+  const depth = (node: MapNode) => camera.depth(node.x * SPREAD_X, planeY(node.layer) + RISE, node.z * SPREAD_Z);
+  return map.nodes.filter((node) => node.layer === layer).sort((a, b) => depth(b) - depth(a));
+}
+
 /** The name of a node as the map writes it. */
 export function nodeName(node: MapNode, global: string): string {
   return node.kind === "global" ? global : (node.label ?? "");
@@ -193,29 +199,32 @@ export function selection(map: SceneMap, selected: string): string {
 
 export type Direction = "left" | "right" | "up" | "down";
 
-/** Moves from `selected`: left and right along its plane, up and down to the nearest node of the next plane that has one. */
+/**
+ * Moves from `selected`: left and right through the nodes of its plane from one side to the other, whatever row they stand
+ * in, and up and down to the nearest node of the next plane that has one.
+ */
 export function move(map: SceneMap, selected: string, direction: Direction): string {
   const current = map.nodes.find((node) => node.id === selected);
   if (!current) return selected;
-  // The node of a plane, to the side of the current one that `side` says, or on any side for 0, that is nearest to it.
-  const nearest = (layer: number, side: number): string => {
+  if (direction === "left" || direction === "right") {
+    const plane = map.nodes.filter((node) => node.layer === current.layer).sort((a, b) => a.x - b.x || a.z - b.z);
+    return plane[plane.indexOf(current) + (direction === "left" ? -1 : 1)]?.id ?? selected;
+  }
+  const nearest = (layer: number): string => {
     let best = "";
     let distance = Infinity;
     for (const node of map.nodes) {
-      const d = node.x - current.x;
-      if (node.layer !== layer || node.id === current.id || (side < 0 && d >= 0) || (side > 0 && d <= 0)) continue;
-      const away = Math.abs(d) + Math.abs(node.z - current.z) * 0.1;
-      if (away < distance) {
+      const away = Math.abs(node.x - current.x) + Math.abs(node.z - current.z) * 0.1;
+      if (node.layer === layer && away < distance) {
         best = node.id;
         distance = away;
       }
     }
     return best;
   };
-  if (direction === "left" || direction === "right") return nearest(current.layer, direction === "left" ? -1 : 1) || selected;
   const step = direction === "up" ? -1 : 1;
   for (let layer = current.layer + step; layer >= 0 && layer <= 2; layer += step) {
-    const found = nearest(layer, 0);
+    const found = nearest(layer);
     if (found) return found;
   }
   return selected;
