@@ -34,10 +34,10 @@ const listPaneWidth = 360
 // sdksPage lists the installed plugins and shows the versions of the one that is
 // selected.
 func (a *App) sdksPage(k kit.Ctx) {
-	sdks, ok := a.model.Installed.Value()
+	sdks, ok := a.model().Installed.Value()
 	if !ok {
 		kit.Pane(k, func() {
-			a.loadingOrError(k, a.T("sdksLoadError"), a.model.Installed.Error(), func() { a.model.Installed.Load() })
+			a.loadingOrError(k, a.T("sdksLoadError"), a.model().Installed.Error(), func() { a.model().Installed.Load() })
 		}).Grow(1)
 		return
 	}
@@ -114,7 +114,7 @@ func (a *App) sdkList(k kit.Ctx, sdks []core.InstalledSdk, selected string, chev
 	}
 	header := func() {
 		kit.PageHeader(k, a.T("navSdks"), "", nil, func() {
-			a.refreshButton(k, "refresh", a.model.Installed.IsLoading(), func() { a.model.Installed.Load() })
+			a.refreshButton(k, "refresh", a.model().Installed.IsLoading(), func() { a.model().Installed.Load() })
 		})
 	}
 	search := func() mui.Element {

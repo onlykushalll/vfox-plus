@@ -373,6 +373,16 @@ A frame has 8.3 ms at 120 Hz, and every client keeps within it:
 | Segmented lists | [Lists](https://m3.material.io/components/lists) | `ListGroup`, `ListItem` in `ui/kit/list.go` |
 | Filter chips | [Chips](https://m3.material.io/components/chips) | `FilterChip` in `ui/kit/chip.go` |
 | Search bar, cards, dialogs, menus, snack bars, switches, text fields | Material 3 | `SearchBar`, `Card`, `Menu`, dialogs and snack bars in `ui/kit`, themed in `ui/kit/theme.go` |
+| [Environment](ui-spec.md#environments) switcher and items, with a health mark | [Navigation rail](https://m3.material.io/components/navigation-rail), [Lists](https://m3.material.io/components/lists) | `NavSwitcher` in `ui/kit/nav.go`, `ContextItem` in `ui/kit/context.go` |
+
+The switcher of the rail is a surface (`surfaceContainerHighest`, large corners) under the menu
+button: collapsed, a square of 56 dp with the icon over the name; expanded, a bar with the icon, the
+name, a line on the state and the sign of a choice, and the one fades into the other as the rail
+grows. A health mark sits at the top end of its icon: a dot in `primary` for what works, an outlined
+dot for what does not run, and a warning sign for a limit or an error sign for a failure, both in
+`error`. The state of an item is written in `error` where it failed, and after a warning sign where
+it has a limit. The badge of the environment that the pages show is filled with
+`primaryContainer`.
 
 ### Phone app
 

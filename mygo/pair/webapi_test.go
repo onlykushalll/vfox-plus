@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/version-fox/vfox-plus/mygo/core"
+	"github.com/version-fox/vfox-plus/mygo/core/env"
 	"github.com/version-fox/vfox-plus/mygo/core/profile"
 	"github.com/version-fox/vfox-plus/mygo/core/profile/profiletest"
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
@@ -37,19 +38,25 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/state"
 )
 
-func testModel(t *testing.T, runner *testsupport.FakeProcessRunner) *state.AppModel {
+// testModel is the model of the machine of the application of a started
+// workspace, which has found the installed SDKs.
+func testModel(t *testing.T, runner *testsupport.FakeProcessRunner, environments ...env.Environment) *state.EnvModel {
 	t.Helper()
-	model := state.NewAppModel(state.AppModelOptions{
+	workspace := state.NewWorkspace(state.WorkspaceOptions{
 		Runner:        runner,
 		SettingsStore: settings.NewMemorySettingsStore(settings.DefaultSettings()),
-		Environment:   map[string]string{"HOME": "/home/u"},
-		OS:            "linux",
-		Profiles:      profiletest.Registry(t, profile.CurrentPlatform()),
+		// Uploaded plugins are copied into the temporary directory of vfox there.
+		Environment: map[string]string{"HOME": t.TempDir()},
+		OS:          "linux",
+		Profiles:    profiletest.Registry(t, profile.CurrentPlatform()),
 		Locator: vfox.NewVfoxLocator(map[string]string{},
 			func(path string) bool { return path == "/usr/bin/vfox" }),
+		Discover: testsupport.Discover(environments...),
 	})
-	t.Cleanup(model.Dispose)
-	model.Start()
+	t.Cleanup(workspace.Dispose)
+	workspace.Start()
+	<-workspace.Discover()
+	model := workspace.Local
 	model.Vfox.EnsureChecked()
 	deadline := time.Now().Add(5 * time.Second)
 	for !model.Installed.HasValue() {
@@ -61,9 +68,9 @@ func testModel(t *testing.T, runner *testsupport.FakeProcessRunner) *state.AppMo
 	return model
 }
 
-func webServer(t *testing.T, model *state.AppModel) *pair.Server {
+func webServer(t *testing.T, model *state.EnvModel) *pair.Server {
 	t.Helper()
-	server, err := pair.NewServer(pair.Options{Model: model})
+	server, err := pair.NewServer(pair.Options{Workspace: model.Workspace()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -392,7 +399,7 @@ func TestWebTaskLog(t *testing.T) {
 	runner := testsupport.FixtureRunner()
 	runner.On("install --yes maven@3.9.16", testsupport.FixtureOutput("install-failure", 1))
 	model := testModel(t, runner)
-	model.Tasks.TaskLogDir = t.TempDir()
+	model.Workspace().Tasks.TaskLogDir = t.TempDir()
 	server := webServer(t, model)
 	session := webSession(t, server)
 	// A failed install keeps its full log on disk, beyond the newest lines

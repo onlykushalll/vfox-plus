@@ -21,6 +21,8 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	core "github.com/version-fox/vfox-plus/mygo/core"
 )
 
 func files(contents map[string]string) fstest.MapFS {
@@ -80,7 +82,7 @@ func TestAProfileThatIsTooLargeIsLeftOut(t *testing.T) {
 }
 
 func TestPluginHomeRespectsVfoxHome(t *testing.T) {
-	home := PluginHome(map[string]string{"VFOX_HOME": "/data/vfox"})
+	home := PluginHome(core.LocalFiles{}, map[string]string{"VFOX_HOME": "/data/vfox"})
 	if home != "/data/vfox" {
 		t.Errorf("got %q", home)
 	}
@@ -89,20 +91,20 @@ func TestPluginHomeRespectsVfoxHome(t *testing.T) {
 	if err := os.MkdirAll(legacy, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if got := PluginHome(map[string]string{"HOME": directory}); got != legacy {
+	if got := PluginHome(core.LocalFiles{}, map[string]string{"HOME": directory}); got != legacy {
 		t.Errorf("legacy home = %q, want %q", got, legacy)
 	}
 }
 
 func TestPluginDirKeepsTheNameInsideThePluginRoot(t *testing.T) {
 	environment := map[string]string{"VFOX_HOME": "/data/vfox"}
-	if got := PluginDir(environment, "java"); got != filepath.Join("/data/vfox", "plugin", "java") {
+	if got := PluginDir(core.LocalFiles{}, environment, "java"); got != filepath.Join("/data/vfox", "plugin", "java") {
 		t.Errorf("got %q", got)
 	}
 	// A name from the user (an alias they typed, a segment of a URL) must
 	// never escape the plugin directory: no separators, no ".." anywhere.
 	for _, name := range []string{"", ".", "..", "a/b", `a\b`, "a/../b", "a..b"} {
-		if got := PluginDir(environment, name); got != "" {
+		if got := PluginDir(core.LocalFiles{}, environment, name); got != "" {
 			t.Errorf("PluginDir(%q) = %q, want empty", name, got)
 		}
 	}

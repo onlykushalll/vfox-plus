@@ -29,6 +29,10 @@ import (
 // of the system made is gone, or it is not a file.
 var ErrFileUnreadable = errors.New("the file cannot be read")
 
+// ErrReadOnly is a change of vfox in an environment whose vfox is too old to
+// change anything with.
+var ErrReadOnly = errors.New("vfox in this environment is too old to change anything with")
+
 // Kind tells the errors of the service apart for the user interface, which says
 // them in its own words. The service gives the kind only; the text is the window's.
 type Kind int
@@ -66,6 +70,8 @@ const (
 	KindRejected
 	// KindServer is a request that the computer failed to answer (a status 5xx).
 	KindServer
+	// KindReadOnly is a change that an outdated vfox cannot make.
+	KindReadOnly
 	// KindOther is any other error.
 	KindOther
 )
@@ -83,6 +89,8 @@ func KindOf(err error) Kind {
 		return KindNotLink
 	case errors.Is(err, ErrFileUnreadable), errors.Is(err, remote.ErrFileChanged):
 		return KindFileUnreadable
+	case errors.Is(err, ErrReadOnly):
+		return KindReadOnly
 	case errors.Is(err, remote.ErrNotPluginFile):
 		return KindNotPluginFile
 	case errors.Is(err, remote.ErrPluginFileTooLarge):

@@ -16,9 +16,11 @@
 
 import { api, copyText, showError, snack, type Task } from "./api";
 import { el, esc, icon } from "./dom";
-import { t, type Key } from "./i18n";
+import { taskPlace } from "./environment-text";
+import { t } from "./i18n";
 import { refresh } from "./main";
 import { state } from "./state";
+import { statusLabel, taskTitle } from "./task-text";
 import { stateBlock, wavy } from "./ui";
 
 // ---------------- tasks ----------------
@@ -27,31 +29,6 @@ function statusIcon(st: string): string {
     { queued: "hourglass-empty", running: "schedule", succeeded: "task-alt", failed: "error", cancelled: "close" }[st] ||
     "info"
   );
-}
-
-/** The status as the page says it, not as the API names it. */
-function statusLabel(status: string): string {
-  const key: Record<string, Key> = {
-    queued: "statusQueued",
-    running: "statusRunning",
-    succeeded: "statusDone",
-    failed: "statusFailed",
-    cancelled: "statusCancelled",
-  };
-  return key[status] ? t(key[status]) : status;
-}
-
-/** "install nodejs@24.11.0" -> "Install nodejs@24.11.0" */
-function taskTitle(task: Task): string {
-  const op = task.operation || "";
-  if (op === "aliasSet" || op === "aliasUnset") {
-    const named = task.sdk + (task.version ? "@" + task.version : "");
-    return t(op === "aliasSet" ? "taskAliasSet" : "taskAliasUnset").replace("{alias}", task.alias || "").replace("{subject}", named);
-  }
-  const known = ["install", "installUse", "uninstall", "update", "remove", "use", "unuse", "add", "link", "linkDetect", "aliasSet", "aliasUnset", "doctorAdopt"];
-  const label = known.includes(op) ? t(op as Key) : op;
-  const subject = task.sdk + (task.version ? "@" + task.version : "");
-  return (label.charAt(0).toUpperCase() + label.slice(1) + (subject ? " " + subject : "")).trim();
 }
 
 export function renderTasks(): void {
@@ -80,7 +57,7 @@ export function renderTasks(): void {
         '<span class="grow"><b>' +
         esc(taskTitle(task)) +
         '</b><span class="muted">' +
-        esc(statusLabel(task.status) + (pct ? " · " + pct : "")) +
+        esc([taskPlace(state.environments, task.environment), statusLabel(task.status), pct].filter(Boolean).join(" · ")) +
         "</span>" +
         (running && task.progress != null ? wavy(task.progress, false) : "") +
         (running && task.progress == null ? wavy(0, true) : "") +
@@ -180,10 +157,11 @@ export async function runTask(req: Record<string, string | boolean>): Promise<vo
 export function watchTasks(tasks: Task[]): void {
   tasks.forEach((task) => {
     const prev = state.prevTasks[task.id];
-    if (prev && ["queued", "running"].includes(prev) && ["succeeded"].includes(task.status))
-      snack(t("taskSucceeded"), t("view"), () => (location.hash = "#/tasks"));
+    const place = taskPlace(state.environments, task.environment);
+    const say = (message: string) => snack((place ? place + ": " : "") + message, t("view"), () => (location.hash = "#/tasks"));
+    if (prev && ["queued", "running"].includes(prev) && ["succeeded"].includes(task.status)) say(t("taskSucceeded"));
     if (prev && ["queued", "running"].includes(prev) && ["failed", "cancelled"].includes(task.status))
-      snack(task.errorMessage || t("taskFailed"), t("view"), () => (location.hash = "#/tasks"));
+      say(task.errorMessage || t("taskFailed"));
   });
   state.prevTasks = {};
   tasks.forEach((task) => (state.prevTasks[task.id] = task.status));

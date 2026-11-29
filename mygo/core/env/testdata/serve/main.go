@@ -12,24 +12,26 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//go:build windows
-
-package vfox
+// Command serve serves the files of a directory on 127.0.0.1:8000, for the vfox
+// of the environments of the integration tests of package env, which build it. It
+// says when it listens.
+package main
 
 import (
+	"fmt"
+	"log"
+	"net"
+	"net/http"
 	"os"
-	"path/filepath"
+	"time"
 )
 
-// neutralDirectory is the working directory for commands that are not tied to
-// a project: the root of the system drive, which cannot contain a project
-// configuration (see docs/en/dev/vfox-cli-contract.md#working-directory).
-func neutralDirectory() string {
-	if systemDrive := os.Getenv("SystemDrive"); systemDrive != "" {
-		return systemDrive + string(filepath.Separator)
+func main() {
+	listener, err := net.Listen("tcp", "127.0.0.1:8000")
+	if err != nil {
+		log.Fatal(err)
 	}
-	if temp := os.TempDir(); temp != "" {
-		return temp
-	}
-	return `C:\`
+	fmt.Println("listening")
+	server := &http.Server{Handler: http.FileServer(http.Dir(os.Args[1])), ReadHeaderTimeout: time.Second}
+	log.Fatal(server.Serve(listener))
 }

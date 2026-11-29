@@ -49,10 +49,10 @@ func (a *App) pluginsPage(k kit.Ctx) {
 	kit.Pane(k, func() {
 		if !a.pages.pluginsRequested {
 			a.pages.pluginsRequested = true
-			a.model.Registry.EnsureLoaded()
+			a.model().Registry.EnsureLoaded()
 		}
-		plugins, loaded := a.model.Registry.Value()
-		installedSdks, _ := a.model.Installed.Value()
+		plugins, loaded := a.model().Registry.Value()
+		installedSdks, _ := a.model().Installed.Value()
 		installed := make(map[string]bool, len(installedSdks))
 		for _, sdk := range installedSdks {
 			installed[sdk.Name] = true
@@ -71,17 +71,17 @@ func (a *App) pluginsPage(k kit.Ctx) {
 		header := func() {
 			kit.PageHeader(k, a.T("pluginsTitle"), "", nil,
 				func() {
-					if a.model.Tasks.ActiveTask(vfox.OperationUpdateAllPlugins, "", "") != nil {
+					if a.model().Tasks.ActiveTask(vfox.OperationUpdateAllPlugins, "", "") != nil {
 						kit.LoadingIndicator(k, kit.LoadingSpec{ID: "updating-all", Size: 40})
 						return
 					}
 					kit.IconButton(k, kit.IconButtonSpec{
 						ID: "update-all", Icon: "update", Tooltip: a.T("pluginsUpdateAll"), Disabled: len(installed) == 0,
-						OnClick: func() { a.model.Run(a.model.Cli.UpdateAllPlugins()) },
+						OnClick: func() { a.run(a.model().Cli.UpdateAllPlugins(), nil) },
 					})
 				},
 				func() {
-					a.refreshButton(k, "refresh", a.model.Registry.IsLoading(), func() { a.model.Registry.Load() })
+					a.refreshButton(k, "refresh", a.model().Registry.IsLoading(), func() { a.model().Registry.Load() })
 				},
 				func() {
 					kit.Button(k, kit.ButtonSpec{
@@ -117,7 +117,7 @@ func (a *App) pluginsPage(k kit.Ctx) {
 		switch {
 		case !loaded:
 			headerAndBody(k, top, func() {
-				a.loadingOrError(k, a.T("pluginsLoadError"), a.model.Registry.Error(), func() { a.model.Registry.Load() })
+				a.loadingOrError(k, a.T("pluginsLoadError"), a.model().Registry.Error(), func() { a.model().Registry.Load() })
 			})
 			return
 		case len(visible) == 0:
@@ -155,7 +155,7 @@ func (a *App) pluginsPage(k kit.Ctx) {
 						continue
 					}
 					plugin := visible[index]
-					task := a.model.Tasks.ActiveTask(vfox.OperationAddPlugin, plugin.Name, "")
+					task := a.model().Tasks.ActiveTask(vfox.OperationAddPlugin, plugin.Name, "")
 					a.pluginCard(k, plugin, installed[plugin.Name], task).Grow(1).Basis(0).Height(cardHeight + cardTextLines*(k.Env.Theme.TextScale-1))
 				}
 			})
@@ -222,7 +222,7 @@ func (a *App) pluginCard(k kit.Ctx, plugin core.AvailablePlugin, installed bool,
 					default:
 						kit.Button(k, kit.ButtonSpec{
 							ID: "add", Kind: kit.TonalButton, Icon: "add", Label: a.T("pluginsAdd"),
-							OnClick: func() { a.run(a.model.Cli.AddPlugin(plugin.Name, "", "")) },
+							OnClick: func() { a.run(a.model().Cli.AddPlugin(plugin.Name, "", "")) },
 						})
 					}
 				})

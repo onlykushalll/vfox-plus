@@ -48,13 +48,32 @@
 网页界面收不到应用的事件时，顶部出现一个小标签说明正在重新连接（`reconnecting`），事件恢复后消失。它是连接状态
 唯一的提示：它在的时候，页面上显示的内容可能是旧的。
 
+## 运行环境
+
+vfox 运行在电脑上和它的[运行环境](environments.md)中。页面一次显示一个环境，起初是电脑本身；Home、SDKs、Plugins 与设置属于它，任务属于全部环境。电脑有多个运行环境时，以及显示电脑之外的环境时，界面提供切换：
+
+- 带导航栏的窗口上，桌面与网页界面在栏的菜单按钮下方有一个**切换器**：种类图标（`envLocal`、`envWsl`、`envContainer`）与健康标记、名称（电脑本身为*这台电脑*，`environmentLocal`）和几个字的状态：可用 vfox 的版本、`environmentShortOutdated`、`environmentShortNoVfox`、`environmentShortBroken`、`environmentStopped`、`environmentStarting` 或 `environmentChecking`。tooltip 为 `environmentSwitch`。
+- 窄窗口与手机端应用在页面上方有一条**环境条**：名称与状态（vfox 可用或只读时改为说明它是什么：`environmentKindWsl`、`environmentKindContainer`，附镜像或发行版）和切换按钮。
+- 两者都打开运行环境**对话框**（`environmentTitle`）：列出各环境的种类、名称、说明与带标记的状态，当前显示的打勾，未运行的带 `environmentStart`；选择一个即显示它的页面。查找时有提示（`environmentDiscovering`），有*刷新*按钮；桌面与网页界面打开对话框时会重新查找。网页界面在浏览器里记住所选环境。
+
+电脑之外、vfox 无法运行的环境在 Home、SDKs、Plugins 处显示状态页，设置与任务照常可达：
+
+- 未运行：`environmentStoppedTitle` / `environmentStoppedBody`，配 `environmentStart`。除这个按钮和对话框里的启动按钮外，没有任何东西会启动环境；
+- 没有 vfox：`environmentNoVfoxTitle` / `environmentNoVfoxBody`，重试，桌面端还可前往设置；
+- vfox 无法运行或无法进入环境：`environmentBrokenTitle`、原因、重试，桌面端还可前往设置；
+- 检查 vfox 时：加载指示器配 `environmentChecking`。
+
+低于 1.1.0 的 vfox（电脑本身也一样）**只读**：页面照常显示它列出的内容，上方横幅说明（`environmentReadOnlyTitle`、`environmentReadOnly`），`environmentUpgrade` 打开安装指南；做改动时说明拒绝原因，不会变成任务。它的 Home 没有健康卡片。
+
+在电脑之外的环境中，选目录的输入框填写环境内部的路径（`environmentPathInside`）。当环境能看到电脑上的文件时（发行版挂载的盘、容器的挂载），桌面端提供浏览按钮并转换所选路径，环境看不到时提示 `environmentPathHidden`。
+
 ## vfox 不可用
 
 定位 vfox 时各页（设置除外）显示加载指示器与 `vfoxCheckingTitle`。找不到可执行文件
 显示 `vfoxMissingTitle` / `vfoxMissingBody`，三个动作：打开安装指南
 （<https://vfox.dev/guides/quick-start.html>）、选择可执行文件（`vfoxLocate`）、重试。
 可执行文件报不出版本显示 `vfoxBrokenTitle` / `vfoxBrokenBody`，动作相同。
-设置页始终可达。
+设置页始终可达。以上是电脑本身的 vfox；其他环境显示[各自的状态](#运行环境)，低于 1.1.0 的 vfox 只读。
 
 ## Home
 
@@ -204,16 +223,16 @@ fade through。完全没有插件时列表（此时是 `sdksEmptyTitle` 与它�
 
 ## 任务
 
-任务分段列表，新在前，页眉 `tasksClearFinished`。每任务展示：
+所有[运行环境](#运行环境)的任务分段列表，新在前，页眉 `tasksClearFinished`。每任务展示：
 
 - 状态：加载指示器（运行中）、`queued`、`succeeded`、`error` 或 `cancel`（已取消）；
-- 标题（`taskInstall`、`taskUse` 等）与状态文本；失败显示 vfox 错误信息；
+- 标题（`taskInstall`、`taskUse` 等）与状态文本，电脑有多个运行环境时状态文本前带环境名；失败显示 vfox 错误信息；
 - 安装中显示波浪进度；
 - 取消（排队或运行中）、重试（失败或取消）与展开输出开关：命令行与等宽可选输出
   块，配复制按钮。已完成任务只保留最新 500 行，更早的只计数不显示
   （`taskDroppedLines`）。
 
-其它页时任务完成弹 snack bar（`taskSucceeded`）。失败（`taskFailed` 加 vfox 消息）
+其它页时任务完成弹 snack bar（`taskSucceeded`），电脑有多个运行环境时带环境名（`taskInEnvironment`）。失败（`taskFailed` 加 vfox 消息）
 常驻至手动关闭，提供 `taskView` 打开 Tasks。
 
 ## 设置
@@ -239,7 +258,9 @@ fade through。完全没有插件时列表（此时是 `sdksEmptyTitle` 与它�
 - **vfox**：可执行文件及其来源（`settingsExecutableDetected`、
   `settingsExecutableCustom` 或 `settingsExecutableMissing`）与版本、浏览按钮，自定义
   可执行文件配 `settingsExecutableDetect`；额外环境变量 `KEY=VALUE` 行，校验
-  （`settingsEnvironmentInvalid`）。
+  （`settingsEnvironmentInvalid`）。它们属于当前显示的运行环境，电脑之外的环境在分区标题写明环境名
+  （`environmentSettingsHeader`），vfox 路径在对话框中输入（`environmentExecutableChange`、
+  `environmentExecutableTitle`）；下面的 vfox 配置也是该环境的。
 - **vfox 配置**：[CLI 契约](vfox-cli-contract.md#配置)每键一编辑器——布尔开关（含
   `diagnostics.onUse`）、`legacyVersionFile.strategy` 与 `path.mode` 菜单（`pathModeLegacy`、
   `pathModeBaseline`、`pathModeAggressive`）、其余文本框（回车或失焦保存；清空重置；`path.preserve`
@@ -262,6 +283,8 @@ fade through。完全没有插件时列表（此时是 `sdksEmptyTitle` 与它�
 手机端应用（[`mygo/phone`](../../../mygo/phone)）的窗口是五个标签，名称与图标与桌面相同：主页、SDK、插件、任务、设置
 （英文界面为 Home、SDKs、Plugins、Tasks、Settings）。在手机上它们是屏幕底部的导航条，与上文的紧凑布局一样
 （手机端应用在任何宽度都用导航条）。任务标签显示排队与运行中任务的同一个徽标。
+
+各标签一次显示电脑的一个[运行环境](#运行环境)，带上述环境条与对话框；vfox 无法运行时标签说明原因，电脑有多个运行环境时任务标签写明每个任务所属的环境。
 
 标签上方的页面是 SDK 的详情、一个任务及其输出、任务的完整日志，以及配对页。已配对的手机在标签上方什么也不显示，除非它正在检查
 保存的电脑（*正在连接电脑…*，带进度指示）。电脑没有响应时，标签上方的条会显示 *电脑没有响应。请检查网络，并确认电脑上的 vfox+ 正在运行。*

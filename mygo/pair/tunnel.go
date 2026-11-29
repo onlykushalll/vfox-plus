@@ -24,6 +24,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	core "github.com/version-fox/vfox-plus/mygo/core"
 )
 
 // ErrNoCloudflared means that the cloudflared program is nowhere to be found.
@@ -52,6 +54,7 @@ func PublishTunnel(ctx context.Context, port int) (*Tunnel, error) {
 	runCtx, cancel := context.WithCancel(ctx)
 	cmd := exec.CommandContext(runCtx, binary, "tunnel", "--no-autoupdate", //nolint:gosec // The binary is the tunnel program found above.
 		"--url", fmt.Sprintf("https://127.0.0.1:%d", port), "--no-tls-verify")
+	core.HideConsole(cmd)
 	// The address arrives in the log, on the error stream of cloudflared.
 	stderr, err := cmd.StderrPipe()
 	if err != nil {

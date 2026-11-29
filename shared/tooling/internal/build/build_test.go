@@ -17,6 +17,7 @@ package build
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -62,6 +63,15 @@ func TestParseArgs(t *testing.T) {
 	}
 	if _, err := parseArgs([]string{"a", "b"}); err == nil {
 		t.Error("parseArgs two outputs = nil, want usage error")
+	}
+}
+
+func TestTheApplicationOfWindowsHasNoConsole(t *testing.T) {
+	for goos, windows := range map[string]bool{"windows": true, "linux": false, "darwin": false} {
+		flags := config{goos: goos}.ldflags()
+		if got := strings.Contains(flags, "-H=windowsgui"); got != windows {
+			t.Errorf("%s: ldflags %q", goos, flags)
+		}
 	}
 }
 

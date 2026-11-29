@@ -38,7 +38,7 @@ func TestAClosedServerGivesItsPortBackAtOnce(t *testing.T) {
 	model := testModel(t, testsupport.FixtureRunner())
 	port := testsupport.FreePort(t)
 	for attempt := range 200 {
-		server, err := pair.NewServer(pair.Options{Model: model, Port: port})
+		server, err := pair.NewServer(pair.Options{Workspace: model.Workspace(), Port: port})
 		if err != nil {
 			t.Fatalf("attempt %d: start the server: %v", attempt, err)
 		}
@@ -56,7 +56,7 @@ func TestAClosedServerGivesItsPortBackAtOnce(t *testing.T) {
 // A server that is closed twice, as the host does when it is closed with a server that it already stopped, is
 // no failure, and its listener is not closed under another that took its port.
 func TestAServerCanBeClosedTwice(t *testing.T) {
-	server, err := pair.NewServer(pair.Options{Model: testModel(t, testsupport.FixtureRunner())})
+	server, err := pair.NewServer(pair.Options{Workspace: testModel(t, testsupport.FixtureRunner()).Workspace()})
 	if err != nil {
 		t.Fatal(err)
 	}

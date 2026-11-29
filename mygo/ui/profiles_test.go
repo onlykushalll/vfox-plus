@@ -170,7 +170,7 @@ func TestThePythonOptionsSetTheInstallMethodAndShowTheVersionFiles(t *testing.T)
 	ta.button("SDKs")
 	ta.item("python")
 	ta.button("Options")
-	ta.until("the configuration", func() bool { return ta.app.model.VfoxConfig.HasValue() })
+	ta.until("the configuration", func() bool { return ta.app.model().VfoxConfig.HasValue() })
 	ta.settle()
 	for _, text := range []string{"Plugin variables", "python.org mirror", "Install method", "uv-build mirror", "Version files", ".python-version", "Notes"} {
 		ta.mustText(text)
@@ -251,7 +251,7 @@ func TestAnotherDistributionOfJavaIsChosenFromAListThatAFieldFilters(t *testing.
 	if _, ok := ta.find(kit.RoleButton, "Distribution: Temurin"); !ok {
 		t.Errorf("the button names the choice: %q", ta.texts())
 	}
-	if got := ta.app.model.RememberedSearch("java"); got != "tem" {
+	if got := ta.app.workspace.RememberedSearch("java"); got != "tem" {
 		t.Errorf("the choice is kept in the settings: %q", got)
 	}
 	ta.snapshot("java-temurin")
@@ -415,8 +415,8 @@ func TestAPluginAddedUnderAnAliasHasTheChoicesOfThePluginItWasMadeFrom(t *testin
 		}).
 		On("search coffee", testsupport.FixtureOutput("search-java", 0)).
 		On("search coffee tem", testsupport.FixtureOutput("search-java-tem", 0))
-	ta.app.model.Installed.Load()
-	ta.until("coffee", func() bool { _, ok := ta.app.model.InstalledSdk("coffee"); return ok })
+	ta.app.model().Installed.Load()
+	ta.until("coffee", func() bool { _, ok := ta.app.model().InstalledSdk("coffee"); return ok })
 	ta.button("SDKs")
 	ta.item("coffee")
 	// The plugin is called coffee, and says that it is java: the details learn it from the
@@ -440,8 +440,8 @@ func TestAPluginAddedUnderAnAliasHasTheChoicesOfThePluginItWasMadeFrom(t *testin
 		return len(ta.runner.Calls("search coffee tem")) == 1 && ta.app.detailFor("coffee").controller.Versions.HasValue()
 	})
 	// The choice is the one of the plugin that has this name, not of java.
-	if got := ta.app.model.RememberedSearch("coffee"); got != "tem" || ta.app.model.RememberedSearch("java") != "" {
-		t.Errorf("the choice is kept for coffee: %q, java %q", got, ta.app.model.RememberedSearch("java"))
+	if got := ta.app.workspace.RememberedSearch("coffee"); got != "tem" || ta.app.workspace.RememberedSearch("java") != "" {
+		t.Errorf("the choice is kept for coffee: %q, java %q", got, ta.app.workspace.RememberedSearch("java"))
 	}
 }
 
@@ -449,8 +449,8 @@ func TestTheChannelsAndTheArchitecturesOfFlutterAreFilterChips(t *testing.T) {
 	ta := javaApp(t)
 	ta.runner.On("list", core.ProcessOutput{Stdout: "All installed sdk versions\n└─┬flutter\n  └──3.47.7\n"}).
 		On("current", core.ProcessOutput{Stdout: "flutter -> v3.47.7\n"})
-	ta.app.model.Installed.Load()
-	ta.until("flutter", func() bool { _, ok := ta.app.model.InstalledSdk("flutter"); return ok })
+	ta.app.model().Installed.Load()
+	ta.until("flutter", func() bool { _, ok := ta.app.model().InstalledSdk("flutter"); return ok })
 	ta.openAvailable("flutter")
 	ta.mustText("460 versions")
 	for _, chip := range []string{"stable", "beta", "dev", "OpenHarmony", "x64"} {
@@ -474,7 +474,7 @@ func TestTheOptionsOfNodejsSetTheMirrorAndShowTheVersionFiles(t *testing.T) {
 	ta.button("SDKs")
 	ta.item("nodejs")
 	ta.button("Options")
-	ta.until("the configuration", func() bool { return ta.app.model.VfoxConfig.HasValue() })
+	ta.until("the configuration", func() bool { return ta.app.model().VfoxConfig.HasValue() })
 	ta.settle()
 	for _, text := range []string{
 		"Plugin variables", "Download mirror", "C library", "Advanced", "Version files", "Read legacy version files",
@@ -501,7 +501,7 @@ func TestTheOptionsOfNodejsSetTheMirrorAndShowTheVersionFiles(t *testing.T) {
 	ta.snapshot("options-mirror")
 	ta.fill(field, "npmmirror.com", true)
 	ta.mustText("Use an address that starts with http:// or https://.")
-	if got := ta.app.model.PluginVariable("VFOX_NODEJS_MIRROR"); got != "" {
+	if got := ta.app.model().PluginVariable("VFOX_NODEJS_MIRROR"); got != "" {
 		t.Errorf("stored %q", got)
 	}
 	// A mirror that was checked is picked with a click.
@@ -510,13 +510,13 @@ func TestTheOptionsOfNodejsSetTheMirrorAndShowTheVersionFiles(t *testing.T) {
 		t.Errorf("the field holds %q", field.Value())
 	}
 	ta.button("Save")
-	if got := ta.app.model.PluginVariable("VFOX_NODEJS_MIRROR"); got != "https://npmmirror.com/mirrors/node" {
+	if got := ta.app.model().PluginVariable("VFOX_NODEJS_MIRROR"); got != "https://npmmirror.com/mirrors/node" {
 		t.Errorf("stored %q", got)
 	}
 	ta.mustText("npmmirror · https://npmmirror.com/mirrors/node")
 	// vfox runs with it from now on, and the settings page shows it among the other variables.
 	ta.until("vfox to run with the mirror", func() bool {
-		return ta.app.model.Cli.LaunchConfig().ExtraEnvironment["VFOX_NODEJS_MIRROR"] == "https://npmmirror.com/mirrors/node"
+		return ta.app.model().Cli.LaunchConfig().ExtraEnvironment["VFOX_NODEJS_MIRROR"] == "https://npmmirror.com/mirrors/node"
 	})
 	// Taking it away goes back to the default.
 	ta.button("Change")
@@ -526,19 +526,19 @@ func TestTheOptionsOfNodejsSetTheMirrorAndShowTheVersionFiles(t *testing.T) {
 	ta.mustText("Default")
 
 	// A choice takes its values only.
-	nodejs, _ := ta.app.model.Profiles.Lookup("nodejs")
+	nodejs, _ := ta.app.model().Profiles.Lookup("nodejs")
 	ta.app.askVariable(nodejs, mustVariable(t, ta, "nodejs", "VFOX_NODEJS_LIBC"))
 	ta.settle()
 	ta.button("musl")
 	ta.button("Save")
-	if got := ta.app.model.PluginVariable("VFOX_NODEJS_LIBC"); got != "musl" {
+	if got := ta.app.model().PluginVariable("VFOX_NODEJS_LIBC"); got != "musl" {
 		t.Errorf("stored %q", got)
 	}
 }
 
 func mustVariable(t *testing.T, ta *testApp, plugin, key string) (variable profile.Variable) {
 	t.Helper()
-	known, ok := ta.app.model.Profiles.Lookup(plugin)
+	known, ok := ta.app.model().Profiles.Lookup(plugin)
 	if !ok {
 		t.Fatalf("no profile for %s", plugin)
 	}
@@ -554,7 +554,7 @@ func TestTheVersionFilesAreReadThroughThePluginIfVfoxReadsThem(t *testing.T) {
 	ta.button("SDKs")
 	ta.item("java")
 	ta.button("Options")
-	ta.until("the configuration", func() bool { return ta.app.model.VfoxConfig.HasValue() })
+	ta.until("the configuration", func() bool { return ta.app.model().VfoxConfig.HasValue() })
 	ta.settle()
 	for _, text := range []string{".sdkmanrc", "GitHub mirror", "Read legacy version files"} {
 		ta.mustText(text)
@@ -597,7 +597,7 @@ func TestTheOptionsFollowTheLanguage(t *testing.T) {
 	ta.button("SDK")
 	ta.item("nodejs")
 	ta.button("选项")
-	ta.until("the configuration", func() bool { return ta.app.model.VfoxConfig.HasValue() })
+	ta.until("the configuration", func() bool { return ta.app.model().VfoxConfig.HasValue() })
 	ta.settle()
 	for _, text := range []string{"插件变量", "下载镜像", "版本文件", "别名", "须知", "文档"} {
 		if !ta.text(text) && !strings.Contains(strings.Join(ta.texts(), "\n"), text) {

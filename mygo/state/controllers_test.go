@@ -284,7 +284,7 @@ func TestVfoxUsesTheDetectedExecutableAndReadsTheVersion(t *testing.T) {
 	}
 	appSettings := settings.DefaultSettings()
 	appSettings.ExtraEnvironment = map[string]string{"A": "1"}
-	controller.Apply(appSettings)
+	controller.Apply(appSettings.Environment(settings.LocalEnvironment))
 	if controller.Availability() != state.VfoxReady {
 		t.Fatalf("got %v", controller.Availability())
 	}
@@ -311,7 +311,7 @@ func TestVfoxPrefersTheExecutableChosenByTheUser(t *testing.T) {
 	controller, _ := vfoxController(runner, "/usr/local/bin/vfox")
 	custom := settings.DefaultSettings()
 	custom.VfoxExecutable = "/opt/vfox"
-	controller.Apply(custom)
+	controller.Apply(custom.Environment(settings.LocalEnvironment))
 	if executable, _ := controller.Executable(); executable != "/opt/vfox" || !controller.IsCustomExecutable() {
 		t.Errorf("got %q", executable)
 	}
@@ -324,7 +324,7 @@ func TestVfoxReportsAMissingAndABrokenExecutable(t *testing.T) {
 	runner := testsupport.FixtureRunner()
 	controller, cli := vfoxController(runner, "")
 	runner.SetMissingExecutable(true)
-	controller.Apply(settings.DefaultSettings())
+	controller.Apply(settings.EnvironmentSettings{})
 	if controller.Availability() != state.VfoxNotFound {
 		t.Fatalf("got %v", controller.Availability())
 	}
@@ -466,8 +466,8 @@ func TestConfigRethrowsRejectedValuesAfterReloading(t *testing.T) {
 	}
 }
 
-func newTestModel(runner *testsupport.FakeProcessRunner, home string) *state.AppModel {
-	return state.NewAppModel(state.AppModelOptions{
+func newTestWorkspace(runner *testsupport.FakeProcessRunner, home string) *state.Workspace {
+	return state.NewWorkspace(state.WorkspaceOptions{
 		Runner:        runner,
 		SettingsStore: settings.NewMemorySettingsStore(settings.DefaultSettings()),
 		Environment:   map[string]string{"HOME": home},
@@ -478,11 +478,12 @@ func newTestModel(runner *testsupport.FakeProcessRunner, home string) *state.App
 
 // startedModel starts a model and waits until it has loaded the installed
 // SDKs, the way the first page that needs vfox triggers the probe.
-func startedModel(t *testing.T, runner *testsupport.FakeProcessRunner, home string) *state.AppModel {
+func startedModel(t *testing.T, runner *testsupport.FakeProcessRunner, home string) *state.EnvModel {
 	t.Helper()
-	model := newTestModel(runner, home)
-	t.Cleanup(model.Dispose)
-	model.Start()
+	workspace := newTestWorkspace(runner, home)
+	t.Cleanup(workspace.Dispose)
+	workspace.Start()
+	model := workspace.Local
 	model.Vfox.EnsureChecked()
 	waitFor(t, "the installed SDKs", func() bool { return model.Installed.HasValue() })
 	return model
@@ -490,9 +491,10 @@ func startedModel(t *testing.T, runner *testsupport.FakeProcessRunner, home stri
 
 func TestModelStartsWithoutProbingVfox(t *testing.T) {
 	runner := testsupport.FixtureRunner()
-	model := newTestModel(runner, "/home/u")
-	t.Cleanup(model.Dispose)
-	model.Start()
+	workspace := newTestWorkspace(runner, "/home/u")
+	t.Cleanup(workspace.Dispose)
+	workspace.Start()
+	model := workspace.Local
 	if calls := runner.Invocations(); len(calls) != 0 {
 		t.Fatalf("start must not spawn vfox, got %v", calls)
 	}
@@ -695,8 +697,9 @@ func TestModelDeletesPendingPluginCopiesWhenDisposed(t *testing.T) {
 	// A task that keeps the queue busy, so that the plugin waits behind it.
 	runner.OnStart("update --all", testsupport.NewFakeRunningProcess)
 	home := t.TempDir()
-	model := newTestModel(runner, home)
-	model.Start()
+	workspace := newTestWorkspace(runner, home)
+	workspace.Start()
+	model := workspace.Local
 	original := home + "/mine.lua"
 	if err := os.WriteFile(original, []byte("PLUGIN = {}"), 0o600); err != nil {
 		t.Fatal(err)
@@ -710,7 +713,7 @@ func TestModelDeletesPendingPluginCopiesWhenDisposed(t *testing.T) {
 	if _, err := os.Stat(source); err != nil || task.Status() != state.TaskQueued || busy == task {
 		t.Fatalf("the copy waits for its turn: %v %v", err, task.Status())
 	}
-	model.Dispose()
+	workspace.Dispose()
 	if _, err := os.Stat(source); !os.IsNotExist(err) {
 		t.Error("the copy must be deleted")
 	}

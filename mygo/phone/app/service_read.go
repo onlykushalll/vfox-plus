@@ -23,7 +23,9 @@ package app
 // their arguments: a task and its log by the task's ID; a doctor report by the SDK
 // and the version it checks; a profile, the aliases and the plugin's information by
 // the plugin's name; the versions by the name and the search. Each cache keeps a
-// few entries and forgets the least recently read.
+// few entries and forgets the least recently read. The resources are those of the
+// chosen environment (see SelectEnvironment), but for the computer's own: the
+// environments, the web, and the tasks, of every environment.
 
 import (
 	"context"
@@ -40,13 +42,14 @@ func (s *Service) Inventory() Resource[remote.Inventory] {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if c := s.client; c != nil {
-		load(s, c, s.inventory, c.Inventory)
+		load(s, c, s.inventory, s.scopedLocked().Inventory)
 	}
 	return s.inventory.res
 }
 
-// Tasks returns the tasks, with the newest lines of their logs. Any task event,
-// and every change that the phone makes to a task, marks it out of date.
+// Tasks returns the tasks of every environment, with the newest lines of their
+// logs. Any task event, and every change that the phone makes to a task, marks it
+// out of date.
 func (s *Service) Tasks() Resource[[]remote.Task] {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -90,7 +93,7 @@ func (s *Service) Settings() Resource[remote.AppSettings] {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if c := s.client; c != nil {
-		load(s, c, s.settings, c.Settings)
+		load(s, c, s.settings, s.scopedLocked().Settings)
 	}
 	return s.settings.res
 }
@@ -114,8 +117,9 @@ func (s *Service) Doctor(sdk, version string) Resource[remote.DoctorReport] {
 	defer s.mu.Unlock()
 	e := s.doctors.at(doctorKey{sdk: sdk, version: version})
 	if c := s.client; c != nil {
+		scoped := s.scopedLocked()
 		load(s, c, e, func(ctx context.Context) (remote.DoctorReport, error) {
-			return c.Doctor(ctx, sdk, version)
+			return scoped.Doctor(ctx, sdk, version)
 		})
 	}
 	return e.res
@@ -129,8 +133,9 @@ func (s *Service) Profile(name string) Resource[*remote.Profile] {
 	defer s.mu.Unlock()
 	e := s.profiles.at(name)
 	if c := s.client; c != nil {
+		scoped := s.scopedLocked()
 		load(s, c, e, func(ctx context.Context) (*remote.Profile, error) {
-			return c.Profile(ctx, name)
+			return scoped.Profile(ctx, name)
 		})
 	}
 	return e.res
@@ -144,8 +149,9 @@ func (s *Service) Versions(name, search string) Resource[[]remote.AvailableVersi
 	defer s.mu.Unlock()
 	e := s.versions.at(versionsKey{name: name, search: search})
 	if c := s.client; c != nil {
+		scoped := s.scopedLocked()
 		load(s, c, e, func(ctx context.Context) ([]remote.AvailableVersion, error) {
-			return c.Versions(ctx, name, search)
+			return scoped.Versions(ctx, name, search)
 		})
 	}
 	return e.res
@@ -157,11 +163,58 @@ func (s *Service) Aliases(name string) Resource[[]remote.VersionAlias] {
 	defer s.mu.Unlock()
 	e := s.aliases.at(name)
 	if c := s.client; c != nil {
+		scoped := s.scopedLocked()
 		load(s, c, e, func(ctx context.Context) ([]remote.VersionAlias, error) {
-			return c.Aliases(ctx, name)
+			return scoped.Aliases(ctx, name)
 		})
 	}
 	return e.res
+}
+
+// Environments returns the places that vfox runs in on the computer, the computer
+// first. An event of the environments, or of vfox, marks it out of date.
+func (s *Service) Environments() Resource[remote.Environments] {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if c := s.client; c != nil {
+		load(s, c, s.environments, c.Environments)
+	}
+	return s.environments.res
+}
+
+// Selected returns the ID of the environment that the phone shows.
+func (s *Service) Selected() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.selectedLocked()
+}
+
+func (s *Service) selectedLocked() string {
+	if s.environment == "" {
+		return remote.LocalEnvironment
+	}
+	return s.environment
+}
+
+// scopedLocked is the client of the chosen environment. The caller holds s.mu, and
+// the service has a client.
+func (s *Service) scopedLocked() *remote.Client { return s.client.In(s.environment) }
+
+// SelectEnvironment shows the environment with id, whose resources are loaded when
+// they are read next.
+func (s *Service) SelectEnvironment(id string) {
+	s.mu.Lock()
+	if id == remote.LocalEnvironment {
+		id = ""
+	}
+	if id == s.environment {
+		s.mu.Unlock()
+		return
+	}
+	s.environment = id
+	s.resetEnvironmentLocked()
+	s.mu.Unlock()
+	s.notify()
 }
 
 // ForgetProbe drops the probe of the last link, so that the next read of Probe connects
@@ -183,8 +236,9 @@ func (s *Service) Info(name string) Resource[remote.PluginInfo] {
 	defer s.mu.Unlock()
 	e := s.infos.at(name)
 	if c := s.client; c != nil {
+		scoped := s.scopedLocked()
 		load(s, c, e, func(ctx context.Context) (remote.PluginInfo, error) {
-			return c.SdkInfo(ctx, name)
+			return scoped.SdkInfo(ctx, name)
 		})
 	}
 	return e.res

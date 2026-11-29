@@ -111,8 +111,8 @@ func TestPairLinkWorksOnceAndIssuesASession(t *testing.T) {
 
 func TestPairLinkExpires(t *testing.T) {
 	server, err := pair.NewServer(pair.Options{
-		TokenTTL: 10 * time.Millisecond,
-		Model:    testModel(t, testsupport.FixtureRunner()),
+		TokenTTL:  10 * time.Millisecond,
+		Workspace: testModel(t, testsupport.FixtureRunner()).Workspace(),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -132,12 +132,12 @@ func TestServerRefusesToServeUnsafely(t *testing.T) {
 	model := testModel(t, testsupport.FixtureRunner())
 	for name, options := range map[string]pair.Options{
 		"without the application state":              {},
-		"on an address of the network":               {Model: model, Bind: "0.0.0.0"},
-		"on an address of the network, in the clear": {Model: model, Bind: "0.0.0.0", AllowNonLoopback: true},
-		"with a certificate and no key":              {Model: model, TLSCertFile: "cert.pem"},
-		"with a key and no certificate":              {Model: model, TLSKeyFile: "key.pem"},
-		"with a certificate that is not there":       {Model: model, TLSCertFile: "cert.pem", TLSKeyFile: "key.pem"},
-		"on a name instead of an address":            {Model: model, Bind: "localhost"},
+		"on an address of the network":               {Workspace: model.Workspace(), Bind: "0.0.0.0"},
+		"on an address of the network, in the clear": {Workspace: model.Workspace(), Bind: "0.0.0.0", AllowNonLoopback: true},
+		"with a certificate and no key":              {Workspace: model.Workspace(), TLSCertFile: "cert.pem"},
+		"with a key and no certificate":              {Workspace: model.Workspace(), TLSKeyFile: "key.pem"},
+		"with a certificate that is not there":       {Workspace: model.Workspace(), TLSCertFile: "cert.pem", TLSKeyFile: "key.pem"},
+		"on a name instead of an address":            {Workspace: model.Workspace(), Bind: "localhost"},
 	} {
 		server, err := pair.NewServer(options)
 		if err == nil {
@@ -157,7 +157,7 @@ func TestServerRefusesToServeUnsafely(t *testing.T) {
 func TestSessionExpires(t *testing.T) {
 	server, err := pair.NewServer(pair.Options{
 		SessionTTL: 20 * time.Millisecond,
-		Model:      testModel(t, testsupport.FixtureRunner()),
+		Workspace:  testModel(t, testsupport.FixtureRunner()).Workspace(),
 	})
 	if err != nil {
 		t.Fatal(err)

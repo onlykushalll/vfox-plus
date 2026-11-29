@@ -74,6 +74,11 @@
     "link": "link",
     "alias": "tag",
     "health": "health_and_safety",
-    "diagnostics": "health_and_safety"
+    "diagnostics": "health_and_safety",
+    "envLocal": "computer",
+    "envWsl": "terminal",
+    "envContainer": "package_2",
+    "envSwitch": "unfold_more",
+    "envStart": "play_arrow"
   }
 }

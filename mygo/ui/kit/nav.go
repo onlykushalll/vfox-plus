@@ -30,10 +30,25 @@ type NavDestination struct {
 	Badge int
 }
 
+// NavSwitcher is the button of the navigation rail, above the destinations, that
+// names what they are of, such as the environment that vfox runs in, and switches
+// it.
+type NavSwitcher struct {
+	// Icon is the icon of its kind, Label its name and Detail how it is.
+	Icon, Label, Detail string
+	// Health marks the icon.
+	Health Health
+	// Tooltip names the action, such as switching the environment.
+	Tooltip string
+	// OnClick opens the choice of another.
+	OnClick func()
+}
+
 // NavRailSpec describes the navigation rail of Material 3 Expressive
 // (docs/en/dev/design-system.md#components): 96 dp wide with the labels under the
 // icons, or 240 dp wide with the labels next to them, with a menu button that
-// switches between the two, and a floating action button.
+// switches between the two, a switcher of what the destinations are of, and a
+// floating action button.
 type NavRailSpec struct {
 	// ID identifies the rail among its siblings between builds.
 	ID string
@@ -49,6 +64,8 @@ type NavRailSpec struct {
 	OnExpandedChange func(expanded bool)
 	// ExpandTooltip and CollapseTooltip name the menu button.
 	ExpandTooltip, CollapseTooltip string
+	// Switcher is the switcher under the menu button; nil leaves it out.
+	Switcher *NavSwitcher
 	// FABIcon and FABLabel make the floating action button; it is left out
 	// when OnFAB is nil.
 	FABIcon, FABLabel string
@@ -100,6 +117,9 @@ func NavRail(c Ctx, r NavRailSpec) ui.Element {
 			ID: "menu", Icon: icon, Tooltip: tooltip,
 			OnClick: func() { r.OnExpandedChange(!r.Expanded) },
 		}).Margin(0, 0, 8, Lerp((railCollapsed-48)/2, 16, t))
+		if r.Switcher != nil {
+			navSwitcher(c, *r.Switcher, t, width)
+		}
 		if r.OnFAB != nil {
 			FAB(c, FABSpec{
 				ID: "fab", Icon: r.FABIcon, Label: r.FABLabel, Expansion: t, OnClick: r.OnFAB,
@@ -162,6 +182,93 @@ func railItem(c Ctx, r NavRailSpec, index int, d NavDestination, t, width, heigh
 				Width(max(0, width-(indicator.X+16+24+12)-24)).Opacity(expanded)
 		}
 	})
+}
+
+// navSwitcher draws the switcher of the rail: collapsed, a rounded square with the
+// icon and the name under it; expanded, a bar with the icon, the name, how it is and
+// the sign of a choice. The one fades into the other as the rail grows.
+func navSwitcher(c Ctx, s NavSwitcher, t, width float32) {
+	cs := c.Colors()
+	name := s.Label
+	if s.Detail != "" {
+		name += ", " + s.Detail
+	}
+	el, in, node := press(c, pressSpec{id: "switcher", role: RoleButton, name: name, tooltip: s.Tooltip, onClick: s.OnClick})
+	layer := stateLayer(c, el, in)
+	// The surface of the switcher takes its state layer and its focus ring.
+	surface := func(box ui.Element) ui.Element {
+		return box.Draw(func(p *ui.Painter, r ui.Rect) {
+			fillRRect(p, r, Uniform(CornerLarge), cs.SurfaceContainerHighest)
+			fillRRect(p, r, Uniform(CornerLarge), cs.OnSurface.Alpha(layer))
+			if in.keyboard {
+				strokeRRect(p, ui.Rect{X: r.X + 1.5, Y: r.Y + 1.5, W: r.W - 3, H: r.H - 3}, Uniform(CornerLarge), 3, cs.Secondary)
+			}
+		})
+	}
+	badge := func() {
+		ui.Box(c.Context).Size(24, 24).Shrink(0).Children(func() {
+			Icon(c, s.Icon, 24, cs.OnSurface, 0)
+			healthMark(c, s.Health).Absolute().Left(15).Top(-6)
+		})
+	}
+	el.Width(width).Shrink(0).Margin(0, 0, 12, 0).Background(ui.Transparent)
+	el.Draw(func(_ *ui.Painter, r ui.Rect) { node.Rect = r })
+	content := func() {
+		if t < 0.5 {
+			column := ui.Column(c.Key("collapsed")).FillWidth().AlignItems(ui.Center).Gap(4).Opacity(1 - 2*t)
+			column.Children(func() {
+				surface(ui.Box(c.Context).Size(56, 56).Shrink(0).Center()).Children(badge)
+				// A name that does not fit the rail goes on a second line, at the size of the
+				// text of the system up to what fits there.
+				scale := fitLabelScale(c, []NavDestination{{Label: s.Label}}, Type(LabelMedium), railCollapsed-navLabelMargin,
+					c.Env.Theme.TextScale)
+				Label(c, s.Label, Type(LabelMedium), cs.OnSurfaceVariant, Centered(), ScaleCap(scale), Lines(2), Breakable()).
+					MaxWidth(railCollapsed - navLabelMargin)
+			})
+			return
+		}
+		bar := ui.Row(c.Key("expanded")).Width(width-24).MinHeight(56).Shrink(0).Padding(8, 12, 8, 16).Gap(12).
+			AlignItems(ui.Center).Opacity(2*t - 1)
+		surface(bar).Children(func() {
+			badge()
+			ui.Column(c.Context).Grow(1).Shrink(1).MinWidth(0).Children(func() {
+				Label(c, s.Label, Type(TitleSmall), cs.OnSurface, Lines(2), Breakable())
+				if s.Detail != "" {
+					Label(c, s.Detail, Type(BodySmall), cs.OnSurfaceVariant, Lines(3), Breakable())
+				}
+			})
+			Icon(c, "envSwitch", 20, cs.OnSurfaceVariant, 0)
+		})
+	}
+	el.Children(func() {
+		ui.Column(c.Context).FillWidth().AlignItems(ui.Center).Children(content)
+	})
+}
+
+// healthMark is the mark of a health at the top end of an icon: a dot for what works
+// or does not run, a sign for a limit or a failure.
+func healthMark(c Ctx, health Health) ui.Element {
+	cs := c.Colors()
+	mark := ui.Box(c.Context).Size(12, 12).Shrink(0).Center()
+	switch health {
+	case HealthGood:
+		mark.Radius(6).Background(cs.SurfaceContainerHighest).Children(func() {
+			ui.Box(c.Context).Size(8, 8).Radius(4).Background(cs.Primary)
+		})
+	case HealthOff:
+		mark.Radius(6).Background(cs.SurfaceContainerHighest).Children(func() {
+			ui.Box(c.Context).Size(8, 8).Radius(4).Border(1.5, cs.Outline)
+		})
+	case HealthWarning, HealthError:
+		icon := "warning"
+		if health == HealthError {
+			icon = "error"
+		}
+		mark.Radius(6).Background(cs.SurfaceContainerHighest).Children(func() {
+			Icon(c, icon, 12, cs.Error, 1)
+		})
+	}
+	return mark
 }
 
 // navIcon is the icon of a destination, a 24 dp box with the badge at its top

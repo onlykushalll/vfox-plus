@@ -21,6 +21,9 @@ import (
 	"syscall"
 )
 
+// HideConsole does nothing: only Windows opens a console window for a child.
+func HideConsole(*exec.Cmd) {}
+
 // killProcess asks the process to terminate with SIGTERM, so that vfox can
 // clean up interrupted installs (see docs/en/dev/vfox-cli-contract.md#cancelling).
 func killProcess(cmd *exec.Cmd) {

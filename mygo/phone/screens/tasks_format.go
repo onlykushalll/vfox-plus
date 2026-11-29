@@ -161,6 +161,9 @@ func taskFailureText(task remote.Task) string {
 type taskWatch struct {
 	seen   map[int]string
 	looked bool
+	// place names the environment of a task in its message, when it returns one; nil
+	// names none.
+	place func(remote.Task) string
 }
 
 // observe takes the tasks of a look, and returns the messages of the tasks that
@@ -177,14 +180,23 @@ func (w *taskWatch) observe(tasks []remote.Task) []string {
 		if prev := w.seen[task.ID]; prev != remote.TaskQueued && prev != remote.TaskRunning {
 			continue
 		}
+		message := ""
 		switch task.Status {
 		case remote.TaskSucceeded:
-			messages = append(messages, i18n.Text("taskSucceeded"))
+			message = i18n.Text("taskSucceeded")
 		case remote.TaskFailed:
-			messages = append(messages, taskFailureText(task))
+			message = taskFailureText(task)
 		case remote.TaskCancelled:
-			messages = append(messages, i18n.Text("taskCancelled"))
+			message = i18n.Text("taskCancelled")
+		default:
+			continue
 		}
+		if w.place != nil {
+			if place := w.place(task); place != "" {
+				message = place + ": " + message
+			}
+		}
+		messages = append(messages, message)
 	}
 	w.seen, w.looked = next, true
 	return messages

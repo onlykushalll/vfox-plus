@@ -84,6 +84,12 @@ type pairDesktop struct {
 	doctor string
 	// tasks are the requests of POST /api/tasks, in order.
 	tasks []remote.TaskRequest
+	// environments are those of GET /api/environments, none for an older computer, and
+	// inventories their bodies of GET /api/environments/<id>/inventory.
+	environments []remote.Environment
+	inventories  map[string]string
+	// starts are the environments that the phone started, in order.
+	starts []string
 }
 
 // newPairDesktop starts a computer that answers on the loopback address.
@@ -112,6 +118,8 @@ func newPairDesktop(t *testing.T) *pairDesktop {
 		pairWriteJSON(w, body)
 	})
 	mux.HandleFunc("/api/tasks", fd.createTask)
+	mux.HandleFunc("/api/environments", fd.serveEnvironments)
+	mux.HandleFunc("/api/environments/", fd.serveEnvironment)
 	fd.server = newTLSServer(t, mux)
 	fd.certificate = fd.server.Certificate().Raw
 	fd.fingerprint = pairing.FormatFingerprint(fd.certificate)

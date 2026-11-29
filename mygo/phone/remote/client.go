@@ -57,6 +57,9 @@ type Client struct {
 	base *url.URL
 	// session is the value of the paired session cookie, or empty before pairing.
 	session string
+	// environment is the ID of the environment whose routes the calls about vfox
+	// use, empty for the computer itself; see In.
+	environment string
 	// pinned is the certificate that the user confirmed, which is the only root of
 	// the connections, or nil when the roots of the system vouch for the server.
 	pinned *x509.Certificate
@@ -203,11 +206,38 @@ func noRedirects(*http.Request, []*http.Request) error {
 	return http.ErrUseLastResponse
 }
 
+// In returns the client of the environment with id, as GET /api/environments
+// names it: its calls about vfox, the tasks among them, are those of that
+// environment, and the others stay the same. An empty id, and LocalEnvironment,
+// name the computer itself.
+func (c *Client) In(id string) *Client {
+	scoped := *c
+	scoped.environment = id
+	if id == LocalEnvironment {
+		scoped.environment = ""
+	}
+	return &scoped
+}
+
+// environmentPath is the path of the route of an environment, which the paths of
+// vfox have: the other paths stay as they are.
+func environmentPath(environment, path string) string {
+	switch {
+	case environment == "":
+		return path
+	case path == "/api/inventory", path == "/api/doctor", path == "/api/tasks", path == "/api/tasks/finished",
+		path == "/api/plugins", path == "/api/settings", path == "/api/config", strings.HasPrefix(path, "/api/sdks/"):
+		return "/api/environments/" + environment + strings.TrimPrefix(path, "/api")
+	}
+	return path
+}
+
 // endpoint returns the address of path with query. path is not escaped: its
-// segments are names that validSegment has checked.
+// segments are names that validSegment has checked, and the ID of an
+// environment, which url.URL escapes.
 func (c *Client) endpoint(path string, query url.Values) string {
 	address := *c.base
-	address.Path = path
+	address.Path = environmentPath(c.environment, path)
 	address.RawQuery = query.Encode()
 	return address.String()
 }

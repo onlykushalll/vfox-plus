@@ -77,6 +77,21 @@ type pageStates struct {
 	licenses []string
 }
 
+// resetEnvironmentPages forgets what the pages remember of the environment that
+// they showed: another one has other plugins, configuration and shells.
+func (a *App) resetEnvironmentPages() {
+	if a.pages.detail != nil {
+		a.pages.detail.dispose()
+		a.pages.detail = nil
+	}
+	p := &a.pages
+	p.sdksQuery, p.sdksList = "", mui.ListState{}
+	p.pluginsRequested, p.pluginsQuery, p.pluginsFilter, p.pluginsList = false, "", "", mui.ListState{}
+	p.terminalShell = ""
+	p.configRequested, p.configFields = false, nil
+	p.environmentReady, p.environmentText, p.environmentError = false, "", ""
+}
+
 // licenseChunk is how many lines of the licenses are one item of the list that
 // shows them.
 const licenseChunk = 40

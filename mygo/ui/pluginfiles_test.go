@@ -68,17 +68,17 @@ func TestAPluginThatDescribesItself(t *testing.T) {
 	ta.mustText("Use this value?")
 	ta.snapshot("options-plugin-confirm")
 	ta.button("Cancel")
-	if got := ta.app.model.PluginVariable("VFOX_RUBY_QUIET"); got != "" {
+	if got := ta.app.model().PluginVariable("VFOX_RUBY_QUIET"); got != "" {
 		t.Fatalf("a question that is refused sets nothing: %q", got)
 	}
 	ta.click(kit.RoleSwitch, "Quiet builds")
 	ta.button("Use value")
-	if got := ta.app.model.PluginVariable("VFOX_RUBY_QUIET"); got != "1" {
+	if got := ta.app.model().PluginVariable("VFOX_RUBY_QUIET"); got != "1" {
 		t.Fatalf("stored %q", got)
 	}
 	// Switching it off takes it away, which needs no question.
 	ta.click(kit.RoleSwitch, "Quiet builds")
-	if got := ta.app.model.PluginVariable("VFOX_RUBY_QUIET"); got != "" || ta.text("Use this value?") {
+	if got := ta.app.model().PluginVariable("VFOX_RUBY_QUIET"); got != "" || ta.text("Use this value?") {
 		t.Fatalf("stored %q", got)
 	}
 
@@ -89,7 +89,7 @@ func TestAPluginThatDescribesItself(t *testing.T) {
 		t.Fatalf("no field for the value: %q", ta.texts())
 	}
 	ta.fill(field, "--prefix=/opt/ruby --disable-install-doc", true)
-	if got := ta.app.model.PluginVariable("VFOX_RUBY_CONFIGURE"); got != "--prefix=/opt/ruby --disable-install-doc" {
+	if got := ta.app.model().PluginVariable("VFOX_RUBY_CONFIGURE"); got != "--prefix=/opt/ruby --disable-install-doc" {
 		t.Errorf("stored %q", got)
 	}
 }

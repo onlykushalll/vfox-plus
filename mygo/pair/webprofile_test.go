@@ -412,7 +412,7 @@ func TestWebChoiceOfASearchIsKeptAndListedFromThenOn(t *testing.T) {
 	if status != http.StatusOK || !strings.Contains(body, `"value":"tem"`) {
 		t.Fatalf("got %d: %s", status, body)
 	}
-	if got := model.RememberedSearch("java"); got != "tem" {
+	if got := model.Workspace().RememberedSearch("java"); got != "tem" {
 		t.Errorf("the application keeps the choice: %q", got)
 	}
 	if got := current(); got != "tem" {
@@ -429,13 +429,13 @@ func TestWebChoiceOfASearchIsKeptAndListedFromThenOn(t *testing.T) {
 	if status, body = webGet(t, server.BaseURL()+"/api/sdks/java/versions?search=all", session); status != http.StatusOK || len(runner.Calls("search java all")) != 1 {
 		t.Errorf("got %d: %.100s", status, body)
 	}
-	if got := model.RememberedSearch("java"); got != "tem" {
+	if got := model.Workspace().RememberedSearch("java"); got != "tem" {
 		t.Errorf("a request is no choice: %q", got)
 	}
 	// The default is a choice that the application forgets, so that it follows the plugin.
 	status, body = webRequest(t, http.MethodPut, url, session, `{"value":"open"}`, "")
-	if status != http.StatusOK || !strings.Contains(body, `"value":"open"`) || model.RememberedSearch("java") != "" || current() != "open" {
-		t.Errorf("got %d: %s, kept %q", status, body, model.RememberedSearch("java"))
+	if status != http.StatusOK || !strings.Contains(body, `"value":"open"`) || model.Workspace().RememberedSearch("java") != "" || current() != "open" {
+		t.Errorf("got %d: %s, kept %q", status, body, model.Workspace().RememberedSearch("java"))
 	}
 	if status, _ = webRequest(t, http.MethodPut, url, session, `{"value":""}`, ""); status != http.StatusOK {
 		t.Errorf("an empty value is the default: %d", status)
@@ -458,7 +458,7 @@ func TestWebChoiceOfASearchIsKeptAndListedFromThenOn(t *testing.T) {
 			t.Errorf("%s: got %d: %s", c.label, status, body)
 		}
 	}
-	if got := model.RememberedSearch("java"); got != "" || model.RememberedSearch("nodejs") != "" || model.RememberedSearch("maven") != "" {
+	if got := model.Workspace().RememberedSearch("java"); got != "" || model.Workspace().RememberedSearch("nodejs") != "" || model.Workspace().RememberedSearch("maven") != "" {
 		t.Errorf("the refused requests chose nothing: %q", got)
 	}
 }
@@ -503,8 +503,8 @@ func TestWebPluginAddedUnderAnAliasHasTheProfileOfThePluginItWasMadeFrom(t *test
 	if status, body = webRequest(t, http.MethodPut, server.BaseURL()+"/api/sdks/coffee/search", session, `{"value":"tem"}`, ""); status != http.StatusOK {
 		t.Fatalf("got %d: %s", status, body)
 	}
-	if model.RememberedSearch("coffee") != "tem" || model.RememberedSearch("java") != "" {
-		t.Errorf("kept for the name that vfox knows: coffee %q, java %q", model.RememberedSearch("coffee"), model.RememberedSearch("java"))
+	if model.Workspace().RememberedSearch("coffee") != "tem" || model.Workspace().RememberedSearch("java") != "" {
+		t.Errorf("kept for the name that vfox knows: coffee %q, java %q", model.Workspace().RememberedSearch("coffee"), model.Workspace().RememberedSearch("java"))
 	}
 	status, body = webGet(t, server.BaseURL()+"/api/sdks/coffee/versions", session)
 	var versions versionsAnswer

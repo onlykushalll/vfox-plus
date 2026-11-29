@@ -67,7 +67,7 @@ func main() {
 	settingsPath := settings.SettingsPath(environment, home)
 	settingsDir := filepath.Dir(settingsPath)
 	taskLogDir, _ := core.UserCacheSubdir("vfox-plus", "tasks")
-	model := state.NewAppModel(state.AppModelOptions{
+	workspace := state.NewWorkspace(state.WorkspaceOptions{
 		Runner:        core.OsProcessRunner{},
 		SettingsStore: settings.JSONFileSettingsStore{Path: settingsPath},
 		Environment:   environment,
@@ -76,13 +76,14 @@ func main() {
 		Profiles:      profile.NewRegistry(profile.CurrentPlatform(), builtin.Documents()),
 		ProfilesDir:   profile.ProfilesDir(settingsPath),
 		Catalog:       onlineProfiles(),
+		Discover:      discoverEnvironments(environment),
 	})
 	// Other devices may connect once the user allows them in the settings, and the
 	// application serves them for as long as it runs. The settings are loaded before
 	// it starts, so that it starts as they say.
-	model.Settings.Load()
-	web := pair.NewHost(model, pair.HostOptions{SettingsDir: settingsDir, Quit: mygo.App.Quit})
-	application, err := ui.New(ui.Options{Model: model, Environment: environment, Web: web})
+	workspace.Settings.Load()
+	web := pair.NewHost(workspace, pair.HostOptions{SettingsDir: settingsDir, Quit: mygo.App.Quit})
+	application, err := ui.New(ui.Options{Workspace: workspace, Environment: environment, Web: web})
 	if err != nil {
 		log.Fatal(err)
 	}

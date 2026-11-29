@@ -27,7 +27,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -69,11 +71,15 @@ type desktop struct {
 	uploads   []uploadedPlugin
 	holds     map[string]chan struct{}
 	failures  map[string]int
-	subs      map[chan string]bool
-	streams   int
-	opened    int
-	cut       chan struct{}
-	releases  []func()
+	subs      map[chan [2]string]bool
+	// environments are what GET /api/environments lists, and inventories the vfox of
+	// those besides the computer.
+	environments []remote.Environment
+	inventories  map[string]remote.VfoxStatus
+	streams      int
+	opened       int
+	cut          chan struct{}
+	releases     []func()
 }
 
 // newDesktop starts a computer with one failed task, and a configuration of one key.
@@ -98,8 +104,10 @@ func newDesktop(t *testing.T) *desktop {
 		requests: map[string]int{},
 		holds:    map[string]chan struct{}{},
 		failures: map[string]int{},
-		subs:     map[chan string]bool{},
+		subs:     map[chan [2]string]bool{},
 		cut:      make(chan struct{}),
+
+		inventories: map[string]remote.VfoxStatus{},
 	}
 	// The server logs the handshakes that the tests refuse on purpose: that is noise.
 	d.server = httptest.NewUnstartedServer(d)
@@ -230,12 +238,20 @@ func (d *desktop) openedStreams() int {
 }
 
 // emit sends an event of kind to the open event streams.
-func (d *desktop) emit(kind string) {
+func (d *desktop) emit(kind string) { d.emitFor(kind, "") }
+
+// emitFor sends an event of kind of the environment, which empty names none of, to
+// the open event streams.
+func (d *desktop) emitFor(kind, environment string) {
+	data := "{}"
+	if environment != "" {
+		data = `{"environment":` + strconv.Quote(environment) + `}`
+	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	for ch := range d.subs {
 		select {
-		case ch <- kind:
+		case ch <- [2]string{kind, data}:
 		default:
 		}
 	}
@@ -312,6 +328,10 @@ func (d *desktop) authorized(r *http.Request) bool {
 // ID and an SDK's name are written as :id and :name.
 func (d *desktop) route(w http.ResponseWriter, r *http.Request) {
 	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
+	if len(parts) > 1 && parts[1] == "environments" {
+		d.environmentRoute(w, r, parts[2:])
+		return
+	}
 	shape := make([]string, len(parts))
 	for i, part := range parts {
 		shape[i] = part
@@ -400,6 +420,44 @@ func (d *desktop) route(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// environmentRoute answers the routes of the environments, whose path after
+// api/environments is parts.
+func (d *desktop) environmentRoute(w http.ResponseWriter, r *http.Request, parts []string) {
+	d.mu.Lock()
+	listed := remote.Environments{Environments: slices.Clone(d.environments)}
+	d.mu.Unlock()
+	switch {
+	case len(parts) == 0 && r.Method == http.MethodGet, len(parts) == 1 && parts[0] == "refresh" && r.Method == http.MethodPost:
+		writeJSON(w, http.StatusOK, listed)
+	case len(parts) == 2 && parts[1] == "start" && r.Method == http.MethodPost:
+		d.mu.Lock()
+		for i := range d.environments {
+			if d.environments[i].ID == parts[0] {
+				d.environments[i].Running = true
+				d.inventories[parts[0]] = remote.VfoxStatus{Availability: remote.AvailabilityReady, Version: "1.1.0"}
+			}
+		}
+		listed.Environments = slices.Clone(d.environments)
+		d.mu.Unlock()
+		writeJSON(w, http.StatusOK, listed)
+	case len(parts) == 2 && parts[1] == "inventory":
+		d.mu.Lock()
+		status, ok := d.inventories[parts[0]]
+		d.mu.Unlock()
+		if !ok {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "no such environment"})
+			return
+		}
+		writeJSON(w, http.StatusOK, remote.Inventory{Vfox: status, Complete: true})
+	case len(parts) == 2 && parts[1] == "settings" && r.Method == http.MethodGet:
+		writeJSON(w, http.StatusOK, remote.AppSettings{VfoxExecutable: "/opt/" + parts[0], ExtraEnvironment: map[string]string{}})
+	case len(parts) == 2 && parts[1] == "tasks" && r.Method == http.MethodPost:
+		d.startTask(w, r)
+	default:
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "no such route " + r.URL.Path})
+	}
+}
+
 // events streams the events of the computer: a hello, then the events that emit
 // sends, until the client leaves or the stream is broken.
 func (d *desktop) events(w http.ResponseWriter, r *http.Request) {
@@ -409,7 +467,7 @@ func (d *desktop) events(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/event-stream")
-	ch := make(chan string, 16)
+	ch := make(chan [2]string, 16)
 	d.mu.Lock()
 	d.subs[ch] = true
 	d.streams++
@@ -426,8 +484,8 @@ func (d *desktop) events(w http.ResponseWriter, r *http.Request) {
 	flusher.Flush()
 	for {
 		select {
-		case kind := <-ch:
-			_, _ = fmt.Fprintf(w, "event: %s\ndata: {}\n\n", kind)
+		case event := <-ch:
+			_, _ = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event[0], event[1])
 			flusher.Flush()
 		case <-cut:
 			return
@@ -476,6 +534,9 @@ func (d *desktop) startTask(w http.ResponseWriter, r *http.Request) {
 	task := remote.Task{
 		ID: d.nextID, Operation: request.Operation, Sdk: request.Sdk, Version: request.Version,
 		Status: remote.TaskQueued, CommandLine: "vfox " + request.Operation, Log: []string{},
+	}
+	if id, ok := strings.CutPrefix(r.URL.Path, "/api/environments/"); ok {
+		task.Environment, _, _ = strings.Cut(id, "/")
 	}
 	d.nextID++
 	d.tasks = append(d.tasks, task)

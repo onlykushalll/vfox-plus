@@ -515,3 +515,38 @@ func TestStart(t *testing.T) {
 		t.Error("expected a not-found error")
 	}
 }
+
+// A vfox older than the minimum is read from, and changes nothing.
+func TestAnOutdatedVfoxIsOnlyRead(t *testing.T) {
+	runner := testsupport.FixtureRunner()
+	cli := vfox.NewClient(runner, vfox.DefaultLaunchConfig())
+	cli.SetVersion("1.0.13")
+	var outdated *vfox.OutdatedError
+	checks := []error{
+		cli.SetConfig("proxy.enable", "true"),
+		cli.UnsetConfig("proxy.enable"),
+	}
+	_, err := cli.Start(vfox.VfoxCommand{Arguments: []string{"remove", "--yes", "x"}}, nil)
+	checks = append(checks, err)
+	_, err = cli.DoctorReport("", "")
+	checks = append(checks, err)
+	_, err = cli.Aliases("")
+	checks = append(checks, err)
+	_, err = cli.VersionDetail("nodejs", "")
+	checks = append(checks, err)
+	for i, err := range checks {
+		if !errors.As(err, &outdated) || outdated.Version != "1.0.13" {
+			t.Errorf("check %d: %v", i, err)
+		}
+	}
+	if calls := runner.Invocations(); len(calls) != 0 {
+		t.Errorf("calls %v", calls)
+	}
+	if _, err := cli.ConfigEntries(); errors.As(err, &outdated) {
+		t.Errorf("a query: %v", err)
+	}
+	cli.SetVersion("1.1.0")
+	if err := cli.SetConfig("proxy.enable", "true"); errors.As(err, &outdated) {
+		t.Errorf("the minimum: %v", err)
+	}
+}

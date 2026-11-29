@@ -92,10 +92,16 @@ type AppSettings struct {
 	Motion MotionPreference
 	// The user interface language.
 	Language LanguagePreference
-	// Path of the vfox executable chosen by the user, or empty to detect it.
+	// Path of the vfox executable chosen by the user, or empty to detect it, on
+	// the machine of the application (see Environments for the others).
 	VfoxExecutable string
-	// Additional environment variables for vfox, such as mirror settings.
+	// Additional environment variables for vfox, such as mirror settings, on the
+	// machine of the application.
 	ExtraEnvironment map[string]string
+	// What the user set for the other environments, such as a distribution of
+	// WSL or a development container, by their ID (see core/env). Environments
+	// with nothing set have no entry.
+	Environments map[string]EnvironmentSettings
 	// Whether the navigation rail shows labels next to the icons.
 	RailExpanded bool
 	// Whether closing the window keeps the application running without it, with
@@ -129,6 +135,57 @@ type AppSettings struct {
 	// Keys of the settings file that this version does not know, kept as
 	// they are so that settings written by a newer version survive.
 	Unknown map[string]interface{}
+}
+
+// LocalEnvironment is the ID of the machine of the application among the
+// environments that vfox runs in.
+const LocalEnvironment = "local"
+
+// EnvironmentSettings are the settings of one environment that vfox runs in.
+type EnvironmentSettings struct {
+	// Path of the vfox executable in the environment, or empty to detect it.
+	VfoxExecutable string `json:"vfoxExecutable,omitempty"`
+	// Additional environment variables for vfox in the environment.
+	ExtraEnvironment map[string]string `json:"extraEnvironment,omitempty"`
+}
+
+// Equal reports whether two settings of an environment are equal.
+func (e EnvironmentSettings) Equal(other EnvironmentSettings) bool {
+	return e.VfoxExecutable == other.VfoxExecutable && maps.Equal(e.ExtraEnvironment, other.ExtraEnvironment)
+}
+
+// IsEmpty reports whether nothing is set.
+func (e EnvironmentSettings) IsEmpty() bool {
+	return e.VfoxExecutable == "" && len(e.ExtraEnvironment) == 0
+}
+
+// Environment returns the settings of the environment of id: those of the top
+// level for LocalEnvironment. Its map belongs to s.
+func (s AppSettings) Environment(id string) EnvironmentSettings {
+	if id == LocalEnvironment {
+		return EnvironmentSettings{VfoxExecutable: s.VfoxExecutable, ExtraEnvironment: s.ExtraEnvironment}
+	}
+	return s.Environments[id]
+}
+
+// SetEnvironment replaces the settings of the environment of id, and forgets
+// those of another one than the machine of the application that set nothing.
+func (s *AppSettings) SetEnvironment(id string, e EnvironmentSettings) {
+	if id == LocalEnvironment {
+		s.VfoxExecutable, s.ExtraEnvironment = e.VfoxExecutable, e.ExtraEnvironment
+		if s.ExtraEnvironment == nil {
+			s.ExtraEnvironment = map[string]string{}
+		}
+		return
+	}
+	if e.IsEmpty() {
+		delete(s.Environments, id)
+		return
+	}
+	if s.Environments == nil {
+		s.Environments = map[string]EnvironmentSettings{}
+	}
+	s.Environments[id] = e
 }
 
 // The port that other devices connect to, when the user did not choose one, and
@@ -184,6 +241,7 @@ func DefaultSettings() AppSettings {
 		Motion:           MotionSystem,
 		Language:         LanguageSystem,
 		ExtraEnvironment: map[string]string{},
+		Environments:     map[string]EnvironmentSettings{},
 		Searches:         map[string]string{},
 		Unknown:          map[string]interface{}{},
 	}
@@ -197,12 +255,20 @@ var knownKeys = map[string]bool{
 	"vfoxExecutable": true, "extraEnvironment": true, "railExpanded": true,
 	"webInterface": true, "lightweight": true, "webRemote": true, "webPort": true,
 	"webCertificate": true, "webKey": true, "webPublicAddress": true,
-	"remoteAccess": true, "searches": true, "updateMirror": true,
+	"remoteAccess": true, "searches": true, "updateMirror": true, "environments": true,
 }
 
 // Clone returns a copy that shares no map with s, so that it can be modified.
 func (s AppSettings) Clone() AppSettings {
 	s.ExtraEnvironment = maps.Clone(s.ExtraEnvironment)
+	if s.Environments != nil {
+		environments := make(map[string]EnvironmentSettings, len(s.Environments))
+		for id, e := range s.Environments {
+			e.ExtraEnvironment = maps.Clone(e.ExtraEnvironment)
+			environments[id] = e
+		}
+		s.Environments = environments
+	}
 	s.Searches = maps.Clone(s.Searches)
 	s.Unknown = maps.Clone(s.Unknown)
 	return s
@@ -213,6 +279,7 @@ func (s AppSettings) Clone() AppSettings {
 func SettingsFromJSON(data interface{}) AppSettings {
 	settings := DefaultSettings()
 	settings.ExtraEnvironment = map[string]string{}
+	settings.Environments = map[string]EnvironmentSettings{}
 	settings.Searches = map[string]string{}
 	settings.Unknown = map[string]interface{}{}
 	object, ok := data.(map[string]interface{})
@@ -248,9 +315,23 @@ func SettingsFromJSON(data interface{}) AppSettings {
 		settings.VfoxExecutable = executable
 	}
 	if environment, ok := object["extraEnvironment"].(map[string]interface{}); ok {
-		for key, value := range environment {
-			if text, ok := value.(string); ok {
-				settings.ExtraEnvironment[key] = text
+		readStrings(environment, settings.ExtraEnvironment)
+	}
+	if environments, ok := object["environments"].(map[string]interface{}); ok {
+		for id, value := range environments {
+			one, ok := value.(map[string]interface{})
+			if !ok || id == "" || id == LocalEnvironment {
+				continue
+			}
+			e := EnvironmentSettings{ExtraEnvironment: map[string]string{}}
+			if executable, ok := one["vfoxExecutable"].(string); ok {
+				e.VfoxExecutable = executable
+			}
+			if environment, ok := one["extraEnvironment"].(map[string]interface{}); ok {
+				readStrings(environment, e.ExtraEnvironment)
+			}
+			if !e.IsEmpty() {
+				settings.Environments[id] = e
 			}
 		}
 	}
@@ -294,6 +375,15 @@ func SettingsFromJSON(data interface{}) AppSettings {
 	return settings
 }
 
+// readStrings copies the entries of from whose values are text into to.
+func readStrings(from map[string]interface{}, to map[string]string) {
+	for key, value := range from {
+		if text, ok := value.(string); ok {
+			to[key] = text
+		}
+	}
+}
+
 // settingsJSON is the serialised form, with the keys in the order of the
 // specification. encoding/json sorts map keys, so the order is written by
 // hand.
@@ -318,6 +408,11 @@ func settingsJSON(settings AppSettings) string {
 		fmt.Fprintf(&out, ",%q:%s", "vfoxExecutable", quoted)
 	}
 	fmt.Fprintf(&out, ",%q:%s", "extraEnvironment", environment)
+	if len(settings.Environments) > 0 {
+		if environments, err := json.Marshal(settings.Environments); err == nil {
+			fmt.Fprintf(&out, ",%q:%s", "environments", environments)
+		}
+	}
 	fmt.Fprintf(&out, ",%q:%v", "railExpanded", settings.RailExpanded)
 	fmt.Fprintf(&out, ",%q:%v", "lightweight", settings.Lightweight)
 	fmt.Fprintf(&out, ",%q:%v", "webRemote", settings.WebRemote)
@@ -389,6 +484,9 @@ func (s AppSettings) Equal(other AppSettings) bool {
 		if other.ExtraEnvironment[key] != value {
 			return false
 		}
+	}
+	if !maps.EqualFunc(s.Environments, other.Environments, EnvironmentSettings.Equal) {
+		return false
 	}
 	for key, value := range s.Searches {
 		if other.Searches[key] != value {

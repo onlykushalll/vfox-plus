@@ -57,6 +57,8 @@ type tsFake struct {
 	web      remote.WebState
 	config   []remote.ConfigEntry
 	calls    []string
+	// environments are those of GET /api/environments, none for an older computer.
+	environments []remote.Environment
 
 	// gates holds the paths whose answers wait for their test to release them (see tsHold).
 	gates map[string]chan struct{}
@@ -190,6 +192,8 @@ func (f *tsFake) serve(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case r.Method == http.MethodGet && path == "/api/inventory":
 		tsWriteJSON(w, f.inventory())
+	case r.Method == http.MethodGet && path == "/api/environments" && f.environments != nil:
+		tsWriteJSON(w, remote.Environments{Environments: f.environments})
 	case r.Method == http.MethodGet && path == "/api/tasks":
 		tsWriteJSON(w, f.tasks)
 	case r.Method == http.MethodDelete && path == "/api/tasks/finished":

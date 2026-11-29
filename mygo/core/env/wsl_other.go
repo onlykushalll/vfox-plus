@@ -14,11 +14,7 @@
 
 //go:build !windows
 
-package vfox
+package env
 
-// neutralDirectory is the working directory for commands that are not tied to
-// a project: the filesystem root, which cannot contain a project
-// configuration (see docs/en/dev/vfox-cli-contract.md#working-directory).
-func neutralDirectory() string {
-	return "/"
-}
+// wslRegistered reports false: WSL is of Windows.
+func wslRegistered() bool { return false }

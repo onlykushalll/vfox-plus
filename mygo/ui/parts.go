@@ -19,6 +19,7 @@ import (
 	"strconv"
 
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
+	"github.com/version-fox/vfox-plus/mygo/state"
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
 	"github.com/version-fox/vfox-plus/mygo/ui/shapes"
 )
@@ -70,13 +71,22 @@ func avatar(k kit.Ctx, name string, size float32) {
 	kit.Avatar(k, kit.AvatarSpec{Name: name, Size: size})
 }
 
-// run queues a command, or tells the user why it cannot be queued.
+// run queues a command in the environment that the pages show, or tells the user
+// why it cannot be queued: it cannot be built, or vfox there is only read.
 func (a *App) run(command vfox.VfoxCommand, err error) {
-	if err != nil {
+	a.runIn(a.model(), command, err)
+}
+
+// runIn is run in the environment of model.
+func (a *App) runIn(model *state.EnvModel, command vfox.VfoxCommand, err error) {
+	switch {
+	case err != nil:
 		a.notify(describeError(err))
-		return
+	case model.Vfox.Availability() == state.VfoxOutdated:
+		a.notify(a.T("environmentReadOnly"))
+	default:
+		model.Run(command)
 	}
-	a.model.Run(command)
 }
 
 // describeError is the message of an error that the user can read.

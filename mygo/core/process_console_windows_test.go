@@ -12,11 +12,21 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//go:build !windows
+//go:build windows
 
-package vfox
+package core
 
-// userHomeDir returns the home directory from the environment.
-func userHomeDir(environment map[string]string) string {
-	return environment["HOME"]
+import (
+	"testing"
+
+	"golang.org/x/sys/windows"
+)
+
+// The application has no console, so that a console program that it runs must not
+// open one.
+func TestChildrenOpenNoConsoleWindow(t *testing.T) {
+	cmd := command("cmd.exe", nil, ProcessOptions{})
+	if cmd.SysProcAttr == nil || cmd.SysProcAttr.CreationFlags&windows.CREATE_NO_WINDOW == 0 || !cmd.SysProcAttr.HideWindow {
+		t.Errorf("the child may open a console: %+v", cmd.SysProcAttr)
+	}
 }

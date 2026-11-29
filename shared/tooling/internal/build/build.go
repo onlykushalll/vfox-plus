@@ -70,7 +70,7 @@ func Run(args []string) error {
 	}
 	buildArgs = append(buildArgs,
 		"-tags", cfg.tags(),
-		"-ldflags", "-s -w -X github.com/egoist/mygo.production=1",
+		"-ldflags", cfg.ldflags(),
 		"-o", output,
 		".",
 	)
@@ -122,6 +122,17 @@ func (c config) targetGoos() string {
 		return c.goos
 	}
 	return runtime.GOOS
+}
+
+// ldflags returns the -ldflags value. On Windows the application is a program of
+// the window subsystem: one of the console subsystem, which is what the linker
+// makes otherwise, opens a console window beside its own.
+func (c config) ldflags() string {
+	flags := "-s -w -X github.com/egoist/mygo.production=1"
+	if c.targetGoos() == "windows" {
+		flags += " -H=windowsgui"
+	}
+	return flags
 }
 
 // tags returns the -tags value: mygo_noinspector, which leaves the inspector of the

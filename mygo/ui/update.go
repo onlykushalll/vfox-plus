@@ -44,7 +44,7 @@ var downloadRelease = func(ctx context.Context, asset update.Asset, mirror strin
 func (a *App) updateMirrorInitial() {
 	if !a.pages.updateMirrorReady {
 		a.pages.updateMirrorReady = true
-		a.pages.updateMirrorText = a.model.Settings.Settings().UpdateMirror
+		a.pages.updateMirrorText = a.workspace.Settings.Settings().UpdateMirror
 	}
 }
 
@@ -119,7 +119,7 @@ func (a *App) downloadUpdate() {
 	a.pages.updateProgress = -1
 	a.pages.updatePath = ""
 	a.invalidate()
-	mirror := a.model.Settings.Settings().UpdateMirror
+	mirror := a.workspace.Settings.Settings().UpdateMirror
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 		defer cancel()

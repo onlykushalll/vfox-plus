@@ -54,12 +54,15 @@ type Root struct {
 	// seen is the session of the service that the App last copied; see sync.
 	seen app.Session
 
-	// mu guards redraw and done, which the goroutines of the calls reach (see
-	// Attach and Do).
+	// mu guards redraw, done and starting, which the goroutines of the calls reach
+	// (see Attach and Do).
 	mu     sync.Mutex
 	redraw func()
 	// done holds the messages of the calls that succeeded, which sync shows once.
 	done []string
+	// starting holds the environments that the phone asked the computer to start, and
+	// that it has not answered about yet.
+	starting map[string]bool
 
 	// tasks is the watch of the tasks that end, which sync announces on every screen.
 	// Only the frames use it, on the main thread.
@@ -247,6 +250,8 @@ func noticeText(kind app.Kind) string {
 		return i18n.Text("errRejected")
 	case app.KindServer:
 		return i18n.Text("errServer")
+	case app.KindReadOnly:
+		return i18n.Text("errReadOnly")
 	case app.KindOther:
 		return i18n.Text("errOther")
 	}
@@ -275,6 +280,13 @@ func (r *Root) route(k kit.Ctx, route *ui.Route) {
 	r.pageScreen(k, page, bar)
 }
 
+// tabView is what the tabs show: a tab, of an environment for the tabs that are of
+// one. Switching either shows it with a transition, and with the state of a new view.
+type tabView struct {
+	tab         app.Tab
+	environment string
+}
+
 // tabShell is the root of the router: the page of the tab shown, above the bar of
 // the tabs. The page has its name, which is the tab's, for a screen reader: the title
 // of the route is empty (see route).
@@ -283,7 +295,20 @@ func (r *Root) tabShell(k kit.Ctx) {
 	ui.Column(k.Context).Fill().Label(tabTitle(tab)).Children(func() {
 		// The connection's state (checking, or not answering) is shown above the tabs.
 		r.sessionStrip(k)
-		kit.SwitchView(k, kit.FadeThrough, 0, tab, func() {
+		// The tasks are those of every environment; the other tabs are of the chosen
+		// one, which the strip above them names.
+		shown := tabView{tab: tab}
+		var view environmentView
+		if tab != app.TabTasks {
+			view = r.readEnvironments()
+			shown.environment = view.chosen.ID
+			r.environmentStrip(k, view)
+		}
+		kit.SwitchView(k, kit.FadeThrough, 0, shown, func() {
+			// The settings stay, where another executable of vfox can be named.
+			if tab != app.TabTasks && tab != app.TabSettings && r.environmentUnavailable(k, tabTitle(tab), view) {
+				return
+			}
 			r.tabPage(k, tab)
 		}).Grow(1).Shrink(1)
 		kit.NavBar(k, kit.NavBarSpec{

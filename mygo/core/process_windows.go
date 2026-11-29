@@ -18,7 +18,18 @@ package core
 
 import (
 	"os/exec"
+	"syscall"
+
+	"golang.org/x/sys/windows"
 )
+
+// HideConsole keeps a child from opening a console window. The application is a
+// program of the window subsystem, which has no console for a child to share, so
+// that Windows would open one, which flashes on the screen, for every console
+// program that it runs, such as vfox, wsl.exe, docker.exe or cloudflared.
+func HideConsole(cmd *exec.Cmd) {
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
+}
 
 // killProcess kills the process. Windows has no SIGTERM; vfox treats this
 // like an interrupted install and the next install cleans up (see

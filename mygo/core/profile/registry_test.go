@@ -15,6 +15,7 @@
 package profile
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -132,5 +133,35 @@ func TestTheProfilesOfTheUser(t *testing.T) {
 	}
 	if got := ProfilesDir(filepath.Join(directory, "settings.json")); got != filepath.Join(directory, "profiles") {
 		t.Errorf("ProfilesDir = %q", got)
+	}
+}
+
+// A view for another platform reads the same profiles, and its listeners learn
+// of a change of its platform, which the listeners of the others do not.
+func TestViewsForPlatforms(t *testing.T) {
+	d, problems, err := ParseDocument([]byte(`{"plugin": "x", "tips": [{"when": {"os": "linux"}, "en": "on linux"}, {"when": {"os": "windows"}, "en": "on windows"}]}`))
+	if err != nil || len(problems) != 0 {
+		t.Fatal(problems, err)
+	}
+	base := NewRegistry(Platform{OS: "linux", Arch: "amd64"}, nil)
+	view := base.ForPlatform(Platform{OS: "windows", Arch: "amd64"})
+	var baseCalls, viewCalls int
+	defer base.OnChange(func() { baseCalls++ })()
+	defer view.OnChange(func() { viewCalls++ })()
+	base.SetUser(map[string]Document{"x": d})
+	guide := func(r *Registry) string {
+		p, _ := r.Lookup("x")
+		if len(p.Tips) != 1 {
+			return fmt.Sprint(p.Tips)
+		}
+		return p.Tips[0].EN
+	}
+	if guide(base) != "on linux" || guide(view) != "on windows" || baseCalls != 1 || viewCalls != 1 {
+		t.Errorf("base %q (%d), view %q (%d)", guide(base), baseCalls, guide(view), viewCalls)
+	}
+	view.SetPlatform(Platform{OS: "linux", Arch: "arm64"})
+	view.SetPlatform(Platform{OS: "linux", Arch: "arm64"})
+	if guide(view) != "on linux" || view.Platform().Arch != "arm64" || base.Platform().Arch != "amd64" || baseCalls != 1 || viewCalls != 2 {
+		t.Errorf("view %q %+v (%d), base %+v (%d)", guide(view), view.Platform(), viewCalls, base.Platform(), baseCalls)
 	}
 }

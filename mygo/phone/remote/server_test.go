@@ -33,7 +33,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/version-fox/vfox-plus/mygo/core"
+	core "github.com/version-fox/vfox-plus/mygo/core"
+	"github.com/version-fox/vfox-plus/mygo/core/env"
 	"github.com/version-fox/vfox-plus/mygo/core/profile"
 	"github.com/version-fox/vfox-plus/mygo/core/profile/profiletest"
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
@@ -88,7 +89,7 @@ type testServer struct {
 // of a version that does not exist, which fails and so keeps its full log; two
 // installed Java versions, which the profile of Java takes apart; a finding of
 // the doctor; and an alias of nodejs.
-func startServer(t *testing.T) *testServer {
+func startServer(t *testing.T, environments ...env.Environment) *testServer {
 	t.Helper()
 	certFile, keyFile, fingerprint, err := pair.EnsureServerCert(t.TempDir(), nil)
 	if err != nil {
@@ -111,10 +112,10 @@ func startServer(t *testing.T) *testServer {
 		On("config proxy.url http://proxy.example:8080", core.ProcessOutput{}).
 		On("config --unset proxy.url", core.ProcessOutput{}).
 		On("install --yes nodejs@99.0.0", core.ProcessOutput{ExitCode: 1, Stderr: "no such version"})
-	model := newModel(t, runner, t.TempDir())
+	model := newModel(t, runner, t.TempDir(), environments...)
 	control := &fakeControl{}
 	server, err := pair.NewServer(pair.Options{
-		Model:       model,
+		Workspace:   model.Workspace(),
 		TLSCertFile: certFile,
 		TLSKeyFile:  keyFile,
 		Control:     control,
@@ -132,19 +133,23 @@ func startServer(t *testing.T) *testServer {
 
 // newModel returns the application state over runner, once the installed SDKs
 // have loaded.
-func newModel(t *testing.T, runner *testsupport.FakeProcessRunner, logDir string) *state.AppModel {
+func newModel(t *testing.T, runner *testsupport.FakeProcessRunner, logDir string, environments ...env.Environment) *state.EnvModel {
 	t.Helper()
-	model := state.NewAppModel(state.AppModelOptions{
+	workspace := state.NewWorkspace(state.WorkspaceOptions{
 		Runner:        runner,
 		SettingsStore: settings.NewMemorySettingsStore(settings.DefaultSettings()),
-		Environment:   map[string]string{"HOME": "/home/u"},
-		Profiles:      profiletest.Registry(t, profile.CurrentPlatform()),
+		// An upload writes the file into the temporary directory of vfox, in its home.
+		Environment: map[string]string{"HOME": t.TempDir()},
+		Profiles:    profiletest.Registry(t, profile.CurrentPlatform()),
 		Locator: vfox.NewVfoxLocator(map[string]string{},
 			func(path string) bool { return path == "/usr/bin/vfox" }),
 		TaskLogDir: logDir,
+		Discover:   testsupport.Discover(environments...),
 	})
-	t.Cleanup(model.Dispose)
-	model.Start()
+	t.Cleanup(workspace.Dispose)
+	workspace.Start()
+	<-workspace.Discover()
+	model := workspace.Local
 	model.Vfox.EnsureChecked()
 	deadline := time.Now().Add(5 * time.Second)
 	for !model.Installed.HasValue() {

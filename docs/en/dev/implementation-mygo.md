@@ -15,8 +15,8 @@ project, in Go:
 
 | Directory | What it does |
 | --- | --- |
-| [`core/`](../../../mygo/core) | The models, the process runner, the vfox client and the parsers of its output, the settings store, the translation catalogues with their ICU messages, the [plugin profiles](profiles.md) (`core/profile`: reading, merging and checking what is particular to each plugin, from the files of `shared/profile`, the plugins and the user) — no UI |
-| [`state/`](../../../mygo/state) | The observable controllers, the task queue (one state-changing command at a time, streamed output, download progress, cancellation, retry) |
+| [`core/`](../../../mygo/core) | The models, the process runner, the vfox client and the parsers of its output, the settings store, the translation catalogues with their ICU messages, the [plugin profiles](profiles.md) (`core/profile`: reading, merging and checking what is particular to each plugin, from the files of `shared/profile`, the plugins and the user), and the [environments](environments.md) besides the computer (`core/env`) — no UI |
+| [`state/`](../../../mygo/state) | The observable controllers, the workspace with a model of each [environment](environments.md), and the task queue (one state-changing command at a time in each environment, streamed output, download progress, cancellation, retry) |
 | [`ui/`](../../../mygo/ui) | The application: the window, the shell with its navigation, the pages and the dialogs |
 | [`ui/kit/`](../../../mygo/ui/kit) | The toolkit: the Material 3 Expressive components, built on mygo's elements and headless widgets |
 | [`ui/mcu/`](../../../mygo/ui/mcu) | The colour scheme: a Go port of the Material colour utilities (HCT, CAM16, tonal spot) |

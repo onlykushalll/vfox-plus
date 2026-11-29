@@ -41,7 +41,7 @@ func (a *App) startE2E() {
 	if a.environment["MYGO_AUTOMATION"] == "" {
 		return
 	}
-	a.model.Profiles.Register(testsdkProfile())
+	a.workspace.Local.Profiles.Register(testsdkProfile())
 }
 
 // closeWindow closes the window, as its close button does: the memory of the lightweight

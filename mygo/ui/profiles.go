@@ -58,7 +58,7 @@ func (a *App) availableActions(k kit.Ctx, d *detailState) {
 	// A plugin without the Detect hook cannot find what is installed already.
 	if controller.CanDetect() {
 		menu = append(menu, kit.MenuItem{Label: a.T("linkDetect"), Icon: "link", OnClick: func() {
-			command, err := a.model.Cli.LinkDetect(d.name, true)
+			command, err := a.model().Cli.LinkDetect(d.name, true)
 			if err != nil {
 				a.notify(describeError(err))
 				return
@@ -217,16 +217,16 @@ func (a *App) askInstallName(name string, p profile.Profile, hasProfile bool, in
 					var command vfox.VfoxCommand
 					var err error
 					if use {
-						command, err = a.model.Cli.InstallWithOptions(name, spec, vfox.InstallOptions{Use: true})
+						command, err = a.model().Cli.InstallWithOptions(name, spec, vfox.InstallOptions{Use: true})
 					} else {
-						command, err = a.model.Cli.Install(name, spec)
+						command, err = a.model().Cli.Install(name, spec)
 					}
 					if err != nil {
 						problem = a.T("installNameInvalid")
 						return
 					}
 					closeDialog()
-					a.model.Run(command)
+					a.run(command, nil)
 					a.navigate(destTasks)
 				}
 			}
@@ -285,6 +285,7 @@ func (a *App) switchRow(k kit.Ctx, id, label string, on bool, change func(bool))
 // askLinkPath links the SDK already on the machine at a directory the user
 // names, as the version they name.
 func (a *App) askLinkPath(name string) {
+	model := a.model()
 	version, path, force := "", "", false
 	versionProblem, pathProblem := "", ""
 	a.env.ShowDialog("link-manual", func(k kit.Ctx, closeDialog func()) kit.DialogSpec {
@@ -300,13 +301,13 @@ func (a *App) askLinkPath(name string) {
 			if versionProblem != "" || pathProblem != "" {
 				return
 			}
-			command, err := a.model.Cli.Link(name, trimmedVersion, trimmedPath, force)
+			command, err := model.Cli.Link(name, trimmedVersion, trimmedPath, force)
 			if err != nil {
 				versionProblem = a.T("installNameInvalid")
 				return
 			}
 			closeDialog()
-			a.run(command, nil)
+			a.runIn(model, command, nil)
 			a.navigate(destTasks)
 		}
 		return kit.DialogSpec{
@@ -325,11 +326,15 @@ func (a *App) askLinkPath(name string) {
 						Text: &path, Monospace: true, OnSubmit: func(string) { submit() },
 						OnChange: func(string) { pathProblem = "" },
 					}).Grow(1).Shrink(1).Basis(scaled(k, 200))
+					if !canBrowse(model) {
+						return
+					}
 					a.browseButton(k, "browse", func() {
-						a.choose(chooseOptions{Title: a.T("linkPathField"), Initial: strings.TrimSpace(path), Directory: true}, func(picked string) {
-							path = picked
-							pathProblem = ""
-						})
+						a.choosePath(model, chooseOptions{Title: a.T("linkPathField"), Initial: strings.TrimSpace(path), Directory: true},
+							func(picked string) { path, pathProblem = picked, "" },
+							func() {
+								pathProblem = a.T("environmentPathHidden", "name", a.environmentName(a.environmentInfo(model)))
+							})
 					}).Margin(gapS, 0, 0, 0)
 				})
 				a.switchRow(k, "force", a.T("linkForce"), force, func(on bool) { force = on })
@@ -383,7 +388,7 @@ func (a *App) variablesSection(k kit.Ctx, p profile.Profile) {
 // variableItem is an environment variable of a plugin: a switch for one that is
 // on or off, and otherwise a button that changes it.
 func (a *App) variableItem(k kit.Ctx, p profile.Profile, variable profile.Variable) kit.ListItemSpec {
-	value := a.model.PluginVariable(variable.Key)
+	value := a.model().PluginVariable(variable.Key)
 	subtitle := a.T("optionsVariableUnset")
 	if value != "" {
 		subtitle = value
@@ -440,7 +445,7 @@ func (a *App) variableItem(k kit.Ctx, p profile.Profile, variable profile.Variab
 // question for a value from a profile that the application does not ship.
 func (a *App) setVariable(p profile.Profile, variable profile.Variable, value string) {
 	apply := func() {
-		if err := a.model.SetPluginVariable(p, variable.Key, value); err != nil {
+		if err := a.model().SetPluginVariable(p, variable.Key, value); err != nil {
 			a.notify(describeError(err))
 			return
 		}
@@ -461,7 +466,7 @@ func (a *App) setVariable(p profile.Profile, variable profile.Variable, value st
 // address or a text that is typed or picked from the ones that were checked, or
 // one of the values of a choice.
 func (a *App) askVariable(p profile.Profile, variable profile.Variable) {
-	text, problem := a.model.PluginVariable(variable.Key), ""
+	text, problem := a.model().PluginVariable(variable.Key), ""
 	a.env.ShowDialog("variable", func(k kit.Ctx, closeDialog func()) kit.DialogSpec {
 		cs := k.Colors()
 		submit := func() {
@@ -525,8 +530,8 @@ func (a *App) legacySection(k kit.Ctx, p profile.Profile) {
 	if len(p.LegacyFiles) == 0 {
 		return
 	}
-	a.model.VfoxConfig.EnsureLoaded()
-	if !a.model.VfoxConfig.HasValue() {
+	a.model().VfoxConfig.EnsureLoaded()
+	if !a.model().VfoxConfig.HasValue() {
 		return
 	}
 	kit.GroupHeader(k, a.T("optionsLegacy"), nil)
@@ -580,7 +585,7 @@ func (a *App) aliasSection(k kit.Ctx, d *detailState) {
 				kit.Button(k, kit.ButtonSpec{
 					ID: "unset:" + alias.Alias, Kind: kit.TextButton, Label: a.T("aliasUnset"), Danger: true,
 					OnClick: func() {
-						command, err := a.model.Cli.AliasUnset(d.name, alias.Alias)
+						command, err := a.model().Cli.AliasUnset(d.name, alias.Alias)
 						if err != nil {
 							a.notify(describeError(err))
 							return
@@ -616,7 +621,7 @@ func (a *App) askAliasSetFor(d *detailState, initialVersion string) {
 	alias, version := "", initialVersion
 	aliasProblem, versionProblem := "", ""
 	if version == "" {
-		if sdk, ok := a.model.InstalledSdk(d.name); ok && len(sdk.Versions) > 0 {
+		if sdk, ok := a.model().InstalledSdk(d.name); ok && len(sdk.Versions) > 0 {
 			if sdk.HasCurrent {
 				version = sdk.Current
 			} else {
@@ -637,7 +642,7 @@ func (a *App) askAliasSetFor(d *detailState, initialVersion string) {
 			if aliasProblem != "" || versionProblem != "" {
 				return
 			}
-			command, err := a.model.Cli.AliasSet(d.name, trimmedAlias, trimmedVersion)
+			command, err := a.model().Cli.AliasSet(d.name, trimmedAlias, trimmedVersion)
 			if err != nil {
 				aliasProblem = a.T("installNameInvalid")
 				return

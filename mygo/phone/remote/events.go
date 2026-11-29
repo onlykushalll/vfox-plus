@@ -17,6 +17,7 @@ package remote
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -30,20 +31,23 @@ const (
 	EventInventory = "inventory"
 	EventVfox      = "vfox"
 	EventWeb       = "web"
+	// EventEnvironments says that the list of environments changed.
+	EventEnvironments = "environments"
 )
 
 // Events streams the server-sent events of the server (GET /api/events) and calls
-// onEvent with the kind of each one, on the goroutine of the call. The stream
-// opens with EventHello. The events carry no data that the phone needs: it
-// refetches what the kind names. Heartbeat comments are ignored.
+// onEvent with the kind of each one, and the environment that it names, empty for
+// the computer itself and for what concerns none, on the goroutine of the call.
+// The stream opens with EventHello. The events carry nothing else that the phone
+// needs: it refetches what the kind names. Heartbeat comments are ignored.
 //
 // Events returns ctx.Err() when ctx ends, nil when the server closes the stream,
 // and another error when the connection breaks or the server refuses the stream
 // (an *APIError; ErrUnpaired when the session is no longer accepted). The caller
 // reconnects after a pause, such as three seconds, unless ctx has ended.
-func (c *Client) Events(ctx context.Context, onEvent func(kind string)) error {
+func (c *Client) Events(ctx context.Context, onEvent func(kind, environment string)) error {
 	if onEvent == nil {
-		onEvent = func(string) {}
+		onEvent = func(string, string) {}
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.endpoint("/api/events", nil), nil)
 	if err != nil {
@@ -69,25 +73,25 @@ func (c *Client) Events(ctx context.Context, onEvent func(kind string)) error {
 // readEvents parses the server-sent events of body. An event is a block of
 // lines ended by an empty line; it is delivered when it has a kind and data, as
 // the format prescribes. Lines that start with a colon are comments.
-func readEvents(ctx context.Context, body io.Reader, onEvent func(kind string)) error {
+func readEvents(ctx context.Context, body io.Reader, onEvent func(kind, environment string)) error {
 	scanner := bufio.NewScanner(body)
 	scanner.Buffer(make([]byte, 0, 4<<10), 64<<10)
 	kind := ""
-	hasData := false
+	var data []string
 	for scanner.Scan() {
 		line := scanner.Text()
 		switch {
 		case line == "":
-			if kind != "" && hasData {
-				onEvent(kind)
+			if kind != "" && data != nil {
+				onEvent(kind, eventEnvironment(strings.Join(data, "\n")))
 			}
-			kind, hasData = "", false
+			kind, data = "", nil
 		case strings.HasPrefix(line, ":"):
 			// A comment: the heartbeat of the server.
 		case strings.HasPrefix(line, "event:"):
 			kind = strings.TrimSpace(strings.TrimPrefix(line, "event:"))
 		case strings.HasPrefix(line, "data:"):
-			hasData = true
+			data = append(data, strings.TrimPrefix(strings.TrimPrefix(line, "data:"), " "))
 		}
 	}
 	if err := scanner.Err(); err != nil {
@@ -97,4 +101,15 @@ func readEvents(ctx context.Context, body io.Reader, onEvent func(kind string)) 
 		return fmt.Errorf("remote: the event stream broke: %w", err)
 	}
 	return ctx.Err()
+}
+
+// eventEnvironment is the environment that the data of an event names.
+func eventEnvironment(data string) string {
+	var named struct {
+		Environment string `json:"environment"`
+	}
+	if json.Unmarshal([]byte(data), &named) != nil {
+		return ""
+	}
+	return named.Environment
 }

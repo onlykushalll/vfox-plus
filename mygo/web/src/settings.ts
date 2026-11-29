@@ -17,16 +17,25 @@
 import { api, confirmDlg, copyText, showError, snack } from "./api";
 import type { Pairing } from "./api";
 import { el, esc, icon } from "./dom";
+import { environmentName } from "./environment-text";
+import { chosenEnvironment } from "./environments";
 import { setLang, systemLang, t, type Lang } from "./i18n";
 import { refresh } from "./main";
+import { LOCAL } from "./scope";
 import { state } from "./state";
 import { openMenu } from "./ui";
 
 /* ---------------- settings ---------------- */
 export function renderSettings(): void {
   loadWeb();
+  // The executable and the variables of another environment than the computer are its own.
+  const environment = state.environment;
+  const of = environment === LOCAL ? "" : " · " + environmentName(chosenEnvironment());
+  el("l-vfox").textContent = t("vfoxExecutable") + of;
+  el("l-env").textContent = t("extraEnv") + of;
   api("/api/settings")
     .then((s: { vfoxExecutable?: string; language?: string; extraEnvironment?: Record<string, string> }) => {
+      if (environment !== state.environment) return;
       if (document.activeElement !== document.getElementById("setVfox"))
         (document.getElementById("setVfox") as HTMLInputElement).value = s.vfoxExecutable || "";
       document.querySelectorAll("#langSeg button").forEach((b) =>

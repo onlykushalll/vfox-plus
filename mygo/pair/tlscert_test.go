@@ -113,7 +113,7 @@ func TestTLSServerPairsOverHTTPS(t *testing.T) {
 		AllowNonLoopback: true,
 		TLSCertFile:      certFile,
 		TLSKeyFile:       keyFile,
-		Model:            testModel(t, testsupport.FixtureRunner()),
+		Workspace:        testModel(t, testsupport.FixtureRunner()).Workspace(),
 	})
 	if err != nil {
 		t.Fatal(err)

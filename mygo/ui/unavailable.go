@@ -24,8 +24,13 @@ import (
 // unavailablePage tells the user that vfox cannot be used and what to do about
 // it.
 func (a *App) unavailablePage(k kit.Ctx) {
+	model := a.model()
+	if !model.Local() {
+		a.remoteUnavailablePage(k, model)
+		return
+	}
 	kit.Pane(k, func() {
-		vfoxController := a.model.Vfox
+		vfoxController := model.Vfox
 		switch vfoxController.Availability() {
 		case state.VfoxNotFound, state.VfoxBroken:
 			missing := vfoxController.Availability() == state.VfoxNotFound
@@ -57,7 +62,7 @@ func (a *App) unavailablePage(k kit.Ctx) {
 				func() {
 					kit.Button(k, kit.ButtonSpec{
 						ID: "retry", Kind: kit.OutlinedButton, Icon: "retry", Label: a.T("actionRetry"),
-						OnClick: func() { go a.model.Vfox.Apply(a.model.Settings.Settings()) },
+						OnClick: func() { go model.Vfox.Apply(model.Preference()) },
 					})
 				},
 			}
@@ -68,12 +73,13 @@ func (a *App) unavailablePage(k kit.Ctx) {
 	}).Grow(1)
 }
 
-// locateVfox lets the user show where vfox is.
+// locateVfox lets the user show where vfox is on the machine of the application.
 func (a *App) locateVfox() {
+	model := a.workspace.Local
 	a.choose(chooseOptions{Title: a.T("vfoxLocate"), Initial: "/usr/local/bin"}, func(path string) {
-		a.model.Settings.Update(func(s settings.AppSettings) settings.AppSettings {
-			s.VfoxExecutable = path
-			return s
+		model.UpdatePreference(func(current settings.EnvironmentSettings) settings.EnvironmentSettings {
+			current.VfoxExecutable = path
+			return current
 		})
 	})
 }

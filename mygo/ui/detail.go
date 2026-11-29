@@ -51,7 +51,9 @@ const wrapWidth = 560
 
 // detailState is the state of the details of one plugin.
 type detailState struct {
-	name       string
+	name string
+	// model is the environment of the plugin.
+	model      *state.EnvModel
 	controller *state.SdkDetailController
 	tab        string
 	stops      []func()
@@ -69,14 +71,15 @@ func (d *detailState) dispose() {
 // detailFor returns the state of the details of the plugin name. It is created
 // when the user selects the plugin, and replaced when they select another.
 func (a *App) detailFor(name string) *detailState {
-	if current := a.pages.detail; current != nil && current.name == name {
+	model := a.model()
+	if current := a.pages.detail; current != nil && current.name == name && current.model == model {
 		return current
 	}
 	if a.pages.detail != nil {
 		a.pages.detail.dispose()
 	}
-	controller := a.model.SdkDetail(name)
-	d := &detailState{name: name, controller: controller, tab: tabInstalled}
+	controller := model.SdkDetail(name)
+	d := &detailState{name: name, model: model, controller: controller, tab: tabInstalled}
 	// The search starts at the choice that the user made before, which is kept in the
 	// settings; it does not search until the available versions are asked for. The aliases are asked for
 	// now, because the installed versions, which are what opens first, say them.
@@ -87,7 +90,7 @@ func (a *App) detailFor(name string) *detailState {
 		controller.AddListener(a.invalidate),
 		controller.Info.AddListener(a.invalidate),
 		controller.Aliases.AddListener(a.invalidate),
-		a.model.Tasks.OnFinished(func(task *state.VfoxTask) {
+		model.Tasks.OnFinished(func(task *state.VfoxTask) {
 			if task.Command.Sdk == name && task.Command.Operation == vfox.OperationUpdatePlugin {
 				controller.Info.Load()
 				controller.Files.Load()
@@ -109,7 +112,7 @@ func (a *App) showTab(d *detailState, tab string) {
 	case tabAvailable:
 		d.controller.Versions.EnsureLoaded()
 	case tabOptions:
-		a.model.VfoxConfig.EnsureLoaded()
+		a.model().VfoxConfig.EnsureLoaded()
 		d.controller.Aliases.EnsureLoaded()
 	}
 	a.invalidate()
@@ -135,7 +138,7 @@ func single(key string, build func()) detailBody {
 // onBack, when it is not nil, adds a button that leaves the details.
 func (a *App) detailView(k kit.Ctx, name string, onBack func()) {
 	d := a.detailFor(name)
-	sdk, found := a.model.InstalledSdk(name)
+	sdk, found := a.model().InstalledSdk(name)
 	if !found {
 		sdk = core.InstalledSdk{Name: name}
 	}
@@ -343,7 +346,7 @@ func (a *App) availableBody(k kit.Ctx, d *detailState, sdk core.InstalledSdk, in
 // on the plugin as a whole.
 func (a *App) detailHeader(k kit.Ctx, sdk core.InstalledSdk, info core.PluginInfo, hasInfo bool, onBack func()) {
 	cs := k.Colors()
-	updating := a.model.Tasks.ActiveTask(vfox.OperationUpdatePlugin, sdk.Name, "")
+	updating := a.model().Tasks.ActiveTask(vfox.OperationUpdatePlugin, sdk.Name, "")
 
 	textColumn := func() {
 		// The column is a flex item of the row, and as wide as the longest word in it unless it is told MinWidth(0): the address in the
@@ -375,7 +378,7 @@ func (a *App) detailHeader(k kit.Ctx, sdk core.InstalledSdk, info core.PluginInf
 		} else {
 			kit.IconButton(k, kit.IconButtonSpec{
 				ID: "update", Icon: "update", Tooltip: a.T("sdkUpdatePlugin"),
-				OnClick: func() { a.run(a.model.Cli.UpdatePlugin(sdk.Name)) },
+				OnClick: func() { a.run(a.model().Cli.UpdatePlugin(sdk.Name)) },
 			})
 		}
 		var menu []kit.MenuItem
@@ -430,7 +433,7 @@ func (a *App) confirmRemovePlugin(sdk core.InstalledSdk) {
 		Title: a.T("sdkRemoveTitle", "name", sdk.Name), Body: a.T("sdkRemoveBody", "count", len(sdk.Versions)),
 		ConfirmLabel: a.T("sdkRemoveConfirm"), Icon: "removePlugin", Destructive: true,
 		OnConfirm: func() {
-			a.run(a.model.Cli.RemovePlugin(sdk.Name))
+			a.run(a.model().Cli.RemovePlugin(sdk.Name))
 			a.showSdk("")
 		},
 	})
@@ -445,8 +448,8 @@ func (a *App) itemWraps() bool { return a.pages.detailWidth-2*gapXL < a.wrapItem
 func (a *App) installedVersionRow(k kit.Ctx, d *detailState, sdk core.InstalledSdk, version, line string, position kit.Position) mui.Element {
 	cs := k.Colors()
 	current := sdk.HasCurrent && sdk.Current == version
-	task := a.model.Tasks.ActiveTask("", sdk.Name, version)
-	useGlobally := func() { a.run(a.model.Cli.Use(sdk.Name, version, core.UseScopeGlobal, "")) }
+	task := a.model().Tasks.ActiveTask("", sdk.Name, version)
+	useGlobally := func() { a.run(a.model().Cli.Use(sdk.Name, version, core.UseScopeGlobal, "")) }
 	aliasFor := ""
 	if values, ok := d.controller.Aliases.Value(); ok {
 		for _, alias := range values {
@@ -475,13 +478,13 @@ func (a *App) installedVersionRow(k kit.Ctx, d *detailState, sdk core.InstalledS
 		if current {
 			menu = append(menu,
 				kit.MenuItem{Label: a.T("versionUseInProject"), Icon: "projectScope", OnClick: func() { a.askProjectDirectory(sdk.Name, version) }},
-				kit.MenuItem{Label: a.T("versionUnuse"), Icon: "cancel", OnClick: func() { a.run(a.model.Cli.Unuse(sdk.Name, core.UseScopeGlobal, "")) }},
+				kit.MenuItem{Label: a.T("versionUnuse"), Icon: "cancel", OnClick: func() { a.run(a.model().Cli.Unuse(sdk.Name, core.UseScopeGlobal, "")) }},
 			)
 		}
 		menu = append(menu,
 			kit.MenuItem{Label: a.T("versionCopyPath"), Icon: "copy", OnClick: func() { a.copyInstallPath(sdk.Name, version) }},
 			kit.MenuItem{Label: a.T("versionReinstall"), Icon: "refresh", OnClick: func() {
-				command, err := a.model.Cli.InstallWithOptions(sdk.Name, version, vfox.InstallOptions{Reinstall: true})
+				command, err := a.model().Cli.InstallWithOptions(sdk.Name, version, vfox.InstallOptions{Reinstall: true})
 				if err != nil {
 					a.notify(describeError(err))
 					return
@@ -523,9 +526,9 @@ func (a *App) installedVersionRow(k kit.Ctx, d *detailState, sdk core.InstalledS
 // availableVersionRow is a version that can be installed. source names the
 // distribution it is of, for a search that lists several.
 func (a *App) availableVersionRow(k kit.Ctx, sdk string, version core.AvailableVersion, source string, installed bool, position kit.Position) mui.Element {
-	task := a.model.Tasks.ActiveTask(vfox.OperationInstall, sdk, version.Version)
+	task := a.model().Tasks.ActiveTask(vfox.OperationInstall, sdk, version.Version)
 	if task == nil {
-		task = a.model.Tasks.ActiveTask(vfox.OperationInstallUse, sdk, version.Version)
+		task = a.model().Tasks.ActiveTask(vfox.OperationInstallUse, sdk, version.Version)
 	}
 	additions := make([]string, len(version.Additions))
 	for i, addition := range version.Additions {
@@ -539,7 +542,7 @@ func (a *App) availableVersionRow(k kit.Ctx, sdk string, version core.AvailableV
 			kit.Button(k, kit.ButtonSpec{ID: "installed", Kind: kit.TextButton, Icon: "check", Label: a.T("versionInstalled"), Disabled: true})
 		default:
 			installAndUse := func() {
-				command, err := a.model.Cli.InstallWithOptions(sdk, version.Version, vfox.InstallOptions{Use: true})
+				command, err := a.model().Cli.InstallWithOptions(sdk, version.Version, vfox.InstallOptions{Use: true})
 				if err != nil {
 					a.notify(describeError(err))
 					return
@@ -548,7 +551,7 @@ func (a *App) availableVersionRow(k kit.Ctx, sdk string, version core.AvailableV
 			}
 			kit.SplitButton(k, kit.SplitButtonSpec{
 				ID: "install", Label: a.T("versionInstall"), Icon: "install", MenuTooltip: a.T("versionInstallOptions"),
-				OnClick: func() { a.run(a.model.Cli.Install(sdk, version.Version)) },
+				OnClick: func() { a.run(a.model().Cli.Install(sdk, version.Version)) },
 				Items:   []kit.MenuItem{{Label: a.T("versionInstallUse"), Icon: "check", OnClick: installAndUse}},
 			})
 		}
@@ -588,7 +591,7 @@ func (a *App) installProgress(k kit.Ctx, task *state.VfoxTask) {
 			kit.Label(k, status, kit.Type(kit.LabelSmall), cs.OnSurfaceVariant)
 		})
 		kit.IconButton(k, kit.IconButtonSpec{
-			ID: "cancel", Icon: "cancel", Tooltip: a.T("actionCancel"), OnClick: func() { a.model.Tasks.Cancel(task) },
+			ID: "cancel", Icon: "cancel", Tooltip: a.T("actionCancel"), OnClick: func() { a.workspace.Tasks.Cancel(task) },
 		})
 	})
 }
@@ -601,14 +604,15 @@ func (a *App) confirmUninstall(sdk core.InstalledSdk, version string, current bo
 	a.confirm("uninstall", confirmation{
 		Title: a.T("versionUninstallTitle", "name", sdk.Name, "version", version), Body: body,
 		ConfirmLabel: a.T("versionUninstall"), Icon: "uninstall", Destructive: true,
-		OnConfirm: func() { a.run(a.model.Cli.Uninstall(sdk.Name, version)) },
+		OnConfirm: func() { a.run(a.model().Cli.Uninstall(sdk.Name, version)) },
 	})
 }
 
 // copyInstallPath puts the directory a version is installed in on the clipboard.
 func (a *App) copyInstallPath(name, version string) {
+	cli := a.model().Cli
 	go func() {
-		path, found, err := a.model.Cli.InstallPath(name, version)
+		path, found, err := cli.InstallPath(name, version)
 		a.post(func() {
 			switch {
 			case err != nil:

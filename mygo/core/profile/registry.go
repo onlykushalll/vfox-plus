@@ -24,29 +24,63 @@ import (
 
 // Registry is the profiles that the application knows, from every source: its
 // own, those of the online directory (see Catalog), those of the user and, for
-// an installed plugin, the one that the plugin ships.
+// an installed plugin, the one that the plugin ships. It gives them for one
+// platform, and the views that ForPlatform makes of it give them for others.
 //
 // It is safe for use from several goroutines.
 type Registry struct {
+	*sources
+	// platform is guarded by the lock of the sources.
 	platform Platform
+}
 
+// sources are what every view of a registry reads.
+type sources struct {
 	mu         sync.RWMutex
 	builtin    map[string]Document
 	catalog    map[string]Document
 	user       map[string]Document
 	registered map[string]Profile
-	listeners  map[int]func()
+	listeners  map[int]listener
 	next       int
+}
+
+// listener is a function that listens to the changes that a view sees.
+type listener struct {
+	view   *Registry
+	called func()
 }
 
 // NewRegistry creates a registry for the platform that vfox runs on, with the
 // profiles that the application ships (see package builtin), by plugin name.
 func NewRegistry(platform Platform, builtin map[string]Document) *Registry {
-	return &Registry{platform: platform, builtin: maps.Clone(builtin)}
+	return &Registry{sources: &sources{builtin: maps.Clone(builtin)}, platform: platform}
+}
+
+// ForPlatform returns a view of the registry for another platform: of the same
+// profiles, which changes with them.
+func (r *Registry) ForPlatform(platform Platform) *Registry {
+	return &Registry{sources: r.sources, platform: platform}
 }
 
 // Platform is the platform whose profiles the registry gives.
-func (r *Registry) Platform() Platform { return r.platform }
+func (r *Registry) Platform() Platform {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.platform
+}
+
+// SetPlatform changes the platform whose profiles this view gives, and tells its
+// listeners when it does, such as once the platform of a container is known.
+func (r *Registry) SetPlatform(platform Platform) {
+	r.mu.Lock()
+	changed := r.platform != platform
+	r.platform = platform
+	r.mu.Unlock()
+	if changed {
+		r.changed(r)
+	}
+}
 
 // Resolution is what the registry knows about a plugin.
 type Resolution struct {
@@ -167,7 +201,7 @@ func (r *Registry) Register(profile Profile) {
 	}
 	r.registered[profile.Plugin] = profile
 	r.mu.Unlock()
-	r.changed()
+	r.changed(nil)
 }
 
 // SetUser replaces the profiles of the user.
@@ -175,7 +209,7 @@ func (r *Registry) SetUser(documents map[string]Document) {
 	r.mu.Lock()
 	r.user = maps.Clone(documents)
 	r.mu.Unlock()
-	r.changed()
+	r.changed(nil)
 }
 
 // SetCatalog replaces the profiles of the online directory.
@@ -183,23 +217,23 @@ func (r *Registry) SetCatalog(documents map[string]Document) {
 	r.mu.Lock()
 	r.catalog = maps.Clone(documents)
 	r.mu.Unlock()
-	r.changed()
+	r.changed(nil)
 }
 
 // OnChange calls listener after the profiles change, until the returned
 // function is called.
-func (r *Registry) OnChange(listener func()) (stop func()) {
+func (r *Registry) OnChange(called func()) (stop func()) {
 	if r == nil {
 		return func() {}
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.listeners == nil {
-		r.listeners = make(map[int]func())
+		r.listeners = make(map[int]listener)
 	}
 	id := r.next
 	r.next++
-	r.listeners[id] = listener
+	r.listeners[id] = listener{view: r, called: called}
 	return func() {
 		r.mu.Lock()
 		defer r.mu.Unlock()
@@ -207,15 +241,18 @@ func (r *Registry) OnChange(listener func()) (stop func()) {
 	}
 }
 
-func (r *Registry) changed() {
+// changed calls the listeners of view, or of every view for nil.
+func (r *Registry) changed(view *Registry) {
 	r.mu.RLock()
 	listeners := make([]func(), 0, len(r.listeners))
-	for _, listener := range r.listeners {
-		listeners = append(listeners, listener)
+	for _, l := range r.listeners {
+		if view == nil || l.view == view {
+			listeners = append(listeners, l.called)
+		}
 	}
 	r.mu.RUnlock()
-	for _, listener := range listeners {
-		listener()
+	for _, called := range listeners {
+		called()
 	}
 }
 

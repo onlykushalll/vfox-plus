@@ -282,6 +282,9 @@ mygo：`mygo/ui/kit/motion.go` 的弹簧与 `AnimateTo`，只在动时绘制，�
 | 分段列表 | [Lists](https://m3.material.io/components/lists) | `ui/kit/list.go` 的 `ListGroup`、`ListItem` |
 | 筛选 Chip | [Chips](https://m3.material.io/components/chips) | `ui/kit/chip.go` 的 `FilterChip` |
 | 搜索栏、卡片、对话框、菜单、snack bar、开关、文本框 | Material 3 | `ui/kit` 的 `SearchBar`、`Card`、`Menu`、对话框与 snack bar，`ui/kit/theme.go` 定制 |
+| [运行环境](ui-spec.md#运行环境)切换器与条目，带健康标记 | [Navigation rail](https://m3.material.io/components/navigation-rail)、[Lists](https://m3.material.io/components/lists) | `ui/kit/nav.go` 的 `NavSwitcher`、`ui/kit/context.go` 的 `ContextItem` |
+
+导航栏的切换器是菜单按钮下方的一块表面（`surfaceContainerHighest`，大圆角）：折叠时是 56 dp 的方块，图标在名称上方；展开时是一条带图标、名称、状态行和选择标志的栏，栏展开时两者交叉淡变。健康标记在图标右上角：可用为 `primary` 圆点，未运行为描边圆点，受限为警告标志、失败为错误标志（均为 `error` 色）；条目的状态在失败时用 `error` 色书写，受限时在前面加警告标志。页面当前显示的环境，其图标底色为 `primaryContainer`。
 
 ### 手机端应用
 

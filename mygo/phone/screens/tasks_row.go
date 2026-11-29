@@ -32,6 +32,9 @@ func (r *Root) taskRow(k kit.Ctx, task remote.Task, position kit.Position) ui.El
 	turn := column.AnimateTo("turn", kit.Flag(*open), k.Theme().Motion.FastSpatial.Anim())
 	title := taskTitle(task)
 	status := taskStatusText(task)
+	if place := r.taskPlace(task); place != "" {
+		status = place + " · " + status
+	}
 	statusColor := cs.OnSurfaceVariant
 	if task.Status == remote.TaskFailed {
 		statusColor = cs.Error

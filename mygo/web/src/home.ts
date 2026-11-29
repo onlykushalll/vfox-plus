@@ -21,6 +21,8 @@ import { t } from "./i18n";
 import { webAddress } from "./links";
 import { refresh } from "./main";
 import { activationText, chosenActivation } from "./shell";
+import { LOCAL } from "./scope";
+import { state } from "./state";
 import { runTask } from "./tasks";
 
 // ---------------- home ----------------
@@ -51,7 +53,13 @@ export function renderHome(inv: Inventory): void {
       ((b as HTMLButtonElement).onclick = () =>
         (location.hash = "#/sdk/" + encodeURIComponent((b as HTMLButtonElement).dataset.sdk || ""))),
   );
-  renderDoctor();
+  // A vfox that is too old has no `doctor --json`, and one of another environment that cannot run says why in place of
+  // the page.
+  const availability = inv.vfox.availability;
+  const checks = availability !== "outdated" && (state.environment === LOCAL || availability === "ready");
+  el("h-doctor").hidden = !checks;
+  el("homeDoctor").hidden = !checks;
+  if (checks) renderDoctor();
   renderShell(inv.vfox.activations || []);
 }
 
@@ -88,8 +96,10 @@ async function renderDoctor(): Promise<void> {
   const box = document.getElementById("homeDoctor");
   if (!box) return;
   box.innerHTML = '<p class="muted">' + esc(t("loading")) + "</p>";
+  const environment = state.environment;
   try {
     const report = (await api("/api/doctor")) as { ok: boolean; findings: { id: string; severity: string; sdk: string; version: string; message: string }[] };
+    if (environment !== state.environment) return;
     if (!report.findings.length) {
       box.innerHTML = "<div class='item'>" + icon("verified") + "<span>" + esc(t("doctorNoProblems")) + "</span></div>";
       return;
@@ -131,6 +141,7 @@ async function renderDoctor(): Promise<void> {
           })),
     );
   } catch (e) {
+    if (environment !== state.environment) return;
     box.innerHTML = "<div class='item'><span class='bad'>" + esc(e instanceof Error ? e.message : String(e)) + "</span></div>";
   }
 }

@@ -30,6 +30,7 @@ import (
 	"github.com/egoist/mygo"
 	mui "github.com/egoist/mygo/ui"
 
+	"github.com/version-fox/vfox-plus/mygo/core/env"
 	"github.com/version-fox/vfox-plus/mygo/core/profile"
 	"github.com/version-fox/vfox-plus/mygo/core/profile/profiletest"
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
@@ -168,19 +169,21 @@ func newTestApp(t *testing.T, runner *testsupport.FakeProcessRunner, width, heig
 
 // newTestAppOn is newTestApp on the operating system goos, which decides what the
 // application says about the shells of the machine, whatever system runs the test.
-func newTestAppOn(t *testing.T, goos string, runner *testsupport.FakeProcessRunner, width, height int, store settings.SettingsStore) *testApp {
+// environments are those that the discovery lists besides the machine.
+func newTestAppOn(t *testing.T, goos string, runner *testsupport.FakeProcessRunner, width, height int, store settings.SettingsStore, environments ...env.Environment) *testApp {
 	t.Helper()
 	environment := map[string]string{"HOME": t.TempDir(), "LANG": "en_US.UTF-8"}
-	model := state.NewAppModel(state.AppModelOptions{
+	workspace := state.NewWorkspace(state.WorkspaceOptions{
 		Runner: runner, SettingsStore: store, Environment: environment, OS: goos, Profiles: profiletest.Registry(t, profile.CurrentPlatform()),
-		Locator: vfox.NewVfoxLocator(map[string]string{}, func(path string) bool { return path == "/usr/bin/vfox" }),
+		Locator:  vfox.NewVfoxLocator(map[string]string{}, func(path string) bool { return path == "/usr/bin/vfox" }),
+		Discover: testsupport.Discover(environments...),
 	})
 	settingsDir := t.TempDir()
 	var addresses atomic.Pointer[[]string]
 	documented := []string{"192.0.2.17", "198.51.100.23"}
 	addresses.Store(&documented)
-	web := pair.NewHost(model, pair.HostOptions{SettingsDir: settingsDir, Addresses: func() []string { return slices.Clone(*addresses.Load()) }})
-	a, err := New(Options{Model: model, Environment: environment, Web: web})
+	web := pair.NewHost(workspace, pair.HostOptions{SettingsDir: settingsDir, Addresses: func() []string { return slices.Clone(*addresses.Load()) }})
+	a, err := New(Options{Workspace: workspace, Environment: environment, Web: web})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,7 +214,7 @@ func newTestAppOn(t *testing.T, goos string, runner *testsupport.FakeProcessRunn
 		},
 	}
 	a.listen()
-	t.Cleanup(model.Dispose)
+	t.Cleanup(workspace.Dispose)
 	web.Start()
 	t.Cleanup(web.Close)
 	tester := mui.NewTester(a.view, width, height)
@@ -231,8 +234,8 @@ func defaultApp(t *testing.T) *testApp {
 // start probes vfox and waits for the installed SDKs.
 func (ta *testApp) start() {
 	ta.t.Helper()
-	ta.app.model.Start()
-	ta.until("the installed SDKs", func() bool { return ta.app.model.Installed.HasValue() })
+	ta.app.workspace.Start()
+	ta.until("the installed SDKs", func() bool { return ta.app.model().Installed.HasValue() })
 	ta.settle()
 }
 

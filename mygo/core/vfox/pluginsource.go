@@ -15,9 +15,13 @@
 package vfox
 
 import (
+	"fmt"
+	"io"
 	"os"
-	"path/filepath"
+	"runtime"
 	"strings"
+
+	core "github.com/version-fox/vfox-plus/mygo/core"
 )
 
 // IsRemotePluginSource reports whether source is a URL rather than a local
@@ -38,84 +42,90 @@ func VfoxMovesPluginSource(source string) bool {
 }
 
 // VfoxTemporaryDirectory is the temporary directory of vfox when it runs with
-// environment: `~/.version-fox/tmp` if the legacy `~/.version-fox` exists,
-// `~/.vfox/tmp` otherwise (on Windows under %USERPROFILE%, see
-// userHomeDir). Without a home, where vfox does not run at all, the system
-// temporary directory.
-func VfoxTemporaryDirectory(environment map[string]string) string {
-	if home := userHomeDir(environment); home != "" {
-		legacy := filepath.Join(home, ".version-fox")
-		if info, err := os.Stat(legacy); err == nil && info.IsDir() {
-			return filepath.Join(legacy, "tmp")
+// environment on a machine of goos, whose files are files: `~/.version-fox/tmp`
+// if the legacy `~/.version-fox` exists, `~/.vfox/tmp` otherwise (on Windows
+// under %USERPROFILE%, see userHomeDir). Without a home, where vfox does not run
+// at all, the temporary directory of the system.
+func VfoxTemporaryDirectory(files core.Files, goos string, environment map[string]string) string {
+	if home := userHomeDir(goos, environment); home != "" {
+		legacy := files.Join(home, ".version-fox")
+		if files.IsDir(legacy) {
+			return files.Join(legacy, "tmp")
 		}
-		return filepath.Join(home, ".vfox", "tmp")
+		return files.Join(home, ".vfox", "tmp")
 	}
-	return os.TempDir()
+	if goos == runtime.GOOS {
+		return os.TempDir()
+	}
+	return "/tmp"
 }
 
 // PreparedPluginSource is a plugin source that is safe to hand to vfox.
 type PreparedPluginSource struct {
 	// Path is the path or URL to pass to `vfox add --source`.
-	Path string
-	// CopyDirectory is the directory of the private copy of the original
-	// source, or empty when Path is the original source.
-	CopyDirectory string
+	Path    string
+	dispose func()
 }
 
 // IsCopy reports whether Path is a private copy of the original source.
-func (p PreparedPluginSource) IsCopy() bool { return p.CopyDirectory != "" }
+func (p PreparedPluginSource) IsCopy() bool { return p.dispose != nil }
 
 // Dispose deletes the private copy, if one was made.
 func (p PreparedPluginSource) Dispose() {
-	if p.CopyDirectory != "" {
-		_ = os.RemoveAll(p.CopyDirectory)
+	if p.dispose != nil {
+		p.dispose()
 	}
 }
 
-// PreparePluginSource prepares source for `vfox add --source`.
+// PreparePluginSource prepares source, a URL or a file of the machine of the
+// application, for `vfox add --source` of a vfox whose files are files, whose
+// temporary directory is temporaryRoot, and which runs on another machine when
+// elsewhere is true.
 //
 // A local `.lua` file is copied into a new directory under temporaryRoot, so
 // that vfox moves the copy and the user's file stays where it is. Pass the
-// VfoxTemporaryDirectory: vfox moves the file with a rename into a new
-// directory there, which only works on the same filesystem. Other sources
-// are returned as they are. If the copy cannot be made, the original path is
-// returned and vfox reports the problem; it fails to create its own
-// directory in temporaryRoot before moving anything.
-func PreparePluginSource(source, temporaryRoot string) PreparedPluginSource {
+// VfoxTemporaryDirectory: vfox moves the file with a rename into a new directory
+// there, which only works on the same filesystem. If the copy cannot be made on
+// the machine of the application, the original path is returned and vfox reports
+// the problem; it fails to create its own directory in temporaryRoot before
+// moving anything. Other sources are returned as they are.
+//
+// A vfox on another machine reads no file of this one, so every file is copied
+// there, and it fails when that cannot be done: the same path there may be
+// another file, which vfox would move.
+func PreparePluginSource(files core.Files, source, temporaryRoot string, elsewhere bool) (PreparedPluginSource, error) {
 	original := PreparedPluginSource{Path: source}
-	if !VfoxMovesPluginSource(source) {
-		return original
+	if IsRemotePluginSource(source) || !elsewhere && !VfoxMovesPluginSource(source) {
+		return original, nil
 	}
-	var directory string
-	defer func() {
-		if directory != "" {
-			// Only reached when the copy below failed.
-			_ = os.RemoveAll(directory)
+	content, err := readPluginSource(source)
+	if err == nil {
+		var path string
+		var dispose func()
+		path, dispose, err = files.TemporaryCopy(temporaryRoot, source, content)
+		if err == nil {
+			return PreparedPluginSource{Path: path, dispose: dispose}, nil
 		}
-	}()
-	if err := os.MkdirAll(temporaryRoot, 0o750); err != nil {
-		return original
 	}
-	var err error
-	directory, err = os.MkdirTemp(temporaryRoot, "vfox-plus-plugin-")
+	if !elsewhere {
+		return original, nil
+	}
+	return PreparedPluginSource{}, fmt.Errorf("Cannot copy the plugin file: %w", err) //nolint:staticcheck // Shown to the user as it is.
+}
+
+// maxPluginSource is the most that a plugin file may hold: a plugin is code.
+const maxPluginSource = 32 << 20
+
+// readPluginSource reads a plugin file that the user chose.
+func readPluginSource(source string) ([]byte, error) {
+	file, err := os.Open(source) //nolint:gosec // The user chose the plugin file.
 	if err != nil {
-		directory = ""
-		return original
+		return nil, err
 	}
-	name := filepath.Base(source)
-	if name == "" || name == "." || name == string(filepath.Separator) {
-		name = "plugin.lua"
+	defer func() { _ = file.Close() }()
+	content, err := io.ReadAll(io.LimitReader(file, maxPluginSource+1))
+	if err == nil && len(content) > maxPluginSource {
+		err = fmt.Errorf("%s is larger than %d MiB", source, maxPluginSource>>20)
 	}
-	copy := filepath.Join(directory, name)
-	content, err := os.ReadFile(source) //nolint:gosec // The user chose the plugin file.
-	if err != nil {
-		return original
-	}
-	err = os.WriteFile(copy, content, 0o600) //nolint:gosec // The copy is in a new directory of the temporary directory of vfox.
-	if err != nil {
-		return original
-	}
-	prepared := PreparedPluginSource{Path: copy, CopyDirectory: directory}
-	directory = ""
-	return prepared
+	return content, err
 }

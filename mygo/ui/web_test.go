@@ -116,7 +116,7 @@ func TestTheLightweightModeNeedsOtherDevices(t *testing.T) {
 		t.Error("the hint is gone with the reason for it")
 	}
 	ta.item("Lightweight mode")
-	if !ta.app.model.Settings.Settings().Lightweight {
+	if !ta.app.workspace.Settings.Settings().Lightweight {
 		t.Error("the switch is the setting")
 	}
 	// The application stays while it has other devices to keep up for.
@@ -221,7 +221,7 @@ func TestOtherDevicesAreAllowedOnlyAfterAConfirmation(t *testing.T) {
 	ta.item("Other devices")
 	ta.mustText("Allow other devices?")
 	ta.button("Cancel")
-	if ta.app.model.Settings.Settings().WebRemote || ta.web.Status().Remote {
+	if ta.app.workspace.Settings.Settings().WebRemote || ta.web.Status().Remote {
 		t.Fatal("nobody is let in without a yes")
 	}
 	ta.item("Other devices")
@@ -247,7 +247,7 @@ func TestOtherDevicesAreAllowedOnlyAfterAConfirmation(t *testing.T) {
 	// Turning it off needs no confirmation.
 	ta.item("Other devices")
 	ta.waitFor("other devices to be shut out", func(status pair.Status) bool { return !status.Remote })
-	if ta.app.model.Settings.Settings().WebRemote {
+	if ta.app.workspace.Settings.Settings().WebRemote {
 		t.Error("the switch is the setting")
 	}
 	if _, ok := ta.listItem("Pair a phone"); ok {
@@ -294,10 +294,10 @@ func TestThePortIsChosenInTheSettingsAndOnlyAPortThatCanBeUsed(t *testing.T) {
 	for _, text := range []string{"80", "70000", "web", ""} {
 		ta.fill(field, text, true)
 		ta.mustText("Choose a port between 1024 and 65535.")
-		if got := ta.app.model.Settings.Settings().WebPort; got == 80 || got == 70000 || got == 0 {
+		if got := ta.app.workspace.Settings.Settings().WebPort; got == 80 || got == 70000 || got == 0 {
 			t.Errorf("%q is no port, and the setting is %d", text, got)
 		}
-		if ta.app.pages.portText != strconv.Itoa(ta.app.model.Settings.Settings().EffectiveWebPort()) {
+		if ta.app.pages.portText != strconv.Itoa(ta.app.workspace.Settings.Settings().EffectiveWebPort()) {
 			t.Errorf("the field goes back to the port in use, got %q", ta.app.pages.portText)
 		}
 	}
@@ -310,7 +310,7 @@ func TestThePortIsChosenInTheSettingsAndOnlyAPortThatCanBeUsed(t *testing.T) {
 	field, _ = ta.fieldIn("Port")
 	next := testsupport.FreePort(t)
 	ta.fill(field, " "+strconv.Itoa(next)+" ", true)
-	if got := ta.app.model.Settings.Settings().WebPort; got != next {
+	if got := ta.app.workspace.Settings.Settings().WebPort; got != next {
 		t.Fatalf("got %d, want %d", got, next)
 	}
 	ta.waitFor("the server to move to the port", func(status pair.Status) bool { return status.Remote && status.Port == next })
@@ -424,8 +424,8 @@ func TestTheCertificateOfTheUserIsChosenWithItsKey(t *testing.T) {
 	if first, second := ta.desktop.asked[0], ta.desktop.asked[1]; first.Title != "Certificate file" || second.Title != "Private key file" || len(first.Extensions) == 0 {
 		t.Errorf("first the certificate, then its key: %+v", ta.desktop.asked)
 	}
-	ta.until("the certificate", func() bool { return ta.app.model.Settings.Settings().WebCertificate == both })
-	if got := ta.app.model.Settings.Settings(); got.WebKey != both {
+	ta.until("the certificate", func() bool { return ta.app.workspace.Settings.Settings().WebCertificate == both })
+	if got := ta.app.workspace.Settings.Settings(); got.WebKey != both {
 		t.Fatalf("got %+v", got)
 	}
 	ta.waitFor("the server to take the certificate", func(status pair.Status) bool { return status.Remote && !status.SelfSigned })
@@ -435,7 +435,7 @@ func TestTheCertificateOfTheUserIsChosenWithItsKey(t *testing.T) {
 	// A certificate that does not load is no reason to keep the one that does not.
 	ta.button("Use the certificate that vfox+ makes")
 	ta.waitFor("the certificate that vfox+ makes", func(status pair.Status) bool { return status.Remote && status.SelfSigned })
-	if got := ta.app.model.Settings.Settings(); got.WebCertificate != "" || got.WebKey != "" {
+	if got := ta.app.workspace.Settings.Settings(); got.WebCertificate != "" || got.WebKey != "" {
 		t.Errorf("got %+v", got)
 	}
 
@@ -445,7 +445,7 @@ func TestTheCertificateOfTheUserIsChosenWithItsKey(t *testing.T) {
 	ta.buttonNear("Certificate", "Browse…")
 	ta.until("the first chooser", func() bool { return len(ta.desktop.asked) == 1 })
 	ta.settle()
-	if got := ta.app.model.Settings.Settings(); got.WebCertificate != "" {
+	if got := ta.app.workspace.Settings.Settings(); got.WebCertificate != "" {
 		t.Errorf("a certificate without a key is no choice: %+v", got)
 	}
 }
@@ -489,8 +489,8 @@ func TestAFingerprintBreaksIntoLinesOfWholeBytes(t *testing.T) {
 }
 
 func TestTheApplicationNeedsItsServerForOtherDevices(t *testing.T) {
-	model := defaultApp(t).app.model
-	if _, err := New(Options{Model: model, Environment: map[string]string{}}); err == nil {
+	workspace := defaultApp(t).app.workspace
+	if _, err := New(Options{Workspace: workspace, Environment: map[string]string{}}); err == nil {
 		t.Error("the settings switch the server for other devices; without one there is nothing to switch")
 	}
 }
@@ -499,12 +499,12 @@ func TestTheApplicationNeedsItsServerForOtherDevices(t *testing.T) {
 func TestTheRetiredRemoteAccessSwitchTurnsNothingOn(t *testing.T) {
 	store := settings.NewMemorySettingsStore(settings.SettingsFromJSON(map[string]interface{}{"remoteAccess": true}))
 	ta := newTestApp(t, testsupport.FixtureRunner(), windowWidth, windowHeight, store)
-	ta.app.model.Settings.Load()
+	ta.app.workspace.Settings.Load()
 	ta.web.Apply()
 	if status := ta.web.Status(); status.Remote {
 		t.Errorf("the old switch serves nothing: %v", status)
 	}
-	if ta.app.model.Settings.Settings().WebRemote {
+	if ta.app.workspace.Settings.Settings().WebRemote {
 		t.Error("the old switch allows no device")
 	}
 }

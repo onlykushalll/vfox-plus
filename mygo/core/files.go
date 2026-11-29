@@ -1,0 +1,92 @@
+// Copyright 2026 Han Li and contributors
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//   http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package core
+
+import (
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+// Files are the files of the machine that processes run on, which may not be the
+// machine of the application: a distribution of WSL, or a container (see package
+// env). Paths are those of that machine.
+type Files interface {
+	// Join joins the elements into a path of the machine.
+	Join(elements ...string) string
+	// IsDir reports whether path is an existing directory.
+	IsDir(path string) bool
+	// Tree returns the files of directory, with at least those of entries, files
+	// and directories of it, that exist.
+	Tree(directory string, entries ...string) (fs.FS, error)
+	// TemporaryCopy writes content into a file called name in a new directory of
+	// root, which it makes if it is missing, and returns the path of the file.
+	// dispose removes the new directory.
+	TemporaryCopy(root, name string, content []byte) (path string, dispose func(), err error)
+}
+
+// TemporaryPrefix starts the name of every directory that TemporaryCopy makes.
+const TemporaryPrefix = "vfox-plus-plugin-"
+
+// LocalFiles are the Files of the machine of the application.
+type LocalFiles struct{}
+
+// Join implements Files.
+func (LocalFiles) Join(elements ...string) string { return filepath.Join(elements...) }
+
+// IsDir implements Files.
+func (LocalFiles) IsDir(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
+}
+
+// Tree implements Files. The tree is the directory itself, read as it is walked.
+func (LocalFiles) Tree(directory string, _ ...string) (fs.FS, error) {
+	if info, err := os.Stat(directory); err != nil {
+		return nil, err
+	} else if !info.IsDir() {
+		return nil, &fs.PathError{Op: "open", Path: directory, Err: fs.ErrNotExist}
+	}
+	return os.DirFS(directory), nil
+}
+
+// TemporaryCopy implements Files.
+func (LocalFiles) TemporaryCopy(root, name string, content []byte) (string, func(), error) {
+	if err := os.MkdirAll(root, 0o750); err != nil {
+		return "", nil, err
+	}
+	directory, err := os.MkdirTemp(root, TemporaryPrefix)
+	if err != nil {
+		return "", nil, err
+	}
+	dispose := func() { _ = os.RemoveAll(directory) }
+	path := filepath.Join(directory, CopyName(name))
+	if err := os.WriteFile(path, content, 0o600); err != nil { //nolint:gosec // A new directory below a directory of vfox.
+		dispose()
+		return "", nil, err
+	}
+	return path, dispose, nil
+}
+
+// CopyName is the name of the copy of the file called name: the last element of
+// it, whatever separators it uses, or plugin.lua for a name without one.
+func CopyName(name string) string {
+	name = name[strings.LastIndexAny(name, `/\`)+1:]
+	if name == "" || name == "." || name == ".." {
+		return "plugin.lua"
+	}
+	return name
+}

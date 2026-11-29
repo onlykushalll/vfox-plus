@@ -41,6 +41,9 @@ type ProcessOptions struct {
 	// application is not inherited implicitly, so that callers can remove
 	// variables as well as add them.
 	Environment map[string]string
+	// Input is written to the standard input of the child, which is closed
+	// after it; nil closes it at once.
+	Input []byte
 }
 
 // ProcessListener receives the output of a started process while it runs.
@@ -63,10 +66,10 @@ type RunningProcess interface {
 // ProcessRunner spawns child processes.
 //
 // The application never spawns processes directly, which keeps the vfox
-// client testable with a fake runner and leaves room for a remote
-// implementation (see `docs/en/dev/architecture.md`). Standard input is closed
-// immediately: nothing is ever written to the child, and an open stdin would
-// make an unexpected interactive prompt wait forever.
+// client testable with a fake runner and lets the commands run elsewhere (see
+// package env). Standard input is closed after the Input of the options, at
+// once without any: nothing else is ever written to the child, and an open
+// stdin would make an unexpected interactive prompt wait forever.
 type ProcessRunner interface {
 	// Run executes `executable` to completion and collects its output.
 	//
@@ -101,8 +104,11 @@ func command(executable string, args []string, options ProcessOptions) *exec.Cmd
 	for key, value := range options.Environment {
 		cmd.Env = append(cmd.Env, key+"="+value)
 	}
-	// Nothing is ever written to the child; see ProcessRunner.
-	cmd.Stdin = nil
+	// Only the Input is ever written to the child; see ProcessRunner.
+	if options.Input != nil {
+		cmd.Stdin = bytes.NewReader(options.Input)
+	}
+	HideConsole(cmd)
 	return cmd
 }
 

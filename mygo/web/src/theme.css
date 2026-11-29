@@ -550,3 +550,58 @@ input.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font
 .pairbox .tech summary{cursor:pointer;font-weight:500;color:var(--m3-primary);padding:4px 0}
 .pairbox .tech code{display:block;overflow-wrap:anywhere;margin:4px 0 8px}
 .pairbox .tech p{margin:0}
+/* ---------- environments ---------- */
+/* the switcher of the rail: a tile with the name under it, and a bar with the state while the rail is expanded */
+.envswitch{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;margin:4px 0 8px;color:var(--m3-on-surface)}
+.envswitch[hidden],.envstrip[hidden],.envbanner[hidden],.envblock[hidden]{display:none}
+.envtile{position:relative;display:flex;align-items:center;justify-content:center;flex:none;width:56px;height:56px;border-radius:16px;background:var(--m3-surface-container-highest);transition:border-radius var(--sp-fast-spatial-t) var(--sp-fast-spatial)}
+.envswitch:active .envtile,.envpick:active .envtile{border-radius:8px}
+.envtext{display:flex;flex-direction:column;min-width:0;max-width:100%}
+.envname{overflow-wrap:anywhere;line-height:1.3}
+.envstate,.envabout{overflow-wrap:anywhere}
+.envswitch .envname{font-size:12px;font-weight:500;text-align:center}
+.envswitch .envstate,.envswitch .envmore{display:none}
+.rail.expanded .envswitch{flex-direction:row;gap:8px;align-self:stretch;padding:0 12px 0 4px;border-radius:16px;background:var(--m3-surface-container-highest);text-align:left}
+.rail.expanded .envswitch .envtile{background:transparent}
+.rail.expanded .envswitch .envtext{flex:1}
+.rail.expanded .envswitch .envname{font-size:14px;font-weight:700;text-align:left}
+.rail.expanded .envswitch .envstate{display:block;font-size:12px;line-height:1.35;color:var(--m3-on-surface-variant)}
+.rail.expanded .envswitch .envmore{display:block;flex:none}
+.health{position:absolute;top:8px;right:8px;width:10px;height:10px;border-radius:5px}
+.health.good{background:var(--m3-primary)}
+.health.off{border:2px solid var(--m3-outline)}
+.health.warning,.health.error{display:flex;align-items:center;justify-content:center;top:4px;right:4px;width:16px;height:16px;color:var(--m3-error)}
+.health .ic.sm{width:16px;height:16px}
+/* a narrow page has no rail: the strip above the pages names the environment */
+.envstrip{display:none}
+@media (max-width:700px){
+  .envstrip:not([hidden]){display:flex;align-items:center;gap:12px;width:100%;margin-bottom:12px;padding:8px 16px;border-radius:20px;background:var(--m3-surface-container-low);color:var(--m3-on-surface);text-align:left}
+}
+.envstrip .envtile{width:40px;height:40px;border-radius:20px;background:var(--m3-primary-container);color:var(--m3-on-primary-container)}
+.envstrip .envtext{flex:1}
+.envstrip .envname{font-size:16px;font-weight:700}
+.envstrip .envstate{font-size:14px;color:var(--m3-on-surface-variant)}
+.envstrip .health{top:0;right:0}
+.envbanner{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:12px;padding:12px 16px;border-radius:16px;background:var(--m3-secondary-container);color:var(--m3-on-secondary-container)}
+.envbanner>.ic{color:var(--m3-error)}
+.envbanner .grow{flex:1 1 16rem}
+.envbanner .btn.text{color:var(--m3-on-secondary-container)}
+.envchecking{text-align:center}
+#homeDoctor[hidden],#h-doctor[hidden]{display:none}
+.envblock .btn{background:var(--m3-primary);color:var(--m3-on-primary)}
+.envblock .btn:hover{background:color-mix(in srgb,var(--m3-on-primary) 8%,var(--m3-primary))}
+/* the tasks are those of every environment, and the settings stay where another executable can be named */
+body[data-tab=tasks] .envbanner,body[data-tab=tasks] .envstrip,body[data-tab=tasks] .envblock,body[data-tab=settings] .envblock{display:none}
+main.env-blocked>.page.active:not(#tab-tasks):not(#tab-settings){display:none}
+body.env-readonly .fab,body.env-readonly .mfab,body.env-blocked .fab,body.env-blocked .mfab{display:none}
+/* the sheet that chooses an environment */
+.envlist .envitem{display:flex;align-items:center;gap:8px;padding:0 12px 0 0}
+.envlist .envitem.chosen{background:var(--m3-secondary-container);color:var(--m3-on-secondary-container)}
+.envpick{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:12px 4px 12px 16px;color:inherit;text-align:left}
+.envpick .envtile{width:40px;height:40px;border-radius:20px}
+.envpick .envname{font-size:16px}
+.envabout,.envlist .envstate{font-size:12px;line-height:1.35;color:var(--m3-on-surface-variant)}
+.envlist .envstate.warning,.envlist .envstate.error{color:var(--m3-error)}
+.envlist .chosen .envabout,.envlist .chosen .envstate{color:var(--m3-on-secondary-container)}
+.envlist .envitem>.ic{flex:none;margin-right:4px}
+.envdiscovering{flex-wrap:nowrap;margin-bottom:12px}

@@ -17,6 +17,8 @@
 import { esc } from "./dom";
 import { t } from "./i18n";
 import { webAddress } from "./links";
+import { scopedPath } from "./scope";
+import { state } from "./state";
 
 // Typed shapes of the JSON the application serves. Only the fields the page
 // reads are listed; the server may send more.
@@ -55,8 +57,33 @@ export interface Activation {
   url?: string;
 }
 
+/** The vfox of an environment: its availability is unknown, checking, ready, outdated, notFound, broken or stopped. */
+export interface VfoxStatus {
+  version: string;
+  availability: string;
+  error?: string;
+  activations?: Activation[];
+}
+
+/** A place that vfox runs in: the computer, a distribution of WSL or a development container. */
+export interface Environment {
+  id: string;
+  kind: string;
+  name: string;
+  detail?: string;
+  project?: string;
+  running: boolean;
+  starting?: boolean;
+  vfox?: VfoxStatus;
+}
+
+export interface Environments {
+  environments: Environment[];
+  discovering: boolean;
+}
+
 export interface Inventory {
-  vfox: { version: string; availability: string; activations?: Activation[] };
+  vfox: VfoxStatus;
   installed: Section<InstalledSdk>;
   registry: Section<RegistryEntry>;
   config: Section<ConfigEntry>;
@@ -66,6 +93,8 @@ export type TaskStatus = "queued" | "running" | "succeeded" | "failed" | "cancel
 
 export interface Task {
   id: number;
+  /** The ID of the environment of the task. */
+  environment?: string;
   status: TaskStatus;
   operation: string;
   sdk: string;
@@ -180,7 +209,7 @@ export async function api(path: string, opts?: RequestInit): Promise<any> {
     headers: { "Content-Type": "application/json", ...((opts && opts.headers) || {}) },
     credentials: "same-origin",
   };
-  const r = await fetch(path, init);
+  const r = await fetch(scopedPath(path, (init.method || "GET").toUpperCase(), state.environment), init);
   if (r.status === 401) {
     location.href = "/";
     throw new Error(t("needSession"));

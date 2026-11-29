@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 
-import type { Inventory, Task, TaskStatus, WebState, Pairing, Profile, PluginInfo, VersionEntry } from "./api";
+import type { Environments, Inventory, Task, TaskStatus, WebState, Pairing, Profile, PluginInfo, VersionEntry } from "./api";
+import { LOCAL } from "./scope";
 
 // The mutable session state of the single page. One object on purpose: every
 // tab reads the same inventory, tasks and detail, like the single page it is.
@@ -38,6 +39,9 @@ export interface DetailState {
 
 export const state = {
   tab: null as TabName | null,
+  /** The ID of the environment whose vfox the page shows. */
+  environment: LOCAL as string,
+  environments: null as Environments | null,
   inventory: null as Inventory | null,
   tasks: [] as Task[],
   prevTasks: {} as Record<number, TaskStatus>,

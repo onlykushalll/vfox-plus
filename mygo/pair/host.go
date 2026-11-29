@@ -99,8 +99,8 @@ func webConfigOf(current settings.AppSettings) webConfig {
 // changed.
 type Host struct {
 	state.Notifier
-	model   *state.AppModel
-	options HostOptions
+	workspace *state.Workspace
+	options   HostOptions
 	// loopback is the server of this computer that only the end-to-end tests have,
 	// see loopback_e2e.go: the application has none in the builds that are released.
 	loopback loopbackState
@@ -121,8 +121,8 @@ type Host struct {
 
 // NewHost creates the host of the server for other devices. Nothing is served
 // until Start.
-func NewHost(model *state.AppModel, options HostOptions) *Host {
-	return &Host{model: model, options: options}
+func NewHost(workspace *state.Workspace, options HostOptions) *Host {
+	return &Host{workspace: workspace, options: options}
 }
 
 // Start serves other devices as the settings say, and follows the settings from
@@ -134,7 +134,7 @@ func (h *Host) Start() {
 	if h.closed || h.stop != nil {
 		return
 	}
-	h.stop = h.model.Settings.AddListener(func() { go h.Apply() })
+	h.stop = h.workspace.Settings.AddListener(func() { go h.Apply() })
 }
 
 // Apply makes the server match the settings now: it starts it when other devices
@@ -143,7 +143,7 @@ func (h *Host) Start() {
 func (h *Host) Apply() {
 	h.applyMu.Lock()
 	defer h.applyMu.Unlock()
-	config := webConfigOf(h.model.Settings.Settings())
+	config := webConfigOf(h.workspace.Settings.Settings())
 	h.mu.Lock()
 	if h.closed || config == h.applied {
 		h.mu.Unlock()
@@ -219,7 +219,7 @@ func (h *Host) startRemote(config webConfig) (server *Server, fingerprint string
 		AllowNonLoopback: true,
 		Port:             config.port,
 		SessionTTL:       DefaultSessionTTL,
-		Model:            h.model,
+		Workspace:        h.workspace,
 		TLSCertFile:      certFile,
 		TLSKeyFile:       keyFile,
 		Control:          h,
@@ -322,7 +322,7 @@ func (h *Host) RemoteLink(host string) (string, error) {
 	h.mu.Unlock()
 	addresses := h.networkAddresses()
 	host = strings.TrimSpace(host)
-	public := h.model.Settings.Settings().EffectiveWebAddress()
+	public := h.workspace.Settings.Settings().EffectiveWebAddress()
 	if tunnelURL != "" {
 		public = tunnelURL
 	}

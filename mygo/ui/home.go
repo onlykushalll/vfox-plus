@@ -33,9 +33,9 @@ const (
 // homePage is the overview: what is in use, how healthy it is, and the line that a terminal needs.
 func (a *App) homePage(k kit.Ctx) {
 	kit.Pane(k, func() {
-		sdks, ok := a.model.Installed.Value()
+		sdks, ok := a.model().Installed.Value()
 		if !ok {
-			a.loadingOrError(k, a.T("sdksLoadError"), a.model.Installed.Error(), func() { a.model.Installed.Load() })
+			a.loadingOrError(k, a.T("sdksLoadError"), a.model().Installed.Error(), func() { a.model().Installed.Load() })
 			return
 		}
 		var active []core.InstalledSdk
@@ -44,13 +44,13 @@ func (a *App) homePage(k kit.Ctx) {
 				active = append(active, sdk)
 			}
 		}
-		subtitle := a.T("homeSubtitle", "version", orQuestionMark(a.model.Vfox.Version))
-		if executable, ok := a.model.Vfox.Executable(); ok {
+		subtitle := a.T("homeSubtitle", "version", orQuestionMark(a.model().Vfox.Version))
+		if executable, ok := a.model().Vfox.Executable(); ok {
 			subtitle += " · " + executable
 		}
 		mui.Scroll(k.Context).Grow(1).Children(func() {
 			kit.PageHeader(k, a.T("appTitle"), subtitle, nil, func() {
-				a.refreshButton(k, "refresh", a.model.Installed.IsLoading(), func() { a.model.Installed.Load() })
+				a.refreshButton(k, "refresh", a.model().Installed.IsLoading(), func() { a.model().Installed.Load() })
 			})
 			kit.ContentWidth(k, 1080, func() {
 				mui.Column(k.Context).Padding(0, gapXL, gapXL, gapXL).Children(func() {
@@ -88,10 +88,11 @@ func (a *App) activeList(k kit.Ctx, active []core.InstalledSdk) {
 
 // doctorCard shows the health of vfox and the installed SDKs.
 func (a *App) doctorCard(k kit.Ctx) {
-	if a.model.Vfox.Availability() != state.VfoxReady {
+	// A vfox that is too old has no `doctor --json`.
+	if a.model().Vfox.Availability() != state.VfoxReady {
 		return
 	}
-	doctor := a.model.Doctor
+	doctor := a.model().Doctor
 	if !doctor.HasValue() && doctor.Error() == nil && !doctor.IsLoading() {
 		doctor.EnsureLoaded()
 	}
@@ -148,7 +149,7 @@ func (a *App) doctorCard(k kit.Ctx) {
 							kit.Button(k, kit.ButtonSpec{
 								ID: "adopt:" + finding.Sdk + "@" + finding.Version, Kind: kit.TonalButton, Label: a.T("doctorAdopt"),
 								OnClick: func() {
-									command, err := a.model.Cli.DoctorAdopt(finding.Sdk, finding.Version)
+									command, err := a.model().Cli.DoctorAdopt(finding.Sdk, finding.Version)
 									if err != nil {
 										a.notify(describeError(err))
 										return
@@ -160,7 +161,7 @@ func (a *App) doctorCard(k kit.Ctx) {
 							kit.Button(k, kit.ButtonSpec{
 								ID: "reinstall:" + finding.Sdk + "@" + finding.Version, Kind: kit.TonalButton, Label: a.T("versionReinstall"),
 								OnClick: func() {
-									command, err := a.model.Cli.InstallWithOptions(finding.Sdk, finding.Version, vfox.InstallOptions{Reinstall: true})
+									command, err := a.model().Cli.InstallWithOptions(finding.Sdk, finding.Version, vfox.InstallOptions{Reinstall: true})
 									if err != nil {
 										a.notify(describeError(err))
 										return
@@ -189,7 +190,11 @@ func (a *App) doctorCard(k kit.Ctx) {
 // shell of the person, or in another one that they choose.
 func (a *App) shellCard(k kit.Ctx) mui.Element {
 	cs := k.Colors()
-	activations := a.model.Activations()
+	activations := a.model().Activations()
+	if len(activations) == 0 {
+		// Another environment says its shells once it was connected to.
+		return mui.Column(k.Context)
+	}
 	chosen := activations[0]
 	shells := make([]kit.Choice, len(activations))
 	for i, activation := range activations {

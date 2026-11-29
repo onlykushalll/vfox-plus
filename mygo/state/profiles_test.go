@@ -297,15 +297,15 @@ func TestSdkDetailStartsAtTheChoiceThatWasRemembered(t *testing.T) {
 
 func TestTheChoiceOfASearchIsKeptInTheSettings(t *testing.T) {
 	store := settings.NewMemorySettingsStore(settings.DefaultSettings())
-	open := func() *state.AppModel {
-		model := state.NewAppModel(state.AppModelOptions{
+	open := func() *state.EnvModel {
+		workspace := state.NewWorkspace(state.WorkspaceOptions{
 			Runner: testsupport.FixtureRunner(), SettingsStore: store, Profiles: linuxProfiles(t),
 			Environment: map[string]string{"HOME": "/home/u"},
 			Locator:     vfox.NewVfoxLocator(map[string]string{}, func(path string) bool { return path == "/usr/bin/vfox" }),
 		})
-		model.Start()
-		t.Cleanup(model.Dispose)
-		return model
+		workspace.Start()
+		t.Cleanup(workspace.Dispose)
+		return workspace.Local
 	}
 	model := open()
 	detail := model.SdkDetail("java")
@@ -318,7 +318,7 @@ func TestTheChoiceOfASearchIsKeptInTheSettings(t *testing.T) {
 	}
 
 	// The next details of the plugin, and the next run of the application, start at it.
-	for _, model := range []*state.AppModel{model, open()} {
+	for _, model := range []*state.EnvModel{model, open()} {
 		again := model.SdkDetail("java")
 		if again.Search() != "tem" {
 			t.Errorf("the details start at the choice: %q", again.Search())

@@ -12,14 +12,19 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//go:build windows
+//go:build e2e
 
-package vfox
+package main
 
-// userHomeDir returns the home directory from the environment.
-func userHomeDir(environment map[string]string) string {
-	if home, ok := environment["USERPROFILE"]; ok && home != "" {
-		return home
-	}
-	return environment["HOME"]
+import (
+	"context"
+
+	"github.com/version-fox/vfox-plus/mygo/core/env"
+)
+
+// discoverEnvironments is nil in the end-to-end build: its scenarios see this
+// machine only, whatever distributions and containers the machine that runs them
+// has.
+func discoverEnvironments(map[string]string) func(context.Context) ([]env.Environment, []error) {
+	return nil
 }

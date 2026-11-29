@@ -15,16 +15,18 @@
 package state
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log"
-	"os"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
 
 	core "github.com/version-fox/vfox-plus/mygo/core"
+	"github.com/version-fox/vfox-plus/mygo/core/env"
 	"github.com/version-fox/vfox-plus/mygo/core/profile"
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
@@ -83,7 +85,12 @@ func (c *SettingsController) Update(change func(settings.AppSettings) settings.A
 //   - VfoxChecking: the executable is being probed;
 //   - VfoxReady: vfox runs and reported its version;
 //   - VfoxNotFound: no vfox executable was found;
-//   - VfoxBroken: an executable was found but did not behave like vfox.
+//   - VfoxBroken: an executable was found but did not behave like vfox, or the
+//     environment could not be reached;
+//   - VfoxOutdated: vfox runs, but is older than vfox.MinimumVfoxVersion, so
+//     that it is only read from;
+//   - VfoxStopped: the environment that vfox runs in does not run, and only the
+//     user starts it.
 type VfoxAvailability string
 
 // The availability states.
@@ -93,15 +100,33 @@ const (
 	VfoxReady    VfoxAvailability = "ready"
 	VfoxNotFound VfoxAvailability = "notFound"
 	VfoxBroken   VfoxAvailability = "broken"
+	VfoxOutdated VfoxAvailability = "outdated"
+	VfoxStopped  VfoxAvailability = "stopped"
 )
 
+// Usable reports whether vfox answers questions: it does when it is ready, and
+// when it is outdated.
+func (a VfoxAvailability) Usable() bool { return a == VfoxReady || a == VfoxOutdated }
+
 // VfoxController locates vfox, configures the Client and checks that vfox
-// works.
+// works, on the machine of the application or on another one that it connects
+// to first (see package env).
 type VfoxController struct {
 	Notifier
 	cli         *vfox.Client
 	locator     *vfox.VfoxLocator
 	environment map[string]string
+	// goos is the operating system of the machine of the application.
+	goos string
+
+	// reach connects to the machine that vfox runs on, for another one than that
+	// of the application, and connected is told of each connection. The
+	// connections end with the context.
+	reach     func(context.Context) (*env.Connection, error)
+	connected func(*env.Connection)
+	context   context.Context
+	// connecting serializes the connections.
+	connecting sync.Mutex
 
 	mu            sync.Mutex
 	availability  VfoxAvailability
@@ -112,12 +137,55 @@ type VfoxController struct {
 	hasVersion    bool
 	err           error
 	// checked reports whether the current configuration was probed.
-	checked bool
+	checked    bool
+	connection *env.Connection
+	preference settings.EnvironmentSettings
 }
 
-// NewVfoxController creates a controller that configures cli.
+// NewVfoxController creates a controller that configures cli for vfox on the
+// machine of the application.
 func NewVfoxController(cli *vfox.Client, locator *vfox.VfoxLocator, environment map[string]string) *VfoxController {
-	return &VfoxController{cli: cli, locator: locator, environment: environment, availability: VfoxUnknown}
+	return &VfoxController{cli: cli, locator: locator, environment: environment, goos: runtime.GOOS, availability: VfoxUnknown}
+}
+
+// newRemoteVfoxController creates a controller for vfox on another machine,
+// which reach connects to, and a client for it, which connects before the first
+// process that it runs.
+func newRemoteVfoxController(ctx context.Context, reach func(context.Context) (*env.Connection, error), connected func(*env.Connection)) *VfoxController {
+	c := &VfoxController{reach: reach, connected: connected, context: ctx, availability: VfoxUnknown}
+	config := vfox.VfoxLaunchConfig{Executable: vfox.ExecutableName("linux"), NeutralDirectory: "/"}
+	c.cli = vfox.NewClient(connectedRunner{c}, config)
+	c.cli.SetPrepare(c.prepare)
+	return c
+}
+
+// connectedRunner runs processes on the machine that a controller is connected
+// to.
+type connectedRunner struct{ controller *VfoxController }
+
+func (r connectedRunner) runner() (core.ProcessRunner, error) {
+	if connection := r.controller.Connection(); connection != nil {
+		return connection.Runner, nil
+	}
+	return nil, &env.UnreachableError{Message: "The environment is not connected."}
+}
+
+// Run implements core.ProcessRunner.
+func (r connectedRunner) Run(executable string, args []string, options core.ProcessOptions) (core.ProcessOutput, error) {
+	runner, err := r.runner()
+	if err != nil {
+		return core.ProcessOutput{}, err
+	}
+	return runner.Run(executable, args, options)
+}
+
+// Start implements core.ProcessRunner.
+func (r connectedRunner) Start(executable string, args []string, options core.ProcessOptions, listener core.ProcessListener) (core.RunningProcess, error) {
+	runner, err := r.runner()
+	if err != nil {
+		return nil, err
+	}
+	return runner.Start(executable, args, options, listener)
 }
 
 // Availability reports whether vfox can be used.
@@ -142,34 +210,117 @@ func (c *VfoxController) IsCustomExecutable() bool {
 	return c.custom
 }
 
-// Version returns the vfox version, once vfox is ready.
+// Version returns the vfox version, once vfox is usable.
 func (c *VfoxController) Version() (string, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.version, c.hasVersion
 }
 
-// Error returns why vfox is not available, if it is not.
+// Error returns why vfox is not available, or why it is only read from.
 func (c *VfoxController) Error() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.err
 }
 
-// Apply points the CLI at the executable and environment from appSettings
-// and checks the result. It blocks while vfox is probed.
-func (c *VfoxController) Apply(appSettings settings.AppSettings) {
-	c.Configure(appSettings)
+// Connection returns the connection to the machine that vfox runs on, or nil
+// for the machine of the application and while there is none.
+func (c *VfoxController) Connection() *env.Connection {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.connection
+}
+
+// Machine returns the files of the machine that vfox runs on and its operating
+// system, as runtime.GOOS names it, connecting to it first.
+func (c *VfoxController) Machine() (core.Files, string, error) {
+	if c.reach == nil {
+		return core.LocalFiles{}, c.goos, nil
+	}
+	if err := c.prepare(); err != nil {
+		return nil, "", err
+	}
+	connection := c.Connection()
+	if connection == nil {
+		return nil, "", &env.UnreachableError{Message: "The environment is not connected."}
+	}
+	return connection.Files, connection.Platform.OS, nil
+}
+
+// prepare connects to the machine, unless it is connected.
+func (c *VfoxController) prepare() error {
+	if c.Connection() != nil {
+		return nil
+	}
+	return c.connect(false)
+}
+
+// connect connects to the machine, again when again is true, and points the
+// client at what it found.
+func (c *VfoxController) connect(again bool) error {
+	c.connecting.Lock()
+	defer c.connecting.Unlock()
+	if !again && c.Connection() != nil {
+		return nil
+	}
+	connection, err := c.reach(c.context)
+	c.mu.Lock()
+	c.connection = nil
+	if err == nil {
+		c.connection = connection
+		c.launchLocked()
+	}
+	c.mu.Unlock()
+	if err == nil && c.connected != nil {
+		c.connected(connection)
+	}
+	return err
+}
+
+// launchLocked points the client at the connection and the settings. The caller
+// holds c.mu.
+func (c *VfoxController) launchLocked() {
+	executable := c.preference.VfoxExecutable
+	if executable == "" {
+		executable = c.connection.Executable
+	}
+	c.executable, c.hasExecutable = executable, executable != ""
+	if executable == "" {
+		executable = vfox.ExecutableName(c.connection.Platform.OS)
+	}
+	c.cli.SetLaunchConfig(vfox.VfoxLaunchConfig{
+		Executable: executable, BaseEnvironment: c.connection.Environment,
+		ExtraEnvironment: c.preference.ExtraEnvironment, NeutralDirectory: "/",
+	})
+}
+
+// Apply points the CLI at the executable and environment from preference and
+// checks the result. It blocks while vfox is probed.
+func (c *VfoxController) Apply(preference settings.EnvironmentSettings) {
+	c.Configure(preference)
 	c.Check()
 }
 
-// Configure points the CLI at the executable and environment from
-// appSettings, without probing vfox. The next EnsureChecked probes again.
-// It does not notify: the settings change itself already rebuilds the views
-// that show the executable, and Check notifies for the probe that follows.
-func (c *VfoxController) Configure(appSettings settings.AppSettings) {
-	custom := appSettings.VfoxExecutable != ""
-	executable := appSettings.VfoxExecutable
+// Configure points the CLI at the executable and environment from preference,
+// without probing vfox, or connecting to another machine. The next
+// EnsureChecked probes again. It does not notify: the settings change itself
+// already rebuilds the views that show the executable, and Check notifies for
+// the probe that follows.
+func (c *VfoxController) Configure(preference settings.EnvironmentSettings) {
+	custom := preference.VfoxExecutable != ""
+	if c.reach != nil {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		c.preference, c.custom, c.checked = preference, custom, false
+		if c.connection != nil {
+			c.launchLocked()
+		} else {
+			c.executable, c.hasExecutable = preference.VfoxExecutable, custom
+		}
+		return
+	}
+	executable := preference.VfoxExecutable
 	if !custom {
 		executable = c.locator.Locate()
 	}
@@ -179,13 +330,24 @@ func (c *VfoxController) Configure(appSettings settings.AppSettings) {
 		config.Executable = vfox.VfoxExecutableName
 	}
 	config.BaseEnvironment = c.environment
-	config.ExtraEnvironment = appSettings.ExtraEnvironment
+	config.ExtraEnvironment = preference.ExtraEnvironment
 	c.cli.SetLaunchConfig(config)
 	c.mu.Lock()
 	c.custom = custom
 	c.executable, c.hasExecutable = executable, executable != ""
 	c.checked = false
 	c.mu.Unlock()
+}
+
+// Reset forgets the connection to another machine and what was checked, such as
+// when the environment changed.
+func (c *VfoxController) Reset() {
+	c.mu.Lock()
+	c.connection, c.checked, c.availability = nil, false, VfoxUnknown
+	c.version, c.hasVersion, c.err = "", false, nil
+	c.mu.Unlock()
+	c.cli.SetVersion("")
+	c.NotifyListeners()
 }
 
 // EnsureChecked probes vfox unless this configuration was already checked.
@@ -203,33 +365,40 @@ func (c *VfoxController) EnsureChecked() {
 	c.Check()
 }
 
-// Check runs `vfox --version` to check that vfox works. It blocks while vfox
-// is probed. vfox older than the minimum supported version counts as broken,
-// so that the user upgrades instead of meeting commands that do not exist yet.
+// Check runs `vfox --version` to check that vfox works, after connecting to
+// another machine again. It blocks while vfox is probed. vfox older than the
+// minimum supported version is only read from: it changes nothing until the user
+// upgrades it.
 func (c *VfoxController) Check() {
 	c.mu.Lock()
 	c.availability = VfoxChecking
 	c.checked = true
 	c.mu.Unlock()
 	c.NotifyListeners()
-	version, err := c.cli.Version()
-	if err == nil && !vfox.IsSupportedVersion(version) {
-		err = &vfox.VfoxError{Message: "vfox " + version + " is too old: vfox-plus needs vfox " + vfox.MinimumVfoxVersion + " or later"}
-	}
+	version, err := c.probe()
+	c.cli.SetVersion(version)
 	c.mu.Lock()
-	if err == nil {
+	switch {
+	case err == nil && !vfox.IsSupportedVersion(version):
+		c.version, c.hasVersion = version, true
+		c.err = &vfox.OutdatedError{Version: version}
+		c.availability = VfoxOutdated
+	case err == nil:
 		c.version, c.hasVersion = version, true
 		c.err = nil
 		c.availability = VfoxReady
-	} else {
+	default:
 		c.version, c.hasVersion = "", false
 		c.err = err
 		var notFound *vfox.VfoxNotFoundError
 		var failed *vfox.VfoxError
+		var unreachable *env.UnreachableError
 		switch {
+		case errors.Is(err, env.ErrNotRunning):
+			c.availability = VfoxStopped
 		case errors.As(err, &notFound):
 			c.availability = VfoxNotFound
-		case errors.As(err, &failed):
+		case errors.As(err, &failed), errors.As(err, &unreachable):
 			c.availability = VfoxBroken
 		default:
 			c.availability = VfoxBroken
@@ -238,6 +407,19 @@ func (c *VfoxController) Check() {
 	}
 	c.mu.Unlock()
 	c.NotifyListeners()
+}
+
+// probe is the version of vfox.
+func (c *VfoxController) probe() (string, error) {
+	if c.reach != nil {
+		if err := c.connect(true); err != nil {
+			return "", err
+		}
+		if _, found := c.Executable(); !found {
+			return "", &vfox.VfoxNotFoundError{Executable: c.cli.LaunchConfig().Executable, Err: errors.New("vfox was not found in this environment")}
+		}
+	}
+	return c.cli.Version()
 }
 
 // VfoxConfigController is the vfox configuration (`vfox config`), editable
@@ -354,6 +536,8 @@ type SdkDetailController struct {
 	cli      *vfox.Client
 	profiles *profile.Registry
 	memory   SearchMemory
+	// machine gives the files of the machine that vfox runs on.
+	machine func() (core.Files, string, error)
 
 	// resolving serializes the lookups of the profile.
 	resolving  sync.Mutex
@@ -391,6 +575,7 @@ type listedFacets struct {
 // holds.
 func NewSdkDetailController(cli *vfox.Client, name string, profiles *profile.Registry, memory SearchMemory) *SdkDetailController {
 	c := &SdkDetailController{Name: name, filter: VersionFilterAll, cli: cli, profiles: profiles, memory: memory}
+	c.machine = func() (core.Files, string, error) { return core.LocalFiles{}, runtime.GOOS, nil }
 	c.Info = NewAsyncResource(func() (core.PluginInfo, error) { return cli.PluginInfo(name) })
 	c.Versions = NewAsyncResource(func() ([]core.AvailableVersion, error) {
 		return cli.SearchVersions(name, c.SearchArguments()...)
@@ -414,20 +599,28 @@ func (c *SdkDetailController) readFiles() profile.PluginFiles {
 	if c.cli == nil {
 		return profile.PluginFiles{}
 	}
+	machine, _, err := c.machine()
+	if err != nil {
+		log.Printf("reading the plugin %s: %v", c.Name, err)
+		return profile.PluginFiles{}
+	}
+	// The configuration is the one of the machine, which is connected to now.
 	environment := vfox.VfoxEnvironment(c.cli.LaunchConfig(), false)
 	names := []string{c.Name}
 	if info, ok := c.Info.Value(); ok && info.Name != "" && info.Name != c.Name {
 		names = append(names, info.Name)
 	}
 	for _, name := range names {
-		directory := profile.PluginDir(environment, name)
-		if directory == "" {
+		directory := profile.PluginDir(machine, environment, name)
+		if directory == "" || !machine.IsDir(directory) {
 			continue
 		}
-		if info, err := os.Stat(directory); err != nil || !info.IsDir() {
-			continue
+		tree, err := machine.Tree(directory, profile.PluginEntries...)
+		if err != nil {
+			log.Printf("reading the plugin %s: %v", name, err)
+			return profile.PluginFiles{}
 		}
-		files := profile.ReadPlugin(os.DirFS(directory))
+		files := profile.ReadPlugin(tree)
 		for _, problem := range files.Problems {
 			log.Printf("the profile of the plugin %s: %s", name, problem)
 		}

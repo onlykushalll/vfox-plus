@@ -1474,5 +1474,211 @@
   "versionReinstall": "Reinstall",
   "@versionReinstall": {
     "description": "Item of the menu of an installed version, and of a finding of vfox doctor: installs the version again, with a fresh copy (vfox install --reinstall)."
+  },
+  "environmentLocal": "This computer",
+  "@environmentLocal": {
+    "description": "Name of the machine of the application among the environments that vfox runs in."
+  },
+  "environmentKindWsl": "WSL distribution",
+  "@environmentKindWsl": {
+    "description": "Kind of an environment: a distribution of the Windows Subsystem for Linux."
+  },
+  "environmentKindContainer": "Development container",
+  "@environmentKindContainer": {
+    "description": "Kind of an environment: a development container of Docker."
+  },
+  "environmentTitle": "Environments",
+  "@environmentTitle": {
+    "description": "Title of the list of the places that vfox runs in."
+  },
+  "environmentSwitch": "Switch environment",
+  "@environmentSwitch": {
+    "description": "Tooltip of the button that chooses the environment that the pages show."
+  },
+  "environmentRunning": "Running",
+  "@environmentRunning": {
+    "description": "State of an environment that runs and whose vfox was not asked for yet."
+  },
+  "environmentStopped": "Not running",
+  "@environmentStopped": {
+    "description": "State of an environment that does not run."
+  },
+  "environmentStarting": "Starting…",
+  "@environmentStarting": {
+    "description": "State of an environment that is being started."
+  },
+  "environmentStart": "Start",
+  "@environmentStart": {
+    "description": "Button that starts an environment that does not run."
+  },
+  "environmentStartFailed": "Cannot start {name}: {error}",
+  "@environmentStartFailed": {
+    "description": "Message when an environment could not be started.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "web"
+      },
+      "error": {
+        "type": "String",
+        "example": "no such container"
+      }
+    }
+  },
+  "environmentChecking": "Checking vfox…",
+  "@environmentChecking": {
+    "description": "State of an environment whose vfox is being checked."
+  },
+  "environmentOutdated": "vfox {version} is older than 1.1.0: read only",
+  "@environmentOutdated": {
+    "description": "State of an environment whose vfox is too old to change anything with.",
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "1.0.13"
+      }
+    }
+  },
+  "environmentNoVfox": "vfox is not installed",
+  "@environmentNoVfox": {
+    "description": "State of an environment without vfox."
+  },
+  "environmentBroken": "vfox does not work",
+  "@environmentBroken": {
+    "description": "State of an environment whose vfox fails or that cannot be reached."
+  },
+  "environmentDiscovering": "Looking for environments…",
+  "@environmentDiscovering": {
+    "description": "Shown while the environments are looked for."
+  },
+  "environmentStoppedTitle": "{name} is not running",
+  "@environmentStoppedTitle": {
+    "description": "Title of the page of an environment that does not run.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "web"
+      }
+    }
+  },
+  "environmentStoppedBody": "vfox+ starts nothing on its own. Start it to see and change its SDKs.",
+  "@environmentStoppedBody": {
+    "description": "Explanation on the page of an environment that does not run."
+  },
+  "environmentNoVfoxTitle": "vfox is not installed in {name}",
+  "@environmentNoVfoxTitle": {
+    "description": "Title of the page of an environment without vfox.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "web"
+      }
+    }
+  },
+  "environmentNoVfoxBody": "Install vfox 1.1.0 or newer there, or give its path in the settings, then try again.",
+  "@environmentNoVfoxBody": {
+    "description": "Explanation on the page of an environment without vfox."
+  },
+  "environmentBrokenTitle": "vfox does not work in {name}",
+  "@environmentBrokenTitle": {
+    "description": "Title of the page of an environment whose vfox fails or that cannot be reached.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "web"
+      }
+    }
+  },
+  "environmentReadOnlyTitle": "vfox {version} is only read here",
+  "@environmentReadOnlyTitle": {
+    "description": "Title of the banner above the pages of an environment whose vfox is too old.",
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "1.0.13"
+      }
+    }
+  },
+  "environmentReadOnly": "vfox+ makes changes with vfox 1.1.0 or newer. Upgrade vfox to install and switch versions.",
+  "@environmentReadOnly": {
+    "description": "Why an environment whose vfox is too old is only read from."
+  },
+  "environmentUpgrade": "How to upgrade",
+  "@environmentUpgrade": {
+    "description": "Button that opens the guide to install or upgrade vfox."
+  },
+  "environmentPathHidden": "{name} cannot see this folder or file.",
+  "@environmentPathHidden": {
+    "description": "Problem of a chosen path that an environment does not see.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "web"
+      }
+    }
+  },
+  "environmentPathInside": "A path inside {name}",
+  "@environmentPathInside": {
+    "description": "Helper of a field that takes a path of an environment.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "web"
+      }
+    }
+  },
+  "environmentExecutableTitle": "Path of vfox in {name}",
+  "@environmentExecutableTitle": {
+    "description": "Title of the dialog that sets the path of vfox in an environment.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "web"
+      }
+    }
+  },
+  "environmentExecutableHelp": "A path inside the environment; leave it empty to detect vfox.",
+  "@environmentExecutableHelp": {
+    "description": "Helper of the field of the path of vfox in an environment."
+  },
+  "environmentExecutableChange": "Change",
+  "@environmentExecutableChange": {
+    "description": "Button that changes the path of vfox in an environment."
+  },
+  "environmentSettingsHeader": "vfox in {name}",
+  "@environmentSettingsHeader": {
+    "description": "Heading of the settings of vfox in an environment.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "web"
+      }
+    }
+  },
+  "taskInEnvironment": "{name}: {title}",
+  "@taskInEnvironment": {
+    "description": "A task named with the environment that it runs in.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Ubuntu"
+      },
+      "title": {
+        "type": "String",
+        "example": "Install go@1.22.0"
+      }
+    }
+  },
+  "environmentShortOutdated": "Read only",
+  "@environmentShortOutdated": {
+    "description": "State under the name of an environment in the navigation rail: its vfox is too old to change anything with."
+  },
+  "environmentShortNoVfox": "No vfox",
+  "@environmentShortNoVfox": {
+    "description": "State under the name of an environment in the navigation rail: it has no vfox."
+  },
+  "environmentShortBroken": "Not working",
+  "@environmentShortBroken": {
+    "description": "State under the name of an environment in the navigation rail: its vfox fails or it cannot be reached."
   }
 }

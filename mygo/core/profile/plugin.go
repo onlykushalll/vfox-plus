@@ -23,9 +23,10 @@ import (
 	"io/fs"
 	"os"
 	"path"
-	"path/filepath"
 	"regexp"
 	"strings"
+
+	core "github.com/version-fox/vfox-plus/mygo/core"
 )
 
 // PluginProfile is where a plugin ships its profile: under lib, which vfox
@@ -160,10 +161,14 @@ func readFile(name string) ([]byte, error) {
 	return readLimited(file, maxFile)
 }
 
-// PluginHome returns the directory that holds the plugins of vfox: VFOX_HOME
-// when it is set, the legacy ~/.version-fox when it exists, ~/.vfox
-// otherwise (under %USERPROFILE% on Windows).
-func PluginHome(environment map[string]string) string {
+// PluginEntries are the files and directories of an installed plugin that
+// ReadPlugin reads.
+var PluginEntries = []string{"metadata.lua", "main.lua", "hooks", "lib"}
+
+// PluginHome returns the directory that holds the plugins of vfox on the machine
+// of files: VFOX_HOME when it is set, the legacy ~/.version-fox when it exists,
+// ~/.vfox otherwise (under %USERPROFILE% on Windows).
+func PluginHome(files core.Files, environment map[string]string) string {
 	if home := strings.TrimSpace(environment["VFOX_HOME"]); home != "" {
 		return home
 	}
@@ -171,11 +176,11 @@ func PluginHome(environment map[string]string) string {
 	if home == "" {
 		return ""
 	}
-	legacy := filepath.Join(home, ".version-fox")
-	if info, err := os.Stat(legacy); err == nil && info.IsDir() {
+	legacy := files.Join(home, ".version-fox")
+	if files.IsDir(legacy) {
 		return legacy
 	}
-	return filepath.Join(home, ".vfox")
+	return files.Join(home, ".vfox")
 }
 
 func pluginUserHome(environment map[string]string) string {
@@ -185,7 +190,8 @@ func pluginUserHome(environment map[string]string) string {
 	return strings.TrimSpace(environment["USERPROFILE"])
 }
 
-// PluginDir returns the directory of the installed plugin name.
+// PluginDir returns the directory of the installed plugin name on the machine of
+// files.
 //
 // The name comes from the user (an alias they typed, a segment of a URL), so
 // it is checked before it joins a path: anything but a single directory name
@@ -193,16 +199,15 @@ func pluginUserHome(environment map[string]string) string {
 // (see the CodeQL finding on reading a plugin: the reading must stay inside
 // the installed plugin). What vfox itself accepts as a name
 // (`core/vfox`.IsValidPluginName) always passes here.
-func PluginDir(environment map[string]string, plugin string) string {
-	home := PluginHome(environment)
+func PluginDir(files core.Files, environment map[string]string, plugin string) string {
+	home := PluginHome(files, environment)
 	if home == "" || !isPluginDirName(plugin) {
 		return ""
 	}
-	root := filepath.Join(home, "plugin")
-	directory := filepath.Join(root, plugin)
+	root := files.Join(home, "plugin")
+	directory := files.Join(root, plugin)
 	// Belt and braces: the joined directory stays inside the plugin root.
-	rel, err := filepath.Rel(root, directory)
-	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+	if rest, ok := strings.CutPrefix(directory, root); !ok || len(rest) < 2 || rest[0] != '/' && rest[0] != '\\' || rest[1:] != plugin {
 		return ""
 	}
 	return directory

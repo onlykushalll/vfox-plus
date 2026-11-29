@@ -59,10 +59,10 @@ func (f *fakeControl) RemoteLink(host string) (string, error) {
 func (f *fakeControl) Quit() { f.quits.Add(1) }
 
 // controlledServer is a server that the fake application controls.
-func controlledServer(t *testing.T, control pair.Control) (*pair.Server, *state.AppModel, string) {
+func controlledServer(t *testing.T, control pair.Control) (*pair.Server, *state.EnvModel, string) {
 	t.Helper()
 	model := testModel(t, testsupport.FixtureRunner())
-	server, err := pair.NewServer(pair.Options{Model: model, Control: control})
+	server, err := pair.NewServer(pair.Options{Workspace: model.Workspace(), Control: control})
 	if err != nil {
 		t.Fatal(err)
 	}

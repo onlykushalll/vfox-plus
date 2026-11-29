@@ -33,6 +33,9 @@ package app
 //	PutSettings               the settings are set to the answer, and the inventory
 //	                          and the doctor are marked (vfox's path can change them)
 //	PutWeb                    the web state is set to the answer
+//	StartEnvironment          the environments are set to the answer, and every
+//	                          resource is marked when it is the chosen one
+//	RefreshEnvironments       the environments are set to the answer
 //	WebPairing, Quit          nothing: they change no resource the phone keeps
 //
 // The changes that the computer makes on its own, such as a task that finishes,
@@ -50,7 +53,7 @@ import (
 // StartTask queues a task on the computer and returns it.
 func (s *Service) StartTask(ctx context.Context, request remote.TaskRequest) (remote.Task, error) {
 	var task remote.Task
-	err := s.call(func(c *remote.Client) (err error) {
+	err := s.change(func(c *remote.Client) (err error) {
 		task, err = c.StartTask(ctx, request)
 		return err
 	})
@@ -97,7 +100,7 @@ func (s *Service) ClearFinished(ctx context.Context) error {
 // alias is optional.
 func (s *Service) AddPlugin(ctx context.Context, source, alias string) (remote.Task, error) {
 	var task remote.Task
-	err := s.call(func(c *remote.Client) (err error) {
+	err := s.change(func(c *remote.Client) (err error) {
 		task, err = c.AddPlugin(ctx, source, alias)
 		return err
 	})
@@ -130,7 +133,7 @@ func (s *Service) UploadPlugin(ctx context.Context, path, alias string) (remote.
 		return remote.Task{}, fmt.Errorf("%w: %s is not a file", ErrFileUnreadable, filepath.Base(path))
 	}
 	var task remote.Task
-	err = s.call(func(c *remote.Client) (err error) {
+	err = s.change(func(c *remote.Client) (err error) {
 		task, err = c.UploadPlugin(ctx, filepath.Base(path), file, info.Size(), alias)
 		return err
 	})
@@ -171,7 +174,7 @@ func (s *Service) SetVariable(ctx context.Context, name, key, value string) erro
 
 // PutConfig sets a key of the vfox configuration.
 func (s *Service) PutConfig(ctx context.Context, key, value string) error {
-	err := s.call(func(c *remote.Client) error {
+	err := s.change(func(c *remote.Client) error {
 		return c.PutConfig(ctx, key, value)
 	})
 	if err == nil {
@@ -182,7 +185,7 @@ func (s *Service) PutConfig(ctx context.Context, key, value string) error {
 
 // DeleteConfig resets a key of the vfox configuration to its default.
 func (s *Service) DeleteConfig(ctx context.Context, key string) error {
-	err := s.call(func(c *remote.Client) error {
+	err := s.change(func(c *remote.Client) error {
 		return c.DeleteConfig(ctx, key)
 	})
 	if err == nil {
@@ -232,6 +235,37 @@ func (s *Service) WebPairing(ctx context.Context, host string) (remote.PairingCo
 	return code, err
 }
 
+// StartEnvironment starts the environment with id, which does not run.
+func (s *Service) StartEnvironment(ctx context.Context, id string) error {
+	var listed remote.Environments
+	err := s.call(func(c *remote.Client) (err error) {
+		listed, err = c.StartEnvironment(ctx, id)
+		return err
+	})
+	if err == nil {
+		s.touch(func() {
+			set(s.environments, listed)
+			if id == s.selectedLocked() {
+				s.markAllLocked()
+			}
+		})
+	}
+	return err
+}
+
+// RefreshEnvironments has the computer look for the environments again.
+func (s *Service) RefreshEnvironments(ctx context.Context) error {
+	var listed remote.Environments
+	err := s.call(func(c *remote.Client) (err error) {
+		listed, err = c.RefreshEnvironments(ctx)
+		return err
+	})
+	if err == nil {
+		s.touch(func() { set(s.environments, listed) })
+	}
+	return err
+}
+
 // Quit ends the desktop application. The stream of the computer then breaks, and
 // the phone shows the computer as unreachable.
 func (s *Service) Quit(ctx context.Context) error {
@@ -240,16 +274,34 @@ func (s *Service) Quit(ctx context.Context) error {
 	})
 }
 
-// call runs fn with the connection of the phone, and then reads what the answer
-// says about the connection. Without a paired computer it returns ErrUnpaired.
+// change runs a call that changes vfox of the chosen environment, which an
+// outdated vfox cannot do: the phone says so itself, with ErrReadOnly, once the
+// inventory has said that it is.
+func (s *Service) change(fn func(c *remote.Client) error) error {
+	s.mu.Lock()
+	inventory, loaded := s.inventory.res.Value()
+	s.mu.Unlock()
+	if loaded && inventory.Vfox.Availability == remote.AvailabilityOutdated {
+		return ErrReadOnly
+	}
+	return s.call(fn)
+}
+
+// call runs fn with the connection of the phone, in the chosen environment, and
+// then reads what the answer says about the connection. Without a paired computer
+// it returns ErrUnpaired.
 func (s *Service) call(fn func(c *remote.Client) error) error {
 	s.mu.Lock()
 	client := s.client
+	var scoped *remote.Client
+	if client != nil {
+		scoped = s.scopedLocked()
+	}
 	s.mu.Unlock()
 	if client == nil {
 		return remote.ErrUnpaired
 	}
-	err := fn(client)
+	err := fn(scoped)
 	s.mu.Lock()
 	s.observeLocked(client, err)
 	s.mu.Unlock()

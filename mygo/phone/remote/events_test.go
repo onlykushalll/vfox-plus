@@ -33,7 +33,7 @@ func TestEventsDeliverTheHelloOfTheServerAndTheTasks(t *testing.T) {
 	defer cancel()
 	kinds := make(chan string, 64)
 	done := make(chan error, 1)
-	go func() { done <- client.Events(ctx, func(kind string) { kinds <- kind }) }()
+	go func() { done <- client.Events(ctx, func(kind, _ string) { kinds <- kind }) }()
 
 	waitFor := func(want string) {
 		t.Helper()
@@ -76,7 +76,7 @@ func TestEventsDeliverTheHelloOfTheServerAndTheTasks(t *testing.T) {
 func TestEventsRefuseAnUnpairedStream(t *testing.T) {
 	s := startServer(t)
 	client, _ := s.client(t, "")
-	err := client.Events(t.Context(), func(string) {})
+	err := client.Events(t.Context(), func(string, string) {})
 	if !errors.Is(err, ErrUnpaired) {
 		t.Fatalf("Events without a session = %v, want ErrUnpaired", err)
 	}
@@ -88,8 +88,10 @@ func TestEventsIgnoreHeartbeatsAndEndWithTheStream(t *testing.T) {
 	const stream = ": ping\n\n" +
 		"event: task\ndata: {}\n\n" +
 		": ping\n\n" +
-		"event: vfox\ndata: {}\n\n" +
+		"event: vfox\ndata: {\"environment\":\"wsl:Ubuntu\"}\n\n" +
 		"event: nodata\n\n" +
+		// The data of an event may be of several lines, which are joined.
+		"event: inventory\ndata: {\ndata: \"environment\": \"container:0123\"}\n\n" +
 		"event: web\r\ndata: {}\r\n\r\n"
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		cookie, err := request.Cookie("vfox-plus-session")
@@ -110,10 +112,10 @@ func TestEventsIgnoreHeartbeatsAndEndWithTheStream(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got []string
-	if err := client.Events(t.Context(), func(kind string) { got = append(got, kind) }); err != nil {
+	if err := client.Events(t.Context(), func(kind, environment string) { got = append(got, kind+" "+environment) }); err != nil {
 		t.Fatalf("Events of a stream that ends: %v", err)
 	}
-	if want := []string{EventTask, EventVfox, EventWeb}; !reflect.DeepEqual(got, want) {
+	if want := []string{EventTask + " ", EventVfox + " wsl:Ubuntu", EventInventory + " container:0123", EventWeb + " "}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("the events are %v, want %v", got, want)
 	}
 }

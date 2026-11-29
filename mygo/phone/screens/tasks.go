@@ -74,13 +74,14 @@ func (r *Root) tasksTab(k kit.Ctx) {
 // cancelled since the last call with the same watch. The first call only records
 // the statuses. The window calls it on every frame with its one watch (see
 // Root.sync), so the message of a task that ends is shown once, on whatever tab is
-// shown. It reads the tasks of the computer, which loads them when they are out of
-// date, and it does nothing until they have loaded.
+// shown. It reads the tasks of every environment of the computer, which loads them
+// when they are out of date, and it does nothing until they have loaded.
 func (r *Root) announceTasks(k kit.Ctx, watch *taskWatch) {
 	values, loaded := r.service.Tasks().Value()
 	if !loaded {
 		return
 	}
+	watch.place = r.taskPlace
 	for _, message := range watch.observe(values) {
 		k.Env.ShowSnackbar(kit.Snack{
 			Text: message, Action: i18n.Text("view"),

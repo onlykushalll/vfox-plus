@@ -48,7 +48,7 @@ func TestUpdateCheckDownloadAndMirror(t *testing.T) {
 	ta.until("the downloaded path", func() bool { return ta.text("Downloaded to /tmp/vfox-plus_9.9.9_amd64.deb") })
 	// The mirror prefix is stored in the settings.
 	ta.app.saveUpdateMirror("https://gh-proxy.org/")
-	if got := ta.app.model.Settings.Settings().UpdateMirror; got != "https://gh-proxy.org/" {
+	if got := ta.app.workspace.Settings.Settings().UpdateMirror; got != "https://gh-proxy.org/" {
 		t.Errorf("mirror = %q", got)
 	}
 }

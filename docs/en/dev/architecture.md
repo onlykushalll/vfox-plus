@@ -101,22 +101,22 @@ flowchart TB
     end
     subgraph State["<b>State</b> · mygo/state"]
         direction LR
-        st1(["Settings"]) ~~~ st2(["vfox<br/>availability"]) ~~~ st3(["Installed<br/>SDKs"]) ~~~ st4(["Registry"]) ~~~ st5(["Configuration"]) ~~~ st6(["Task queue"])
+        st1(["Settings"]) ~~~ st2(["vfox<br/>availability"]) ~~~ st3(["Installed<br/>SDKs"]) ~~~ st4(["Registry"]) ~~~ st5(["Configuration"]) ~~~ st6(["Task queue"]) ~~~ st7(["A model per<br/>environment"])
     end
     subgraph Core["<b>Core</b> · mygo/core · no UI framework"]
         direction LR
-        co1(["Models"]) ~~~ co2(["Process runner"]) ~~~ co3(["vfox client and<br/>output parsers"]) ~~~ co4(["Settings store"])
+        co1(["Models"]) ~~~ co2(["Process runner"]) ~~~ co3(["vfox client and<br/>output parsers"]) ~~~ co4(["Settings store"]) ~~~ co5(["Environments<br/>core/env"])
     end
     UI --> State --> Core
-    Core -->|"child processes"| vfox(["vfox CLI"])
+    Core -->|"child processes"| vfox(["vfox CLI, in each<br/>environment"])
 
     classDef ui fill:#E4E0FF,stroke:#5A4BE8,color:#1E1470,stroke-width:1.5px
     classDef state fill:#FFE9D0,stroke:#F28C1B,color:#3B2200,stroke-width:1.5px
     classDef core fill:#D9F2EA,stroke:#13836B,color:#06332A,stroke-width:1.5px
     classDef ext fill:#17123F,stroke:#17123F,color:#FFFFFF,stroke-width:1.5px
     class ui1,ui2,ui3,ui4,ui5 ui
-    class st1,st2,st3,st4,st5,st6 state
-    class co1,co2,co3,co4 core
+    class st1,st2,st3,st4,st5,st6,st7 state
+    class co1,co2,co3,co4,co5 core
     class vfox ext
     style UI fill:#F4F2FF,stroke:#B9B3F5,stroke-width:1.5px,rx:16,ry:16
     style State fill:#F4F2FF,stroke:#B9B3F5,stroke-width:1.5px,rx:16,ry:16
@@ -129,8 +129,10 @@ flowchart TB
 - the domain models (`InstalledSdk`, `PluginInfo`, `AvailablePlugin`,
   `AvailableVersion`, `ConfigEntry`, `UseScope`);
 - a *process runner* interface with one implementation based on the platform's
-  process API; tests use a scripted fake, and a future remote back end (see
-  below) can provide another one;
+  process API, and others that run processes in another environment; tests use a
+  scripted fake;
+- the [environments](environments.md) besides the computer (`core/env`):
+  discovery, and running vfox and reading files inside them;
 - the *vfox client*, which builds command lines, runs read-only queries and
   parses their output, and describes state-changing operations as *commands*
   (values) instead of running them;
@@ -140,12 +142,16 @@ flowchart TB
 
 It is tested against `shared/fixtures`.
 
-**State** turns core results into observable state for the UI. The most
-important piece is the *task queue*: every state-changing command (install,
-uninstall, use, unuse, add, remove, update) is queued and executed **one at a
-time**, because vfox does not lock its data directory. Each task streams the
-output of its process, extracts the download progress, keeps a bounded log and
-summarises failures. When a task finishes, the installed SDKs are reloaded.
+**State** turns core results into observable state for the UI. A `Workspace`
+holds the settings, the task queue and a model of each
+[environment](environments.md) (`EnvModel`: its vfox, installed SDKs, registry,
+configuration and health), made when it is first asked for. The most important
+piece is the *task queue*: every state-changing command (install, uninstall, use,
+unuse, add, remove, update) is queued and executed **one at a time in each
+environment**, because vfox does not lock its data directory. Each task streams
+the output of its process, extracts the download progress, keeps a bounded log
+and summarises failures. When a task finishes, the installed SDKs of its
+environment are reloaded.
 
 **UI** renders the state, following [the UI specification](ui-spec.md) and
 [the design system](design-system.md). Desktop integration (browser, file
@@ -181,10 +187,10 @@ inference) and its security rules. In the code:
 - `core/profile` reads, checks and merges the files, and is plain Go without a UI
   framework; `core/profile/builtin` holds the files that the application ships,
   which `vfxtool prepare` copies from `shared/profile/plugins` into the assets.
-- `state.AppModel.Profiles` is the registry. The application of `main.go` makes it
-  with the shipped files, the files of the user and the cache of the online
-  directory (`profile.Catalog`), which the model refreshes in the background; the
-  end-to-end build leaves the directory out.
+- `state.Workspace` makes the registry with the shipped files, the files of the user
+  and the cache of the online directory (`profile.Catalog`), which it refreshes in
+  the background; the end-to-end build leaves the directory out. Each
+  `state.EnvModel` has it for the platform of its environment (`Profiles`).
 - `state.SdkDetailController` looks the profile of a plugin up by the name that
   vfox knows it by, then by the name that `vfox info` reports (a plugin added
   with `vfox add --alias` keeps its profile), reads the files of the installed
@@ -195,12 +201,12 @@ inference) and its security rules. In the code:
 - The controller carries the chosen search and the chosen facets. `SetSearch`
   forgets the earlier list and the facets (the list loads when somebody asks for
   it); `ChooseSearch` is the same for a choice of the user and also hands it to a
-  `SearchMemory`, which `AppModel` implements with the `searches` setting, so that
+  `SearchMemory`, which `Workspace` implements with the `searches` setting, so that
   the choice survives the details and a restart and is the same in every
-  interface. `AppModel.SetPluginVariable` checks a value against its variable and
-  stores it in the extra environment of the settings, which every vfox process
-  runs with; the interfaces ask first for a value that the application did not
-  ship (`Variable.NeedsConfirmation`).
+  interface. `EnvModel.SetPluginVariable` checks a value against its variable and
+  stores it in the extra environment of the environment, which every vfox process
+  there runs with; the interfaces ask first for a value that the application did
+  not ship (`Variable.NeedsConfirmation`).
 
 The texts of a profile are written in both languages next to the data, not in
 the catalogues, because the web interface gets them over HTTP and the page does
@@ -215,7 +221,14 @@ The contract also lists the quirks of the current vfox output that parsers must
 cope with.
 
 Read-only queries run concurrently and are cheap (about 10 ms each); only
-`vfox search` and `vfox available` may touch the network.
+`vfox search` and `vfox available` may touch the network. In the other
+[environments](environments.md), the same commands run through `wsl.exe` or
+`docker exec`.
+
+On Windows the application is a program of the window subsystem
+(`-H=windowsgui`), and starts every process with no console window
+(`core.HideConsole`): otherwise a console would flash on the screen for each
+`vfox`, `wsl.exe`, `docker.exe` or `cloudflared` that it runs.
 
 ## Settings
 
@@ -232,8 +245,9 @@ Settings of the GUI itself are stored as JSON:
 | `seedColor`        | integer (ARGB)  | `0xFFF28C1B` | Seed colour when the accent colour is not used.            |
 | `motion`           | string          | `"system"`   | `system`, `full` or `reduced`: how much the window moves (see [motion](design-system.md#motion)). |
 | `language`         | string          | `"system"`   | `system`, `english` or `simplifiedChinese`.                |
-| `vfoxExecutable`   | string          | absent       | Path of vfox; absent means "detect".                       |
-| `extraEnvironment` | object          | `{}`         | Extra environment variables for vfox, e.g. mirrors.        |
+| `vfoxExecutable`   | string          | absent       | Path of vfox on the computer; absent means "detect".       |
+| `extraEnvironment` | object          | `{}`         | Extra environment variables for vfox on the computer, e.g. mirrors. |
+| `environments`     | object          | absent       | The `vfoxExecutable` and `extraEnvironment` of the other [environments](environments.md), by their ID: `{"wsl:Ubuntu": {"extraEnvironment": {}}}`. |
 | `railExpanded`     | boolean         | `false`      | Whether the navigation rail shows its labels.              |
 | `lightweight`      | boolean         | `false`      | Closing the window leaves the application running without it, while other devices may connect. |
 | `webRemote`        | boolean         | `false`      | Let other devices on the network connect, over HTTPS: the Docker gateway, phones and other computers. |
@@ -261,7 +275,8 @@ locations that a desktop launcher's `PATH` often lacks:
   looking for `vfox.exe` (`PATH` is split at `;`).
 
 The user can also pick the executable. If vfox is missing or broken, the GUI explains how to install it
-and keeps the settings reachable.
+and keeps the settings reachable. [Other environments](environments.md#looking-inside) look for it
+in the same places, with their own `PATH`.
 
 ## Self updates
 

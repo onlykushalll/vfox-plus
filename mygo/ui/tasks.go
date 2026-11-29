@@ -29,12 +29,12 @@ import (
 // tasksPage lists what vfox did and is doing.
 func (a *App) tasksPage(k kit.Ctx) {
 	kit.Pane(k, func() {
-		tasks := a.model.Tasks.Tasks()
+		tasks := a.workspace.Tasks.Tasks()
 		header := func() {
 			kit.PageHeader(k, a.T("navTasks"), "", nil, func() {
 				kit.Button(k, kit.ButtonSpec{
 					ID: "clear", Kind: kit.TextButton, Icon: "succeeded", Label: a.T("tasksClearFinished"),
-					Disabled: !a.model.Tasks.HasFinished(), OnClick: a.model.Tasks.ClearFinished,
+					Disabled: !a.workspace.Tasks.HasFinished(), OnClick: a.workspace.Tasks.ClearFinished,
 				})
 			})
 		}
@@ -103,6 +103,9 @@ func (a *App) taskRow(k kit.Ctx, task *state.VfoxTask, position kit.Position) mu
 	default:
 		statusText = a.T("taskStatusCancelled")
 	}
+	if place := a.taskPlace(task); place != "" {
+		statusText = place + " · " + statusText
+	}
 	statusColor := cs.OnSurfaceVariant
 	if status == state.TaskFailed {
 		statusColor = cs.Error
@@ -118,11 +121,11 @@ func (a *App) taskRow(k kit.Ctx, task *state.VfoxTask, position kit.Position) mu
 			switch {
 			case status.IsActive():
 				kit.IconButton(k, kit.IconButtonSpec{
-					ID: "cancel", Icon: "cancel", Tooltip: a.T("actionCancel"), OnClick: func() { a.model.Tasks.Cancel(task) },
+					ID: "cancel", Icon: "cancel", Tooltip: a.T("actionCancel"), OnClick: func() { a.workspace.Tasks.Cancel(task) },
 				})
 			case status == state.TaskFailed || status == state.TaskCancelled:
 				kit.IconButton(k, kit.IconButtonSpec{
-					ID: "retry", Icon: "retry", Tooltip: a.T("actionRetry"), OnClick: func() { a.model.Tasks.Retry(task) },
+					ID: "retry", Icon: "retry", Tooltip: a.T("actionRetry"), OnClick: func() { a.workspace.Tasks.Retry(task) },
 				})
 			}
 			kit.IconButton(k, kit.IconButtonSpec{

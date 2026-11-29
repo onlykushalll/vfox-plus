@@ -67,7 +67,7 @@ type pairingState struct {
 // the port and the addresses they reach it at, and whether the application stays running for them when the
 // window is closed.
 func (a *App) webSection(k kit.Ctx) {
-	current := a.model.Settings.Settings()
+	current := a.workspace.Settings.Settings()
 	status := a.web.Status()
 	items := []kit.ListItemSpec{a.remoteItem(k, current, status)}
 	if current.WebRemote {
@@ -142,7 +142,7 @@ func (a *App) portItem(k kit.Ctx, current settings.AppSettings) kit.ListItemSpec
 	save := func(text string) {
 		port, err := strconv.Atoi(strings.TrimSpace(text))
 		if err != nil || !settings.ValidWebPort(port) {
-			a.pages.portText = itoa(a.model.Settings.Settings().EffectiveWebPort())
+			a.pages.portText = itoa(a.workspace.Settings.Settings().EffectiveWebPort())
 			a.notify(a.T("webPortInvalid", "min", itoa(settings.MinWebPort), "max", itoa(settings.MaxWebPort)))
 			return
 		}
@@ -169,7 +169,7 @@ func (a *App) publicAddressItem(k kit.Ctx, current settings.AppSettings) kit.Lis
 	save := func(text string) {
 		address := strings.TrimRight(strings.TrimSpace(text), "/")
 		if address != "" && !settings.ValidWebAddress(address) {
-			a.pages.publicAddressText = a.model.Settings.Settings().EffectiveWebAddress()
+			a.pages.publicAddressText = a.workspace.Settings.Settings().EffectiveWebAddress()
 			a.notify(a.T("settingsWebPublicAddressInvalid"))
 			return
 		}
@@ -278,7 +278,7 @@ func (a *App) pairPublic(status pair.Status) string {
 	if status.TunnelURL != "" {
 		return status.TunnelURL
 	}
-	return a.model.Settings.Settings().EffectiveWebAddress()
+	return a.workspace.Settings.Settings().EffectiveWebAddress()
 }
 
 // pairAddresses are the addresses that the pairing row shows: the public one

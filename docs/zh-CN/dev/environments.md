@@ -1,0 +1,146 @@
+# 运行环境
+
+> [English](../../en/dev/environments.md)
+
+vfox 把插件、SDK 版本和配置保存在它运行的那台机器上，而开发者的一台电脑里可能有好几台这样的机器：电脑本身、适用于 Linux 的 Windows 子系统（WSL）里的各个发行版，以及开发容器。vfox-plus 把每一个称为一个**运行环境**，各自独立管理其中的 vfox。[`mygo/core/env`](../../../mygo/core/env) 查找运行环境并在其中运行 vfox，`state.Workspace` 保存每个环境的状态，各界面一次显示一个环境，任务列表则包含所有环境的任务。
+
+```mermaid
+---
+config:
+  theme: base
+  themeVariables:
+    fontFamily: "system-ui, -apple-system, 'Segoe UI', 'Noto Sans', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', sans-serif"
+    lineColor: "#7C79A8"
+    primaryColor: "#FFE9D0"
+    primaryBorderColor: "#F28C1B"
+    primaryTextColor: "#3B2200"
+    clusterBkg: "#F4F2FF"
+    clusterBorder: "#B9B3F5"
+    titleColor: "#1E1470"
+    edgeLabelBackground: "#FFFFFF"
+  flowchart:
+    curve: basis
+    wrappingWidth: 320
+    subGraphTitleMargin:
+      top: 10
+      bottom: 8
+---
+flowchart LR
+    accTitle: 应用如何在各运行环境中运行 vfox
+    accDescr: 应用以子进程运行电脑上的 vfox；通过 wsl.exe 进入 WSL 发行版，通过 docker exec 进入开发容器，在其中经一个 shell 包装脚本运行 vfox。
+    app(["<b>vfox-plus</b><br/>state.Workspace"])
+    local(["电脑上的<br/><b>vfox</b>"])
+    subgraph wsl["<b>WSL 发行版</b>"]
+        direction LR
+        w1(["sh 包装脚本"]) --> w2(["vfox"])
+    end
+    subgraph box["<b>开发容器</b>"]
+        direction LR
+        c1(["sh 包装脚本"]) --> c2(["vfox"])
+    end
+    app -->|"子进程"| local
+    app -->|"wsl.exe --exec"| w1
+    app -->|"docker exec"| c1
+
+    classDef own fill:#FFE9D0,stroke:#F28C1B,color:#3B2200,stroke-width:1.5px
+    classDef tool fill:#D9F2EA,stroke:#13836B,color:#06332A,stroke-width:1.5px
+    class app own
+    class local,w1,w2,c1,c2 tool
+    style wsl fill:#F4F2FF,stroke:#B9B3F5,stroke-width:1.5px,rx:16,ry:16
+    style box fill:#F4F2FF,stroke:#B9B3F5,stroke-width:1.5px,rx:16,ry:16
+    linkStyle default stroke-width:2px
+```
+
+## 种类与 ID
+
+| 运行环境 | ID | 名称 | 何时列出 |
+| --- | --- | --- | --- |
+| 电脑本身 | `local` | *这台电脑* | 总是列出，排在最前 |
+| WSL 发行版 | `wsl:<发行版>` | 发行版名 | Windows 上，用户装有发行版时 |
+| 开发容器 | `container:<哈希>` | 项目所在文件夹名 | 某个 Docker 中有它时 |
+
+容器的哈希是下列内容 SHA-256 的前 12 个十六进制数字：运行它的 Docker 所在发行版（电脑本身的 Docker 则为空）、项目文件夹和配置文件（标签 `devcontainer.local_folder` 与 `devcontainer.config_file`）。因此项目的容器重新构建后，设置和任务仍然保留；容器 ID（`env.Info.Instance`）表明它换过了。
+
+## 发现
+
+`env.Discover` 列出运行环境，不改动任何东西：不启动发行版和容器，不安装、不写入。应用启动时、用户要求时（*刷新*；桌面和网页端的环境对话框打开时也会重新查找）、以及用户启动某个环境前后会执行发现，最长 30 秒。列不出的部分记入日志，其余照常列出，因此一个出错的引擎不会让其他环境消失。端到端构建只列出电脑本身（`environments_e2e.go`），使场景不依赖运行它的机器。
+
+### WSL
+
+仅在 Windows 上，且用户注册过发行版（`HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Lxss` 下有子键）时才查找：没有发行版时运行 `wsl.exe` 会提示安装 WSL。应用运行 `%SystemRoot%\System32\wsl.exe`，而不是 `PATH` 里先找到的那个，设置 `WSL_UTF8=1`，旧版本写出的 UTF-16LE 也能读取。
+
+- `wsl.exe --list --quiet` 列出发行版，`--list --running --quiet` 列出正在运行的；工具自用的发行版（`docker-desktop`、`docker-desktop-data`、`rancher-desktop`、`rancher-desktop-data`）不列出。
+- 查看某个发行版内部前会再次确认它在运行，未运行则以 `env.ErrNotRunning` 拒绝：在停止的发行版里运行命令会把它启动。
+- 启动发行版执行 `wsl.exe --distribution <名称> --exec true`。
+- 发行版里一段时间没有任何进程后（默认 15 秒，即 `.wslconfig` 的 `instanceIdleTimeout`），WSL 会自行停止它，下一条命令又会启动它。因此用户在 vfox-plus 中启动过的发行版，直到应用退出都视为已启动：计为运行中，应用连接它时会重新启动它。
+- Windows 路径转换为发行版内路径：`\\wsl.localhost\<名称>\…` 和 `\\wsl$\<名称>\…` 转为 `/…`，盘符路径用 `wslpath` 转换。
+- 发行版挂载的 Windows 盘（`/mnt/<盘符>/…`）上的 vfox，例如 WSL 追加到 `PATH` 里的 Windows 版 vfox，不属于该发行版，不会使用。
+
+### 开发容器
+
+即开发容器工具（VS Code、dev container CLI 等）打上 `devcontainer.local_folder` 标签的容器，来自电脑上的 `docker` 以及每个运行中发行版里的 `docker`（发行版可能有自己的引擎）。不会为查找而启动未运行的发行版。
+
+- `docker context ls` 的上下文中只查看引擎位于本机的（`unix://` 和 `npipe://`），每个端点一次：其他的（例如经 SSH 的）可能要求输入密码，或连到用户并不用来开发的机器。`docker` 无法列出上下文时使用默认上下文。没有 `docker` 的机器就没有容器。
+- 用 `docker ps --all --filter label=devcontainer.local_folder` 列出，`docker inspect` 描述。同一项目的多个容器只列出运行中的那个，否则列出最新的。两个引擎都列出的同一容器（Docker Desktop 与它集成的发行版会这样）只列一次。
+- 暂停的容器视为未运行；启动时对暂停的执行 `docker unpause`，对停止的执行 `docker start`。
+- 命令按开发容器工具的方式运行：用户取标签 `devcontainer.metadata` 中最后一个 `remoteUser`，否则最后一个 `containerUser`，否则镜像的用户；带上标签中的 `remoteEnv`，替换其中的[变量](https://containers.dev/implementors/json_reference/#variables-in-devcontainerjson)，值为 `null` 的删除该变量；工作目录是项目挂载到的文件夹，否则是用户主目录。
+- 电脑上的路径经容器的挂载转换，取包含它的最深一层挂载；没有任何挂载包含的路径在容器内不可见。
+
+## 查看内部
+
+`Environment.Connect` 查看运行中的环境，不做改动，最长 30 秒：
+
+1. 一段脚本打印系统和机器类型（`uname`）、用户在密码数据库中的条目，以及进程的环境变量（`/proc/self/environ`）。系统须为 Linux、macOS 或 FreeBSD。环境变量里缺少 `HOME` 和 `SHELL` 时取自密码数据库。
+2. 按[在电脑上查找 vfox](architecture.md#查找-vfox) 的位置查找 vfox，使用该环境的 `PATH`。用户也可以为每个环境单独指定 vfox 路径。
+
+结果是 `env.Connection`：平台（决定使用[插件配置档案](profiles.md)的哪些部分）、该环境的进程运行器和文件接口、环境变量、vfox、工作目录，以及电脑上的路径与它内部路径的对应关系。
+
+## 运行命令
+
+命令运行时没有任何由 shell 解析的命令行。运行器执行进入环境的程序（`wsl.exe --distribution <名称> --exec`，或 `docker --context <上下文> exec --interactive --workdir / --user <用户> <容器>`），参数为
+
+```text
+sh -c '<包装脚本>' vfox-plus <目录> <yes|no> <程序> <参数>…
+```
+
+包装脚本是固定不变的一行脚本，它：
+
+1. 向标准错误写出 `vfox-plus-process <pid>`，即它即将变成的进程；
+2. 切换到指定目录；
+3. 从输入读取环境变量的改动，每行一个 `NAME=value` 或 `-NAME`，到空行为止，因此令牌之类的值不会出现在本机其他用户可见的命令行上，也无需引号转义；
+4. 用目标程序替换自身，若有剩余输入则交给它读取。
+
+于是参数原样传给 vfox。包装脚本那一行之前的内容来自 `wsl.exe` 或 `docker`（例如警告），会丢弃。没有这一行说明进入环境的程序在内部运行任何东西之前就失败了（`env.UnreachableError`，附它的信息）；退出码 126、127 表示目标程序无法启动（`core.ProcessStartError`）。取消命令时在环境内向它发送 `SIGTERM`（`kill -TERM <pid>`），因为 `wsl.exe` 和 `docker exec` 都不转发信号（[moby#9098](https://github.com/moby/moby/issues/9098)）；若 10 秒后命令仍在运行，再结束进入环境的程序。
+
+## 文件
+
+除了运行 vfox，应用还要判断文件夹是否存在、读取已安装插件的文件（它自带的配置档案和 Lua 代码）、以及复制 vfox 要添加的插件文件：即 `core.Files`。在运行环境中这些由 shell 脚本完成，参数从不拼进脚本。文件夹以 base64 的 tar 包读出，最多 32 MiB、2000 个文件。复制的文件写进 vfox 临时目录下新建的目录（`mktemp -d`，仅用户可读），之后只删除这个目录。电脑上的插件文件（最大 32 MiB）会先复制进去，再让 vfox 添加。
+
+## 运行环境中的 vfox
+
+每个运行环境中的 vfox 都按[同一份约定](vfox-cli-contract.md)运行。其他环境的客户端在运行第一个进程前连接环境，每次检查 vfox 时重新连接。除 `unknown` 和 `checking` 外，环境中 vfox 的状态为下列之一：
+
+| 状态 | 何时 | 界面提供 |
+| --- | --- | --- |
+| `ready` | vfox 1.1.0 或更新版本可用 | 全部功能 |
+| `outdated` | vfox 低于 1.1.0，电脑本身也一样 | 只读：客户端拒绝一切改动以及旧版 vfox 不认识的命令，返回 `vfox.OutdatedError` |
+| `stopped` | 环境未运行 | *启动*，只由用户发起 |
+| `notFound` | 环境中没有 vfox | 重试，以及在设置中填写 vfox 路径 |
+| `broken` | 无法进入环境，或 vfox 无法运行 | 原因，以及重试 |
+
+新的一次发现会让启动过、停止过或重建过的环境重新连接，并对运行中环境里原本不可用的 vfox 重新检查：用户装好或修好 vfox 后，重新查找一次就是让应用复查的方式。
+
+## 设置与任务
+
+- 电脑本身的设置位置不变（`vfoxExecutable`、`extraEnvironment`）；其他环境的设置按 ID 放在 `environments` 下，没有任何设置的环境没有条目。插件配置档案列出的变量设置到当前显示的环境上。主题、语言、更新镜像和各搜索的选项属于整个应用。
+- 每个运行环境内任务一次执行一个，不同环境之间并行，因为各自有独立的数据目录。跨进程时，每个环境在设置文件旁有自己的锁：电脑本身是 `tasks.lock`，其他环境是 `tasks-<哈希>.lock`。
+- 任务记录所属环境，任务列表显示所有环境的任务。
+
+## 测试
+
+`core/env` 的测试在 Windows 之外的系统上针对模拟的 `wsl.exe` 和 `docker` 运行，包装脚本和各脚本由真实的 shell 执行。两项集成测试在真实环境中运行真实的 vfox：添加插件、安装版本、在电脑上的项目里使用它，并取消一条命令：
+
+- Docker（Linux 上）：`VFOX_PLUS_TEST_DOCKER_VFOX=<Linux 版 vfox 1.1.0> go test -run TestDevelopmentContainersOfDocker -v ./core/env/`。为 `VFOX_PLUS_TEST_DOCKER_IMAGES` 中的每个镜像创建一个带 `dev.vfox.vfox-plus.test` 标签的容器，测试后删除。
+- WSL（Windows 上）：`VFOX_PLUS_TEST_WSL_DISTRIBUTION=<名称> go test -run TestDistributionsOfWSL -v ./core/env/`，需要一个专为测试准备、在 `/usr/local/bin/vfox` 装有 vfox 的发行版，测试会终止它。
+
+CI 两项都运行（[`mygo.yml`](../../../.github/workflows/mygo.yml)）：Linux 上用 Alpine 和 Debian 容器；Windows Server 2025 上用 Alpine 根文件系统导入的发行版。

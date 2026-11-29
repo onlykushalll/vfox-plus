@@ -10,8 +10,9 @@ expected parser results in `cases.json`.
 
 The minimum supported vfox version is **1.1.0**: 1.1.0 adds the link,
 doctor, alias, path.mode, install --use commands and the plugin Detect and
-Fingerprint hooks the application relies on, and earlier versions are not
-supported.
+Fingerprint hooks the application relies on. An earlier vfox is
+[read only](environments.md#vfox-in-an-environment): the application lists what
+it has and changes nothing with it.
 
 ## Running vfox
 
@@ -19,6 +20,8 @@ supported.
 
 - Spawn the executable directly, with an argument vector. Never go through a
   shell, so that names and versions cannot be interpreted by it.
+  In another environment than the computer, the command goes through a fixed shell script that
+  passes the arguments on [as they are](environments.md#running-commands).
 - Close standard input immediately. vfox detects that it does not run in a
   terminal and then never prompts; an open stdin would make an unexpected
   prompt hang.
@@ -332,8 +335,8 @@ the one just selected, `vfox doctor` reports `path.shadowed` with the plugin
 
 ## Commands
 
-State-changing commands run through the task queue, one at a time, with their
-output streamed to the user.
+State-changing commands run through the task queue, one at a time in each
+[environment](environments.md), with their output streamed to the user.
 
 | Operation        | Command line                                         | Working directory | Notes |
 | ---------------- | ---------------------------------------------------- | ----------------- | ----- |

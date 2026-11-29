@@ -6,6 +6,28 @@ The application has five destinations: Home, SDKs, Plugins, Tasks and
 Settings. On wide windows they sit in the side rail; on narrow windows they
 move to the bottom bar.
 
+## Environments
+
+vfox-plus manages vfox on your computer and, besides it, in every distribution of
+the Windows Subsystem for Linux and every development container that it finds:
+those that VS Code and the dev container tools made with Docker on the computer,
+or with Docker inside a running distribution. Each has its own plugins, SDKs,
+settings and tasks.
+
+- When there is more than one, a switcher at the top of the side rail (on narrow
+  windows and phones, a strip above the pages) names the one that you see, and
+  opens the list of all, with their state. **Refresh** looks for them again.
+- Looking for them changes nothing: a distribution or a container that does not
+  run starts only when you press **Start**. A distribution that you started stays
+  started while vfox-plus runs, although WSL stops it when it is idle.
+- Install vfox 1.1.0 or newer in an environment to manage it, or give its path in
+  the settings of that environment. An older vfox, on the computer too, is shown
+  but not changed.
+- A project folder or an SDK directory of another environment is a path inside it.
+  Where the environment sees your files (a drive that a distribution mounts, a
+  folder mounted into a container), the browse button picks it for you.
+- The list of tasks shows the tasks of every environment, which run side by side.
+
 ## Home
 
 - The vfox version and where its executable was found, with a refresh button.
@@ -422,6 +444,9 @@ a task finishes while you look at another page, a message reports it.
 
 ## When vfox is missing
 
-If no vfox executable is found, or the one found does not work or is older than vfox 1.1.0, every page
+If no vfox executable is found, or the one found does not work, every page
 explains how to install vfox and offers to locate the executable or retry.
-Settings stay reachable so you can point the application at vfox yourself.
+Settings stay reachable so you can point the application at vfox yourself. A
+vfox older than 1.1.0 is read only: the pages show what it has, say how to
+upgrade it and change nothing. Other [environments](#environments) say what is
+missing in them.

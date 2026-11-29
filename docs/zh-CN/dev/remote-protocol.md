@@ -47,6 +47,21 @@ Chromium 系浏览器据此提示把 Web 界面安装为应用。它无需会话
 与起始页，而且浏览器可能不借助链接它的页面就处理清单（规范提到了从同步服务安装），
 那时没有会话 cookie。
 
+## 运行环境
+
+vfox 运行在电脑上，以及电脑能进入的[运行环境](environments.md)中：WSL 发行版与开发容器。下文关于 vfox 的路由都是电脑本身的。每个其他运行环境在 `/api/environments/<id>/` 下有这些路由，ID 做 URL 编码。
+
+| 方法与路径 | 含义 |
+| --- | --- |
+| `GET /api/environments` | 运行环境列表，电脑本身在前，其后是上一次[发现](environments.md#发现)找到的环境：`{environments, discovering}`。 |
+| `POST /api/environments/refresh` | 重新查找（需同源）并返回列表；超过两分钟返回 `504`。 |
+| `POST /api/environments/<id>/start` | 启动未运行的环境（需同源），运行后返回列表。失败返回 `502` 与 `{"error": "…"}`；电脑本身和未知 ID 返回 `404`。 |
+| `/api/environments/<id>/inventory`、`…/sdks/<name>/…`、`…/doctor`、`…/tasks`、`…/tasks/…`、`…/plugins`、`…/settings`、`…/config` | 该环境中与下文同名路由相同的路由。未知 ID 返回 `404`。 |
+
+一个运行环境为 `{id, kind, name, detail?, project?, running, starting?, vfox?}`，例如 `{"id": "wsl:Ubuntu", "kind": "wsl", "name": "Ubuntu", "running": true, "vfox": {…}}`：`kind` 为 `local`、`wsl` 或 `container`；电脑本身的 `name` 为空，客户端称之为*这台电脑*；`detail` 是容器的镜像，前面带运行它的 Docker 所在发行版；`project` 是其项目文件夹；`vfox` 与[总览](#总览)中的相同，在有请求问过该环境的 vfox 后才出现。
+
+其他运行环境的清单会先连接该环境。无法运行 vfox 的环境（未运行、没有 vfox 或 vfox 无法工作）返回空的各节与 `complete: true`，原因在 `vfox` 中。vfox [过旧](environments.md#运行环境中的-vfox)时（电脑本身也一样），`POST …/tasks` 与 `POST …/plugins` 返回 `400` 与原因，其他需要旧版所缺功能的请求按 vfox 失败返回其错误（`502`）。
+
 ## 总览
 
 `GET /api/inventory`（会话）一次返回已安装 SDK、插件仓库与 vfox
@@ -54,7 +69,7 @@ Chromium 系浏览器据此提示把 Web 界面安装为应用。它无需会话
 
 ```json
 {
-  "vfox": {"availability": "available|missing|broken", "version": "1.1.0", "error": "",
+  "vfox": {"availability": "unknown|checking|ready|outdated|notFound|broken|stopped", "version": "1.1.0", "error": "",
     "activations": [{"shell": "bash", "name": "Bash", "kind": "startup", "file": "~/.bashrc", "command": "eval \"$(vfox activate bash)\""}]},
   "installed": {"loading": false, "value": [{"Name": "nodejs", "Versions": ["24.11.1"], "Current": "24.11.1", "HasCurrent": true}]},
   "registry": {"loading": false, "value": [{"Name": "nodejs", "Homepage": "https://…", "Official": true}]},
@@ -160,26 +175,26 @@ stateDiagram-v2
     class cancelled stop
 ```
 
-同一时刻只跑一条变更命令，其余排队。队列是进程内的，每条任务还在 vfox 进程
-运行时另持跨进程文件锁（设置旁 `tasks.lock`），两个用户的应用共用一个 vfox 数据目录时变更
-依然串行。
+每个运行环境同一时刻只跑一条变更命令，其余排队，不同环境之间并行。队列是进程内的，每条任务还在
+vfox 进程运行时另持所在环境的跨进程文件锁（设置旁，电脑本身为 `tasks.lock`，其他环境为
+`tasks-<哈希>.lock`），两个用户的应用共用一个 vfox 数据目录时变更依然串行。
 
 | 方法与路径 | 含义 |
 | --- | --- |
-| `GET /api/tasks` | 列出任务，最新在前，每条带最新 50 行日志。 |
-| `POST /api/tasks` | 启动任务：`{operation, sdk?, version?, scope?, source?, alias?, path?, force?, yes?, use?, reinstall?}`。201 返回该任务。 |
-| `GET /api/tasks/<id>` | 单条任务，带最新 500 行日志。 |
+| `GET /api/tasks` | 列出该环境的任务，最新在前，每条带最新 50 行日志。电脑本身的路由加 `?environment=all` 列出所有环境的任务。 |
+| `POST /api/tasks` | 在该环境启动任务：`{operation, sdk?, version?, scope?, source?, alias?, path?, force?, yes?, use?, reinstall?}`。201 返回该任务。 |
+| `GET /api/tasks/<id>` | 单条任务，带最新 500 行日志。电脑本身的路由（连同下面三个）接受任意环境的任务，其他环境的路由只接受它自己的。 |
 | `GET /api/tasks/<id>/log` | 失败任务保留的完整日志，纯文本（未保留返回 404）。 |
 | `POST /api/tasks/<id>/cancel` | 取消排队或运行中的任务。 |
 | `POST /api/tasks/<id>/retry` | 重跑已结束的任务。 |
-| `DELETE /api/tasks/finished` | 清除已结束任务：`{cleared: true}`。 |
+| `DELETE /api/tasks/finished` | 清除该环境已结束的任务，电脑本身的路由加 `?environment=all` 清除所有环境的：`{cleared: true}`。 |
 
-任务形如（完整输出保留在磁盘上时带 `hasFullLog`）。队列把每个运行中的任务
+任务形如（`environment` 是所属环境的 ID，电脑本身为 `local`；完整输出保留在磁盘上时带 `hasFullLog`）。队列把每个运行中的任务
 完整输出落盘到系统用户缓存（`vfox-plus/tasks`），单文件封顶、只保留最新
 20 个；仅失败任务保留，成功与取消的删除，被遗忘的已结束任务连文件一起删：
 
 ```json
-{"id": 3, "operation": "install", "sdk": "nodejs", "version": "24.11.1",
+{"id": 3, "environment": "local", "operation": "install", "sdk": "nodejs", "version": "24.11.1",
  "commandLine": "vfox install --yes nodejs@24.11.1", "status": "running",
  "progress": 0.42, "createdAt": "…", "startedAt": "…",
  "log": ["…"], "droppedLines": 0}
@@ -198,13 +213,13 @@ stateDiagram-v2
 
 `POST /api/plugins`（会话，需同源）从 JSON 体 `{source, alias?}`（仅远端 URL）
 或 `multipart/form-data` 上传（`file` 加可选 `alias`，至多 33 MiB）添加插件。
-上传写入模式 `0600` 的私有目录，由任务终结器删除。201 返回该任务。
+vfox 得到上传内容的一份副本，放在该环境中 vfox 临时目录下仅其用户可访问的新目录里，由任务终结器删除。201 返回该任务。
 
 ## 设置与 vfox 配置
 
 | 方法与路径 | 含义 |
 | --- | --- |
-| `GET /api/settings` | 可编辑的 GUI 设置：`{vfoxExecutable, extraEnvironment, language, updateMirror}`。镜像给 GitHub 下载加前缀，如 `https://gh-proxy.org/`，用于自身更新与插件配置档案。 |
+| `GET /api/settings` | 可编辑的 GUI 设置：`{vfoxExecutable, extraEnvironment, language, updateMirror}`，其中 `vfoxExecutable` 与 `extraEnvironment` 是路由所在运行环境的。镜像给 GitHub 下载加前缀，如 `https://gh-proxy.org/`，用于自身更新与插件配置档案。 |
 | `PUT /api/settings` | 更新它们（`language` 为 `system`、`english` 或 `simplifiedChinese`）。未知语言 400。 |
 | `GET /api/web` | 其他设备如何连接，以及应用没有窗口时是否继续运行：`{remote, port, lightweight, listening, addresses[], publicAddress, tunnel, fingerprint, selfSigned, error}`。`remote`、`port` 与 `lightweight` 是设置 `webRemote`、`webPort` 与 `lightweight`；其余是远端服务器据此做成的样子：是否 `listening`、本机在各网络上的 `addresses`（IPv4 在前）、别的东西发布该服务器所用的 `publicAddress`（设置 `webPublicAddress`，或应用经 Cloudflare 快速隧道发布它时隧道的地址，此时 `tunnel` 为 true；没有则为空）、其证书的 SHA-256 `fingerprint` 以及是否由应用自己生成（`selfSigned`），以及允许其他设备却连不上时的 `error`（端口被占用、证书加载失败）。 |
 | `PUT /api/web` | 修改 `{remote, port, lightweight}` 中的任意项（同源）。`port` 不在 1024 到 65535 内返回 400。应答是新的 `GET /api/web`，它可能还显示服务器原来的样子：服务器立即跟随设置，页面通过 `web` 事件得知。 |
@@ -215,9 +230,10 @@ stateDiagram-v2
 
 ## 事件
 
-`GET /api/events`（会话）是 server-sent-events 流。消息为 `event: <kind>` 加空
-JSON 负载；客户端按类型重拉变化的内容。类型：`hello`（连接后）、`task`、
-`inventory`、`vfox`、`web`（其他设备的连接变了）。每 25 秒 `: ping` 心跳注释，防止代理掐掉空闲连接。
+`GET /api/events`（会话）是 server-sent-events 流。消息为 `event: <kind>` 加 JSON 负载：除电脑之外运行环境的
+`inventory` 与 `vfox` 带 `{"environment": "<id>"}` 外，都是 `{}`。客户端按类型重拉变化的内容。类型：`hello`
+（连接后）、`task`、`inventory`、`vfox`、`environments`（运行环境列表或是否正在查找变了）、`web`（其他设备的连接变了）。
+每 25 秒 `: ping` 心跳注释，防止代理掐掉空闲连接。
 
 ## TLS
 
@@ -247,11 +263,14 @@ JSON 负载；客户端按类型重拉变化的内容。类型：`hello`（连�
   权限为 `0600`，与保存的地址和指纹分开（后两者不是机密）。每次调用与事件流都带上这个 cookie；手机不跟随重定向，所以 cookie 只发给电脑的地址。
   *设置 → 这台手机* 里的 *断开连接* 会在手机上忘掉电脑与会话。API 没有结束电脑上会话的调用，所以手机不要求电脑结束它。
 - **事件。** 应用在前台时，手机带着会话保持 `GET /api/events` 打开，读取其中的 `event:` 行。每种类型把它所指的资源标记为过期：
-  `hello`（全部，并且手机已配对）、`task`（任务）、`inventory`（清单、SDK 的版本、配置档案、别名与插件信息，以及健康检查）、
-  `vfox`（清单与健康检查）与 `web`（其他设备的连接方式）。事件不带数据：屏幕下次读取时才重新加载资源。应用进入后台时流结束；
-  回到前台时手机重新连接，并把一切重新加载。流断开后三秒重试一次。应答 `401` 表示电脑不再接受这个会话，手机会要求人重新配对。
+  `hello`（全部，并且手机已配对）、`task`（任务）、所选运行环境的 `inventory`（清单、SDK 的版本、配置档案、别名与插件信息，
+  以及健康检查）、`vfox`（运行环境列表，以及所选环境的清单与健康检查）、`environments`（运行环境列表）与 `web`（其他设备的连接方式）。
+  事件除了运行环境外不带数据：屏幕下次读取时才重新加载资源。应用进入后台时流结束；回到前台时手机重新连接，并把一切重新加载。
+  流断开后三秒重试一次。应答 `401` 表示电脑不再接受这个会话，手机会要求人重新配对。
+- **运行环境。** 手机一次显示一个运行环境，应用启动时和重新配对后是电脑本身。关于 vfox 的调用走所选环境的路由，任务列出所有环境的；
+  vfox 过旧时，手机在请求电脑之前就拒绝改动。
 - **调用。** 手机读取 `GET /api/inventory`、`GET /api/doctor`、SDK 的 `info`、`versions`、`profile` 与 `aliases` 路由、
-  `GET /api/tasks` 与 `GET /api/tasks/<id>` 及其 `/log`，以及 `GET /api/settings` 与 `GET /api/web`。它用本文档的其他路由改变电脑：
+  `GET /api/tasks` 与 `GET /api/tasks/<id>` 及其 `/log`、`GET /api/environments`，以及 `GET /api/settings` 与 `GET /api/web`。它用本文档的其他路由改变电脑：
   `POST /api/tasks` 启动任务，如安装、使用或卸载（见[任务](#任务)）；`POST /api/plugins` 添加插件，来源是一个地址，或是人用系统选择器选的文件（至多 32 MiB 的 `.zip` 或 `.lua`，按[插件](#插件)所述的表单发送，并声明其长度）；`PUT /api/sdks/<name>/search` 与
   `PUT /api/sdks/<name>/variables` 设置 SDK 的搜索与环境变量；`PUT` 与 `DELETE /api/config` 设置与重置一个 vfox 键；
   `PUT /api/settings` 与 `PUT /api/web` 修改设置与其他设备的连接方式；`POST /api/web/pairing` 为另一台设备制作配对链接，

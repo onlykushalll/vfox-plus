@@ -16,6 +16,7 @@ package settings_test
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -351,5 +352,47 @@ func TestJsonStoreCorruptedFile(t *testing.T) {
 	}
 	if got := (settings.JSONFileSettingsStore{Path: path}.Load()); !got.Equal(settings.DefaultSettings()) {
 		t.Errorf("got %#v", got)
+	}
+}
+
+// The settings of other environments are kept by their ID, besides those of the
+// machine of the application, which stay at the top level.
+func TestSettingsOfEnvironments(t *testing.T) {
+	var decoded interface{}
+	if err := json.Unmarshal([]byte(`{"vfoxExecutable": "/usr/bin/vfox", "environments": {
+		"wsl:Ubuntu": {"vfoxExecutable": "/opt/vfox", "extraEnvironment": {"A": "1", "B": 2}},
+		"container:0123456789ab": {}, "local": {"vfoxExecutable": "/x"}, "": {"vfoxExecutable": "/y"}, "bad": 1}}`), &decoded); err != nil {
+		t.Fatal(err)
+	}
+	s := settings.SettingsFromJSON(decoded)
+	want := map[string]settings.EnvironmentSettings{"wsl:Ubuntu": {VfoxExecutable: "/opt/vfox", ExtraEnvironment: map[string]string{"A": "1"}}}
+	if !maps.EqualFunc(s.Environments, want, settings.EnvironmentSettings.Equal) {
+		t.Fatalf("environments %+v", s.Environments)
+	}
+	if s.Environment(settings.LocalEnvironment).VfoxExecutable != "/usr/bin/vfox" || s.Environment("wsl:Ubuntu").VfoxExecutable != "/opt/vfox" {
+		t.Errorf("environment %+v", s)
+	}
+	encoded, err := json.Marshal(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var again interface{}
+	if err := json.Unmarshal(encoded, &again); err != nil {
+		t.Fatal(err)
+	}
+	if !settings.SettingsFromJSON(again).Equal(s) {
+		t.Errorf("read back %s", encoded)
+	}
+	changed := s.Clone()
+	e := changed.Environment("wsl:Ubuntu")
+	e.ExtraEnvironment["A"] = "2"
+	changed.SetEnvironment("wsl:Ubuntu", e)
+	if changed.Equal(s) || s.Environments["wsl:Ubuntu"].ExtraEnvironment["A"] != "1" {
+		t.Errorf("a change of a clone: %+v", s.Environments)
+	}
+	changed.SetEnvironment("wsl:Ubuntu", settings.EnvironmentSettings{})
+	changed.SetEnvironment(settings.LocalEnvironment, settings.EnvironmentSettings{})
+	if len(changed.Environments) != 0 || changed.VfoxExecutable != "" || changed.ExtraEnvironment == nil {
+		t.Errorf("forgotten: %+v", changed)
 	}
 }

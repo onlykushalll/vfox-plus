@@ -60,6 +60,49 @@ the top says that it reconnects (`reconnecting`); it goes away when they arrive
 again. The chip is the only sign of the connection: while it is there, what the
 pages show may be old.
 
+## Environments
+
+vfox runs on the computer and in its [environments](environments.md). The pages show one of them,
+the computer at first; Home, SDKs, Plugins and Settings are of that one, and Tasks of all. The
+interfaces offer the choice of another one on a computer with more than one environment, and while
+they show another one than the computer:
+
+- On a window with a navigation rail, the desktop and the web interface have a **switcher** under
+  the menu button of the rail: the icon of the kind (`envLocal`, `envWsl`, `envContainer`) with a mark
+  of its health, the name (*This computer* for the computer, `environmentLocal`) and a few words on
+  its state: the version of a vfox that works, `environmentShortOutdated`, `environmentShortNoVfox`,
+  `environmentShortBroken`, `environmentStopped`, `environmentStarting` or `environmentChecking`. Its
+  tooltip is `environmentSwitch`.
+- On a narrow window and in the phone app, a **strip** above the pages names the environment, with
+  its state, or what it is where vfox works or is only read (`environmentKindWsl`,
+  `environmentKindContainer`, with the image or the distribution), and a button that switches.
+- Both open the **dialog** of the environments (`environmentTitle`): a list of them with their kind,
+  name, what they are and their state with its mark, a check mark on the one that is shown, and
+  `environmentStart` on each that does not run; choosing one shows its pages. It says while the
+  computer looks for them (`environmentDiscovering`) and has *Refresh*. The desktop and the web
+  interface look again as they open it. The web interface remembers the choice in the browser.
+
+An environment other than the computer whose vfox cannot run shows a status in place of its Home,
+SDKs and Plugins pages; Settings and Tasks stay reachable:
+
+- stopped: `environmentStoppedTitle` / `environmentStoppedBody` with `environmentStart`. Nothing
+  starts an environment but this button and the one in the dialog;
+- no vfox: `environmentNoVfoxTitle` / `environmentNoVfoxBody`, to try again and, on the desktop,
+  to the settings;
+- a vfox that does not work, or an environment that cannot be reached: `environmentBrokenTitle`, the
+  reason, to try again and, on the desktop, to the settings;
+- while vfox is checked: the loading indicator with `environmentChecking`.
+
+A vfox older than 1.1.0, on the computer too, is **read only**: the pages show what it lists, a
+banner above them says so (`environmentReadOnlyTitle`, `environmentReadOnly`) with
+`environmentUpgrade`, which opens the installation guide, and a change says why it is refused instead
+of becoming a task. Its Home has no health card.
+
+In another environment than the computer, a field that takes a directory takes a path inside it
+(`environmentPathInside`). The desktop's browse button is there when the environment sees the files of
+the computer (the drives that a distribution mounts, the mounts of a container), translates the
+chosen path, and says `environmentPathHidden` when the environment does not see it.
+
 ## vfox unavailable
 
 While vfox is being located, every page except Settings shows the loading
@@ -68,7 +111,8 @@ indicator with `vfoxCheckingTitle`. If no executable is found it shows
 installation guide (<https://vfox.dev/guides/quick-start.html>), choose the
 executable (`vfoxLocate`) and retry. If the executable does not report a
 version it shows `vfoxBrokenTitle` / `vfoxBrokenBody` with the same actions.
-Settings stay reachable in every case.
+Settings stay reachable in every case. This is the computer's vfox; the others say
+[their own state](#environments), and an older vfox than 1.1.0 is read only.
 
 ## Home
 
@@ -293,12 +337,13 @@ Dialogs scale in on a spring.
 
 ## Tasks
 
-A segmented list of tasks, newest first, with `tasksClearFinished` in the
-header. Each task shows:
+A segmented list of the tasks of every [environment](#environments), newest
+first, with `tasksClearFinished` in the header. Each task shows:
 
 - a status: loading indicator (running), `queued`, `succeeded`, `error`, or
   `cancel` (cancelled);
-- its title (`taskInstall`, `taskUse`, …) and status text; failed tasks show
+- its title (`taskInstall`, `taskUse`, …) and status text, which begins with the
+  name of its environment on a computer with more than one; failed tasks show
   vfox's error message;
 - for running installations, the wavy progress indicator;
 - cancel (queued or running), retry (failed or cancelled) and a toggle that
@@ -307,7 +352,8 @@ header. Each task shows:
   kept; older lines are counted, not shown (`taskDroppedLines`).
 
 When a task finishes while another page is shown, a snack bar reports it
-(`taskSucceeded`). Failures (`taskFailed` plus vfox's message) stay until
+(`taskSucceeded`), naming its environment on a computer with more than one
+(`taskInEnvironment`). Failures (`taskFailed` plus vfox's message) stay until
 dismissed and offer `taskView`, which opens Tasks.
 
 ## Settings
@@ -345,7 +391,11 @@ Grouped in segmented lists:
   `settingsExecutableCustom` or `settingsExecutableMissing`) and version, a
   browse button and, for a custom executable, `settingsExecutableDetect`; the
   extra environment variables as `KEY=VALUE` lines with validation
-  (`settingsEnvironmentInvalid`).
+  (`settingsEnvironmentInvalid`). They are those of the environment that is
+  shown, whose name heads the section for another one than the computer
+  (`environmentSettingsHeader`); there the path of vfox is typed in a dialog
+  (`environmentExecutableChange`, `environmentExecutableTitle`). The vfox
+  configuration below is that environment's too.
 - **vfox configuration**: an editor for each key listed in
   [the CLI contract](vfox-cli-contract.md#configuration) — switches for booleans
   (among them `diagnostics.onUse`), a menu for `legacyVersionFile.strategy` and for
@@ -376,6 +426,10 @@ The phone app ([`mygo/phone`](../../../mygo/phone)) shows the five tabs of the w
 names and icons: Home, SDKs, Plugins, Tasks and Settings. On a phone they are a navigation bar at the
 bottom of the screen, as the compact layout above describes. The tasks tab shows the same badge of
 queued and running tasks.
+
+The tabs show one [environment](#environments) of the computer at a time, with the strip and the
+dialog above; a tab about a vfox that cannot run there says why, and Tasks names the environment of
+each task on a computer with more than one.
 
 The pages above the tabs are the detail of an SDK, a task with its output, the full log of a task, and
 the pairing page. A paired phone shows nothing above the tabs, except while it checks the saved computer

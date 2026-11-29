@@ -31,13 +31,13 @@ import (
 // the captured output of vfox.
 func internalServer(t *testing.T, options Options) *Server {
 	t.Helper()
-	model := state.NewAppModel(state.AppModelOptions{
+	workspace := state.NewWorkspace(state.WorkspaceOptions{
 		Runner:        testsupport.FixtureRunner(),
 		SettingsStore: settings.NewMemorySettingsStore(settings.DefaultSettings()),
 		Environment:   map[string]string{"HOME": "/home/u"},
 	})
-	t.Cleanup(model.Dispose)
-	options.Model = model
+	t.Cleanup(workspace.Dispose)
+	options.Workspace = workspace
 	server, err := NewServer(options)
 	if err != nil {
 		t.Fatal(err)

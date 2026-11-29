@@ -40,6 +40,8 @@ colour.
 
 ## What it does
 
+- Manages vfox in every distribution of WSL and every development container
+  besides the computer's, each on its own (see [Environments](using.md#environments)).
 - Shows the versions in use, and the health of your installed SDKs, at a glance.
 - Installs, uninstalls and selects SDK versions, globally or for a project,
   with live download progress.

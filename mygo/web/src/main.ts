@@ -16,8 +16,11 @@
 
 import "./theme.css";
 import { api, showError } from "./api";
+import { el, esc } from "./dom";
+import { initEnvironments, loadEnvironments, renderEnvironments, restoreEnvironment } from "./environments";
 import { setLang, systemLang, t } from "./i18n";
 import { currentRoute, switchTab } from "./router";
+import { eventEnvironment } from "./scope";
 import { setLive, state, type TabName } from "./state";
 import { renderHome, initHome } from "./home";
 import { initPlugins, renderPlugins } from "./plugins";
@@ -86,17 +89,22 @@ export function renderChrome(): void {
   setText("shellScriptLabel", t("shellGetScript"));
   const pageTitle = document.getElementById("pageTitle");
   if (pageTitle) pageTitle.textContent = t(state.tab === "sdks" ? "sdks" : state.tab || "home");
+  renderEnvironments();
 }
 
 /* The data of the page: inventory, tasks, and the detail that is open. */
 export async function refresh(full: boolean): Promise<void> {
+  // An answer about another environment than the one that is shown by then is dropped.
+  const environment = state.environment;
   try {
     const inv = await api("/api/inventory");
+    if (environment !== state.environment) return;
     state.inventory = inv;
     renderHome(inv);
     renderSdks();
     renderPlugins();
     renderSettings();
+    renderEnvironments();
     const sub = document.getElementById("homeSub");
     if (sub) sub.textContent = inv.vfox.version ? "vfox " + inv.vfox.version : t("vfoxMissing");
   } catch (e) {
@@ -128,11 +136,32 @@ function connectEvents(): void {
     es.close();
     window.setTimeout(connectEvents, 3000);
   };
+  // The events of another environment than the one that is shown change the list of them only.
+  const shown = (event: Event) => eventEnvironment((event as MessageEvent<string>).data) === state.environment;
   es.addEventListener("task", () => refresh(false));
-  es.addEventListener("inventory", () => refresh(false));
-  es.addEventListener("vfox", () => refresh(false));
+  es.addEventListener("inventory", (event) => {
+    if (shown(event)) refresh(false);
+  });
+  es.addEventListener("vfox", (event) => {
+    loadEnvironments();
+    if (shown(event)) refresh(false);
+  });
+  es.addEventListener("environments", () => loadEnvironments());
   es.addEventListener("web", () => loadWeb());
-  es.addEventListener("hello", () => refresh(true));
+  es.addEventListener("hello", () => loadEnvironments().then(() => refresh(true)));
+}
+
+// The pages show another environment: they forget what they showed of the last one.
+function showEnvironment(): void {
+  const loading = '<p class="muted">' + esc(t("loading")) + "</p>";
+  (["homeActive", "homeDoctor", "sdkList", "pluginList", "configList"] as const).forEach((id) => (el(id).innerHTML = loading));
+  el("shellCard").hidden = true;
+  el("sdkDetail").innerHTML = "";
+  const sub = document.getElementById("homeSub");
+  if (sub) sub.textContent = t("loading");
+  document.querySelector("#tab-sdks")?.classList.remove("detail-open");
+  if (location.hash.startsWith("#/sdk/")) location.hash = "#/sdks";
+  refresh(true);
 }
 
 function route(): void {
@@ -170,8 +199,10 @@ try {
   state.langMode = mode;
   setLang(mode === "system" ? systemLang() : (mode as "en" | "zh"));
 }
+restoreEnvironment();
 renderChrome();
 wireLanguageSegs(renderChrome, refresh);
+initEnvironments(showEnvironment);
 initHome();
 initSdks();
 initPlugins();
@@ -201,5 +232,6 @@ document.querySelectorAll(".dest").forEach((b) => {
 addEventListener("hashchange", route);
 addEventListener("popstate", route);
 route();
-refresh(true);
+// The environments come first: the page may have shown one that the computer no longer has.
+loadEnvironments().then(() => refresh(true));
 connectEvents();

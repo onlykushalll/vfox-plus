@@ -101,9 +101,12 @@ func IsValidPluginName(name string) bool {
 // docs/en/dev/vfox-cli-contract.md. A Client is safe for use from several
 // goroutines.
 type Client struct {
-	runner core.ProcessRunner
-	mu     sync.RWMutex
-	config VfoxLaunchConfig
+	runner  core.ProcessRunner
+	mu      sync.RWMutex
+	config  VfoxLaunchConfig
+	prepare func() error
+	// version is the checked version of vfox, empty until it is checked.
+	version string
 }
 
 // NewClient creates a client on runner with config.
@@ -117,6 +120,47 @@ func (c *Client) LaunchConfig() VfoxLaunchConfig {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	return c.config
+}
+
+// SetVersion tells the client the checked version of vfox, empty before it is
+// checked: with a version older than MinimumVfoxVersion, the client runs no
+// command that changes anything, and none that such a vfox does not know, and
+// fails them with an *OutdatedError.
+func (c *Client) SetVersion(version string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.version = version
+}
+
+// supported fails with an *OutdatedError for a vfox that is too old for what
+// changes things and for what it does not know.
+func (c *Client) supported() error {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if c.version != "" && !IsSupportedVersion(c.version) {
+		return &OutdatedError{Version: c.version}
+	}
+	return nil
+}
+
+// SetPrepare makes the client call prepare before every process that it runs,
+// and run none when it fails: for a machine that has to be reached first, whose
+// launch configuration prepare sets.
+func (c *Client) SetPrepare(prepare func() error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.prepare = prepare
+}
+
+// ready calls prepare, if the client has it.
+func (c *Client) ready() error {
+	c.mu.RLock()
+	prepare := c.prepare
+	c.mu.RUnlock()
+	if prepare == nil {
+		return nil
+	}
+	return prepare()
 }
 
 // SetLaunchConfig changes how vfox is launched, for example after the user
@@ -277,6 +321,9 @@ func (c *Client) SetConfig(key, value string) error {
 	if err != nil {
 		return err
 	}
+	if err := c.supported(); err != nil {
+		return err
+	}
 	_, err = c.query([]string{"config", checked, value}, false)
 	return err
 }
@@ -285,6 +332,9 @@ func (c *Client) SetConfig(key, value string) error {
 func (c *Client) UnsetConfig(key string) error {
 	checked, err := checkConfigKey(key)
 	if err != nil {
+		return err
+	}
+	if err := c.supported(); err != nil {
 		return err
 	}
 	_, err = c.query([]string{"config", "--unset", checked}, false)
@@ -490,6 +540,9 @@ func (c *Client) DoctorReport(sdk, version string) (DoctorReport, error) {
 	} else if version != "" {
 		return DoctorReport{}, errors.New("A plugin name is required with a version") //nolint:staticcheck // Shown to the user as it is.
 	}
+	if err := c.supported(); err != nil {
+		return DoctorReport{}, err
+	}
 	output, err := c.query(args, true)
 	if err != nil {
 		return DoctorReport{}, err
@@ -538,6 +591,9 @@ func (c *Client) Aliases(sdk string) ([]VersionAlias, error) {
 			return nil, err
 		}
 		args = append(args, checked)
+	}
+	if err := c.supported(); err != nil {
+		return nil, err
 	}
 	output, err := c.query(args, false)
 	if err != nil {
@@ -640,6 +696,9 @@ func (c *Client) VersionDetail(name, version string) (VersionDetail, error) {
 		}
 		target += "@" + checkedVersion
 	}
+	if err := c.supported(); err != nil {
+		return detail, err
+	}
 	output, err := c.query([]string{"info", "--json", target}, false)
 	if err != nil {
 		return detail, err
@@ -655,6 +714,12 @@ func (c *Client) VersionDetail(name, version string) (VersionDetail, error) {
 //
 // It returns a *VfoxNotFoundError if vfox cannot be started.
 func (c *Client) Start(command VfoxCommand, listener core.ProcessListener) (core.RunningProcess, error) {
+	if err := c.ready(); err != nil {
+		return nil, err
+	}
+	if err := c.supported(); err != nil {
+		return nil, err
+	}
 	config := c.LaunchConfig()
 	workingDirectory := command.WorkingDirectory
 	if workingDirectory == "" {
@@ -675,6 +740,9 @@ func (c *Client) Start(command VfoxCommand, listener core.ProcessListener) (core
 }
 
 func (c *Client) query(args []string, allowFailure bool) (core.ProcessOutput, error) {
+	if err := c.ready(); err != nil {
+		return core.ProcessOutput{}, err
+	}
 	config := c.LaunchConfig()
 	output, err := c.runner.Run(config.Executable, args, core.ProcessOptions{
 		WorkingDirectory: config.NeutralDirectory,

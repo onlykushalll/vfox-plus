@@ -17,30 +17,42 @@ package app
 import "github.com/version-fox/vfox-plus/mygo/phone/remote"
 
 // onEvent applies an event of the computer's stream to the resources it names. The
-// events carry no data: the resources are marked out of date, and each is loaded
-// again when it is read next. client is the connection of the stream; the events of
-// a connection that was replaced are ignored.
+// events carry no data but the environment: the resources are marked out of date,
+// and each is loaded again when it is read next. client is the connection of the
+// stream; the events of a connection that was replaced are ignored.
 //
-//	task         the tasks, every task and every log
-//	inventory    the inventory, the doctor, the versions, the profiles, the aliases
-//	             and the plugins' information (installed SDKs change them all)
-//	vfox         the inventory and the doctor
-//	web          the web state
-//	hello        everything (the stream has just opened, after a break or a pause),
-//	             and the phone is paired
-func (s *Service) onEvent(client *remote.Client, kind string) {
+//	task          the tasks, every task and every log
+//	inventory     of the chosen environment: the inventory, the doctor, the
+//	              versions, the profiles, the aliases and the plugins'
+//	              information (installed SDKs change them all)
+//	vfox          the environments, and of the chosen one the inventory and the
+//	              doctor
+//	environments  the environments
+//	web           the web state
+//	hello         everything (the stream has just opened, after a break or a
+//	              pause), and the phone is paired
+func (s *Service) onEvent(client *remote.Client, kind, environment string) {
 	s.mu.Lock()
 	if s.client != client {
 		s.mu.Unlock()
 		return
 	}
+	if environment == "" {
+		environment = remote.LocalEnvironment
+	}
+	chosen := environment == s.selectedLocked()
 	switch kind {
 	case remote.EventHello:
 		s.markAllLocked()
 		s.state, s.cause = Paired, nil
 	case remote.EventTask:
 		s.markTasksLocked(nil)
+	case remote.EventEnvironments:
+		s.environments.dirty = true
 	case remote.EventInventory:
+		if !chosen {
+			break
+		}
 		s.inventory.dirty = true
 		s.doctors.mark(nil)
 		s.versions.mark(nil)
@@ -48,8 +60,11 @@ func (s *Service) onEvent(client *remote.Client, kind string) {
 		s.aliases.mark(nil)
 		s.infos.mark(nil)
 	case remote.EventVfox:
-		s.inventory.dirty = true
-		s.doctors.mark(nil)
+		s.environments.dirty = true
+		if chosen {
+			s.inventory.dirty = true
+			s.doctors.mark(nil)
+		}
 	case remote.EventWeb:
 		s.web.dirty = true
 	}

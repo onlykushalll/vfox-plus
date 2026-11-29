@@ -71,17 +71,18 @@ func (c *clock) advance(d time.Duration) {
 }
 
 // testModel is the application state of the captured output of vfox: what an instance serves.
-func testModel(t *testing.T) *state.AppModel {
+func testModel(t *testing.T) *state.EnvModel {
 	t.Helper()
-	model := state.NewAppModel(state.AppModelOptions{
+	workspace := state.NewWorkspace(state.WorkspaceOptions{
 		Runner:        testsupport.FixtureRunner(),
 		SettingsStore: settings.NewMemorySettingsStore(settings.DefaultSettings()),
 		Environment:   map[string]string{"HOME": "/home/u"},
 		Locator: vfox.NewVfoxLocator(map[string]string{},
 			func(path string) bool { return path == "/usr/bin/vfox" }),
 	})
-	t.Cleanup(model.Dispose)
-	model.Start()
+	t.Cleanup(workspace.Dispose)
+	workspace.Start()
+	model := workspace.Local
 	model.Vfox.EnsureChecked()
 	deadline := time.Now().Add(5 * time.Second)
 	for !model.Installed.HasValue() {
@@ -98,7 +99,7 @@ func testModel(t *testing.T) *state.AppModel {
 type instance struct {
 	t      *testing.T
 	server *pair.Server
-	model  *state.AppModel
+	model  *state.EnvModel
 	// fingerprint is that of its certificate, empty for plain HTTP.
 	fingerprint string
 	certFile    string
@@ -111,7 +112,7 @@ func startInstance(t *testing.T) *instance { return startInstanceFor(t, 0) }
 func startInstanceFor(t *testing.T, sessionTTL time.Duration) *instance {
 	t.Helper()
 	model := testModel(t)
-	server, err := pair.NewServer(pair.Options{Model: model, SessionTTL: sessionTTL})
+	server, err := pair.NewServer(pair.Options{Workspace: model.Workspace(), SessionTTL: sessionTTL})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +130,7 @@ func startSecureInstance(t *testing.T, dir string, port int) *instance {
 	model := testModel(t)
 	server, err := pair.NewServer(pair.Options{
 		Bind: "127.0.0.1", AllowNonLoopback: true, Port: port,
-		Model: model, TLSCertFile: certFile, TLSKeyFile: keyFile,
+		Workspace: model.Workspace(), TLSCertFile: certFile, TLSKeyFile: keyFile,
 	})
 	if err != nil {
 		t.Fatal(err)

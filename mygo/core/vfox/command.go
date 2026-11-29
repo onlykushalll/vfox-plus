@@ -103,6 +103,17 @@ func (c VfoxCommand) CommandLine() string {
 	return "vfox " + strings.Join(c.Arguments, " ")
 }
 
+// OutdatedError reports that vfox is older than MinimumVfoxVersion, which the
+// application reads from but changes nothing with.
+type OutdatedError struct {
+	// Version is the version of vfox.
+	Version string
+}
+
+func (e *OutdatedError) Error() string {
+	return "vfox " + e.Version + " is too old to make changes: upgrade it to vfox " + MinimumVfoxVersion + " or later"
+}
+
 // VfoxError reports that a vfox invocation failed.
 type VfoxError struct {
 	Message string

@@ -34,6 +34,28 @@ import (
 // of it in memory (mygo/pair, pluginSource).
 const MaxPluginFile = 32 << 20
 
+// Environments lists the places that vfox runs in: the computer first
+// (GET /api/environments).
+func (c *Client) Environments(ctx context.Context) (Environments, error) {
+	return result[Environments](ctx, c, http.MethodGet, "/api/environments", nil, nil)
+}
+
+// RefreshEnvironments has the computer look for them again, and lists them
+// (POST /api/environments/refresh).
+func (c *Client) RefreshEnvironments(ctx context.Context) (Environments, error) {
+	return result[Environments](ctx, c, http.MethodPost, "/api/environments/refresh", nil, nil)
+}
+
+// StartEnvironment starts the environment with id, which does not run, and lists
+// the environments (POST /api/environments/<id>/start).
+func (c *Client) StartEnvironment(ctx context.Context, id string) (Environments, error) {
+	// The IDs have no slash, so that url.URL escapes them as one segment.
+	if id == "" || strings.Contains(id, "/") {
+		return Environments{}, ErrNotFound
+	}
+	return result[Environments](ctx, c, http.MethodPost, "/api/environments/"+id+"/start", nil, nil)
+}
+
 // Inventory returns the installed SDKs, the plugin registry and the vfox
 // configuration (GET /api/inventory).
 func (c *Client) Inventory(ctx context.Context) (Inventory, error) {
@@ -135,9 +157,10 @@ func (c *Client) DeleteConfig(ctx context.Context, key string) error {
 	return c.exchange(ctx, http.MethodDelete, "/api/config", url.Values{"key": {key}}, nil, nil)
 }
 
-// Tasks returns the tasks, with the newest 50 log lines of each (GET /api/tasks).
+// Tasks returns the tasks of every environment, with the newest 50 log lines of
+// each (GET /api/tasks?environment=all), whatever environment the client is of.
 func (c *Client) Tasks(ctx context.Context) ([]Task, error) {
-	return result[[]Task](ctx, c, http.MethodGet, "/api/tasks", nil, nil)
+	return result[[]Task](ctx, c.In(LocalEnvironment), http.MethodGet, "/api/tasks", allEnvironments(), nil)
 }
 
 // Task returns one task with its newest 500 log lines (GET /api/tasks/<id>).
@@ -172,10 +195,16 @@ func (c *Client) RetryTask(ctx context.Context, id int) error {
 	return c.exchange(ctx, http.MethodPost, taskPath(id)+"/retry", nil, nil, nil)
 }
 
-// ClearFinished forgets the finished tasks (DELETE /api/tasks/finished).
+// ClearFinished forgets the finished tasks of every environment
+// (DELETE /api/tasks/finished?environment=all).
 func (c *Client) ClearFinished(ctx context.Context) error {
-	return c.exchange(ctx, http.MethodDelete, "/api/tasks/finished", nil, nil, nil)
+	return c.In(LocalEnvironment).exchange(ctx, http.MethodDelete, "/api/tasks/finished", allEnvironments(), nil, nil)
 }
+
+// allEnvironments asks the computer's own task routes for the tasks of every
+// environment, which a computer with an older vfox+ ignores: its tasks are those of
+// the computer.
+func allEnvironments() url.Values { return url.Values{"environment": {"all"}} }
 
 // AddPlugin adds a plugin from a URL and returns the task that adds it; alias is
 // optional (POST /api/plugins).

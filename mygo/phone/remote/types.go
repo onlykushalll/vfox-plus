@@ -47,7 +47,43 @@ const (
 	AvailabilityReady    = "ready"
 	AvailabilityNotFound = "notFound"
 	AvailabilityBroken   = "broken"
+	// AvailabilityOutdated is a vfox that is too old to change anything with.
+	AvailabilityOutdated = "outdated"
+	// AvailabilityStopped is an environment that does not run.
+	AvailabilityStopped = "stopped"
 )
+
+// Kinds of environments, in Environment.Kind.
+const (
+	EnvironmentLocal     = "local"
+	EnvironmentWSL       = "wsl"
+	EnvironmentContainer = "container"
+)
+
+// LocalEnvironment is the ID of the computer itself among the environments.
+const LocalEnvironment = "local"
+
+// Environment is one place that vfox runs in: the computer, a distribution of
+// WSL or a development container.
+type Environment struct {
+	ID      string `json:"id"`
+	Kind    string `json:"kind"`
+	Name    string `json:"name"`
+	Detail  string `json:"detail,omitempty"`
+	Project string `json:"project,omitempty"`
+	Running bool   `json:"running"`
+	// Starting reports that it is being started.
+	Starting bool `json:"starting,omitempty"`
+	// Vfox is the state of vfox there, once something asked for it.
+	Vfox *VfoxStatus `json:"vfox,omitempty"`
+}
+
+// Environments is what GET /api/environments answers, the computer first.
+type Environments struct {
+	Environments []Environment `json:"environments"`
+	// Discovering reports that the computer is looking for them.
+	Discovering bool `json:"discovering"`
+}
 
 // Inventory is what GET /api/inventory answers: vfox, the installed SDKs, the
 // plugin registry and the vfox configuration. Each section loads on its own;
@@ -302,6 +338,9 @@ type DoctorFinding struct {
 // newest lines (the last 50 in a list, 500 for one task); HasFullLog reports
 // whether TaskLog can answer the complete output of a failed task.
 type Task struct {
+	// Environment is the ID of the environment of the task; a computer with an
+	// older vfox+ says none.
+	Environment  string   `json:"environment,omitempty"`
 	ID           int      `json:"id"`
 	Operation    string   `json:"operation"`
 	Sdk          string   `json:"sdk,omitempty"`

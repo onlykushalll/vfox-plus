@@ -13,7 +13,8 @@
 # limitations under the License.
 
 # The application: formatting, golangci-lint and the unit tests (with
-# coverage gates), the end-to-end scenarios that drive the built application
+# coverage gates), the real vfox in development containers of Docker and in a
+# distribution of WSL, the end-to-end scenarios that drive the built application
 # (against captured output and against the real vfox, and its icon in the tray
 # against a stand-in for the host of the tray icons on Linux, against the GNOME
 # Shell of Ubuntu in a container, and against the taskbar on Windows), the Docker
@@ -189,6 +190,14 @@ jobs:
             "$RUNNER_TEMP/$archive.tar.gz" "$VFOX_SHA256"
           tar -xzf "$RUNNER_TEMP/$archive.tar.gz" -C "$RUNNER_TEMP"
           echo "VFOX_PLUS_E2E_VFOX=$RUNNER_TEMP/$archive/vfox" >> "$GITHUB_ENV"
+      - name: Test with development containers
+        # The real vfox in containers of the Docker of the runner, labelled as the tools of development
+        # containers label theirs, which the application finds, looks into and runs vfox in (see
+        # mygo/core/env/docker_integration_test.go).
+        working-directory: mygo
+        run: |
+          VFOX_PLUS_TEST_DOCKER_VFOX="$VFOX_PLUS_E2E_VFOX" VFOX_PLUS_TEST_DOCKER_IMAGES="$ALPINE_IMAGE,$DEBIAN_IMAGE" \
+            go test -run TestDevelopmentContainersOfDocker -count=1 -v ./core/env/
       - name: Run the end-to-end scenarios in a virtual display
         env:
           # `vfxtool measure` writes its numbers here for memory.yml.
@@ -327,6 +336,61 @@ jobs:
           name: vfox-plus-windows-e2e
           path: ${{ runner.temp }}/windows-e2e/*
           if-no-files-found: error
+
+  wsl:
+    name: Run vfox in a distribution of WSL
+    # The real wsl.exe and the real vfox in a distribution of the Windows Subsystem for Linux (version
+    # 2), imported from the root file system of Alpine: the application finds it, starts it, runs vfox in
+    # it and cancels it (see mygo/core/env/wsl_integration_test.go). Linux machines cannot run it.
+    # Forks do not run CI.
+    if: github.repository == 'version-fox/vfox-plus'
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Read the pinned versions
+        shell: bash
+        run: grep -hE '^[A-Z0-9_]+=' mygo/versions.env >> "$GITHUB_ENV"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: mygo/go.sum
+      - name: Download vfox and the root file system of Alpine
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          temp="$(cygpath -u "$RUNNER_TEMP")"
+          archive="vfox_${VFOX_VERSION}_linux_x86_64"
+          shared/scripts/download-release-asset.sh \
+            version-fox/vfox "v$VFOX_VERSION" "$archive.tar.gz" "$temp/$archive.tar.gz" "$VFOX_SHA256"
+          mkdir -p "$temp/vfox"
+          tar -xzf "$temp/$archive.tar.gz" -C "$temp/vfox" --strip-components 1 "$archive/vfox"
+          curl --fail --silent --show-error --location --retry 3 --retry-all-errors --max-time 600 \
+            --output "$temp/alpine.tar.gz" \
+            "https://dl-cdn.alpinelinux.org/alpine/v${ALPINE_VERSION%.*}/releases/x86_64/alpine-minirootfs-$ALPINE_VERSION-x86_64.tar.gz"
+          echo "$ALPINE_SHA256  $temp/alpine.tar.gz" | sha256sum --check --strict -
+      - name: Import the distribution and install vfox in it
+        shell: pwsh
+        env:
+          WSL_UTF8: "1"
+        run: |
+          function Invoke-Wsl {
+            wsl.exe @args
+            if ($LASTEXITCODE -ne 0) { throw "wsl.exe $args failed with exit code $LASTEXITCODE" }
+          }
+          wsl.exe --version
+          Invoke-Wsl --import vfox-plus-test "$env:RUNNER_TEMP\wsl" "$env:RUNNER_TEMP\alpine.tar.gz" --version 2
+          # vfox is copied in through the drive that the distribution mounts.
+          $vfox = Invoke-Wsl --distribution vfox-plus-test --exec wslpath -a -u "$env:RUNNER_TEMP\vfox\vfox"
+          Invoke-Wsl --distribution vfox-plus-test --exec install -m 755 $vfox /usr/local/bin/vfox
+          Invoke-Wsl --distribution vfox-plus-test --exec /usr/local/bin/vfox --version
+          Invoke-Wsl --list --verbose
+      - name: Test the application with the distribution
+        working-directory: mygo
+        env:
+          VFOX_PLUS_TEST_WSL_DISTRIBUTION: vfox-plus-test
+        run: go test -run TestDistributionsOfWSL -count=1 -v ./core/env/
 
   measure-remote:
     name: Measure the lightweight mode

@@ -49,8 +49,8 @@ const Version = "0.1.0"
 
 // Options say what the application is made of.
 type Options struct {
-	// Model is the state of the application.
-	Model *state.AppModel
+	// Workspace is the state of the application.
+	Workspace *state.Workspace
 	// Environment is the environment variables of the process.
 	Environment map[string]string
 	// Web is the server for other devices, which the settings switch on and off.
@@ -97,7 +97,7 @@ type App struct {
 	// and in the lightweight mode after the window was closed. Goroutines of any kind
 	// ask it for a frame, so it is atomic.
 	win         atomic.Pointer[surface]
-	model       *state.AppModel
+	workspace   *state.Workspace
 	web         Web
 	env         *kit.Env
 	environment map[string]string
@@ -159,7 +159,7 @@ func New(options Options) (*App, error) {
 		return nil, err
 	}
 	a := &App{
-		model: options.Model, web: options.Web, environment: options.Environment,
+		workspace: options.Workspace, web: options.Web, environment: options.Environment,
 		locales: i18n.SystemLocales(options.Environment), english: english,
 		watched: make(map[*state.VfoxTask]func()),
 	}
@@ -249,12 +249,12 @@ func (a *App) Run() {
 		a.useSystemLanguages(mygo.App.PreferredLanguages())
 		a.openWindow()
 		a.listen()
-		go a.model.Start()
+		go a.workspace.Start()
 		a.autoCheckUpdate()
 		a.startE2E()
 	})
 	err := mygo.App.Run()
-	a.model.Dispose()
+	a.workspace.Dispose()
 	if err != nil {
 		log.Printf("the window failed: %v", err)
 		os.Exit(1)
@@ -302,7 +302,7 @@ func (a *App) windowsClosed() {
 
 // keepsRunning tells whether closing the window leaves the application running.
 func (a *App) keepsRunning() bool {
-	return a.model.Settings.Settings().Lightweight && a.web.Status().Remote
+	return a.workspace.Settings.Settings().Lightweight && a.web.Status().Remote
 }
 
 // releaseWindow lets go of everything that the window held: its widgets, the
@@ -369,15 +369,25 @@ func (a *App) cancelTrim() {
 // listen asks for a frame whenever the state changes.
 func (a *App) listen() {
 	a.web.AddListener(a.invalidate)
-	a.model.Settings.AddListener(a.invalidate)
-	a.model.Settings.AddListener(a.refreshTray)
-	a.model.Vfox.AddListener(a.invalidate)
-	a.model.Installed.AddListener(a.invalidate)
-	a.model.Registry.AddListener(a.invalidate)
-	a.model.VfoxConfig.AddListener(a.invalidate)
-	a.model.Doctor.AddListener(a.invalidate)
-	a.model.Tasks.AddListener(a.invalidate)
-	a.model.Tasks.OnFinished(a.announce)
+	// The workspace tells when the list of environments changes.
+	a.workspace.AddListener(a.invalidate)
+	a.workspace.Settings.AddListener(a.invalidate)
+	a.workspace.Settings.AddListener(a.refreshTray)
+	a.workspace.OnModel(a.listenModel)
+	for _, model := range a.workspace.Models() {
+		a.listenModel(model)
+	}
+	a.workspace.Tasks.AddListener(a.invalidate)
+	a.workspace.Tasks.OnFinished(a.announce)
+}
+
+// listenModel asks for a frame whenever the state of an environment changes.
+func (a *App) listenModel(model *state.EnvModel) {
+	model.Vfox.AddListener(a.invalidate)
+	model.Installed.AddListener(a.invalidate)
+	model.Registry.AddListener(a.invalidate)
+	model.VfoxConfig.AddListener(a.invalidate)
+	model.Doctor.AddListener(a.invalidate)
 }
 
 // restDelay is how long the window has to build no frame before the application frees what
@@ -423,7 +433,7 @@ func (a *App) view(c *mui.Context) {
 // watchTasks asks for a frame whenever a task changes, such as when it reports
 // its progress, and forgets the tasks that are gone.
 func (a *App) watchTasks() {
-	tasks := a.model.Tasks.Tasks()
+	tasks := a.workspace.Tasks.Tasks()
 	present := make(map[*state.VfoxTask]bool, len(tasks))
 	for _, task := range tasks {
 		present[task] = true
@@ -442,7 +452,7 @@ func (a *App) watchTasks() {
 // syncTheme builds the theme again when the settings or the desktop changed
 // what it depends on.
 func (a *App) syncTheme(desktopDark bool, preferences mui.Preferences) {
-	current := a.model.Settings.Settings()
+	current := a.workspace.Settings.Settings()
 	seed := current.SeedColor
 	if current.UseSystemColor && preferences.Accent.A != 0 {
 		seed = 0xFF000000 | uint32(preferences.Accent.R)<<16 | uint32(preferences.Accent.G)<<8 | uint32(preferences.Accent.B)
@@ -478,7 +488,7 @@ func (a *App) useSystemLanguages(preferred []string) {
 
 // syncLanguage loads the messages of the language the settings ask for.
 func (a *App) syncLanguage() {
-	language := i18n.ResolveLanguage(a.model.Settings.Settings().Language, a.locales)
+	language := i18n.ResolveLanguage(a.workspace.Settings.Settings().Language, a.locales)
 	if current := a.l10n.Load(); current != nil && current.Language == language {
 		return
 	}
@@ -507,6 +517,9 @@ func (a *App) announce(task *state.VfoxTask) {
 	}
 	a.post(func() {
 		title := a.taskTitle(task.Command)
+		if place := a.taskPlace(task); place != "" {
+			title = a.T("taskInEnvironment", "title", title, "name", place)
+		}
 		failed := task.Status() == state.TaskFailed
 		if !failed && a.shell.destination == destTasks {
 			return

@@ -28,6 +28,7 @@ import (
 
 	mui "github.com/egoist/mygo/ui"
 
+	"github.com/version-fox/vfox-plus/mygo/core/env"
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
 	"github.com/version-fox/vfox-plus/mygo/internal/testsupport"
 	"github.com/version-fox/vfox-plus/mygo/pair"
@@ -154,6 +155,9 @@ type censusScene struct {
 	profile string
 	// goos is the operating system of the machine, Linux when empty, which the screens that say something of the system need.
 	goos string
+	// environments gives the machine a stopped development container and a distribution of WSL with a vfox that is too old,
+	// which the screens of the environments need.
+	environments bool
 	// tall says that the page is taller than the windows of the census are, as the settings are in the narrowest, and the lists of
 	// the plugins and of the distributions of Java: it is drawn in a window as tall as it is (censusWindow.heightFor), so that what
 	// it has below the fold is drawn and counted, too.
@@ -199,7 +203,7 @@ func optionsOf(plugin string) func(ta *testApp) {
 		ta.button("SDKs")
 		ta.item(plugin)
 		ta.openTab("Options")
-		ta.until("the configuration", func() bool { return ta.app.model.VfoxConfig.HasValue() })
+		ta.until("the configuration", func() bool { return ta.app.model().VfoxConfig.HasValue() })
 		ta.loaded()
 		ta.settle()
 	}
@@ -277,20 +281,20 @@ var censusScenes = []censusScene{
 	{name: "menu-add", modal: true, reach: func(ta *testApp) { ta.openAvailable("nodejs") }, open: pressing(kit.RoleButton, "More ways to add")},
 	{name: "plugins", tall: true, reach: func(ta *testApp) {
 		ta.button("Plugins")
-		ta.until("the registry", func() bool { return ta.app.model.Registry.HasValue() })
+		ta.until("the registry", func() bool { return ta.app.model().Registry.HasValue() })
 		ta.settle()
 	}},
 	{name: "tasks", reach: func(ta *testApp) {
 		ta.button("SDKs")
 		ta.item("nodejs")
 		ta.button("Use")
-		ta.until("the use task", func() bool { return len(ta.app.model.Tasks.Tasks()) == 1 })
+		ta.until("the use task", func() bool { return len(ta.app.model().Tasks.Tasks()) == 1 })
 		// A task that ends says so in a snack bar, which stays four seconds above the bar of the navigation, and a process of
 		// the fixtures ends when it ends: whether the snack bar was on the page when the census was taken depended on that, and one
 		// run of CI had it (a text 22 dp above the bottom of the room: a page that is cut). The scene waits for the end of the
 		// task and for the snack bar, and lets the clock go past it.
 		ta.until("the use task to end", func() bool {
-			tasks := ta.app.model.Tasks.Tasks()
+			tasks := ta.app.model().Tasks.Tasks()
 			return len(tasks) == 1 && tasks[0].Status() == state.TaskSucceeded
 		})
 		for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline); ta.frame() {
@@ -312,11 +316,11 @@ var censusScenes = []censusScene{
 		process := testsupport.NewFakeRunningProcess()
 		ta.runner.OnStart("install --yes maven@3.9.16", func() *testsupport.FakeRunningProcess { return process })
 		ta.t.Cleanup(func() { process.Exit(0) })
-		command, err := ta.app.model.Cli.Install("maven", "3.9.16")
+		command, err := ta.app.model().Cli.Install("maven", "3.9.16")
 		if err != nil {
 			ta.t.Fatal(err)
 		}
-		running := ta.app.model.Run(command)
+		running := ta.app.model().Run(command)
 		ta.button("Tasks")
 		process.WriteStdout("Downloading https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.9.16/apache-maven-3.9.16-bin.tar.gz\n")
 		process.WriteStdout("Unpacking to /home/someone/.version-fox/cache/maven/v-3.9.16/maven-3.9.16/apache-maven-3.9.16\n")
@@ -344,6 +348,22 @@ var censusScenes = []censusScene{
 		ta.chooseAddress(censusAddresses[1])
 	}},
 	{name: "vfox-missing", missing: true, reach: func(ta *testApp) {}},
+	// The switcher of the environments in the rail, and the strip of a narrow window.
+	{name: "environments-home", environments: true, reach: func(ta *testApp) {}},
+	{name: "environments-choice", environments: true, modal: true, reach: func(ta *testApp) {
+		ta.app.openEnvironments()
+		ta.settle()
+	}},
+	// The switcher of the rail with its labels, whose name and state wrap where the text is larger.
+	{name: "environments-expanded", environments: true, windows: []censusWindow{
+		censusWide, censusDark, censusMedium, censusMediumLarge, censusWideLarge, censusWideZh,
+	}, reach: func(ta *testApp) {
+		ta.updateSettings(func(s *settings.AppSettings) { s.RailExpanded = true })
+		ta.show(ubuntuID)
+	}},
+	{name: "environment-stopped", environments: true, reach: func(ta *testApp) { ta.show(boxID) }},
+	{name: "environment-outdated", environments: true, reach: func(ta *testApp) { ta.show(ubuntuID) }},
+	{name: "environment-settings", environments: true, tall: true, reach: func(ta *testApp) { ta.show(ubuntuID); ta.button("Settings") }},
 }
 
 // censusSlowDowns are the delays of the commands of a census run (testsupport.FakeProcessRunner.SlowDown), for a test that makes
@@ -379,19 +399,27 @@ func censusApp(t *testing.T, scene censusScene, window censusWindow) *testApp {
 	if goos == "" {
 		goos = "linux"
 	}
-	ta := newTestAppOn(t, goos, runner, window.width, window.height, settings.NewMemorySettingsStore(preferences))
+	var places []env.Environment
+	if scene.environments {
+		places = newTestEnvironments(t).places()
+	}
+	ta := newTestAppOn(t, goos, runner, window.width, window.height, settings.NewMemorySettingsStore(preferences), places...)
 	ta.endless = scene.endless
 	ta.setAddresses(censusAddresses...)
 	if window.scale > 0 {
 		ta.tester.SetPreferences(mui.Preferences{ReduceMotion: true, TextScale: window.scale})
 	}
 	if scene.missing {
-		ta.app.model.Start()
-		ta.until("vfox to be missing", func() bool { return ta.app.model.Vfox.Availability() == state.VfoxNotFound })
+		ta.app.workspace.Start()
+		ta.until("vfox to be missing", func() bool { return ta.app.model().Vfox.Availability() == state.VfoxNotFound })
 		ta.settle()
 		return ta
 	}
 	ta.start()
+	if scene.environments {
+		<-ta.app.workspace.Discover()
+		ta.settle()
+	}
 	return ta
 }
 
@@ -505,7 +533,7 @@ func (ta *testApp) scrollToEnd() {
 // open are: its information, its versions and its aliases. The probe reloads the lists when it ends, so a probe in progress is a list
 // in progress too.
 func (ta *testApp) listsLoading() bool {
-	m := ta.app.model
+	m := ta.app.model()
 	if availability := m.Vfox.Availability(); availability == state.VfoxUnknown || availability == state.VfoxChecking {
 		return true
 	}

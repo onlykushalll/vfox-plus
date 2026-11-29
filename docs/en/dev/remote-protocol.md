@@ -66,6 +66,33 @@ with it. It needs no session because it names only the application and its start
 and because a browser may process a manifest without the page that links it (the
 specification mentions installing from a sync service), and so without the session cookie.
 
+## Environments
+
+vfox runs on the computer and in the [environments](environments.md) that it reaches: distributions
+of WSL and development containers. The routes about vfox below are those of the computer. Every
+other environment has them under `/api/environments/<id>/`, with its ID URL-encoded.
+
+| Method and path | Meaning |
+| --- | --- |
+| `GET /api/environments` | The environments, the computer first, then those that the last [discovery](environments.md#discovery) found: `{environments, discovering}`. |
+| `POST /api/environments/refresh` | Look for them again (same-origin) and answer the list; `504` when that takes more than two minutes. |
+| `POST /api/environments/<id>/start` | Start an environment that does not run (same-origin), and answer the list once it runs. A failure answers `502` with `{"error": "…"}`; the computer and an unknown ID `404`. |
+| `/api/environments/<id>/inventory`, `…/sdks/<name>/…`, `…/doctor`, `…/tasks`, `…/tasks/…`, `…/plugins`, `…/settings`, `…/config` | The route of that name below, of the environment. An unknown ID answers `404`. |
+
+An environment is
+`{id, kind, name, detail?, project?, running, starting?, vfox?}`, such as
+`{"id": "wsl:Ubuntu", "kind": "wsl", "name": "Ubuntu", "running": true, "vfox": {…}}`: `kind` is
+`local`, `wsl` or `container`; the computer has an empty `name`, which a client calls *This computer*;
+`detail` is the image of a container, after the distribution whose Docker runs it; `project` is the
+folder of its project; and `vfox`, as in the [inventory](#inventory), is there once something asked
+for the vfox of the environment.
+
+The inventory of another environment connects to it first. One that cannot run vfox, because it does
+not run, has no vfox or one that does not work, answers empty sections with `complete: true`, and
+`vfox` says why. Where vfox is [outdated](environments.md#vfox-in-an-environment), on the computer
+too, `POST …/tasks` and `POST …/plugins` answer `400` with the reason, and the other requests that
+need what it lacks answer its error as any vfox failure (`502`).
+
 ## Inventory
 
 `GET /api/inventory` (session) answers the installed SDKs, the
@@ -74,7 +101,7 @@ own loading and error state, like the desktop interface:
 
 ```json
 {
-  "vfox": {"availability": "available|missing|broken", "version": "1.1.0", "error": "",
+  "vfox": {"availability": "unknown|checking|ready|outdated|notFound|broken|stopped", "version": "1.1.0", "error": "",
     "activations": [{"shell": "bash", "name": "Bash", "kind": "startup", "file": "~/.bashrc", "command": "eval \"$(vfox activate bash)\""}]},
   "installed": {"loading": false, "value": [{"Name": "nodejs", "Versions": ["24.11.1"], "Current": "24.11.1", "HasCurrent": true}]},
   "registry": {"loading": false, "value": [{"Name": "nodejs", "Homepage": "https://…", "Official": true}]},
@@ -191,29 +218,31 @@ stateDiagram-v2
     class cancelled stop
 ```
 
-One state-changing command runs at a time; the rest queue. The queue is
-per process, and every task additionally holds a cross-process file lock
-(`tasks.lock` next to the settings) while its vfox process runs, so the
-applications of two users on one vfox data directory still serialize mutations.
+One state-changing command runs at a time in each environment; the rest queue,
+and different environments run side by side. The queue is per process, and every
+task additionally holds a cross-process file lock of its environment next to the
+settings (`tasks.lock` for the computer, `tasks-<hash>.lock` for another) while
+its vfox process runs, so the applications of two users on one vfox data directory
+still serialize mutations.
 
 | Method and path | Meaning |
 | --- | --- |
-| `GET /api/tasks` | List tasks, newest first, with the newest 50 log lines each. |
-| `POST /api/tasks` | Start a task: `{operation, sdk?, version?, scope?, source?, alias?, path?, force?, yes?, use?, reinstall?}`. Answers 201 with the task. |
-| `GET /api/tasks/<id>` | One task with the newest 500 log lines. |
+| `GET /api/tasks` | List the tasks of the environment, newest first, with the newest 50 log lines each. `?environment=all`, on the route of the computer, lists those of every environment. |
+| `POST /api/tasks` | Start a task in the environment: `{operation, sdk?, version?, scope?, source?, alias?, path?, force?, yes?, use?, reinstall?}`. Answers 201 with the task. |
+| `GET /api/tasks/<id>` | One task with the newest 500 log lines. The route of the computer, as the three below it, takes a task of any environment; that of another environment only its own. |
 | `GET /api/tasks/<id>/log` | The retained full log of a failed task as plain text (404 when none was kept). |
 | `POST /api/tasks/<id>/cancel` | Cancel a queued or running task. |
 | `POST /api/tasks/<id>/retry` | Run a finished task again. |
-| `DELETE /api/tasks/finished` | Forget finished tasks: `{cleared: true}`. |
+| `DELETE /api/tasks/finished` | Forget the finished tasks of the environment, with `?environment=all` on the route of the computer those of every environment: `{cleared: true}`. |
 
-A task carries `hasFullLog` when its complete output was kept on disk. The
+A task names its `environment` by ID (`local` for the computer). It carries `hasFullLog` when its complete output was kept on disk. The
 queue spills every running task to per-task files under the OS user cache
 (`vfox-plus/tasks`), capped per file and pruned to the newest 20; only
 failed tasks keep theirs, successful and cancelled ones delete theirs, and a
 forgotten finished task deletes its file with it. A task looks like this:
 
 ```json
-{"id": 3, "operation": "install", "sdk": "nodejs", "version": "24.11.1",
+{"id": 3, "environment": "local", "operation": "install", "sdk": "nodejs", "version": "24.11.1",
  "commandLine": "vfox install --yes nodejs@24.11.1", "status": "running",
  "progress": 0.42, "createdAt": "…", "startedAt": "…",
  "log": ["…"], "droppedLines": 0}
@@ -234,15 +263,15 @@ or empty for `--all`), `link` (sdk + version + `path`, optional `force`),
 
 `POST /api/plugins` (session, same-origin) adds a plugin from a JSON body
 `{source, alias?}` (remote URLs only) or from a `multipart/form-data` upload
-(`file` plus optional `alias`, at most 33 MiB). Uploads are written to a
-private directory with mode `0600` and deleted by the task finalizer. Answers
-201 with the task.
+(`file` plus optional `alias`, at most 33 MiB). vfox gets a copy of an upload in
+a new directory, of its user only, of its temporary directory in the environment,
+which the task finalizer deletes. Answers 201 with the task.
 
 ## Settings and vfox configuration
 
 | Method and path | Meaning |
 | --- | --- |
-| `GET /api/settings` | The editable GUI settings: `{vfoxExecutable, extraEnvironment, language, updateMirror}`. The mirror prefixes GitHub downloads of releases and plugin profiles, e.g. `https://gh-proxy.org/`. |
+| `GET /api/settings` | The editable GUI settings: `{vfoxExecutable, extraEnvironment, language, updateMirror}`; `vfoxExecutable` and `extraEnvironment` are those of the environment of the route. The mirror prefixes GitHub downloads of releases and plugin profiles, e.g. `https://gh-proxy.org/`. |
 | `PUT /api/settings` | Update them (`language` is `system`, `english` or `simplifiedChinese`). Unknown languages answer 400. |
 | `GET /api/web` | How other devices connect, and whether the application stays up without its window: `{remote, port, lightweight, listening, addresses[], publicAddress, tunnel, fingerprint, selfSigned, error}`. `remote`, `port` and `lightweight` are the settings `webRemote`, `webPort` and `lightweight`; the rest says what the remote server made of them: whether it is `listening`, the `addresses` of the computer on its networks (IPv4 first), the `publicAddress` at which something else publishes the server (the setting `webPublicAddress`, or the address of the Cloudflare quick tunnel while the application publishes it through one, in which case `tunnel` is true; empty when there is none), the SHA-256 `fingerprint` of its certificate and whether the application made it (`selfSigned`), and `error` when other devices are allowed and cannot connect (the port is taken, the certificate does not load). |
 | `PUT /api/web` | Change any of `{remote, port, lightweight}` (same-origin). A `port` outside 1024 to 65535 answers 400. The answer is the new `GET /api/web`, which may still show the servers as they were: they follow the settings at once, and the page learns of it by the `web` event. |
@@ -254,8 +283,11 @@ private directory with mode `0600` and deleted by the task finalizer. Answers
 ## Events
 
 `GET /api/events` (session) is a server-sent-events stream. Messages are
-`event: <kind>` with an empty JSON payload; the client refetches what
-changed. Kinds: `hello` (after connecting), `task`, `inventory`, `vfox`, `web` (the connections of other devices changed). A
+`event: <kind>` with a JSON payload, `{}` but for `inventory` and `vfox` of another
+environment than the computer, which name it: `{"environment": "<id>"}`. The
+client refetches what changed. Kinds: `hello` (after connecting), `task`,
+`inventory`, `vfox`, `environments` (the list of environments, or whether they are
+being looked for, changed) and `web` (the connections of other devices changed). A
 `: ping` heartbeat comment every 25 seconds keeps proxies from closing idle
 connections.
 
@@ -308,17 +340,22 @@ It keeps one computer.
   so the phone does not ask the computer to end it.
 - **Events.** While the app is in the foreground, the phone keeps `GET /api/events` open with the
   session and reads its `event:` lines. Each kind marks what it names as out of date: `hello`
-  (everything, and the phone is paired), `task` (the tasks), `inventory` (the inventory, the
-  doctor, and the versions, profiles, aliases and plugin information of the SDKs), `vfox` (the
-  inventory and the doctor) and `web` (how other devices connect). The events carry no data: a
-  resource is loaded again when the screen reads it next. The stream ends when the app goes to the
-  background; when the app comes back, the phone connects again and loads everything anew. A broken
-  stream is tried again after three seconds. An answer of `401` means that the computer no longer
-  accepts the session, and the phone asks the person to pair again.
+  (everything, and the phone is paired), `task` (the tasks), `inventory` of the chosen environment
+  (the inventory, the doctor, and the versions, profiles, aliases and plugin information of the
+  SDKs), `vfox` (the environments, and of the chosen one the inventory and the doctor),
+  `environments` (the environments) and `web` (how other devices connect). The events carry no data
+  but the environment: a resource is loaded again when the screen reads it next. The stream ends
+  when the app goes to the background; when the app comes back, the phone connects again and loads
+  everything anew. A broken stream is tried again after three seconds. An answer of `401` means that
+  the computer no longer accepts the session, and the phone asks the person to pair again.
+- **Environments.** The phone shows one environment at a time, the computer itself when the app
+  starts and after a new pairing. It makes the calls about vfox on the routes of the chosen
+  environment, lists the tasks of every environment, and refuses a change where vfox is outdated
+  before it asks the computer.
 - **Calls.** The phone reads `GET /api/inventory`, `GET /api/doctor`, the `info`, `versions`,
   `profile` and `aliases` routes of an SDK, `GET /api/tasks` with `GET /api/tasks/<id>` and its
-  `/log`, and `GET /api/settings` and `GET /api/web`. It changes the computer with the other routes
-  of this document: `POST /api/tasks` starts a task, such as an install, a use or an uninstall (see
+  `/log`, `GET /api/environments`, and `GET /api/settings` and `GET /api/web`. It changes the
+  computer with the other routes of this document: `POST /api/tasks` starts a task, such as an install, a use or an uninstall (see
   [Tasks](#tasks)); `POST /api/plugins` adds a plugin, from a source URL or from the file that the person chose with the picker of the system (a `.zip` or a `.lua` of at most 32 MiB, sent as the form that [Plugins](#plugins) describes, with its length declared); `PUT /api/sdks/<name>/search` and
   `PUT /api/sdks/<name>/variables` set an SDK's search and environment variables; `PUT` and
   `DELETE /api/config` set and reset a vfox key; `PUT /api/settings` and `PUT /api/web` change the

@@ -18,6 +18,7 @@ import { api, confirmDlg, openExternal, showError } from "./api";
 import { avatar, el, esc, icon } from "./dom";
 import { t } from "./i18n";
 import { refresh } from "./main";
+import { scopedPath } from "./scope";
 import { state } from "./state";
 import { runTask } from "./tasks";
 import { openSheet, sectionStatus, stateBlock, wireStateRetry } from "./ui";
@@ -171,7 +172,7 @@ function openAddPlugin(): void {
       fd.append("file", f);
       fd.append("alias", ((document.getElementById("addAlias") as HTMLInputElement).value || "").trim());
       close();
-      fetch("/api/plugins", { method: "POST", body: fd, credentials: "same-origin" })
+      fetch(scopedPath("/api/plugins", "POST", state.environment), { method: "POST", body: fd, credentials: "same-origin" })
         .then(async (r) => {
           if (!r.ok) throw new Error(await r.text());
           return r.json();

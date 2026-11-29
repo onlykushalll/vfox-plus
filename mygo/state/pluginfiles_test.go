@@ -58,7 +58,7 @@ func infoRunner(name, declared string) *testsupport.FakeProcessRunner {
 		On("search "+name+" lts", testsupport.FixtureOutput("search-java-tem", 0))
 }
 
-func modelIn(t *testing.T, runner *testsupport.FakeProcessRunner, home string, options state.AppModelOptions) *state.AppModel {
+func modelIn(t *testing.T, runner *testsupport.FakeProcessRunner, home string, options state.WorkspaceOptions) *state.EnvModel {
 	t.Helper()
 	options.Runner = runner
 	if options.SettingsStore == nil {
@@ -66,9 +66,9 @@ func modelIn(t *testing.T, runner *testsupport.FakeProcessRunner, home string, o
 	}
 	options.Environment = map[string]string{"HOME": home}
 	options.Locator = vfox.NewVfoxLocator(map[string]string{}, func(path string) bool { return path == "/usr/bin/vfox" })
-	model := state.NewAppModel(options)
-	t.Cleanup(model.Dispose)
-	return model
+	workspace := state.NewWorkspace(options)
+	t.Cleanup(workspace.Dispose)
+	return workspace.Local
 }
 
 func TestAPluginDescribesItself(t *testing.T) {
@@ -78,7 +78,7 @@ func TestAPluginDescribesItself(t *testing.T) {
 		"lib/vfox-plus.json": `{"guide": "From the plugin", "search": {"label": "Line", "default": "all",
 			"choices": [{"value": "all"}, {"value": "lts"}]}}`,
 	})
-	model := modelIn(t, infoRunner("x", "x"), home, state.AppModelOptions{Profiles: linuxProfiles(t)})
+	model := modelIn(t, infoRunner("x", "x"), home, state.WorkspaceOptions{Profiles: linuxProfiles(t)})
 	detail := model.SdkDetail("x")
 	defer detail.Dispose()
 	if _, found := detail.Profile(); found || !detail.CanDetect() {
@@ -153,7 +153,7 @@ func TestTheProfilesOfTheUserAndOfTheDirectoryReachTheDetails(t *testing.T) {
 		t.Fatal(err)
 	}
 	catalog := &profile.Catalog{Directory: t.TempDir(), URL: server.URL + "/"}
-	model := modelIn(t, testsupport.FixtureRunner(), "/home/u", state.AppModelOptions{Profiles: linuxProfiles(t), ProfilesDir: userDirectory, Catalog: catalog})
+	model := modelIn(t, testsupport.FixtureRunner(), "/home/u", state.WorkspaceOptions{Profiles: linuxProfiles(t), ProfilesDir: userDirectory, Catalog: catalog})
 	detail := model.SdkDetail("nodejs")
 	defer detail.Dispose()
 	waitFor(t, "the profile of the directory", func() bool {
@@ -166,7 +166,7 @@ func TestTheProfilesOfTheUserAndOfTheDirectoryReachTheDetails(t *testing.T) {
 	}
 	// The next run starts with the cache, without the network.
 	server.Close()
-	again := modelIn(t, testsupport.FixtureRunner(), "/home/u", state.AppModelOptions{Profiles: linuxProfiles(t), Catalog: catalog})
+	again := modelIn(t, testsupport.FixtureRunner(), "/home/u", state.WorkspaceOptions{Profiles: linuxProfiles(t), Catalog: catalog})
 	other := again.SdkDetail("x")
 	defer other.Dispose()
 	if got, found := other.Profile(); !found || got.Guide.EN != "online" {

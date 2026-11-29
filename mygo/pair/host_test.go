@@ -38,7 +38,7 @@ import (
 // with a directory of its own for the certificate.
 type hostFixture struct {
 	host  *pair.Host
-	model *state.AppModel
+	model *state.EnvModel
 	dir   string
 	quit  atomic.Int32
 }
@@ -53,7 +53,7 @@ func newHostWith(t *testing.T, options pair.HostOptions) *hostFixture {
 	t.Helper()
 	fixture := &hostFixture{model: testModel(t, testsupport.FixtureRunner()), dir: t.TempDir()}
 	options.SettingsDir, options.Quit = fixture.dir, func() { fixture.quit.Add(1) }
-	fixture.host = pair.NewHost(fixture.model, options)
+	fixture.host = pair.NewHost(fixture.model.Workspace(), options)
 	t.Cleanup(fixture.host.Close)
 	return fixture
 }
@@ -403,7 +403,7 @@ func TestTheHostAsksTheApplicationToQuitOnlyWhenToldTo(t *testing.T) {
 	if f.quit.Load() != 1 {
 		t.Error("quitting asks the application")
 	}
-	pair.NewHost(f.model, pair.HostOptions{}).Quit() // Without a way to quit, it does nothing.
+	pair.NewHost(f.model.Workspace(), pair.HostOptions{}).Quit() // Without a way to quit, it does nothing.
 }
 
 func TestNetworkAddressesAreIPv4FirstAndNeverLoopback(t *testing.T) {

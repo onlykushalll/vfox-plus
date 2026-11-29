@@ -21,6 +21,7 @@ import (
 	mui "github.com/egoist/mygo/ui"
 
 	"github.com/version-fox/vfox-plus/mygo/core"
+	"github.com/version-fox/vfox-plus/mygo/state"
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
 )
 
@@ -92,24 +93,58 @@ func (a *App) browseButton(k kit.Ctx, id string, onClick func()) mui.Element {
 }
 
 // askProjectDirectory asks for the project that a version is used in, and uses it
-// there.
+// there: a directory of the environment that the pages show, which starts at the
+// folder of the project of a container.
 func (a *App) askProjectDirectory(name, version string) {
-	var problem, path string
+	model := a.model()
+	var problem, path, helper string
+	if !model.Local() {
+		helper = a.T("environmentPathInside", "name", a.environmentName(a.environmentInfo(model)))
+		if connection := model.Vfox.Connection(); connection != nil {
+			path = connection.Directory
+		}
+	}
+	// checking says that the directory of another environment is looked for.
+	checking := false
 	a.env.ShowDialog("project-directory", func(k kit.Ctx, closeDialog func()) kit.DialogSpec {
+		use := func(directory string) {
+			closeDialog()
+			command, err := model.Cli.Use(name, version, core.UseScopeProject, directory)
+			a.runIn(model, command, err)
+		}
 		submit := func() {
 			directory := strings.TrimSpace(path)
-			if directory == "" || !isDirectory(directory) {
+			switch {
+			case checking:
+				return
+			case directory == "" || model.Local() && !isDirectory(directory):
 				problem = a.T("useProjectInvalid")
 				return
+			case model.Local():
+				use(directory)
+				return
 			}
-			closeDialog()
-			a.run(a.model.Cli.Use(name, version, core.UseScopeProject, directory))
+			checking = true
+			go func() {
+				files, _, err := model.Vfox.Machine()
+				found := err == nil && files.IsDir(directory)
+				a.post(func() {
+					checking = false
+					switch {
+					case err != nil:
+						problem = describeError(err)
+					case !found:
+						problem = a.T("useProjectInvalid")
+					default:
+						use(directory)
+					}
+				})
+			}()
 		}
 		browse := func() {
-			a.choose(chooseOptions{Title: a.T("useProjectDirectory"), Initial: a.home(), Directory: true}, func(chosen string) {
-				path = chosen
-				problem = ""
-			})
+			a.choosePath(model, chooseOptions{Title: a.T("useProjectDirectory"), Initial: a.home(), Directory: true},
+				func(chosen string) { path, problem = chosen, "" },
+				func() { problem = a.T("environmentPathHidden", "name", a.environmentName(a.environmentInfo(model))) })
 		}
 		return kit.DialogSpec{
 			Icon: "projectScope", Title: a.T("useProjectTitle", "name", name, "version", version), MaxWidth: 560,
@@ -117,10 +152,12 @@ func (a *App) askProjectDirectory(name, version string) {
 				kit.Label(k, a.T("useProjectBody"), kit.Type(kit.BodyMedium), k.Colors().OnSurfaceVariant)
 				mui.Row(k.Context).Wrap().Gap(gapS).AlignItems(mui.Start).Margin(gapL, 0, 0, 0).Children(func() {
 					kit.TextField(k, kit.TextFieldSpec{
-						ID: "path", Label: a.T("useProjectDirectory"), Error: problem, AutoFocus: true, Text: &path,
-						OnSubmit: func(string) { submit() },
+						ID: "path", Label: a.T("useProjectDirectory"), Helper: helper, Error: problem, AutoFocus: true, Text: &path,
+						OnSubmit: func(string) { submit() }, OnChange: func(string) { problem = "" },
 					}).Grow(1).Shrink(1).Basis(scaled(k, 200))
-					a.browseButton(k, "browse", browse).Margin(gapS, 0, 0, 0)
+					if canBrowse(model) {
+						a.browseButton(k, "browse", browse).Margin(gapS, 0, 0, 0)
+					}
 				})
 			},
 			Actions: []func(){
@@ -128,7 +165,9 @@ func (a *App) askProjectDirectory(name, version string) {
 					kit.Button(k, kit.ButtonSpec{ID: "cancel", Kind: kit.TextButton, Label: a.T("actionCancel"), OnClick: closeDialog})
 				},
 				func() {
-					kit.Button(k, kit.ButtonSpec{ID: "confirm", Kind: kit.FilledButton, Label: a.T("useProjectConfirm"), OnClick: submit})
+					kit.Button(k, kit.ButtonSpec{
+						ID: "confirm", Kind: kit.FilledButton, Label: a.T("useProjectConfirm"), Disabled: checking, OnClick: submit,
+					})
 				},
 			},
 		}
@@ -155,8 +194,15 @@ func (a *App) askCustomPlugin() {
 				return
 			}
 			closeDialog()
+			model := a.model()
+			if model.Vfox.Availability() == state.VfoxOutdated {
+				a.notify(a.T("environmentReadOnly"))
+				return
+			}
+			// A file of this machine is copied into another environment, which takes
+			// a while.
 			go func() {
-				if _, err := a.model.AddPluginFromSource(from, as); err != nil {
+				if _, err := model.AddPluginFromSource(from, as); err != nil {
 					a.post(func() { a.notify(describeError(err)) })
 				}
 			}()

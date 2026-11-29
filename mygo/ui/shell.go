@@ -54,6 +54,9 @@ const (
 // shellState is where the user is.
 type shellState struct {
 	destination destination
+	// environment is the ID of the environment that the pages show, empty for the
+	// machine of the application.
+	environment string
 	// selectedSdk is the plugin whose versions the SDKs page shows.
 	selectedSdk string
 }
@@ -77,6 +80,8 @@ func (a *App) showSdk(name string) {
 type pageKey struct {
 	destination destination
 	unavailable bool
+	// environment is that of the pages that are of one.
+	environment string
 }
 
 // railWidth is the width in dp of the navigation rail once it has settled.
@@ -84,7 +89,7 @@ func (a *App) railWidth() float32 {
 	if a.env.Compact {
 		return 0
 	}
-	if a.model.Settings.Settings().RailExpanded {
+	if a.workspace.Settings.Settings().RailExpanded {
 		return 240
 	}
 	return 96
@@ -103,14 +108,22 @@ func (a *App) pageWidth(k kit.Ctx) float32 {
 // layoutShell builds the navigation and the page.
 func (a *App) layoutShell(k kit.Ctx) {
 	current := a.shell.destination
+	model := a.model()
+	// The tasks are those of every environment; the other pages are of the one that
+	// is shown.
+	ofEnvironment := current != destTasks
 	// The model starts without probing vfox; the first page that needs it
 	// triggers the probe here, off the drawing goroutine. Settings opens
 	// without it and only probes for its version and configuration section.
-	if current != destSettings && a.model.Vfox.Availability() == state.VfoxUnknown {
-		go a.model.Vfox.EnsureChecked()
+	if ofEnvironment && current != destSettings && model.Vfox.Availability() == state.VfoxUnknown {
+		go model.Vfox.EnsureChecked()
 	}
-	unavailable := a.model.Vfox.Availability() != state.VfoxReady && current != destSettings
-	page := func() {
+	unavailable := ofEnvironment && current != destSettings && !model.Vfox.Availability().Usable()
+	key := pageKey{destination: current, unavailable: unavailable}
+	if ofEnvironment {
+		key.environment = model.ID()
+	}
+	body := func() {
 		if unavailable {
 			a.unavailablePage(k)
 			return
@@ -128,39 +141,58 @@ func (a *App) layoutShell(k kit.Ctx) {
 			a.settingsPage(k)
 		}
 	}
+	page := func() {
+		if !ofEnvironment || model.Vfox.Availability() != state.VfoxOutdated {
+			body()
+			return
+		}
+		mui.Column(k.Context).Grow(1).Shrink(1).Gap(gapS).Children(func() {
+			banner := a.readOnlyBanner(k)
+			if a.env.Compact {
+				// A narrow window has no rail beside the pages, whose margins the banner
+				// takes.
+				banner.Margin(gapS, gapL, 0, gapL)
+			}
+			mui.Column(k.Context).Grow(1).Shrink(1).Children(body)
+		})
+	}
 	destinations := []kit.NavDestination{
 		{Icon: "home", Label: a.T("navHome")},
 		{Icon: "sdks", Label: a.T("navSdks")},
 		{Icon: "plugins", Label: a.T("navPlugins")},
-		{Icon: "tasks", Label: a.T("navTasks"), Badge: a.model.Tasks.ActiveCount()},
+		{Icon: "tasks", Label: a.T("navTasks"), Badge: a.workspace.Tasks.ActiveCount()},
 		{Icon: "settings", Label: a.T("navSettings")},
 	}
 	onSelect := func(index int) { a.navigate(destination(index)) }
 	if a.env.Compact {
 		mui.Column(k.Context).Fill().Draw(a.noteRenderer).Children(func() {
-			kit.SwitchView(k, kit.FadeThrough, 0, pageKey{current, unavailable}, page).Grow(1)
+			kit.Collapsible(k, "environments", ofEnvironment && a.environmentsShown(), func() { a.environmentStrip(k) })
+			kit.SwitchView(k, kit.FadeThrough, 0, key, page).Grow(1).Shrink(1)
 			kit.NavBar(k, kit.NavBarSpec{ID: "bar", Destinations: destinations, Selected: int(current), OnSelect: onSelect})
 		})
 		return
 	}
 	rail := kit.NavRailSpec{
 		ID: "rail", Destinations: destinations, Selected: int(current), OnSelect: onSelect,
-		Expanded: a.model.Settings.Settings().RailExpanded,
+		Expanded: a.workspace.Settings.Settings().RailExpanded,
 		OnExpandedChange: func(expanded bool) {
-			a.model.Settings.Update(func(s settings.AppSettings) settings.AppSettings {
+			a.workspace.Settings.Update(func(s settings.AppSettings) settings.AppSettings {
 				s.RailExpanded = expanded
 				return s
 			})
 		},
 		ExpandTooltip: a.T("navExpand"), CollapseTooltip: a.T("navCollapse"),
 	}
-	if a.model.Vfox.Availability() == state.VfoxReady {
+	if a.environmentsShown() {
+		rail.Switcher = a.environmentSwitcher()
+	}
+	if model.Vfox.Availability() == state.VfoxReady {
 		rail.FABIcon, rail.FABLabel = "add", a.T("navAddPlugin")
 		rail.OnFAB = func() { a.navigate(destPlugins) }
 	}
 	mui.Row(k.Context).Fill().AlignItems(mui.Stretch).Draw(a.noteRenderer).Children(func() {
 		kit.NavRail(k, rail)
-		kit.SwitchView(k, kit.FadeThrough, 0, pageKey{current, unavailable}, page).Grow(1).Shrink(1).
+		kit.SwitchView(k, kit.FadeThrough, 0, key, page).Grow(1).Shrink(1).
 			Margin(gapL, gapL, gapL, 0)
 	})
 }

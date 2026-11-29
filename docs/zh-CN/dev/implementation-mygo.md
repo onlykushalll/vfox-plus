@@ -11,8 +11,8 @@ Material 3 Expressive 观感的部件；其元素与无样式部件之上全部�
 
 | 目录 | 职责 |
 | --- | --- |
-| [`core/`](../../../mygo/core) | 模型、进程运行器、vfox 客户端及其输出解析、设置存储、带 ICU 消息的翻译目录、[插件配置档案](profiles.md)（`core/profile`：从 `shared/profile`、插件和用户的文件读取、合并并检查各插件的特有之处）——无 UI |
-| [`state/`](../../../mygo/state) | 可观察控制器、任务队列（一次一个改变状态的命令，流式输出、下载进度、取消、重试） |
+| [`core/`](../../../mygo/core) | 模型、进程运行器、vfox 客户端及其输出解析、设置存储、带 ICU 消息的翻译目录、[插件配置档案](profiles.md)（`core/profile`：从 `shared/profile`、插件和用户的文件读取、合并并检查各插件的特有之处）、电脑之外的[运行环境](environments.md)（`core/env`）——无 UI |
+| [`state/`](../../../mygo/state) | 可观察控制器、含各[运行环境](environments.md)模型的工作区、任务队列（每个运行环境一次一个改变状态的命令，流式输出、下载进度、取消、重试） |
 | [`ui/`](../../../mygo/ui) | 应用：窗口、带导航的 shell、页面与对话框 |
 | [`ui/kit/`](../../../mygo/ui/kit) | 工具包：基于 mygo 元素与无样式部件的 Material 3 Expressive 组件 |
 | [`ui/mcu/`](../../../mygo/ui/mcu) | 配色：Material 颜色工具的 Go 移植（HCT、CAM16、tonal spot） |

@@ -33,7 +33,7 @@ func (h *Host) LocalLink() (string, error) {
 	h.loopback.mu.Lock()
 	defer h.loopback.mu.Unlock()
 	if h.loopback.server == nil {
-		server, err := NewServer(Options{Model: h.model, Control: h})
+		server, err := NewServer(Options{Workspace: h.workspace, Control: h})
 		if err != nil {
 			return "", err
 		}

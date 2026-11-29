@@ -166,7 +166,7 @@ func TestTheRailNavigatesBetweenThePagesAndTheBadgeCountsTasks(t *testing.T) {
 		ta.mustText(title)
 	}
 	ta.button("Plugins")
-	ta.until("the registry", func() bool { return ta.app.model.Registry.HasValue() })
+	ta.until("the registry", func() bool { return ta.app.model().Registry.HasValue() })
 	ta.settle()
 	ta.mustText("Add from source…")
 	ta.button("Home")
@@ -176,12 +176,12 @@ func TestTheRailNavigatesBetweenThePagesAndTheBadgeCountsTasks(t *testing.T) {
 	ta.button("Add plugin")
 	ta.mustText("Add from source…")
 	ta.button("Show labels")
-	if !ta.app.model.Settings.Settings().RailExpanded {
+	if !ta.app.workspace.Settings.Settings().RailExpanded {
 		t.Error("the rail is expanded")
 	}
 	ta.snapshot("rail-expanded")
 	ta.button("Hide labels")
-	if ta.app.model.Settings.Settings().RailExpanded {
+	if ta.app.workspace.Settings.Settings().RailExpanded {
 		t.Error("the rail is collapsed again")
 	}
 }
@@ -213,12 +213,12 @@ func TestTheSdkPageSearchesAndShowsTheVersionsOfThePluginThatWasChosen(t *testin
 	ta.settle()
 	// Using another version.
 	ta.button("Use")
-	ta.until("the use task", func() bool { return len(ta.app.model.Tasks.Tasks()) == 1 })
-	if got := ta.app.model.Tasks.Tasks()[0].Command.Operation; got != vfox.OperationUse {
+	ta.until("the use task", func() bool { return len(ta.app.model().Tasks.Tasks()) == 1 })
+	if got := ta.app.model().Tasks.Tasks()[0].Command.Operation; got != vfox.OperationUse {
 		t.Errorf("got %v", got)
 	}
-	ta.until("the task to finish", func() bool { return ta.app.model.Tasks.ActiveCount() == 0 })
-	if got := ta.app.model.Tasks.Tasks()[0].Status(); got != state.TaskSucceeded {
+	ta.until("the task to finish", func() bool { return ta.app.model().Tasks.ActiveCount() == 0 })
+	if got := ta.app.model().Tasks.Tasks()[0].Status(); got != state.TaskSucceeded {
 		t.Errorf("got %v", got)
 	}
 }
@@ -248,7 +248,7 @@ func TestTheVersionsThatCanBeInstalledAreFilteredAndInstalled(t *testing.T) {
 	}
 	node.Click()
 	ta.until("the installation", func() bool { return len(ta.runner.Calls("install --yes nodejs@24.11.0")) == 1 })
-	ta.until("the task to finish", func() bool { return ta.app.model.Tasks.ActiveCount() == 0 })
+	ta.until("the task to finish", func() bool { return ta.app.model().Tasks.ActiveCount() == 0 })
 	ta.settle()
 }
 
@@ -369,7 +369,7 @@ func TestTheProjectDirectoryCanBeChosenWithTheChooser(t *testing.T) {
 func TestThePluginRegistryListsAndAddsPlugins(t *testing.T) {
 	ta := defaultApp(t)
 	ta.button("Plugins")
-	ta.until("the registry", func() bool { return ta.app.model.Registry.HasValue() })
+	ta.until("the registry", func() bool { return ta.app.model().Registry.HasValue() })
 	ta.settle()
 	ta.mustText("dotnet")
 	ta.mustText("version-fox/vfox-dotnet")
@@ -427,16 +427,16 @@ func TestTasksShowTheirStateAndOutput(t *testing.T) {
 	runner.On("update java", core.ProcessOutput{ExitCode: 1, Stderr: "java plugin not installed\n"})
 	ta := newTestApp(t, runner, windowWidth, windowHeight, settings.NewMemorySettingsStore(settings.DefaultSettings()))
 	ta.start()
-	command, err := ta.app.model.Cli.Install("maven", "3.9.16")
+	command, err := ta.app.model().Cli.Install("maven", "3.9.16")
 	if err != nil {
 		t.Fatal(err)
 	}
-	running := ta.app.model.Run(command)
-	update, err := ta.app.model.Cli.UpdatePlugin("java")
+	running := ta.app.model().Run(command)
+	update, err := ta.app.model().Cli.UpdatePlugin("java")
 	if err != nil {
 		t.Fatal(err)
 	}
-	queued := ta.app.model.Run(update)
+	queued := ta.app.model().Run(update)
 	ta.button("Tasks")
 	ta.mustText("Install maven@3.9.16")
 	ta.mustText("Update plugin java")
@@ -454,7 +454,7 @@ func TestTasksShowTheirStateAndOutput(t *testing.T) {
 		t.Errorf("got %q", ta.desktop.copied)
 	}
 	process.Exit(0)
-	ta.until("the tasks", func() bool { return ta.app.model.Tasks.ActiveCount() == 0 })
+	ta.until("the tasks", func() bool { return ta.app.model().Tasks.ActiveCount() == 0 })
 	ta.settle()
 	ta.mustText("Done")
 	if queued.Status() != state.TaskFailed {
@@ -464,7 +464,7 @@ func TestTasksShowTheirStateAndOutput(t *testing.T) {
 	// A failure can be tried again, and finished tasks cleared.
 	ta.button("Retry")
 	ta.until("the retry", func() bool { return len(ta.runner.Calls("update java")) == 2 })
-	ta.until("the retry to finish", func() bool { return ta.app.model.Tasks.ActiveCount() == 0 })
+	ta.until("the retry to finish", func() bool { return ta.app.model().Tasks.ActiveCount() == 0 })
 	ta.button("Clear finished")
 	ta.settle()
 	ta.mustText("Nothing is running")
@@ -475,8 +475,8 @@ func TestSnackbarsAnnounceFinishedTasksAndFailuresStay(t *testing.T) {
 	runner.On("update java", core.ProcessOutput{ExitCode: 1, Stderr: "java plugin not installed\n"})
 	ta := newTestApp(t, runner, windowWidth, windowHeight, settings.NewMemorySettingsStore(settings.DefaultSettings()))
 	ta.start()
-	update, _ := ta.app.model.Cli.UpdatePlugin("java")
-	ta.app.model.Run(update)
+	update, _ := ta.app.model().Cli.UpdatePlugin("java")
+	ta.app.model().Run(update)
 	ta.until("the announcement", func() bool {
 		ta.app.runPending()
 		return ta.text("Update plugin java: failed\njava plugin not installed")
@@ -496,7 +496,7 @@ func TestTheFieldOfTheEnvironmentHasAWidthOfItsOwnAndNotTheOneOfTheHelpAboveIt(t
 	ta := newTestApp(t, testsupport.FixtureRunner(), 1280, 1600, settings.NewMemorySettingsStore(settings.DefaultSettings()))
 	ta.start()
 	ta.button("Settings")
-	ta.until("the vfox configuration", func() bool { return ta.app.model.VfoxConfig.HasValue() })
+	ta.until("the vfox configuration", func() bool { return ta.app.model().VfoxConfig.HasValue() })
 	ta.settle()
 	width := func() float32 {
 		field, ok := ta.find(kit.RoleTextField, "VFOX_NODEJS_MIRROR=https://npmmirror.com/mirrors/node")
@@ -522,14 +522,14 @@ func TestSettingsChangeTheAppearanceTheLanguageAndTheEnvironment(t *testing.T) {
 	ta := newTestApp(t, testsupport.FixtureRunner(), windowWidth, windowHeight, store)
 	ta.start()
 	ta.button("Settings")
-	ta.until("the vfox configuration", func() bool { return ta.app.model.VfoxConfig.HasValue() })
+	ta.until("the vfox configuration", func() bool { return ta.app.model().VfoxConfig.HasValue() })
 	ta.settle()
 	for _, text := range []string{"Appearance", "vfox", "vfox configuration", "Plugin registry", "About", "Source code", "Open-source licenses"} {
 		ta.mustText(text)
 	}
 	ta.snapshot("settings")
 	ta.button("Dark")
-	if got := ta.app.model.Settings.Settings().Theme; got != settings.ThemeDark {
+	if got := ta.app.workspace.Settings.Settings().Theme; got != settings.ThemeDark {
 		t.Errorf("got %v", got)
 	}
 	if !ta.app.env.Theme.Dark {
@@ -537,12 +537,12 @@ func TestSettingsChangeTheAppearanceTheLanguageAndTheEnvironment(t *testing.T) {
 	}
 	ta.snapshot("settings-dark")
 	ta.button("Accent color 3")
-	current := ta.app.model.Settings.Settings()
+	current := ta.app.workspace.Settings.Settings()
 	if current.UseSystemColor || current.SeedColor != seedColors[2] {
 		t.Errorf("a colour was chosen: %#v", current)
 	}
 	ta.click(kit.RoleSwitch, "Use the desktop accent color")
-	if !ta.app.model.Settings.Settings().UseSystemColor {
+	if !ta.app.workspace.Settings.Settings().UseSystemColor {
 		t.Error("the switch turns the desktop colour back on")
 	}
 	ta.button("简体中文")
@@ -558,7 +558,7 @@ func TestSettingsChangeTheAppearanceTheLanguageAndTheEnvironment(t *testing.T) {
 	field, _ = ta.find(kit.RoleTextField, "VFOX_NODEJS_MIRROR=https://npmmirror.com/mirrors/node")
 	ta.fill(field, "A=1\nB=2", false)
 	ta.button("Save")
-	if got := ta.app.model.Settings.Settings().ExtraEnvironment; got["A"] != "1" || got["B"] != "2" {
+	if got := ta.app.workspace.Settings.Settings().ExtraEnvironment; got["A"] != "1" || got["B"] != "2" {
 		t.Errorf("got %v", got)
 	}
 	ta.mustText("Saved")
@@ -591,11 +591,11 @@ func TestTheVfoxExecutableCanBeChosenAndDetectedAgain(t *testing.T) {
 	ta.settle()
 	ta.button("Browse…")
 	ta.until("the executable", func() bool {
-		return ta.app.model.Settings.Settings().VfoxExecutable == "/usr/local/bin/vfox"
+		return ta.app.workspace.Settings.Settings().VfoxExecutable == "/usr/local/bin/vfox"
 	})
 	ta.settle()
 	ta.button("Detect automatically")
-	ta.until("the choice to be forgotten", func() bool { return ta.app.model.Settings.Settings().VfoxExecutable == "" })
+	ta.until("the choice to be forgotten", func() bool { return ta.app.workspace.Settings.Settings().VfoxExecutable == "" })
 }
 
 func TestCompactWindowsGetTheBottomBarAndOnePaneAtATime(t *testing.T) {
@@ -628,8 +628,8 @@ func TestUnavailableVfoxShowsHowToFixIt(t *testing.T) {
 	runner := testsupport.FixtureRunner()
 	runner.SetMissingExecutable(true)
 	ta := newTestApp(t, runner, windowWidth, windowHeight, settings.NewMemorySettingsStore(settings.DefaultSettings()))
-	ta.app.model.Start()
-	ta.until("vfox to be missing", func() bool { return ta.app.model.Vfox.Availability() == state.VfoxNotFound })
+	ta.app.workspace.Start()
+	ta.until("vfox to be missing", func() bool { return ta.app.model().Vfox.Availability() == state.VfoxNotFound })
 	ta.settle()
 	ta.mustText("vfox is not installed")
 	ta.snapshot("vfox-missing")
@@ -645,7 +645,7 @@ func TestUnavailableVfoxShowsHowToFixIt(t *testing.T) {
 	runner.On("--version", core.ProcessOutput{Stdout: "hello"})
 	ta.button("Home")
 	ta.button("Retry")
-	ta.until("vfox to be broken", func() bool { return ta.app.model.Vfox.Availability() == state.VfoxBroken })
+	ta.until("vfox to be broken", func() bool { return ta.app.model().Vfox.Availability() == state.VfoxBroken })
 	ta.settle()
 	ta.mustText("vfox does not respond")
 }
@@ -659,14 +659,14 @@ func TestLoadingAndFailedListsOfSdks(t *testing.T) {
 	})
 	runner.On("current", core.ProcessOutput{ExitCode: 1, Stderr: "boom\n"})
 	ta := newTestApp(t, runner, windowWidth, windowHeight, settings.NewMemorySettingsStore(settings.DefaultSettings()))
-	ta.app.model.Start()
-	ta.until("vfox to be ready", func() bool { return ta.app.model.Vfox.Availability() == state.VfoxReady })
+	ta.app.workspace.Start()
+	ta.until("vfox to be ready", func() bool { return ta.app.model().Vfox.Availability() == state.VfoxReady })
 	ta.settle()
-	if !ta.app.model.Installed.IsLoading() {
+	if !ta.app.model().Installed.IsLoading() {
 		t.Fatal("the SDKs are loading")
 	}
 	close(gate)
-	ta.until("the failure", func() bool { return ta.app.model.Installed.Error() != nil })
+	ta.until("the failure", func() bool { return ta.app.model().Installed.Error() != nil })
 	ta.settle()
 	ta.mustText("Could not list the installed SDKs.")
 	ta.button("SDKs")
@@ -759,7 +759,7 @@ func TestSettingsSayHowMuchTheInterfaceMoves(t *testing.T) {
 	if theme := ta.app.env.Theme; !theme.MotionRegardless || theme.ReducedMotion || !theme.Motion.FastSpatial.Regardless {
 		t.Errorf("the interface moves in full: %+v", theme)
 	}
-	if got := ta.app.model.Settings.Settings().Motion; got != settings.MotionFull {
+	if got := ta.app.workspace.Settings.Settings().Motion; got != settings.MotionFull {
 		t.Errorf("the choice is kept, got %q", got)
 	}
 	ta.click(kit.RoleButton, "Reduced")
@@ -822,7 +822,7 @@ func TestTheHealthCheckAsksForAFrameWhenItEnds(t *testing.T) {
 	ta.app.showWindow()
 	window := ta.desktop.windows[len(ta.desktop.windows)-1]
 	ta.runner.SlowDown("doctor --json", 100*time.Millisecond)
-	done := ta.app.model.Doctor.Load()
+	done := ta.app.model().Doctor.Load()
 	time.Sleep(20 * time.Millisecond)
 	before := window.invalidated.Load()
 	<-done
@@ -844,7 +844,7 @@ func TestInstalledVersionsOfferReinstallAndAlias(t *testing.T) {
 	ta.click(kit.RoleMenuItem, "Reinstall")
 	ta.until("the reinstall", func() bool { return len(ta.runner.Calls("install --yes --reinstall nodejs@22.21.0")) == 1 })
 	// While a task runs for a version its actions are a loading indicator: wait until it is over.
-	ta.until("the reinstall to end", func() bool { return ta.app.model.Tasks.ActiveTask("", "nodejs", "22.21.0") == nil })
+	ta.until("the reinstall to end", func() bool { return ta.app.model().Tasks.ActiveTask("", "nodejs", "22.21.0") == nil })
 	ta.settle()
 	ta.click(kit.RoleButton, "More actions for 22.21.0")
 	ta.click(kit.RoleMenuItem, "Name alias…")

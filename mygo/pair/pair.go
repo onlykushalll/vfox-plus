@@ -74,8 +74,8 @@ type Options struct {
 	// session lives as long as the server. Expired sessions answer 401 and
 	// must pair again.
 	SessionTTL time.Duration
-	// Model is the application state behind the server.
-	Model *state.AppModel
+	// Workspace is the application state behind the server.
+	Workspace *state.Workspace
 	// TLSCertFile and TLSKeyFile switch the server to HTTPS. Empty means
 	// plain HTTP, which only loopback binds use.
 	TLSCertFile string
@@ -98,14 +98,14 @@ type Server struct {
 	sessions    map[string]time.Time
 	ttl         time.Duration
 	sttl        time.Duration
-	model       *state.AppModel
+	workspace   *state.Workspace
 	control     Control
 	tls         bool
 }
 
 // NewServer starts a pairing server, by default on the loopback interface.
 func NewServer(options Options) (*Server, error) {
-	if options.Model == nil {
+	if options.Workspace == nil {
 		return nil, errors.New("pair: a server needs the application state to serve")
 	}
 	bind := options.Bind
@@ -146,7 +146,7 @@ func NewServer(options Options) (*Server, error) {
 		sessions:    make(map[string]time.Time),
 		ttl:         ttl,
 		sttl:        options.SessionTTL,
-		model:       options.Model,
+		workspace:   options.Workspace,
 		control:     options.Control,
 	}
 	if options.TLSCertFile != "" {
@@ -168,6 +168,7 @@ func NewServer(options Options) (*Server, error) {
 	mux.HandleFunc("/api/quit", server.serveQuit)
 	mux.HandleFunc("/api/config", server.serveConfig)
 	mux.HandleFunc("/api/events", server.serveEvents)
+	server.routeEnvironments(mux)
 	server.handler = mux
 	// ReadHeaderTimeout only: the server answers big logs and keeps
 	// server-sent events open, so the body and the writes stay unbounded.

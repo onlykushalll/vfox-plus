@@ -35,6 +35,7 @@
 <aside class="rail" id="rail" aria-label="Navigation">
   <div class="brand"><img class="mark" src="<!--logo-->" width="44" height="44" alt=""><div class="wordmark">vfox-plus</div></div>
   <button class="iconbtn" id="railToggle" title="Menu" aria-expanded="false"><svg class="ic"><use href="#i-menu"/></svg></button>
+  <button class="envswitch" id="envSwitch" hidden></button>
   <button class="fab" id="fabAdd"><svg class="ic"><use href="#i-add"/></svg><span>Add</span></button>
   <nav id="railNav">
     <button class="dest" data-tab="home"><span class="pill"><svg class="ic line"><use href="#i-home"/></svg><svg class="ic fill"><use href="#i-home-fill"/></svg></span><span class="lbl">Home</span></button>
@@ -50,6 +51,9 @@
 </header>
 <div class="offline" id="offline" role="status" hidden><svg class="ic sm"><use href="#i-hourglass-empty"/></svg><span id="offlineText">Reconnecting…</span></div>
 <main>
+  <button class="envstrip" id="envStrip" hidden></button>
+  <div class="envbanner" id="envBanner" role="status" hidden></div>
+  <div class="envblock" id="envBlock" hidden></div>
   <section class="page" id="tab-home">
     <div class="pagehead homehead">
       <div class="grow">
@@ -115,7 +119,7 @@
     <div class="sectionlabel" id="h-gui">Application</div>
     <div class="pane">
       <div class="rowitem"><span class="icon-tile"><svg class="ic"><use href="#i-terminal"/></svg></span><span class="grow"><span class="t-title-m" id="l-vfox">vfox executable</span><input id="setVfox" class="mono" size="30"></span><button id="saveVfox" class="btn tonal">Save</button></div>
-      <div class="rowitem"><span class="icon-tile"><svg class="ic"><use href="#i-translate"/></svg></span><div class="grow stack"><span class="t-title-m" id="l-lang">Application language</span><div class="seg" id="langSeg" role="group" aria-labelledby="l-lang"><button data-l="system">system</button><button data-l="english">english</button><button data-l="simplifiedChinese">简体中文</button></div></div></div>
+      <div class="rowitem"><span class="icon-tile"><svg class="ic"><use href="#i-translate"/></svg></span><div class="grow stack"><span class="t-title-m" id="l-lang">Application language</span><div class="seg" id="langSeg" role="group" aria-labelledby="l-lang"><button data-l="system">system</button><button data-l="english">English</button><button data-l="simplifiedChinese">简体中文</button></div></div></div>
       <div class="rowitem"><span class="icon-tile"><svg class="ic"><use href="#i-language"/></svg></span><div class="grow stack"><span class="t-title-m" id="l-pageLang">Page language</span><div class="seg" id="pageLangSeg" role="group" aria-labelledby="l-pageLang"><button data-l="system">system</button><button data-l="en">English</button><button data-l="zh">简体中文</button></div></div></div>
       <div class="rowitem col"><span class="row"><span class="icon-tile"><svg class="ic"><use href="#i-data-object"/></svg></span><span class="t-title-m" id="l-env">Extra environment</span></span><textarea id="setEnv" rows="3" placeholder="KEY=value"></textarea><div><button id="saveEnv" class="btn tonal">Save</button></div></div>
     </div>
@@ -140,6 +144,11 @@
 <div id="error"></div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-computer" viewBox="0 0 24 24"><path d="M2 21q-.425 0-.712-.288T1 20t.288-.712T2 19h20q.425 0 .713.288T23 20t-.288.713T22 21zm2-3q-.825 0-1.412-.587T2 16V5q0-.825.588-1.412T4 3h16q.825 0 1.413.588T22 5v11q0 .825-.587 1.413T20 18zm0-2h16V5H4zm0 0V5z"/></symbol>
+<symbol id="i-package-2" viewBox="0 0 24 24"><path d="M11 19.425v-6.85L5 9.1v6.85zm2 0l6-3.475V9.1l-6 3.475zm-2 2.3L4 17.7q-.475-.275-.737-.725t-.263-1v-7.95q0-.55.263-1T4 6.3l7-4.025Q11.475 2 12 2t1 .275L20 6.3q.475.275.738.725t.262 1v7.95q0 .55-.262 1T20 17.7l-7 4.025Q12.525 22 12 22t-1-.275m5-13.2l1.925-1.1L12 4l-1.95 1.125zm-4 2.325l1.95-1.125L8.025 6.3l-1.95 1.125z"/></symbol>
+<symbol id="i-unfold-more" viewBox="0 0 24 24"><path d="m12 18.1l2.325-2.325q.3-.3.725-.3t.725.3t.3.725t-.3.725L12.7 20.3q-.15.15-.325.213t-.375.062t-.375-.062t-.325-.213l-3.075-3.075q-.3-.3-.3-.725t.3-.725t.725-.3t.725.3zM12 6L9.675 8.325q-.3.3-.725.3t-.725-.3t-.3-.725t.3-.725L11.3 3.8q.15-.15.325-.213T12 3.526t.375.063t.325.212l3.075 3.075q.3.3.3.725t-.3.725t-.725.3t-.725-.3z"/></symbol>
+<symbol id="i-play-arrow" viewBox="0 0 24 24"><path d="M8 17.175V6.825q0-.425.3-.713t.7-.287q.125 0 .263.037t.262.113l8.15 5.175q.225.15.338.375t.112.475t-.112.475t-.338.375l-8.15 5.175q-.125.075-.262.113T9 18.175q-.4 0-.7-.288t-.3-.712m2-1.825L15.25 12L10 8.65z"/></symbol>
+<symbol id="i-warning" viewBox="0 0 24 24"><path d="M2.725 21q-.275 0-.5-.137t-.35-.363t-.137-.488t.137-.512l9.25-16q.15-.25.388-.375T12 3t.488.125t.387.375l9.25 16q.15.25.138.513t-.138.487t-.35.363t-.5.137zm1.725-2h15.1L12 6zm8.263-1.287Q13 17.425 13 17t-.288-.712T12 16t-.712.288T11 17t.288.713T12 18t.713-.288m0-3Q13 14.425 13 14v-3q0-.425-.288-.712T12 10t-.712.288T11 11v3q0 .425.288.713T12 15t.713-.288M12 12.5"/></symbol>
 <symbol id="i-home" viewBox="0 -960 960 960"><path d="M220-180h150v-220q0-12.75 8.63-21.38Q387.25-430 400-430h160q12.75 0 21.38 8.62Q590-412.75 590-400v220h150v-390L480-765 220-570v390Zm-60 0v-390q0-14.25 6.38-27 6.37-12.75 17.62-21l260-195q15.68-12 35.84-12Q500-825 516-813l260 195q11.25 8.25 17.63 21 6.37 12.75 6.37 27v390q0 24.75-17.62 42.37Q764.75-120 740-120H560q-12.75 0-21.37-8.63Q530-137.25 530-150v-220H430v220q0 12.75-8.62 21.37Q412.75-120 400-120H220q-24.75 0-42.37-17.63Q160-155.25 160-180Zm320-293Z"/></symbol>
 <symbol id="i-home-fill" viewBox="0 -960 960 960"><path d="M160-180v-390q0-14.25 6.38-27 6.37-12.75 17.62-21l260-195q15.68-12 35.84-12Q500-825 516-813l260 195q11.25 8.25 17.63 21 6.37 12.75 6.37 27v390q0 24.75-17.62 42.37Q764.75-120 740-120H590q-12.75 0-21.37-8.63Q560-137.25 560-150v-220q0-12.75-8.62-21.38Q542.75-400 530-400H430q-12.75 0-21.37 8.62Q400-382.75 400-370v220q0 12.75-8.62 21.37Q382.75-120 370-120H220q-24.75 0-42.37-17.63Q160-155.25 160-180Z"/></symbol>
 <symbol id="i-deployed-code" viewBox="0 -960 960 960"><path d="M450-154v-309L180-619v309l270 156Zm60 0 270-156v-310L510-463.16V-154Zm-30-360 266-155-266-154-267 154 267 155ZM150-258q-14.25-8.43-22.12-22.21Q120-294 120-310v-340q0-16 7.88-29.79Q135.75-693.57 150-702l300-173q14.33-8 30.16-8 15.84 0 29.84 8l300 173q14.25 8.43 22.13 22.21Q840-666 840-650v340q0 16-7.87 29.79Q824.25-266.43 810-258L510-85q-14.33 8-30.16 8Q464-77 450-85L150-258Zm330-222Z"/></symbol>

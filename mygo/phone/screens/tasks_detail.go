@@ -54,6 +54,10 @@ func (r *Root) taskDetail(k kit.Ctx, id int, lines int, inList bool) {
 			}
 			return
 		}
+		// A row of the list names the environment of its task already.
+		if place := r.taskPlace(task); place != "" && !inList {
+			kit.Label(k, place, kit.Type(kit.LabelLarge), cs.Primary, kit.Breakable())
+		}
 		kit.Label(k, task.CommandLine, kit.Type(kit.BodySmall), cs.OnSurfaceVariant, kit.Monospace(), kit.Breakable(), kit.Selectable())
 		if task.DroppedLines > 0 {
 			dropped := i18n.Text("droppedHead") + strconv.Itoa(task.DroppedLines) + i18n.Text("droppedTail")

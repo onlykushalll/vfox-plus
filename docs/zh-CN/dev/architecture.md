@@ -97,22 +97,22 @@ flowchart TB
     end
     subgraph State["<b>State</b> · mygo/state"]
         direction LR
-        st1(["设置"]) ~~~ st2(["vfox 可用性"]) ~~~ st3(["已安装 SDK"]) ~~~ st4(["插件仓库"]) ~~~ st5(["配置"]) ~~~ st6(["任务队列"])
+        st1(["设置"]) ~~~ st2(["vfox 可用性"]) ~~~ st3(["已安装 SDK"]) ~~~ st4(["插件仓库"]) ~~~ st5(["配置"]) ~~~ st6(["任务队列"]) ~~~ st7(["各运行环境<br/>的模型"])
     end
     subgraph Core["<b>Core</b> · mygo/core · 无 UI 框架"]
         direction LR
-        co1(["模型"]) ~~~ co2(["进程运行器"]) ~~~ co3(["vfox 客户端与<br/>输出解析"]) ~~~ co4(["设置存储"])
+        co1(["模型"]) ~~~ co2(["进程运行器"]) ~~~ co3(["vfox 客户端与<br/>输出解析"]) ~~~ co4(["设置存储"]) ~~~ co5(["运行环境<br/>core/env"])
     end
     UI --> State --> Core
-    Core -->|"子进程"| vfox(["vfox 命令行"])
+    Core -->|"子进程"| vfox(["各运行环境中的<br/>vfox 命令行"])
 
     classDef ui fill:#E4E0FF,stroke:#5A4BE8,color:#1E1470,stroke-width:1.5px
     classDef state fill:#FFE9D0,stroke:#F28C1B,color:#3B2200,stroke-width:1.5px
     classDef core fill:#D9F2EA,stroke:#13836B,color:#06332A,stroke-width:1.5px
     classDef ext fill:#17123F,stroke:#17123F,color:#FFFFFF,stroke-width:1.5px
     class ui1,ui2,ui3,ui4,ui5 ui
-    class st1,st2,st3,st4,st5,st6 state
-    class co1,co2,co3,co4 core
+    class st1,st2,st3,st4,st5,st6,st7 state
+    class co1,co2,co3,co4,co5 core
     class vfox ext
     style UI fill:#F4F2FF,stroke:#B9B3F5,stroke-width:1.5px,rx:16,ry:16
     style State fill:#F4F2FF,stroke:#B9B3F5,stroke-width:1.5px,rx:16,ry:16
@@ -124,8 +124,8 @@ flowchart TB
 
 - 领域模型（`InstalledSdk`、`PluginInfo`、`AvailablePlugin`、
   `AvailableVersion`、`ConfigEntry`、`UseScope`）；
-- *进程运行器*接口，按平台进程 API 实现；测试用脚本化替身，未来远端后端（见
-  下）可提供另一实现；
+- *进程运行器*接口，按平台进程 API 实现，另有在其他运行环境中运行进程的实现；测试用脚本化替身；
+- 电脑之外的[运行环境](environments.md)（`core/env`）：发现它们，在其中运行 vfox、读取文件；
 - *vfox 客户端*：组装命令行、运行只读查询并解析输出，把改变状态的操作描述为
   *命令*（值）而不直接执行；
 - *设置存储*；
@@ -134,10 +134,7 @@ flowchart TB
 
 它用 `shared/fixtures` 测试。
 
-**State** 把 core 结果变成 UI 可观察状态。最重要的是*任务队列*：每个改变状态的
-命令（安装、卸载、使用、取消使用、添加、移除、更新）都排队**一次执行一个**，
-因为 vfox 不锁数据目录。每个任务流式输出进程内容、提取下载进度、保留有界日志
-并总结失败。任务结束重载已安装 SDK。
+**State** 把 core 结果变成 UI 可观察状态。`Workspace` 保存设置、任务队列，以及每个[运行环境](environments.md)的模型（`EnvModel`：它的 vfox、已安装 SDK、插件仓库、配置和健康状况），首次用到时创建。最重要的是*任务队列*：每个改变状态的命令（安装、卸载、使用、取消使用、添加、移除、更新）都排队，**每个运行环境一次执行一个**，因为 vfox 不锁数据目录。每个任务流式输出进程内容、提取下载进度、保留有界日志并总结失败。任务结束重载它所在环境的已安装 SDK。
 
 **UI** 按[界面规约](ui-spec.md)和[设计系统](design-system.md)渲染状态。桌面集成
 （浏览器、文件选择器、剪贴板、强调色）藏在小*平台服务*接口后，UI 测试可替换。
@@ -162,15 +159,15 @@ Node.js 24；插件还会读取把下载指向镜像的环境变量与 `.nvmrc` 
 
 - `core/profile` 读取、检查并合并档案，是无 UI 框架的纯 Go；`core/profile/builtin` 是应用内置的档案，由
   `vfxtool prepare` 从 `shared/profile/plugins` 复制进资源。
-- `state.AppModel.Profiles` 是注册表。`main.go` 用内置档案、用户档案和在线目录缓存（`profile.Catalog`）创建它，
-  模型在后台刷新在线目录；端到端构建不带在线目录。
+- `state.Workspace` 用内置档案、用户档案和在线目录缓存（`profile.Catalog`）创建注册表，并在后台刷新在线目录；
+  端到端构建不带在线目录。每个 `state.EnvModel` 按自己运行环境的平台使用它（`Profiles`）。
 - `state.SdkDetailController` 先按 vfox 里的名称查找插件的档案，再按 `vfox info` 报告的名称查找（用
   `vfox add --alias` 添加的插件仍有档案）；读取已安装插件的文件（`Files`：自带档案、Lua 读取的设置、能否检测已装版本），
   两者到达或注册表变化时重新查找；搜索随之改变时重新列出版本。界面显示的是 `EffectiveProfile`，包含推断部分与按版本列表生成的筛选。
 - 控制器保存所选的搜索与筛选。`SetSearch` 会忘掉之前的列表与筛选（有人要列表时才加载）；`ChooseSearch` 对用户所做的
-  选择同样处理，并交给 `SearchMemory`，`AppModel` 用 `searches` 设置实现它，所以选择在详情关闭和重启后仍在，各个界面
-  也一致。`AppModel.SetPluginVariable` 按变量检查值，存入设置里的额外环境变量，每个 vfox 进程都带着它运行；对应用没有
-  内置的值，界面会先询问（`Variable.NeedsConfirmation`）。
+  选择同样处理，并交给 `SearchMemory`，`Workspace` 用 `searches` 设置实现它，所以选择在详情关闭和重启后仍在，各个界面
+  也一致。`EnvModel.SetPluginVariable` 按变量检查值，存入该运行环境的额外环境变量，那里的每个 vfox 进程都带着它运行；
+  对应用没有内置的值，界面会先询问（`Variable.NeedsConfirmation`）。
 
 档案里的文字用两种语言写在数据旁边，而不放进翻译目录，因为 Web 界面通过 HTTP 获取它们，页面本身也不带翻译目录。
 
@@ -181,7 +178,10 @@ GUI 从不直接读写 vfox 文件，一切走命令行，见
 自身不变式。契约还列出解析器必须容忍的现行 vfox 输出 quirks。
 
 只读查询并发跑且便宜（每次约 10 ms）；只有 `vfox search` 和 `vfox available`
-可能联网。
+可能联网。在其他[运行环境](environments.md)中，同样的命令经 `wsl.exe` 或 `docker exec` 运行。
+
+在 Windows 上，应用是窗口子系统的程序（`-H=windowsgui`），启动任何进程都不带控制台窗口（`core.HideConsole`）：
+否则每运行一次 `vfox`、`wsl.exe`、`docker.exe` 或 `cloudflared`，屏幕上就会闪现一个控制台。
 
 ## 设置
 
@@ -198,8 +198,9 @@ GUI 自身设置存为 JSON：
 | `seedColor` | integer (ARGB) | `0xFFF28C1B` | 不用强调色时的种子颜色。 |
 | `motion` | string | `"system"` | `system`、`full` 或 `reduced`：窗口动多少（见[动效](design-system.md#动效)）。 |
 | `language` | string | `"system"` | `system`、`english` 或 `simplifiedChinese`。 |
-| `vfoxExecutable` | string | 无 | vfox 路径；无表示自动探测。 |
-| `extraEnvironment` | object | `{}` | 给 vfox 的额外环境变量，如镜像。 |
+| `vfoxExecutable` | string | 无 | 电脑上的 vfox 路径；无表示自动探测。 |
+| `extraEnvironment` | object | `{}` | 给电脑上 vfox 的额外环境变量，如镜像。 |
+| `environments` | object | 无 | 其他[运行环境](environments.md)的 `vfoxExecutable` 与 `extraEnvironment`，以环境 ID 为键：`{"wsl:Ubuntu": {"extraEnvironment": {}}}`。 |
 | `railExpanded` | boolean | `false` | 导航栏是否显示标签。 |
 | `lightweight` | boolean | `false` | 其他设备可以连接时，关闭窗口后应用不退出，继续无窗口运行。 |
 | `webRemote` | boolean | `false` | 允许网络中的其他设备通过 HTTPS 连接：Docker 网关、手机与其他电脑。 |
@@ -225,6 +226,7 @@ vfox 配置（代理、仓库、存储目录等）**不是**这些设置的一�
   `vfox.exe`（`PATH` 按 `;` 分隔）。
 
 用户也可自选可执行文件。vfox 缺失或损坏时，GUI 说明如何安装，并保持设置可达。
+[其他运行环境](environments.md#查看内部)用各自的 `PATH` 在同样的位置查找。
 
 ## 自身更新
 

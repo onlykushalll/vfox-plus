@@ -165,7 +165,7 @@ func loadProfileSources(detail *state.SdkDetailController) {
 // its variables and the installed versions it takes apart. The installed versions
 // are those of the plugin of the details, which is not called what the profile
 // calls it when it was added under an alias.
-func newProfileDTO(model *state.AppModel, detail *state.SdkDetailController, p profile.Profile) profileDTO {
+func newProfileDTO(model *state.EnvModel, detail *state.SdkDetailController, p profile.Profile) profileDTO {
 	dto := profileDTO{
 		Plugin: p.Plugin, LegacyFiles: orEmpty(p.LegacyFiles), LegacyStrategy: p.LegacyStrategy,
 		Guide: textOf(p.Guide), Shorthands: []shorthandDTO{}, Variables: []variableDTO{}, Facets: []facetDTO{},
@@ -244,7 +244,7 @@ func annotate(p profile.Profile, hasProfile bool, versions []core.AvailableVersi
 }
 
 // serveProfile answers /api/sdks/<name>/profile.
-func (s *Server) serveProfile(writer http.ResponseWriter, model *state.AppModel, detail *state.SdkDetailController) {
+func (s *Server) serveProfile(writer http.ResponseWriter, model *state.EnvModel, detail *state.SdkDetailController) {
 	known, ok := profileOf(detail)
 	if !ok {
 		http.Error(writer, "No profile for this plugin.", http.StatusNotFound)
@@ -286,7 +286,7 @@ func (s *Server) serveSearch(writer http.ResponseWriter, request *http.Request, 
 
 // serveVariables answers PUT /api/sdks/<name>/variables: set one environment variable of
 // the plugin, which the profile lists, or take it away with an empty value.
-func (s *Server) serveVariables(writer http.ResponseWriter, request *http.Request, model *state.AppModel, detail *state.SdkDetailController) {
+func (s *Server) serveVariables(writer http.ResponseWriter, request *http.Request, model *state.EnvModel, detail *state.SdkDetailController) {
 	if request.Method != http.MethodPut {
 		http.Error(writer, "Method not allowed.", http.StatusMethodNotAllowed)
 		return
