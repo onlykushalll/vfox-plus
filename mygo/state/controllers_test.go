@@ -20,6 +20,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	core "github.com/version-fox/vfox-plus/mygo/core"
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
@@ -164,6 +165,23 @@ func TestAsyncResourceEnsuresItIsLoadedOnce(t *testing.T) {
 	resource.SetValue("set")
 	if value, _ := resource.Value(); value != "set" || resource.Error() != nil || resource.IsLoading() {
 		t.Errorf("got %q", value)
+	}
+}
+
+func TestAsyncResourceTriesAFailedLoadAgainOnlyAfterAWhile(t *testing.T) {
+	var calls atomic.Int32
+	resource := state.NewAsyncResource(func() (int, error) {
+		calls.Add(1)
+		return 0, errBoom
+	})
+	<-resource.EnsureLoadedUnlessFailed(time.Hour)
+	<-resource.EnsureLoadedUnlessFailed(time.Hour)
+	if calls.Load() != 1 || !errors.Is(resource.Error(), errBoom) {
+		t.Fatalf("got %d loads and %v", calls.Load(), resource.Error())
+	}
+	<-resource.EnsureLoadedUnlessFailed(0)
+	if calls.Load() != 2 {
+		t.Errorf("got %d loads once the failure was old", calls.Load())
 	}
 }
 

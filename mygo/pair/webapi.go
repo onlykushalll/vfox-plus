@@ -37,6 +37,12 @@ import (
 // vfox or the network stalls.
 const loadTimeout = 2 * time.Minute
 
+// retryAfter is how long a list of the inventory that failed to load stays so.
+// The pages read the inventory again as soon as they are told that it changed,
+// which a load that fails does: without a pause, one that keeps failing would run
+// without end. A person who asks to try again does so later than this.
+const retryAfter = 3 * time.Second
+
 // awaitLoad waits for done or the timeout.
 func awaitLoad(done <-chan struct{}) bool {
 	timer := time.NewTimer(loadTimeout)
@@ -168,9 +174,9 @@ func (s *Server) serveInventory(writer http.ResponseWriter, request *http.Reques
 			return
 		}
 	}
-	installedDone := model.Installed.EnsureLoaded()
-	registryDone := model.Registry.EnsureLoaded()
-	configDone := model.VfoxConfig.EnsureLoaded()
+	installedDone := model.Installed.EnsureLoadedUnlessFailed(retryAfter)
+	registryDone := model.Registry.EnsureLoadedUnlessFailed(retryAfter)
+	configDone := model.VfoxConfig.EnsureLoadedUnlessFailed(retryAfter)
 	// The model starts without probing vfox; the first inventory fetch
 	// triggers the probe. It takes about as long as a read-only query.
 	model.Vfox.EnsureChecked()

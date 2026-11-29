@@ -141,6 +141,27 @@ func TestWebInventory(t *testing.T) {
 	}
 }
 
+// The pages read the inventory again on every change that they are told of, and
+// reading it tells of changes: a list that vfox cannot read must not be read
+// again for each, or reading it would never end.
+func TestWebInventoryKeepsAFailureForAWhile(t *testing.T) {
+	runner := testsupport.FixtureRunner().On("available", core.ProcessOutput{ExitCode: 1, Stderr: "connection refused\n"})
+	model := testModel(t, runner)
+	server := webServer(t, model)
+	session := webSession(t, server)
+	reads := func() int {
+		status, body := webGet(t, server.BaseURL()+"/api/inventory", session)
+		if status != http.StatusOK || !strings.Contains(body, "connection refused") {
+			t.Fatalf("got %d: %s", status, body)
+		}
+		return len(runner.Calls("available"))
+	}
+	first := reads()
+	if second := reads(); second != first {
+		t.Errorf("the failed list was read again at once: %d runs of vfox available, then %d", first, second)
+	}
+}
+
 func TestWebSdkDetail(t *testing.T) {
 	model := testModel(t, testsupport.FixtureRunner())
 	server := webServer(t, model)
