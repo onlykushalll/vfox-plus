@@ -16,6 +16,7 @@
 
 import type { DoctorReport, Environments, Inventory, Pairing, Projects, Task, TaskStatus, WebState } from "./api";
 import type { Route } from "./route";
+import type { Pipeline, Scene } from "./scene";
 import { LOCAL } from "./scope";
 import type { DetailState } from "./sdk-data";
 
@@ -47,6 +48,13 @@ export const state = {
   prevTasks: {} as Record<number, TaskStatus>,
   projects: null as Projects | null,
   projectsError: "",
+  /** The installations of the conveyor, those of every environment, as the scene said them last. */
+  pipeline: null as Pipeline | null,
+  /** What the pictures of the overview show of the environment, and whether it could not be read. */
+  scene: null as Scene | null,
+  sceneFailed: false,
+  /** Whether something changed since the scene was read, which the overview asks for again once it shows. */
+  sceneStale: true,
   doctor: emptyDoctor(),
   /** The plugin whose details the toolchain shows. */
   detail: null as DetailState | null,
@@ -61,6 +69,9 @@ export function forgetEnvironmentData(): void {
   state.inventory = null;
   state.projects = null;
   state.projectsError = "";
+  state.scene = null;
+  state.sceneFailed = false;
+  state.sceneStale = true;
   state.doctor = emptyDoctor();
   state.detail = null;
 }

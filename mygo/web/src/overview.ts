@@ -20,13 +20,15 @@
 import { html, nothing } from "lit-html";
 import { repeat } from "lit-html/directives/repeat.js";
 import { copyText, type Activation, type Finding, type InstalledSdk, type Project } from "./api";
-import { loadDoctor, refreshAll } from "./data";
+import { loadDoctor, loadScene, refreshAll } from "./data";
 import { t } from "./i18n";
 import { webAddress } from "./links";
+import { chosenView, conveyorCard, mapCard, viewChoice } from "./pictures";
 import { installing, installMissing, openProject } from "./project-actions";
 import { installableTools, missingList, missingTitle, projectsWithFile, projectsWithMissing, toolInUse } from "./project-model";
 import { update } from "./render";
 import { navigate } from "./router";
+import { isEmptyPipeline } from "./scene";
 import { LOCAL } from "./scope";
 import { activationText, chosenActivation } from "./shell";
 import { state } from "./state";
@@ -48,6 +50,10 @@ function doctorAvailable(): boolean {
 /** Asks what the overview shows and has not asked for yet. */
 export function reconcileOverview(): void {
   if (doctorAvailable() && state.doctor.stale && !state.doctor.loading) void loadDoctor();
+  if (state.sceneStale) {
+    state.sceneStale = false;
+    void loadScene();
+  }
 }
 
 function checkHealth(): void {
@@ -58,12 +64,15 @@ function checkHealth(): void {
 const allTasksButton = () =>
   html`<button type="button" class="btn text" data-all-tasks @click=${() => navigate({ page: "tasks" })}>${t("allTasks")}</button>`;
 
+// What installs, on the conveyor, and the tasks that run and wait; none without either.
 function activity() {
   const active = state.tasks.filter(isActive);
-  if (!active.length) return nothing;
+  const pipeline = state.pipeline && !isEmptyPipeline(state.pipeline) ? state.pipeline : null;
+  if (!pipeline && !active.length) return nothing;
   return html`<section class="group">
     ${groupHeader(t("activity"), allTasksButton(), "h-activity")}
-    ${taskList(active, "activityList")}
+    ${pipeline ? conveyorCard(pipeline) : nothing}
+    ${active.length ? taskList(active, "activityList") : nothing}
   </section>`;
 }
 
@@ -152,21 +161,31 @@ function projectRow(project: Project) {
   </button>`;
 }
 
-function inUse() {
+function inUseList() {
   const inventory = state.inventory;
   const installed = inventory?.installed.value ?? [];
   const globals = installed.filter((sdk) => sdk.HasCurrent);
   const projects = projectsWithFile(state.projects);
+  return html`<div class="list grouped" id="inUseList">
+    ${!inventory
+      ? spinner()
+      : globals.length
+        ? repeat(globals, (sdk) => sdk.Name, (sdk) => globalRow(sdk))
+        : html`<div class="item"><span class="grow muted">${t("activeEmpty")}</span></div>`}
+    ${repeat(projects, (p) => p.path, (p) => projectRow(p))}
+  </div>`;
+}
+
+// What is in use, drawn as a map or listed. A map of nothing says less than the list, which says that nothing is in use.
+function inUse() {
+  const scene = state.scene;
+  const drawable = !!scene && scene.map.links.length > 0;
+  const view = drawable ? chosenView() : "list";
+  // The map that the person chose comes with the scene, which is read first: no list shows in its place meanwhile.
+  const waiting = !scene && !state.sceneFailed && chosenView() === "map";
   return html`<section class="group">
-    ${groupHeader(t("inUse"), nothing, "h-active")}
-    <div class="list grouped" id="inUseList">
-      ${!inventory
-        ? spinner()
-        : globals.length
-          ? repeat(globals, (sdk) => sdk.Name, (sdk) => globalRow(sdk))
-          : html`<div class="item"><span class="grow muted">${t("activeEmpty")}</span></div>`}
-      ${repeat(projects, (p) => p.path, (p) => projectRow(p))}
-    </div>
+    ${groupHeader(t("inUse"), drawable ? viewChoice(view, "h-active") : nothing, "h-active")}
+    ${waiting ? html`<div class="mapwait">${spinner()}</div>` : view === "map" && scene ? mapCard(scene.map) : inUseList()}
   </section>`;
 }
 

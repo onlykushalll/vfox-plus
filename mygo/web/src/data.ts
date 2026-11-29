@@ -21,6 +21,7 @@
 
 import { api, messageOf, showError, type DoctorReport, type Inventory, type Projects, type Task } from "./api";
 import { update } from "./render";
+import type { Scene } from "./scene";
 import { state } from "./state";
 import { applyTheme, type Theme } from "./theme";
 
@@ -135,6 +136,28 @@ export const loadDoctor = coalesced(async () => {
   update();
 });
 
+/** Reads what the pictures of the overview show of the environment; the one that was read stays where that fails. */
+export const loadScene = coalesced(async () => {
+  const environment = state.environment;
+  try {
+    const scene = (await api("/api/scene")) as Scene;
+    if (environment !== state.environment) return;
+    state.scene = scene;
+    state.pipeline = scene.pipeline;
+    state.sceneFailed = false;
+  } catch {
+    if (environment !== state.environment) return;
+    state.sceneFailed = true;
+  }
+  update();
+});
+
+/** Has the overview read the scene again, as soon as it shows it. */
+export function sceneChanged(): void {
+  state.sceneStale = true;
+  update();
+}
+
 /** Reads the colours of the application, which the page takes on. */
 export const loadTheme = coalesced(async () => {
   try {
@@ -147,6 +170,7 @@ export const loadTheme = coalesced(async () => {
 /** Reads everything that the pages show again. */
 export function refreshAll(): Promise<unknown> {
   state.doctor.stale = true;
+  state.sceneStale = true;
   update();
   return Promise.all([loadInventory(), loadTasks(), loadProjects()]);
 }

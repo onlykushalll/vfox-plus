@@ -17,7 +17,7 @@
 import "./theme.css";
 import { render } from "lit-html";
 import { initChrome, renderChrome } from "./chrome";
-import { loadInventory, loadProjects, loadTasks, loadTheme, onInventory, onTasks, refreshAll } from "./data";
+import { loadInventory, loadProjects, loadTasks, loadTheme, onInventory, onTasks, refreshAll, sceneChanged } from "./data";
 import { renderDock, seenFailures } from "./dock";
 import { el } from "./dom";
 import { initEnvironments, loadEnvironments, renderEnvironments, restoreEnvironment } from "./environments";
@@ -167,21 +167,29 @@ function connectEvents(): void {
   };
   // The events of another environment than the one that is shown change the list of them only.
   const shown = (event: Event) => eventEnvironment((event as MessageEvent<string>).data) === state.environment;
-  es.addEventListener("task", () => void loadTasks());
+  es.addEventListener("task", () => {
+    // The conveyor carries the installations of every environment.
+    sceneChanged();
+    void loadTasks();
+  });
   es.addEventListener("inventory", (event) => {
     if (!shown(event)) return;
     state.doctor.stale = true;
     settingsChanged();
+    sceneChanged();
     void loadInventory();
   });
   es.addEventListener("projects", (event) => {
-    if (shown(event)) void loadProjects();
+    if (!shown(event)) return;
+    sceneChanged();
+    void loadProjects();
   });
   es.addEventListener("vfox", (event) => {
     void loadEnvironments();
     if (!shown(event)) return;
     state.doctor.stale = true;
     settingsChanged();
+    sceneChanged();
     void loadInventory();
     void loadProjects();
   });

@@ -594,6 +594,34 @@ code.key{font-size:12px;overflow-wrap:anywhere}
 .tasklog{padding:0 16px 14px}
 .tasklog p{margin:0 0 8px;overflow-wrap:anywhere}
 .tasklog .bad{margin:0}
+/* ---------- the pictures of the overview (docs/en/dev/design-system.md#pictures) ---------- */
+/* Canvases as large as the desktop draws them: lower in a narrow window. A drag across turns them, and a swipe up or
+   down scrolls the page. */
+vfox-conveyor,vfox-atlas{display:block;position:relative;border-radius:28px;background:var(--m3-surface-container-low);cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+vfox-conveyor{height:300px}
+vfox-atlas{height:380px}
+vfox-conveyor>canvas,vfox-atlas>canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit}
+vfox-conveyor:focus-visible,vfox-atlas:focus-visible{outline:3px solid var(--m3-secondary);outline-offset:2px}
+.mapwait{display:flex;align-items:center;justify-content:center;height:380px}
+@media (max-width:559.98px){
+  vfox-conveyor{height:260px}
+  vfox-atlas,.mapwait{height:300px}
+}
+/* the stages of the installation under the conveyor */
+.steps{display:flex;flex-wrap:wrap;gap:4px 8px;margin:12px 4px 0;padding:0;list-style:none}
+.step{display:inline-flex;align-items:center;gap:4px;padding:4px 12px 4px 8px;border-radius:8px;background:var(--m3-surface-container-high);color:var(--m3-on-surface-variant);font-size:14px;line-height:20px;font-weight:500}
+.step .ic.sm{width:18px;height:18px}
+.step.done{background:var(--m3-tertiary-container);color:var(--m3-on-tertiary-container)}
+.step.current{background:var(--m3-primary-container);color:var(--m3-on-primary-container)}
+.step.failed{background:var(--m3-error-container);color:var(--m3-on-error-container)}
+vfox-conveyor~.tasklist{margin-top:12px}
+/* the choice between the map and the list */
+.viewseg{flex:none}
+.viewseg button{min-height:32px;padding:0 12px}
+.viewseg .ic.sm{width:18px;height:18px}
+@media (max-width:379.98px){.viewseg .ic{display:none}}
+/* what only screen readers read */
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 /* ---------- the task dock ---------- */
 /* it sticks to the bottom of the window, and collapses away when there is nothing to say */
 .dockwrap{position:sticky;bottom:0;z-index:8;display:grid;grid-template-rows:0fr;visibility:hidden;opacity:0;width:100%;max-width:1120px;margin:0 auto;padding:0 calc(20px + var(--sai-right)) 0 20px;transition:grid-template-rows var(--sp-default-spatial-t) var(--sp-default-spatial),visibility var(--sp-default-spatial-t) var(--sp-default-spatial),opacity var(--sp-default-effects-t) var(--sp-default-effects)}

@@ -41,6 +41,11 @@ describe("scopedPath", () => {
     expect(scopedPath("/api/projects/install", "POST", box)).toBe(under + "/projects/install");
     expect(scopedPath("/api/sdks/java/detect", "GET", box)).toBe(under + "/sdks/java/detect");
   });
+  it("asks the scene of the environment that is shown, and the colours of the computer", () => {
+    expect(scopedPath("/api/scene", "GET", LOCAL)).toBe("/api/scene");
+    expect(scopedPath("/api/scene", "GET", box)).toBe(under + "/scene");
+    expect(scopedPath("/api/theme", "GET", box)).toBe("/api/theme");
+  });
   it("lists the tasks of every environment, whatever is shown", () => {
     for (const environment of [LOCAL, box]) {
       expect(scopedPath("/api/tasks", "GET", environment)).toBe("/api/tasks?environment=all");
