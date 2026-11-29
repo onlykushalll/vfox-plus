@@ -177,6 +177,27 @@ func TestWebAliasesOfAPlugin(t *testing.T) {
 	}
 }
 
+// The registry of the interfaces adds a plugin by its name, which vfox then looks up
+// in it; any other name is a file of the computer, which a browser may not name.
+func TestWebAddsAPluginOfTheRegistry(t *testing.T) {
+	model := testModel(t, testsupport.FixtureRunner())
+	server := webServer(t, model)
+	session := webSession(t, server)
+	for body, want := range map[string]string{
+		`{"operation":"add","source":"golang"}`:               `"commandLine":"vfox add golang"`,
+		`{"operation":"add","source":"golang","alias":"go2"}`: `"commandLine":"vfox add --alias go2 golang"`,
+	} {
+		if status, answer := webPost(t, server, session, "/api/tasks", body, ""); status != http.StatusCreated || !strings.Contains(answer, want) {
+			t.Errorf("%s: %d %s", body, status, answer)
+		}
+	}
+	for _, body := range []string{`{"operation":"add","source":"nonsuch"}`, `{"operation":"add","source":"/etc/passwd"}`, `{"operation":"add"}`} {
+		if status, answer := webPost(t, server, session, "/api/tasks", body, ""); status != http.StatusBadRequest {
+			t.Errorf("%s: %d %s", body, status, answer)
+		}
+	}
+}
+
 func TestWebDoctor(t *testing.T) {
 	model := testModel(t, testsupport.FixtureRunner())
 	server := webServer(t, model)

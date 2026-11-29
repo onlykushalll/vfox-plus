@@ -20,6 +20,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -484,10 +485,16 @@ func startTask(model *state.EnvModel, req taskRequest) (*state.VfoxTask, error) 
 		if req.Source == "" {
 			return nil, &userError{"A plugin source is required."}
 		}
-		if !vfox.IsRemotePluginSource(req.Source) {
-			return nil, &userError{"Only plugin URLs can be added from the browser; upload local files instead."}
+		if vfox.IsRemotePluginSource(req.Source) {
+			return model.AddPluginFromURL(req.Source, req.Alias)
 		}
-		return model.AddPluginFromURL(req.Source, req.Alias)
+		// The registry of the interfaces adds one of its plugins by its name. Any
+		// other source would be a file of the machine, which a browser may not name.
+		name, ok := registered(model, req.Source)
+		if !ok {
+			return nil, &userError{"Only plugins of the registry and plugin URLs can be added from the browser; upload local files instead."}
+		}
+		return must(cli.AddPlugin(name, "", req.Alias))
 	case "remove":
 		if req.Sdk == "" {
 			return nil, &userError{"A plugin is required."}
@@ -523,6 +530,19 @@ func startTask(model *state.EnvModel, req taskRequest) (*state.VfoxTask, error) 
 	default:
 		return nil, &userError{"Unknown operation."}
 	}
+}
+
+// registered is the name of the plugin of the registry of the environment that
+// name names, as the registry writes it, which it loads if it was not.
+func registered(model *state.EnvModel, name string) (string, bool) {
+	model.Vfox.EnsureChecked()
+	awaitLoad(model.Registry.EnsureLoaded())
+	plugins, _ := model.Registry.Value()
+	index := slices.IndexFunc(plugins, func(plugin core.AvailablePlugin) bool { return plugin.Name == name })
+	if index < 0 {
+		return "", false
+	}
+	return plugins[index].Name, true
 }
 
 // outdated refuses the changes of an environment whose vfox is too old.
