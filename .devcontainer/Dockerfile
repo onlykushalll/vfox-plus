@@ -22,7 +22,7 @@
 # Every version comes from mygo/versions.env or mygo/phone/versions.env, which the
 # steps below read, so the container moves with CI and the sandbox. The build
 # context is the root of the repository, which Dockerfile.dockerignore reduces
-# to those two files. Each step is its own layer, so that changing one input
+# to those three files. Each step is its own layer, so that changing one input
 # rebuilds only what comes after it.
 #
 # What the user changes is under /home/vscode (the module cache of Go, the
@@ -44,9 +44,8 @@ RUN chmod 755 /usr/local/bin/download-release-asset
 ARG UBUNTU_MIRROR=
 
 # The packages of LINUX_PACKAGES in .github/workflows/mygo.yml (a C compiler
-# for the race detector, GTK 3, the library of the tray icon and the fonts that
-# the application loads, a virtual display, lintian and desktop-file-utils for
-# the .deb), and the tools
+# for the race detector, GTK 3 and the fonts that the application loads, a
+# virtual display, lintian and desktop-file-utils for the .deb), and the tools
 # of a shell that works in a repository.
 RUN <<EOF
 set -eu

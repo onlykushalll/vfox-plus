@@ -14,7 +14,8 @@
 
 # The application: formatting, golangci-lint and the unit tests (with
 # coverage gates), the real vfox in development containers of Docker and in a
-# distribution of WSL, the end-to-end scenarios that drive the built application
+# distribution of WSL, the activation of vfox in each shell on Linux, macOS and
+# Windows, the end-to-end scenarios that drive the built application
 # (against captured output and against the real vfox, and its icon in the tray
 # against a stand-in for the host of the tray icons on Linux, against the GNOME
 # Shell of Ubuntu in a container, and against the taskbar on Windows), the Docker
@@ -341,11 +342,14 @@ jobs:
     name: Run vfox in a distribution of WSL
     # The real wsl.exe and the real vfox in a distribution of the Windows Subsystem for Linux (version
     # 2), imported from the root file system of Alpine: the application finds it, starts it, runs vfox in
-    # it and cancels it (see mygo/core/env/wsl_integration_test.go). Linux machines cannot run it.
-    # Forks do not run CI.
+    # it and cancels it (see mygo/core/env/wsl_integration_test.go), from outside of a package and in
+    # the installed package of the release, as the application runs on Windows. Linux machines cannot
+    # run it. Forks do not run CI.
     if: github.repository == 'version-fox/vfox-plus'
     runs-on: windows-2025-vs2026
     timeout-minutes: 30
+    # The packages of the release.
+    needs: [build]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Read the pinned versions
@@ -380,17 +384,166 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "wsl.exe $args failed with exit code $LASTEXITCODE" }
           }
           wsl.exe --version
-          Invoke-Wsl --import vfox-plus-test "$env:RUNNER_TEMP\wsl" "$env:RUNNER_TEMP\alpine.tar.gz" --version 2
-          # vfox is copied in through the drive that the distribution mounts.
-          $vfox = Invoke-Wsl --distribution vfox-plus-test --exec wslpath -a -u "$env:RUNNER_TEMP\vfox\vfox"
-          Invoke-Wsl --distribution vfox-plus-test --exec install -m 755 $vfox /usr/local/bin/vfox
-          Invoke-Wsl --distribution vfox-plus-test --exec /usr/local/bin/vfox --version
+          # A distribution for the test outside of a package, and another for the test in the installed one: the test
+          # adds a plugin to the distribution that it runs in.
+          foreach ($name in 'vfox-plus-test', 'vfox-plus-package') {
+            Invoke-Wsl --import $name "$env:RUNNER_TEMP\wsl-$name" "$env:RUNNER_TEMP\alpine.tar.gz" --version 2
+            # vfox is copied in through the drive that the distribution mounts.
+            $vfox = Invoke-Wsl --distribution $name --exec wslpath -a -u "$env:RUNNER_TEMP\vfox\vfox"
+            Invoke-Wsl --distribution $name --exec install -m 755 $vfox /usr/local/bin/vfox
+            Invoke-Wsl --distribution $name --exec /usr/local/bin/vfox --version
+          }
           Invoke-Wsl --list --verbose
       - name: Test the application with the distribution
         working-directory: mygo
         env:
           VFOX_PLUS_TEST_WSL_DISTRIBUTION: vfox-plus-test
         run: go test -run TestDistributionsOfWSL -count=1 -v ./core/env/
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vfox-plus-windows
+          path: msix
+      - name: Test the distribution from the installed package
+        # The same test, in the context of the installed package of the release, as the application runs: whether a
+        # packaged application reaches wsl.exe and the distributions. Windows runs a command in that context for
+        # developers only. Its output goes to a file, as the command runs apart from this shell, and its temporary
+        # files outside of AppData, which Windows redirects for a package.
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock" /t REG_DWORD /f /v AllowDevelopmentWithoutDevLicense /d 1
+          $bundle = @(Get-ChildItem msix\*.msixbundle)[0].FullName
+          Add-AppxPackage -Path $bundle -AllowUnsigned
+          $package = Get-AppxPackage -Name dev.vfox.VfoxPlus
+          if (-not $package) { throw "the package is not installed" }
+          $work = "$env:RUNNER_TEMP\msix-wsl"
+          New-Item -ItemType Directory -Path "$work\temp" | Out-Null
+          Push-Location mygo
+          go test -c -o "$work\env.test.exe" ./core/env/
+          if ($LASTEXITCODE -ne 0) { throw "building the test failed" }
+          Pop-Location
+          Set-Content -Path "$work\run.cmd" -Encoding ascii -Value @(
+            '@echo off'
+            "set VFOX_PLUS_TEST_WSL_DISTRIBUTION=vfox-plus-package"
+            "set VFOX_PLUS_TEST_PACKAGE=$($package.PackageFamilyName)"
+            "set TMP=$work\temp"
+            "set TEMP=$work\temp"
+            # The test builds the server that it runs in the distribution, with the Go of this job.
+            "set PATH=$env:PATH"
+            "cd /d $env:GITHUB_WORKSPACE\mygo\core\env"
+            "`"$work\env.test.exe`" -test.run TestDistributionsOfWSL -test.v -test.timeout 10m > `"$work\output.txt`" 2>&1"
+            "echo %errorlevel% > `"$work\exit.txt`""
+          )
+          Invoke-CommandInDesktopPackage -PackageFamilyName $package.PackageFamilyName -AppId App `
+            -Command cmd.exe -Args "/c `"$work\run.cmd`"" -PreventBreakaway
+          $deadline = (Get-Date).AddMinutes(12)
+          while (-not (Test-Path "$work\exit.txt")) {
+            if ((Get-Date) -gt $deadline) {
+              if (Test-Path "$work\output.txt") { Get-Content "$work\output.txt" }
+              throw "the test in the package did not end"
+            }
+            Start-Sleep -Seconds 2
+          }
+          Start-Sleep -Seconds 1
+          Get-Content "$work\output.txt"
+          $code = (Get-Content "$work\exit.txt").Trim()
+          Remove-AppxPackage -Package $package.PackageFullName
+          if ($code -ne '0') { throw "the test in the package failed with exit code $code" }
+          if (-not (Select-String -Path "$work\output.txt" -Pattern '--- PASS: TestDistributionsOfWSL' -Quiet)) {
+            throw "the test in the package did not run"
+          }
+
+  activations:
+    name: Activate vfox in each shell (${{ matrix.os }})
+    # The activation that the application offers for each shell, carried out in that shell with the real vfox, after
+    # which a new shell runs the global version of an SDK (see mygo/core/vfox/activation_integration_test.go): Bash,
+    # Zsh, fish, Nushell and PowerShell on Linux and macOS; PowerShell, Windows PowerShell, the Bash of Git and
+    # Nushell on Windows. Clink takes a script that a person puts into it, which the test leaves out. The health
+    # check of the application runs with the same vfox, as the application runs it, outside an activated shell. On
+    # Windows the tests write to the environment of the user and to the PowerShell profile, which a runner may.
+    # Forks do not run CI.
+    if: github.repository == 'version-fox/vfox-plus'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-26.04
+            vfox: linux_x86_64.tar.gz
+            vfox-checksum: VFOX_SHA256
+            nushell: x86_64-unknown-linux-gnu.tar.gz
+            nushell-checksum: NUSHELL_LINUX_SHA256
+            shells: bash,zsh,fish,nushell,pwsh
+          - os: macos-latest
+            vfox: macos_aarch64.tar.gz
+            vfox-checksum: VFOX_MACOS_SHA256
+            nushell: aarch64-apple-darwin.tar.gz
+            nushell-checksum: NUSHELL_MACOS_SHA256
+            shells: bash,zsh,fish,nushell,pwsh
+          - os: windows-2025-vs2026
+            vfox: windows_x86_64.zip
+            vfox-checksum: VFOX_WINDOWS_SHA256
+            nushell: x86_64-pc-windows-msvc.zip
+            nushell-checksum: NUSHELL_WINDOWS_SHA256
+            shells: bash,nushell,pwsh,powershell
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Read the pinned versions
+        shell: bash
+        run: grep -hE '^[A-Z0-9_]+=' mygo/versions.env >> "$GITHUB_ENV"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: mygo/go.sum
+      - name: Install zsh and fish
+        if: runner.os == 'Linux'
+        uses: ./.github/actions/install-linux-packages
+        with:
+          packages: zsh fish
+      - name: Install fish
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: brew install fish
+      - name: Download vfox and Nushell
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VFOX_PLATFORM: ${{ matrix.vfox }}
+          VFOX_CHECKSUM: ${{ matrix.vfox-checksum }}
+          NUSHELL_PLATFORM: ${{ matrix.nushell }}
+          NUSHELL_CHECKSUM: ${{ matrix.nushell-checksum }}
+        run: |
+          temp="$RUNNER_TEMP"
+          if [ "$RUNNER_OS" = Windows ]; then temp="$(cygpath -u "$RUNNER_TEMP")"; fi
+          # extract ARCHIVE DIRECTORY
+          extract() {
+            mkdir -p "$2"
+            case "$1" in
+              *.zip) unzip -q "$1" -d "$2" ;;
+              *) tar -xzf "$1" -C "$2" ;;
+            esac
+          }
+          archive="vfox_${VFOX_VERSION}_$VFOX_PLATFORM"
+          shared/scripts/download-release-asset.sh \
+            version-fox/vfox "v$VFOX_VERSION" "$archive" "$temp/$archive" "${!VFOX_CHECKSUM}"
+          extract "$temp/$archive" "$temp/vfox"
+          archive="nu-$NUSHELL_VERSION-$NUSHELL_PLATFORM"
+          shared/scripts/download-release-asset.sh \
+            nushell/nushell "$NUSHELL_VERSION" "$archive" "$temp/$archive" "${!NUSHELL_CHECKSUM}"
+          extract "$temp/$archive" "$temp/nushell"
+          vfox="$(find "$temp/vfox" -type f \( -name vfox -o -name vfox.exe \) | head -n 1)"
+          nushell="$(dirname "$(find "$temp/nushell" -type f \( -name nu -o -name nu.exe \) | head -n 1)")"
+          if [ "$RUNNER_OS" = Windows ]; then vfox="$(cygpath -w "$vfox")"; nushell="$(cygpath -w "$nushell")"; fi
+          echo "VFOX_PLUS_TEST_ACTIVATION_VFOX=$vfox" >> "$GITHUB_ENV"
+          echo "$nushell" >> "$GITHUB_PATH"
+      - name: Activate vfox in each shell, and check its health
+        working-directory: mygo
+        shell: bash
+        env:
+          VFOX_PLUS_TEST_ACTIVATION_SHELLS: ${{ matrix.shells }}
+        run: go test -run 'TestTheActivationsInTheShells|TestTheHealthCheckWithTheRealVfox' -count=1 -v ./core/vfox/
 
   measure-remote:
     name: Measure the lightweight mode

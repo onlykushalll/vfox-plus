@@ -53,6 +53,9 @@ type Config struct {
 	Vfox string
 	// FakeVfox is the executable to copy as the fake vfox instead of vfxtool.
 	FakeVfox string
+	// FakeVfoxDirectory is the directory that the fake vfox is made in, which the
+	// pages show with its path; the sandbox of the session by default.
+	FakeVfoxDirectory string
 	// Fixtures is the directory of the captured output (shared/fixtures/vfox-1.1.0)
 	// that the fake vfox replays.
 	Fixtures string
@@ -154,7 +157,14 @@ func (s *Session) start(cfg Config) error {
 	}
 	s.Vfox = cfg.Vfox
 	if s.Vfox == "" {
-		s.Vfox = filepath.Join(s.Sandbox, fakeVfoxName())
+		directory := s.Sandbox
+		if cfg.FakeVfoxDirectory != "" {
+			directory = cfg.FakeVfoxDirectory
+		}
+		if err := os.MkdirAll(directory, 0o755); err != nil {
+			return err
+		}
+		s.Vfox = filepath.Join(directory, fakeVfoxName())
 		if err := materializeFakeVfox(s.Vfox, cfg.FakeVfox); err != nil {
 			return fmt.Errorf("install the fake vfox: %w", err)
 		}

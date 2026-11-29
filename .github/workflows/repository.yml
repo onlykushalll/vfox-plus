@@ -110,6 +110,17 @@ jobs:
           fi
       - name: Validate shared JSON resources
         run: |
-          for file in shared/icons.json shared/i18n/*.arb shared/fixtures/*/cases.json shared/profile/*.json shared/profile/plugins/*.json; do
+          for file in shared/icons.json shared/i18n/*.arb shared/fixtures/*/cases.json shared/profile/*.json shared/profile/plugins/*.json \
+            shared/test-plugin/profiled/lib/*.json; do
             jq empty "$file" || { echo "::error file=$file::Invalid JSON"; exit 1; }
           done
+
+  profile-lint:
+    # The workflow that the repositories of plugins call (docs/en/dev/profiles.md), called here on a plugin of this
+    # repository with the reader of the change, so that a change cannot break it unnoticed.
+    # Forks do not run CI.
+    if: github.repository == 'version-fox/vfox-plus'
+    uses: ./.github/workflows/profile-lint.yml
+    with:
+      plugin-directory: shared/test-plugin/profiled
+      vfox-plus-ref: ${{ github.sha }}

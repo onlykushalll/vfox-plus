@@ -136,6 +136,11 @@ func init() {
 	})
 	scenes["connections"] = concat(connections, []step{scrollTo("#webCard")})
 	scenes["connections-pair"] = concat(connections, []step{pick("#webPair"), exists("#pairBox .qr"), scrollTo("#pairBox")})
+	// The first project of the application, with the versions that it asks for.
+	scenes["project"] = []step{
+		pick(`[data-tab="projects"]`), exists("#projectList [data-project] .rowopen"), pick("#projectList [data-project] .rowopen"),
+		exists("#projectDetail #toolList [data-tool]"),
+	}
 	// The overview, once its lists have come, is still at its own address: a page that is not shown does not move the
 	// address to a plugin, which a reload would take for the page that was asked for.
 	scenes["home"] = []step{

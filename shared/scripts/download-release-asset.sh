@@ -62,5 +62,8 @@ if ! curl "${curl_options[@]}" -o "${output}" "${direct}"; then
 fi
 
 if [ -n "${want}" ]; then
-  echo "${want}  ${output}" | sha256sum --check --strict -
+  # macOS has shasum, which takes the same options.
+  check=(sha256sum)
+  command -v sha256sum >/dev/null || check=(shasum -a 256)
+  echo "${want}  ${output}" | "${check[@]}" --check --strict -
 fi

@@ -13,14 +13,15 @@
 // limitations under the License.
 
 // Package screenshots ports shared/tools/screenshots.sh: it starts the application
-// against the fake vfox five times (plain, with a slow fake vfox, with Java and
-// Flutter installed next to Node.js, and the last two in the window of the compact
-// layout), drives it to every page through the automation plugin (see package
+// against the fake vfox once for each run (plain, with a slow fake vfox, with projects,
+// with other environments, with Java and Flutter installed next to Node.js, and so
+// on), drives it to every page through the automation plugin (see package
 // appsession), and captures the screen with ImageMagick at each page: the window
 // with its title bar, as a person sees it.
 package screenshots
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -65,10 +66,51 @@ type run struct {
 // network has, the same at every run, and the address of no machine.
 const documentationAddress = "192.168.1.20"
 
+// demoDirectory holds the fake vfox and the folders of the projects of the pictures: the pictures show their paths, so
+// they are the same at every run.
+func demoDirectory() string { return filepath.Join(os.TempDir(), "vfox-plus-demo") }
+
+// demoProjects are the folders of the projects of the pictures, with the .vfox.toml of each: one that misses a version,
+// and one whose versions vfox can all use on a machine that has Java and Flutter next to Node.js.
+var demoProjects = []struct{ name, file string }{
+	{"payments-api", "[tools]\njava = \"21.0.12.1+1-tem\"\nmaven = \"3.9.16\"\nnodejs = \"24.11.1\"\n"},
+	{"mobile-app", "[tools]\nflutter = \"3.47.7-x64\"\nnodejs = \"24.11.1\"\n"},
+}
+
+// environment is an environment that the end-to-end build plays (VFOX_PLUS_E2E_ENVIRONMENTS).
+type environment struct {
+	Kind      string `json:"kind"`
+	Name      string `json:"name"`
+	Detail    string `json:"detail,omitempty"`
+	Project   string `json:"project,omitempty"`
+	Running   bool   `json:"running"`
+	Inventory string `json:"inventory,omitempty"`
+}
+
+// demoEnvironments are the environments of their pictures: two distributions of WSL, one of which does not run, and
+// the development container of a project.
+func demoEnvironments() string {
+	list, err := json.Marshal([]environment{
+		{Kind: "wsl", Name: "Ubuntu-26.04", Running: true, Inventory: "profiles"},
+		{Kind: "wsl", Name: "Debian"},
+		{Kind: "container", Name: "payments-api", Detail: "mcr.microsoft.com/devcontainers/java:21", Running: true,
+			Project: filepath.Join(demoDirectory(), "payments-api"), Inventory: "profiles"},
+	})
+	if err != nil {
+		panic(err)
+	}
+	return string(list)
+}
+
 var runs = []run{
 	{name: "pages", scenario: pages},
-	// A slow fake vfox, so that an installation is in progress.
-	{name: "installing", env: []string{"VFOX_PLUS_FAKE_DELAY=4"}, scenario: installing},
+	// A slow fake vfox, so that an installation is in progress, and stays so while another is queued behind it.
+	{name: "installing", env: []string{"VFOX_PLUS_FAKE_DELAY=8"}, scenario: installing},
+	// The overview and the projects of a machine with projects.
+	{name: "projects", env: []string{"VFOX_PLUS_FAKE_INVENTORY=profiles"}, scenario: projects},
+	// The distributions of WSL and a development container beside the machine.
+	{name: "environments", env: []string{"VFOX_PLUS_FAKE_INVENTORY=profiles", "VFOX_PLUS_E2E_ENVIRONMENTS=" + demoEnvironments()},
+		scenario: environments},
 	// The pages of the plugins that have a profile need a machine that has them.
 	{name: "profiles", env: []string{"VFOX_PLUS_FAKE_INVENTORY=profiles"}, scenario: profiles},
 	// Python has a profile too: its options, and the filter of the GraalPy builds, on a machine that has it.
@@ -99,8 +141,14 @@ func Run(args []string) error {
 	if err != nil {
 		return err
 	}
+	demo := demoDirectory()
+	if err := makeDemoProjects(demo); err != nil {
+		return err
+	}
+	defer func() { _ = os.RemoveAll(demo) }()
 	for _, r := range runs {
-		config := appsession.Config{Name: "screenshots", Command: command, Fixtures: appsession.FixturesDir(root), Env: r.env, Settings: r.settings}
+		config := appsession.Config{Name: "screenshots", Command: command, Fixtures: appsession.FixturesDir(root), Env: r.env, Settings: r.settings,
+			FakeVfoxDirectory: filepath.Join(demo, "bin")}
 		err := appsession.RunScenario(config, r.name, func(s *appsession.Session) {
 			// The startup overlay fades out after vfox is found; the first shot must
 			// wait for it, or the overview is still dimmed.
@@ -115,10 +163,28 @@ func Run(args []string) error {
 	return nil
 }
 
-// pages shows every page against the fake vfox, in the light theme and in the
+// makeDemoProjects makes the folders of the projects of the pictures, and refuses to touch a folder that is there
+// already.
+func makeDemoProjects(directory string) error {
+	if err := os.Mkdir(directory, 0o755); err != nil {
+		return fmt.Errorf("make the folders of the projects of the pictures (remove %s if an earlier run left it): %w",
+			directory, err)
+	}
+	for _, project := range demoProjects {
+		folder := filepath.Join(directory, project.name)
+		if err := os.Mkdir(folder, 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(folder, ".vfox.toml"), []byte(project.file), 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// pages shows the pages against the fake vfox, in the light theme and in the
 // dark, and in Chinese.
 func pages(s *appsession.Session, c shooter) {
-	c.shot(s, "overview")
 	s.Navigate(appsession.Toolchain)
 	s.ClickItem("nodejs")
 	s.WaitForText("Node.js runtime environment.")
@@ -134,17 +200,6 @@ func pages(s *appsession.Session, c shooter) {
 	// A click on the row of a task shows what vfox printed.
 	s.ClickItem("Install nodejs@24.11.0")
 	c.shot(s, "tasks")
-	// A project whose .vfox.toml names a version that is installed and one that is not.
-	project := filepath.Join(s.Sandbox, "payments-api")
-	s.Check(os.MkdirAll(project, 0o755) == nil, "the folder of the project can be made")
-	content := "[tools]\nmaven = \"3.9.16\"\nnodejs = \"24\"\n"
-	s.Check(os.WriteFile(filepath.Join(project, ".vfox.toml"), []byte(content), 0o644) == nil, "its .vfox.toml can be written")
-	s.Navigate(appsession.Projects)
-	s.ClickButton("Add project")
-	s.Fill("Project folder", project, false)
-	s.TapDialog(true)
-	s.WaitForText("maven 3.9.16")
-	c.shot(s, "projects")
 	s.OpenRegistry()
 	s.WaitForText("dotnet")
 	c.shot(s, "plugins")
@@ -174,9 +229,6 @@ func pages(s *appsession.Session, c shooter) {
 	s.PressKey("light")
 	s.ClickButton("Hide labels")
 	s.PressKey("simplifiedChinese")
-	s.Navigate(appsession.Overview)
-	s.WaitForText("在用版本")
-	c.shot(s, "zh-overview")
 	s.Navigate(appsession.Settings)
 	s.WaitForText("插件仓库")
 	c.shot(s, "zh-settings")
@@ -253,6 +305,67 @@ func installing(s *appsession.Session, c shooter) {
 		return percent > 0
 	})
 	c.shot(s, "installing")
+	// Another one waits behind it, at the start of the conveyor of the overview.
+	s.Fill("Filter versions", "24.11.0", false)
+	s.WaitForText("1 version")
+	s.ClickButtonNear("24.11.0", "Install")
+	s.Navigate(appsession.Overview)
+	// Taken as the download has just gone on, so that the conveyor has caught up with it before it goes on again, while
+	// the other installation waits.
+	last := -1
+	s.WaitUntil("the download on the conveyor to go on", 30*time.Second, func(t automation.Tree) bool {
+		percent, _ := t.Downloading()
+		went := last > 0 && percent > last && percent < 100 && t.ShowsContaining("Waiting")
+		last = percent
+		return went
+	})
+	c.shot(s, "conveyor")
+}
+
+// projects adds the projects of the pictures, and shows them and the overview: what needs attention, and the map of
+// what is in use, in both themes and languages.
+func projects(s *appsession.Session, c shooter) {
+	s.Navigate(appsession.Projects)
+	for _, project := range demoProjects {
+		s.ClickButton("Add project")
+		s.Fill("Project folder", filepath.Join(demoDirectory(), project.name), false)
+		s.TapDialog(true)
+		s.WaitForText(project.name)
+	}
+	// The first one, which misses a version.
+	s.PressKey("project:" + filepath.Join(demoDirectory(), demoProjects[0].name))
+	s.WaitForText("maven 3.9.16")
+	c.shot(s, "projects")
+	s.Navigate(appsession.Overview)
+	s.WaitForText("In use")
+	c.shot(s, "overview")
+	s.Navigate(appsession.Settings)
+	s.PressKey("dark")
+	s.Navigate(appsession.Overview)
+	c.shot(s, "dark-overview")
+	s.Navigate(appsession.Settings)
+	s.PressKey("light")
+	s.PressKey("simplifiedChinese")
+	s.Navigate(appsession.Overview)
+	s.WaitForText("在用版本")
+	c.shot(s, "zh-overview")
+	s.Navigate(appsession.Projects)
+	s.WaitForText("maven 3.9.16")
+	c.shot(s, "zh-projects")
+}
+
+// environments shows the distributions of WSL and the development container beside the machine: the overview of a
+// distribution, and the list of them all, which starts the one that does not run.
+func environments(s *appsession.Session, c shooter) {
+	s.PressKey("switcher")
+	s.WaitForText("Environments")
+	s.PressKey("environment:wsl:Ubuntu-26.04")
+	s.WaitForTextGone("Environments")
+	s.WaitForText("In use")
+	c.shot(s, "environment")
+	s.PressKey("switcher")
+	s.WaitForText("Environments")
+	c.shot(s, "environments")
 }
 
 // profiles shows what vfox-plus offers for the plugins that it knows: the
@@ -350,7 +463,8 @@ func profiles(s *appsession.Session, c shooter) {
 // compact layout, where the navigation is at the bottom.
 func compactPages(s *appsession.Session, c shooter) {
 	c.shot(s, "compact-overview")
-	// The versions in use on the overview lead to their plugin.
+	// The versions in use on the overview lead to their plugin, in the list that shows what the map does.
+	s.ClickButton("List")
 	s.ClickItem("nodejs")
 	s.WaitForText("Node.js runtime environment.")
 	c.shot(s, "compact-detail")
@@ -388,6 +502,7 @@ func pythonPages(s *appsession.Session, c shooter) {
 
 // compactProfiles shows the distributions of Java in a window of the compact layout.
 func compactProfiles(s *appsession.Session, c shooter) {
+	s.ClickButton("List")
 	s.ClickItem("java")
 	s.ClickButton("Add version")
 	s.WaitForText("75 versions")

@@ -189,9 +189,10 @@ func (c *check) expect(answer reply, err error, status int, what string) {
 	}
 }
 
-// expectText fails the scenario unless the answer says what is wanted.
+// expectText fails the scenario unless the answer says what is wanted, as a person reads it: the places where a line
+// may break, such as those between the bytes of a fingerprint, are left out.
 func (c *check) expectText(answer reply, want, what string) {
-	if !strings.Contains(answer.text(), want) {
+	if !strings.Contains(strings.ReplaceAll(answer.text(), "<wbr>", ""), want) {
 		c.Fail("%s: the answer does not say %q: %s", what, want, excerpt(answer.text()))
 	}
 }
