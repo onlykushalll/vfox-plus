@@ -92,18 +92,18 @@ export function toolDetail(tool: ProjectTool): string {
 const ACTIVE = new Set(["queued", "running"]);
 
 /**
- * The task that puts a tool of a project right, if one is queued or runs in the
- * environment: the installation of the required version, or the use of one of the
- * candidates.
+ * The task that puts a tool of the project in `path` right, if one is queued or
+ * runs in the environment: the installation of the required version, or the use of
+ * one of the candidates in the project.
  */
-export function toolTask(tasks: Task[], environment: string, tool: ProjectTool): Task | undefined {
+export function toolTask(tasks: Task[], environment: string, tool: ProjectTool, path: string): Task | undefined {
   return tasks.find(
     (task) =>
       ACTIVE.has(task.status) &&
       (task.environment || LOCAL) === environment &&
       task.sdk === tool.sdk &&
       (((task.operation === "install" || task.operation === "installUse") && task.version === tool.required) ||
-        (task.operation === "use" && !!tool.candidates?.includes(task.version))),
+        (task.operation === "use" && task.path === path && !!tool.candidates?.includes(task.version))),
   );
 }
 

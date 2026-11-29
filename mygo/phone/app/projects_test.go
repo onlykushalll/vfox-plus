@@ -126,6 +126,15 @@ func TestAddingAndRemovingAProjectSetTheList(t *testing.T) {
 	if n := d.count("/api/projects"); n != 2 {
 		t.Errorf("%d reads of the projects after a refresh, want 2", n)
 	}
+	// A refresh has the computer ask vfox again; the next read does not.
+	if q := d.query("GET", "/api/projects"); q != "refresh=true" {
+		t.Errorf("the refresh asked with %q, want refresh=true", q)
+	}
+	svc.Resume()
+	loaded(t, svc.Projects)
+	if q := d.query("GET", "/api/projects"); q != "" {
+		t.Errorf("a read that follows asked with %q", q)
+	}
 }
 
 // A list that a change answered goes to the environment that the change was made

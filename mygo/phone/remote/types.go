@@ -355,12 +355,15 @@ type DoctorFinding struct {
 type Task struct {
 	// Environment is the ID of the environment of the task; a computer with an
 	// older vfox+ says none.
-	Environment  string   `json:"environment,omitempty"`
-	ID           int      `json:"id"`
-	Operation    string   `json:"operation"`
-	Sdk          string   `json:"sdk,omitempty"`
-	Version      string   `json:"version,omitempty"`
-	Alias        string   `json:"alias,omitempty"`
+	Environment string `json:"environment,omitempty"`
+	ID          int    `json:"id"`
+	Operation   string `json:"operation"`
+	Sdk         string `json:"sdk,omitempty"`
+	Version     string `json:"version,omitempty"`
+	Alias       string `json:"alias,omitempty"`
+	// Path is the folder of the project that the task works in, empty for the
+	// others; a computer with an older vfox+ says none.
+	Path         string   `json:"path,omitempty"`
 	CommandLine  string   `json:"commandLine"`
 	Status       string   `json:"status"`
 	Progress     *float64 `json:"progress,omitempty"`

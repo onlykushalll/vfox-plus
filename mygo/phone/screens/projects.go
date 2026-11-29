@@ -201,6 +201,21 @@ func installingTask(tasks []remote.Task, environment, sdk, version string) (remo
 	return remote.Task{}, false
 }
 
+// usingTask returns the task that has the project in path use a version of the
+// plugin sdk in the environment, and false when none waits or runs.
+func usingTask(tasks []remote.Task, environment, path, sdk string) (remote.Task, bool) {
+	for _, task := range tasks {
+		where := task.Environment
+		if where == "" {
+			where = remote.LocalEnvironment
+		}
+		if taskActive(task.Status) && where == environment && task.Operation == remote.OperationUse && task.Path == path && task.Sdk == sdk {
+			return task, true
+		}
+	}
+	return remote.Task{}, false
+}
+
 // installable counts the versions of a project that only installing puts right, and
 // those of them that a task installs now.
 func (r *Root) installable(project remote.Project) (count, installing int) {

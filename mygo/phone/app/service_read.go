@@ -238,7 +238,17 @@ func (s *Service) Projects() Resource[remote.Projects] {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if c := s.client; c != nil {
-		load(s, c, s.projects, s.scopedLocked().Projects)
+		scoped := s.scopedLocked()
+		load(s, c, s.projects, func(ctx context.Context) (remote.Projects, error) {
+			s.mu.Lock()
+			anew := s.projectsAnew
+			s.projectsAnew = false
+			s.mu.Unlock()
+			if anew {
+				return scoped.ReloadProjects(ctx)
+			}
+			return scoped.Projects(ctx)
+		})
 	}
 	return s.projects.res
 }

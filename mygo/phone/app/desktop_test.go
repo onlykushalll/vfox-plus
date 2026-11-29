@@ -68,10 +68,12 @@ type desktop struct {
 	settings  remote.AppSettings
 	web       remote.WebState
 	requests  map[string]int
-	uploads   []uploadedPlugin
-	holds     map[string]chan struct{}
-	failures  map[string]int
-	subs      map[chan [2]string]bool
+	// queries are the query of the last request of each method and path.
+	queries  map[string]string
+	uploads  []uploadedPlugin
+	holds    map[string]chan struct{}
+	failures map[string]int
+	subs     map[chan [2]string]bool
 	// environments are what GET /api/environments lists, and inventories the vfox of
 	// those besides the computer.
 	environments []remote.Environment
@@ -104,6 +106,7 @@ func newDesktop(t *testing.T) *desktop {
 			Log: []string{"no such version"}, HasFullLog: true,
 		}},
 		requests: map[string]int{},
+		queries:  map[string]string{},
 		holds:    map[string]chan struct{}{},
 		failures: map[string]int{},
 		subs:     map[chan [2]string]bool{},
@@ -232,6 +235,13 @@ func (d *desktop) countOf(method, path string) int {
 	return d.requests[method+" "+path]
 }
 
+// query returns the query of the last request with method and path.
+func (d *desktop) query(method, path string) string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.queries[method+" "+path]
+}
+
 // openStreams returns how many event streams are open now.
 func (d *desktop) openStreams() int {
 	d.mu.Lock()
@@ -279,6 +289,7 @@ func (d *desktop) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	key := r.Method + " " + r.URL.Path
 	d.mu.Lock()
 	d.requests[key]++
+	d.queries[key] = r.URL.RawQuery
 	hold := d.holds[key]
 	status, failing := d.failures[key]
 	d.mu.Unlock()

@@ -142,7 +142,7 @@ function openTool(tool: ProjectTool, event: Event): void {
 }
 
 function trailing(project: Project, tool: ProjectTool) {
-  const task = toolTask(state.tasks, state.environment, tool);
+  const task = toolTask(state.tasks, state.environment, tool, project.path);
   if (task) {
     const percent = task.progress != null ? Math.round(task.progress * 100) + "%" : "";
     return html`<span class="busy">${percent ? html`<span class="t-label muted">${percent}</span>` : nothing}${spinner(tool.sdk + " " + tool.required, true)}</span>`;

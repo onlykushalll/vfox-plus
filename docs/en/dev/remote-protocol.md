@@ -254,7 +254,8 @@ forgotten finished task deletes its file with it. A task looks like this:
  "log": ["…"], "droppedLines": 0}
 ```
 
-A task of `aliasSet` or `aliasUnset` also has `alias`, the alias that it names, which the
+A task that works in the folder of a project, such as a use in the project scope, has
+`path`, that folder. A task of `aliasSet` or `aliasUnset` also has `alias`, the alias that it names, which the
 title of the task says.
 
 Operations: `install` (sdk + version, optional `use` to switch after installing and `reinstall` for a fresh copy), `uninstall` (sdk + version), `use`
@@ -281,7 +282,7 @@ whose own path it then uses; no request names a folder of the machine for the ap
 
 | Method and path | Meaning |
 | --- | --- |
-| `GET /api/projects` | The projects with what vfox says of each, and the folders that the computer suggests, see below. It waits for vfox up to the load timeout; a project still being asked about has `loading`. With `?refresh=true`, vfox is asked again about every project, as their `.vfox.toml` files change by hand, too. |
+| `GET /api/projects` | The projects with what vfox says of each, and the folders that the computer suggests, see below. It waits for vfox up to the load timeout; a project still being asked about, or one that waits for vfox to be probed, has `loading`. With `?refresh=true`, vfox is asked again about every project, as their `.vfox.toml` files change by hand, too. |
 | `POST /api/projects` | Add a suggested folder (or a listed one), `{path}` (same-origin). Another folder answers 400. Answers the list. |
 | `DELETE /api/projects?path=<path>` | Forget an added project, whose files stay (same-origin). 404 for a project that is not listed. Answers the list. |
 | `POST /api/projects/install` | Queue `vfox install` for each version of a listed project that only installing puts right, `{path}` (same-origin): 201 with the tasks. 404 for a project that is not listed, 400 where vfox is outdated. |

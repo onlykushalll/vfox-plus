@@ -65,7 +65,11 @@ type ProjectsDTO struct {
 // .vfox.toml files change by hand, too.
 func projectsDTO(model *state.EnvModel, fresh bool) ProjectsDTO {
 	model.Vfox.EnsureChecked()
-	usable := model.Vfox.Availability().Usable()
+	availability := model.Vfox.Availability()
+	usable := availability.Usable()
+	// While vfox is being probed, which another request may do, the projects are
+	// being read; the events tell when it is.
+	probing := availability == state.VfoxUnknown || availability == state.VfoxChecking
 	refs := model.Projects.List()
 	var resources []*state.AsyncResource[state.Project]
 	var loads []<-chan struct{}
@@ -86,9 +90,12 @@ func projectsDTO(model *state.EnvModel, fresh bool) ProjectsDTO {
 	dto := ProjectsDTO{Projects: []ProjectDTO{}, Suggestions: orEmpty(model.Projects.Suggestions())}
 	for i, ref := range refs {
 		one := ProjectDTO{Path: ref.Path, Name: ref.Name(), Source: string(ref.Source), Tools: []ProjectToolDTO{}}
-		if !usable {
+		switch {
+		case probing:
+			one.Loading = true
+		case !usable:
 			one.Error = errText(model.Vfox.Error())
-		} else {
+		default:
 			project, _ := resources[i].Value()
 			one.Loading, one.Error, one.File = resources[i].IsLoading(), errText(resources[i].Error()), project.File
 			for _, tool := range project.Tools {

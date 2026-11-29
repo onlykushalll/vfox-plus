@@ -160,19 +160,20 @@ describe("toolTask", () => {
   });
 
   it("is the task that installs the required version", () => {
-    expect(toolTask([task({})], LOCAL, absent)).toBeDefined();
-    expect(toolTask([task({ operation: "installUse", status: "queued" })], LOCAL, absent)).toBeDefined();
+    expect(toolTask([task({})], LOCAL, absent, "/work/app")).toBeDefined();
+    expect(toolTask([task({ operation: "installUse", status: "queued" })], LOCAL, absent, "/work/app")).toBeDefined();
   });
-  it("is the task that uses one of the candidates", () => {
-    const use = task({ operation: "use", sdk: "nodejs", version: "22.20.0" });
-    expect(toolTask([use], LOCAL, other)).toBe(use);
-    expect(toolTask([task({ operation: "use", sdk: "nodejs", version: "20.0.0" })], LOCAL, other)).toBeUndefined();
+  it("is the task that uses one of the candidates in the project", () => {
+    const use = task({ operation: "use", sdk: "nodejs", version: "22.20.0", path: "/work/app" });
+    expect(toolTask([use], LOCAL, other, "/work/app")).toBe(use);
+    expect(toolTask([use], LOCAL, other, "/work/web")).toBeUndefined();
+    expect(toolTask([task({ operation: "use", sdk: "nodejs", version: "20.0.0", path: "/work/app" })], LOCAL, other, "/work/app")).toBeUndefined();
   });
   it("is of the environment, goes on and is of the tool", () => {
-    expect(toolTask([task({ environment: "container:abc" })], LOCAL, absent)).toBeUndefined();
-    expect(toolTask([task({ environment: "container:abc" })], "container:abc", absent)).toBeDefined();
-    expect(toolTask([task({ status: "succeeded" })], LOCAL, absent)).toBeUndefined();
-    expect(toolTask([task({ sdk: "java" })], LOCAL, absent)).toBeUndefined();
-    expect(toolTask([task({ operation: "uninstall" })], LOCAL, absent)).toBeUndefined();
+    expect(toolTask([task({ environment: "container:abc" })], LOCAL, absent, "/work/app")).toBeUndefined();
+    expect(toolTask([task({ environment: "container:abc" })], "container:abc", absent, "/work/app")).toBeDefined();
+    expect(toolTask([task({ status: "succeeded" })], LOCAL, absent, "/work/app")).toBeUndefined();
+    expect(toolTask([task({ sdk: "java" })], LOCAL, absent, "/work/app")).toBeUndefined();
+    expect(toolTask([task({ operation: "uninstall" })], LOCAL, absent, "/work/app")).toBeUndefined();
   });
 });

@@ -92,6 +92,9 @@ type Service struct {
 	aliases      cache[string, []remote.VersionAlias]
 	infos        cache[string, remote.PluginInfo]
 	projects     *entry[remote.Projects]
+	// projectsAnew says that the next read of the projects has the computer ask
+	// vfox about them again (RefreshProjects).
+	projectsAnew bool
 	detections   cache[string, remote.Detection]
 	// seen are the failed tasks that the person has seen (see Unseen).
 	seen map[taskIdentity]bool

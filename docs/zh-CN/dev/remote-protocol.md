@@ -203,7 +203,7 @@ vfox 进程运行时另持所在环境的跨进程文件锁（设置旁，电脑
  "log": ["…"], "droppedLines": 0}
 ```
 
-`aliasSet` 与 `aliasUnset` 任务还带有 `alias`，即它所指的别名，任务标题会说出它。
+在项目文件夹里干活的任务（如 `project` 作用域的 `use`）带有 `path`，即该文件夹。`aliasSet` 与 `aliasUnset` 任务还带有 `alias`，即它所指的别名，任务标题会说出它。
 
 操作：`install`（sdk + version，可选 `use` 装后即用、`reinstall` 全新重装）、`uninstall`（sdk + version）、`use`
 （sdk + version，`global` 作用域，或带某个[已列出项目](#项目) `path` 的 `project` 作用域——请求说不出跑 vfox 机器上的其他目录）、
@@ -225,7 +225,7 @@ vfox 得到上传内容的一份副本，放在该环境中 vfox 临时目录下
 
 | 方法与路径 | 含义 |
 | --- | --- |
-| `GET /api/projects` | 各项目与 vfox 对每个项目的回答，以及电脑建议的文件夹，见下。最多等 vfox 到加载超时；仍在询问的项目带 `loading`。带 `?refresh=true` 时重新向 vfox 询问每个项目，因为它们的 `.vfox.toml` 也会被手工修改。 |
+| `GET /api/projects` | 各项目与 vfox 对每个项目的回答，以及电脑建议的文件夹，见下。最多等 vfox 到加载超时；仍在询问、或在等 vfox 探测完成的项目带 `loading`。带 `?refresh=true` 时重新向 vfox 询问每个项目，因为它们的 `.vfox.toml` 也会被手工修改。 |
 | `POST /api/projects` | 添加建议的（或已列出的）文件夹 `{path}`（需同源）。其他文件夹回答 400。回答列表。 |
 | `DELETE /api/projects?path=<path>` | 忘掉添加的项目，文件保留（需同源）。未列出的项目 404。回答列表。 |
 | `POST /api/projects/install` | 为已列出项目中只有安装能补上的每个版本排队 `vfox install`，`{path}`（需同源）：201 返回任务。未列出的项目 404，vfox 过旧 400。 |

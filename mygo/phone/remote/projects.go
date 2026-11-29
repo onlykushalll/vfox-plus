@@ -116,6 +116,13 @@ func (c *Client) Projects(ctx context.Context) (Projects, error) {
 	return result[Projects](ctx, c, http.MethodGet, "/api/projects", nil, nil)
 }
 
+// ReloadProjects lists the projects, with the computer asking vfox about each
+// again, as their .vfox.toml files change by hand, too (GET
+// /api/projects?refresh=true).
+func (c *Client) ReloadProjects(ctx context.Context) (Projects, error) {
+	return result[Projects](ctx, c, http.MethodGet, "/api/projects", url.Values{"refresh": {"true"}}, nil)
+}
+
 // AddProject adds the project in folder, one of those that the computer suggests,
 // and lists the projects (POST /api/projects). The computer refuses every other
 // folder.

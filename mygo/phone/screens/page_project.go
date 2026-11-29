@@ -128,8 +128,13 @@ func (r *Root) projectTools(k kit.Ctx, project remote.Project) {
 		environment := r.service.Selected()
 		rows := make([]kit.ListItemSpec, 0, len(project.Tools))
 		for _, tool := range project.Tools {
-			_, installing := installingTask(tasks, environment, tool.Sdk, tool.Required)
-			rows = append(rows, r.toolRow(k, project.Path, tool, installing))
+			busy := ""
+			if _, ok := installingTask(tasks, environment, tool.Sdk, tool.Required); ok {
+				busy = "toolInstalling"
+			} else if _, ok := usingTask(tasks, environment, project.Path, tool.Sdk); ok {
+				busy = "toolSwitching"
+			}
+			rows = append(rows, r.toolRow(k, project.Path, tool, busy))
 		}
 		kit.ListGroup(k, rows...)
 	}
@@ -139,8 +144,9 @@ func (r *Root) projectTools(k kit.Ctx, project remote.Project) {
 }
 
 // toolRow is the item of a version that a project asks for: how vfox answers it, and
-// what puts it right. It opens the plugin when it is added.
-func (r *Root) toolRow(k kit.Ctx, path string, tool remote.ProjectTool, installing bool) kit.ListItemSpec {
+// what puts it right, or, while a task does, busy, the text that says what it does.
+// It opens the plugin when it is added.
+func (r *Root) toolRow(k kit.Ctx, path string, tool remote.ProjectTool, busy string) kit.ListItemSpec {
 	name, required := tool.Sdk, tool.Required
 	title := name + " " + required
 	subtitle := toolState(tool)
@@ -154,8 +160,8 @@ func (r *Root) toolRow(k kit.Ctx, path string, tool remote.ProjectTool, installi
 			switch {
 			case !tool.Missing():
 				kit.Icon(k, "check", 24, k.Colors().Primary, 0)
-			case installing:
-				kit.LoadingIndicator(k, kit.LoadingSpec{ID: "installing", Size: 32, Label: i18n.Text("toolInstalling")})
+			case busy != "":
+				kit.LoadingIndicator(k, kit.LoadingSpec{ID: "busy", Size: 32, Label: i18n.Text(busy)})
 			case tool.Installable():
 				kit.Button(k, kit.ButtonSpec{
 					ID: "install", Kind: kit.TonalButton, Label: i18n.Text("install"),

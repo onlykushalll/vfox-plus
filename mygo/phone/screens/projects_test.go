@@ -514,6 +514,25 @@ func TestFolderNames(t *testing.T) {
 	}
 }
 
+func TestOnlyAUseOfThePluginInTheProjectSwitchesATool(t *testing.T) {
+	tasks := []remote.Task{
+		{ID: 1, Operation: remote.OperationUse, Sdk: "go", Path: "/work/app", Status: remote.TaskSucceeded},
+		{ID: 2, Operation: remote.OperationInstall, Sdk: "go", Path: "/work/app", Status: remote.TaskRunning},
+		{ID: 3, Operation: remote.OperationUse, Sdk: "go", Path: "/work/web", Status: remote.TaskRunning},
+		{ID: 4, Operation: remote.OperationUse, Sdk: "go", Path: "/work/app", Status: remote.TaskRunning, Environment: "wsl:Ubuntu"},
+		{ID: 5, Operation: remote.OperationUse, Sdk: "java", Path: "/work/app", Status: remote.TaskQueued},
+	}
+	if _, ok := usingTask(tasks, remote.LocalEnvironment, "/work/app", "go"); ok {
+		t.Error("a task that ended, an installation, another project or another environment switches go")
+	}
+	if task, ok := usingTask(tasks, remote.LocalEnvironment, "/work/web", "go"); !ok || task.ID != 3 {
+		t.Errorf("the use of go in the other project is %+v (%v), want task 3", task, ok)
+	}
+	if task, ok := usingTask(tasks, remote.LocalEnvironment, "/work/app", "java"); !ok || task.ID != 5 {
+		t.Errorf("the use of java is %+v (%v), want the one that waits", task, ok)
+	}
+}
+
 func TestOnlyAnInstallationOfThePluginAndVersionInTheEnvironmentInstallsATool(t *testing.T) {
 	tasks := []remote.Task{
 		{ID: 1, Operation: remote.OperationInstall, Sdk: "go", Version: "1", Status: remote.TaskSucceeded},

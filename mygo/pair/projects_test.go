@@ -22,11 +22,13 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	core "github.com/version-fox/vfox-plus/mygo/core"
 	"github.com/version-fox/vfox-plus/mygo/core/env"
 	"github.com/version-fox/vfox-plus/mygo/internal/testsupport"
 	"github.com/version-fox/vfox-plus/mygo/pair"
+	"github.com/version-fox/vfox-plus/mygo/state"
 )
 
 func TestWebProjects(t *testing.T) {
@@ -90,7 +92,12 @@ func TestWebProjects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if status, text = webPost(t, server, session, "/api/tasks", string(use), ""); status != http.StatusCreated || !strings.Contains(text, "--project") {
+	quoted, err := json.Marshal(folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status, text = webPost(t, server, session, "/api/tasks", string(use), ""); status != http.StatusCreated || !strings.Contains(text, "--project") ||
+		!strings.Contains(text, `"path":`+string(quoted)) {
 		t.Errorf("use in the project: %d %s", status, text)
 	}
 	if status, text = webPost(t, server, session, "/api/tasks", `{"operation":"use","sdk":"nodejs","version":"20.19.0","scope":"project","path":"/etc"}`, ""); status != http.StatusBadRequest {
@@ -118,4 +125,34 @@ func TestWebProjects(t *testing.T) {
 	if status != http.StatusOK || len(projects.Projects) != 0 {
 		t.Errorf("forget: %d %s", status, text)
 	}
+}
+
+// While vfox is probed, which another request may have begun, the projects are
+// being read, rather than without a .vfox.toml.
+func TestWebProjectsAreBeingReadWhileVfoxIsProbed(t *testing.T) {
+	runner := testsupport.FixtureRunner()
+	model := testModel(t, runner)
+	if _, err := model.Projects.Add(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	server := webServer(t, model)
+	session := webSession(t, server)
+	runner.SlowDown("--version", time.Second)
+	done := make(chan struct{})
+	go func() {
+		model.Vfox.Check()
+		close(done)
+	}()
+	deadline := time.Now().Add(5 * time.Second)
+	for model.Vfox.Availability() != state.VfoxChecking {
+		if time.Now().After(deadline) {
+			t.Fatal("vfox is not probed")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	status, text := webGet(t, server.BaseURL()+"/api/projects", session)
+	if status != http.StatusOK || !strings.Contains(text, `"loading":true`) || strings.Contains(text, `"error"`) {
+		t.Errorf("%d %s", status, text)
+	}
+	<-done
 }

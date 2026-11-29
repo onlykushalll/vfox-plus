@@ -724,6 +724,31 @@ func configHas(inv remote.Inventory, key, value string) bool {
 	return false
 }
 
+// The answer of a change of the settings goes to the environment that it was made
+// in, and not to one that was chosen while it ran.
+func TestTheSettingsOfAChangeGoToTheirEnvironment(t *testing.T) {
+	d := twoEnvironments(t)
+	svc := paired(t, d)
+	loaded(t, svc.Environments)
+	loaded(t, svc.Settings)
+	release := d.hold("PUT", "/api/settings")
+	english := remote.LanguageEnglish
+	done := make(chan error, 1)
+	go func() {
+		_, err := svc.PutSettings(t.Context(), remote.SettingsPatch{Language: &english})
+		done <- err
+	}()
+	waitFor(t, "the change to arrive", func() bool { return d.countOf("PUT", "/api/settings") == 1 })
+	svc.SelectEnvironment(outdatedBox)
+	release()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if got := loaded(t, svc.Settings); got.VfoxExecutable != "/opt/"+outdatedBox {
+		t.Errorf("the settings of the distribution after a change of the computer are %+v", got)
+	}
+}
+
 func TestPutSettingsAndPutWebSetTheirAnswersWithoutAReload(t *testing.T) {
 	d := newDesktop(t)
 	svc := paired(t, d)

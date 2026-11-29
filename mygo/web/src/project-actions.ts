@@ -44,7 +44,7 @@ export async function installMissing(path: string): Promise<void> {
 /** Whether every version that installing puts right is being installed. */
 export function installing(project: Project): boolean {
   const tools = installableTools(project);
-  return tools.length > 0 && tools.every((tool) => !!toolTask(state.tasks, state.environment, tool));
+  return tools.length > 0 && tools.every((tool) => !!toolTask(state.tasks, state.environment, tool, project.path));
 }
 
 export function installTool(tool: ProjectTool): Promise<boolean> {

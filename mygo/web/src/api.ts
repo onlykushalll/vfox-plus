@@ -164,6 +164,8 @@ export interface Task {
   sdk: string;
   version: string;
   alias?: string;
+  /** The folder of the project that the task works in. */
+  path?: string;
   progress: number | null;
   errorMessage: string;
   commandLine: string;

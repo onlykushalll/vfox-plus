@@ -198,6 +198,11 @@ func (s *Service) DeleteConfig(ctx context.Context, key string) error {
 
 // PutSettings changes the settings that patch sets, and returns all of them.
 func (s *Service) PutSettings(ctx context.Context, patch remote.SettingsPatch) (remote.AppSettings, error) {
+	// The answer is of the environment that is chosen now, also where another one
+	// is chosen while it comes.
+	s.mu.Lock()
+	target := s.settings
+	s.mu.Unlock()
 	var settings remote.AppSettings
 	err := s.call(func(c *remote.Client) (err error) {
 		settings, err = c.PutSettings(ctx, patch)
@@ -205,7 +210,7 @@ func (s *Service) PutSettings(ctx context.Context, patch remote.SettingsPatch) (
 	})
 	if err == nil {
 		s.touch(func() {
-			set(s.settings, settings)
+			set(target, settings)
 			s.inventory.dirty = true
 			s.doctors.mark(nil)
 		})
@@ -324,10 +329,10 @@ func (s *Service) InstallProject(ctx context.Context, folder string) ([]remote.T
 	return tasks, err
 }
 
-// RefreshProjects marks the projects out of date, so that the next read asks the
-// computer for them again.
+// RefreshProjects marks the projects out of date, so that the next read has the
+// computer ask vfox about them again.
 func (s *Service) RefreshProjects() {
-	s.touch(func() { s.projects.dirty = true })
+	s.touch(func() { s.projects.dirty, s.projectsAnew = true, true })
 }
 
 // RefreshDoctor marks the health of vfox and of the installed SDKs out of date, so

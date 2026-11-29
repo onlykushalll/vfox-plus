@@ -68,11 +68,14 @@ type VfoxDTO struct {
 type TaskDTO struct {
 	ID int `json:"id"`
 	// Environment is the ID of the environment of the task.
-	Environment  string   `json:"environment"`
-	Operation    string   `json:"operation"`
-	Sdk          string   `json:"sdk,omitempty"`
-	Version      string   `json:"version,omitempty"`
-	Alias        string   `json:"alias,omitempty"`
+	Environment string `json:"environment"`
+	Operation   string `json:"operation"`
+	Sdk         string `json:"sdk,omitempty"`
+	Version     string `json:"version,omitempty"`
+	Alias       string `json:"alias,omitempty"`
+	// Path is the folder of the project that the task works in, left out for the
+	// others.
+	Path         string   `json:"path,omitempty"`
 	CommandLine  string   `json:"commandLine"`
 	Status       string   `json:"status"`
 	Progress     *float64 `json:"progress,omitempty"`
@@ -98,6 +101,7 @@ func taskDTO(task *state.VfoxTask, tailLines int) TaskDTO {
 		Sdk:         task.Command.Sdk,
 		Version:     task.Command.Version,
 		Alias:       task.Command.Alias(),
+		Path:        task.Command.WorkingDirectory,
 		CommandLine: task.Command.CommandLine(),
 		Status:      string(task.Status()),
 		CreatedAt:   task.CreatedAt.Format(time.RFC3339),

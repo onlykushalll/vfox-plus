@@ -110,6 +110,10 @@ func init() {
 			"Installing",
 			"正在安装",
 		},
+		"toolSwitching": {
+			"Switching the version",
+			"正在切换版本",
+		},
 		"listSep": {
 			", ",
 			"、",
