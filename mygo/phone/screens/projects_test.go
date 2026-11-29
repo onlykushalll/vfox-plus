@@ -215,6 +215,9 @@ func TestAnOlderComputerSaysThatItMustBeUpdated(t *testing.T) {
 	root, tt := projectWindow(t, fake)
 	const old = "Update vfox+ on the computer to see its projects here."
 	sdkWaitText(t, tt, old)
+	if sdkHasText(tt, "Add project") {
+		t.Errorf("a computer without projects offers to add one; the frame shows %q", tt.Texts())
+	}
 	projectOpen(t, root, tt, "/home/me/app")
 	sdkWaitText(t, tt, old)
 }

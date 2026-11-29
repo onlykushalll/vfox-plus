@@ -33,11 +33,15 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/ui/shapes"
 )
 
-// projectsTab is the projects tab: its title, with the button that adds a project,
-// and the projects under it.
+// projectsTab is the projects tab: its title, with the button that adds a project
+// once the projects are read, and the projects under it.
 func (r *Root) projectsTab(k kit.Ctx) {
 	ui.Column(k.Context).Fill().Children(func() {
-		kit.PageHeader(k, tabTitle(app.TabProjects), "", nil, func() { r.addProjectButton(k, kit.TonalButton) })
+		var actions []func()
+		if _, loaded := r.service.Projects().Value(); loaded {
+			actions = append(actions, func() { r.addProjectButton(k, kit.TonalButton) })
+		}
+		kit.PageHeader(k, tabTitle(app.TabProjects), "", nil, actions...)
 		ui.Column(k.Context).Grow(1).Shrink(1).Children(func() {
 			r.projectsBody(k)
 		})

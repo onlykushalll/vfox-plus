@@ -274,6 +274,36 @@ func TestSnackBarsStayAboveTheDock(t *testing.T) {
 	}
 }
 
+// The room of the snack bars asks for a frame when it changes, and only then: a dock
+// that stands still does not keep the window drawing.
+func TestADockThatStandsStillDrawsNoMoreFrames(t *testing.T) {
+	fake := newSDKFake(t)
+	fake.Inventory = sdkInventoryFixture()
+	fake.Tasks = []remote.Task{
+		{ID: 4, Operation: remote.OperationInstall, Sdk: "go", Version: "1.24", Status: remote.TaskFailed, Log: []string{}},
+	}
+	root := sdkRoot(t, fake)
+	root.App().SelectTab(app.TabToolchain)
+	frames := 0
+	tt := ui.NewTester(func(c *ui.Context) {
+		frames++
+		root.View(c)
+	}, 480, 900)
+	// A page that loads moves, so the tab is read first.
+	sdkWaitText(t, tt, "Install go@1.24 failed")
+	sdkWaitText(t, tt, "2 Versions")
+	sdkSettle(tt)
+	sdkSettle(tt)
+	if root.env.SnackbarRoom <= 0 {
+		t.Fatal("the dock leaves no room under the snack bars")
+	}
+	before := frames
+	tt.Frame()
+	if drawn := frames - before; drawn > 3 {
+		t.Errorf("%d frames were drawn for one", drawn)
+	}
+}
+
 // countOf counts the texts of the frame that are s.
 func countOf(tt *ui.Tester, s string) int {
 	n := 0
