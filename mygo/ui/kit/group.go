@@ -213,7 +213,9 @@ func SplitButton(c Ctx, b SplitButtonSpec) ui.Element {
 	if hasKey(b.ID) {
 		c.Key(b.ID)
 	}
-	return ui.Row(c.Context).Gap(2).Children(func() {
+	// The pair is never wider than what holds it, as a button is: a label that has not the room goes on as many lines as
+	// it needs. Beside others it keeps its width, as they are what makes room.
+	return ui.Row(c.Context).Gap(2).Shrink(0).MaxWidthPercent(100).Children(func() {
 		lead, in, node := press(c, pressSpec{
 			id: "action", role: RoleButton, name: b.Label, disabled: b.Disabled, onClick: b.OnClick,
 		})
@@ -221,14 +223,16 @@ func SplitButton(c Ctx, b SplitButtonSpec) ui.Element {
 		// The lead is as high as its label needs, as a button is: at 225 % the line of a label is 45 dp, and a fixed height of 40 cut it top
 		// and bottom. The trailing button is as high as the lead.
 		radii := Radii{full, Lerp(inner, pressedInner, pressed), Lerp(inner, pressedInner, pressed), full}
-		lead.MinHeight(buttonHeight).Padding(0, 12, 0, 16).Gap(8).Background(container).TextColor(content).AlignSelf(ui.Stretch)
+		padding := max(0, (buttonHeight-Type(LabelLarge).Line*c.Env.Theme.TextScale)/2)
+		lead.MinWidth(0).Shrink(1).MinHeight(buttonHeight).Padding(padding, 12, padding, 16).Gap(8).
+			Background(container).TextColor(content).AlignSelf(ui.Stretch)
 		radii.Apply(lead)
 		paintPress(c, lead, node, radii, stateLayer(c, lead, in), content, in.keyboard)
 		lead.Children(func() {
 			if b.Icon != "" {
 				Icon(c, b.Icon, buttonIcon, content, 0)
 			}
-			Line(c, b.Label, Type(LabelLarge), content)
+			Label(c, b.Label, Type(LabelLarge), content, Breakable()).Shrink(1)
 		})
 
 		var open *bool

@@ -21,6 +21,31 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+// A split button that has not the room for its label wraps it, as a button does,
+// and keeps both of its buttons inside what holds it.
+func TestASplitButtonThatHasNoRoomWrapsItsLabel(t *testing.T) {
+	h := newTested(t, 220, 200, func(c Ctx) {
+		Column(c).Padding(16).AlignItems(ui.Start).Children(func() {
+			SplitButton(c, SplitButtonSpec{ID: "add", Label: "Add a version of the plugin", Icon: "add", MenuTooltip: "More"})
+		})
+	})
+	h.tester.Advance(0)
+	menu, ok := h.tester.Find("More")
+	if !ok {
+		t.Fatalf("no menu button; there is %q", h.tester.Texts())
+	}
+	if menu.X+menu.W > 220-16+0.5 {
+		t.Errorf("the menu button ends at %v, past the 204 dp of its column", menu.X+menu.W)
+	}
+	label, ok := h.tester.Find("Add a version of the plugin")
+	if !ok {
+		t.Fatalf("no button; there is %q", h.tester.Texts())
+	}
+	if label.H <= buttonHeight || menu.H != label.H {
+		t.Errorf("the action is %v dp high and the menu button %v, want both higher than the %v of one line", label.H, menu.H, buttonHeight)
+	}
+}
+
 // A primary split button is filled with the primary colour, and the other one
 // with the secondary container.
 func TestAFilledSplitButtonIsFilledWithThePrimaryColour(t *testing.T) {
