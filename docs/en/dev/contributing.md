@@ -500,7 +500,7 @@ same from one run to the next (the demo mode of Android, which would fix it, thr
 `enter` and `exit` on the image of CI, and leaves some of what listens to it out of the demo mode, at random: two icons
 of the wifi in one run and one in the next). What the guide shows is the app. (The picture of the dialog that adds a plugin, which opens on
 the page of the registry, is cut under the bar that Android keeps over that page, which the shade of the dialog does not
-cover: look at the picture of the run for where that is.) Then it gives the
+cover: 275 px on this emulator, `--top 275`.) Then it gives the
 picture the rounded corners
 of a phone display (a radius of 96 px, transparent outside) and a grey border of 5 px (`#7A7A84`) over the edge, as the
 cream screens of the light theme have no edge against the white page of GitHub. The pictures are in English, which both
