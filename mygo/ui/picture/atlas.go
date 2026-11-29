@@ -489,18 +489,20 @@ func (a *atlas) link(p *ui.Painter, cs *kit.Palette, from, to point, link scene.
 	}
 	middle := (to.y - from.y) / 2
 	curve := [4]point{from, {from.x, from.y + middle}, {to.x, to.y - middle}, to}
-	if link.State == scene.StateInstalling {
+	// Bars rather than a path, whose mask would cover the whole box of the curve:
+	// those of the links grew the glyph atlas of a phone to 2048 × 2048.
+	switch link.State {
+	case scene.StateInstalling:
 		// Moving from the plugin to the version, a stretch of 12 dp a second.
 		marching(p, curve, phase*12, 7, 5, width, colour)
-		return
+	case scene.StateMissing:
+		marching(p, curve, 0, 5, 4, width, colour)
+	default:
+		// The colour as it shows over the ground, opaque.
+		over := colour
+		over.A = 255
+		strand(p, curve, width, mix(cs.SurfaceContainerLow, over, float32(colour.A)/255))
 	}
-	var path ui.Path
-	path.MoveTo(from.x, from.y)
-	path.CubeTo(curve[1].x, curve[1].y, curve[2].x, curve[2].y, to.x, to.y)
-	if link.State == scene.StateMissing {
-		path.Dash(0, 5, 4)
-	}
-	p.StrokePath(&path, width, colour)
 }
 
 // name is the name of a node as the map writes it.

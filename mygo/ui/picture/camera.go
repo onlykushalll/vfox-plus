@@ -21,6 +21,7 @@ package picture
 import (
 	"cmp"
 	"math"
+	"runtime"
 	"slices"
 
 	"github.com/egoist/mygo/ui"
@@ -118,11 +119,153 @@ func roundedPolygon(pts []point, r float32) *ui.Path {
 	return &path
 }
 
+// A path takes a mask of the whole box around it in the glyph atlas of the
+// toolkit, which grows with the masks and keeps what it grew to: the faces of the
+// conveyor grew it to 4096 × 4096 on a phone, 16 MB of the application and as much
+// of the textures of the GPU. On phones and on a GPU the large things of the
+// pictures are therefore rectangles that are turned and sheared into place, and
+// bars, which take no mask. On the processor of a computer, which draws the mask
+// of a path that stays once and a turned rectangle in every frame, they are paths
+// (docs/en/dev/memory.md#motion-and-memory).
+
+// phone reports whether the application runs on a phone, whose renderer keeps the
+// glyph atlas as a texture even where it draws on the processor, as an emulator
+// does.
+const phone = runtime.GOOS == "android" || runtime.GOOS == "ios"
+
+// maskless reports whether a frame draws the large things of the pictures without
+// masks.
+var maskless = func(p *ui.Painter) bool { return phone || p.Accelerated() }
+
+// fillPolygon fills the polygon of pts with a path, its corners rounded by r dp.
 func fillPolygon(p *ui.Painter, col ui.Color, r float32, pts ...point) {
 	if col.A == 0 || len(pts) < 3 {
 		return
 	}
 	p.FillPath(roundedPolygon(pts, r), col)
+}
+
+// affine is the transform that takes (1, 0) to u, (0, 1) to v and the origin to
+// o: a scale, then a shear, then a turn. There is none where u and v are on one
+// line.
+func affine(o point, ux, uy, vx, vy float64) (ui.Transform, bool) {
+	sx := math.Hypot(ux, uy)
+	if sx < 1e-6 {
+		return ui.Transform{}, false
+	}
+	theta := math.Atan2(uy, ux)
+	sin, cos := math.Sincos(theta)
+	k := cos*vx + sin*vy
+	sy := -sin*vx + cos*vy
+	if math.Abs(sy) < 1e-6 {
+		return ui.Transform{}, false
+	}
+	return ui.Scaling(float32(sx), float32(sy)).
+		Then(ui.Skewing(float32(math.Atan(k/sy)*180/math.Pi), 0)).
+		Then(ui.Rotation(float32(theta * 180 / math.Pi))).
+		Then(ui.Translation(o.x, o.y)), true
+}
+
+// parallelogram fills the parallelogram that has a corner at o and the sides u and
+// v from there, its corners rounded by r dp.
+func parallelogram(p *ui.Painter, o, u, v point, r float32, col ui.Color) {
+	w, h := float32(math.Hypot(float64(u.x), float64(u.y))), float32(math.Hypot(float64(v.x), float64(v.y)))
+	if col.A == 0 || w < 0.01 || h < 0.01 {
+		return
+	}
+	turn, ok := affine(o, float64(u.x/w), float64(u.y/w), float64(v.x/h), float64(v.y/h))
+	if !ok {
+		return
+	}
+	p.Transform(turn, 0, 0, func() {
+		p.Fill(ui.Rect{W: w, H: h}, col, min(r, w/2, h/2))
+	})
+}
+
+// fillFace fills the face of a solid whose corners are a, b, c and d in turn, its
+// corners rounded by r dp: a parallelogram, as every face of a box is in this view,
+// whose corner c follows from the others.
+func fillFace(p *ui.Painter, col ui.Color, r float32, a, b, d point) {
+	if maskless(p) {
+		parallelogram(p, a, point{b.x - a.x, b.y - a.y}, point{d.x - a.x, d.y - a.y}, r, col)
+		return
+	}
+	fillPolygon(p, col, r, a, b, point{b.x + d.x - a.x, b.y + d.y - a.y}, d)
+}
+
+// outline fills the outline of a box in an opaque colour, its corners rounded by r
+// dp: the box is seen as the sum of its middle and half of each of its sides,
+// either way, which is a hexagon of three parallelograms, or one where a side is
+// seen end on. The parallelograms of the hexagon drawn inwards by the radius, and
+// bars of its width along that edge, fill the rounded outline.
+func outline(p *ui.Painter, middle point, sides [3]point, r float32, col ui.Color) {
+	type side struct {
+		v     point
+		angle float64
+		len   float64
+	}
+	var kept []side
+	for _, v := range sides {
+		// Each side is taken the way that goes down, or to the right where it is
+		// level.
+		if v.y < 0 || v.y == 0 && v.x < 0 {
+			v = point{-v.x, -v.y}
+		}
+		if length := math.Hypot(float64(v.x), float64(v.y)); length > 0.01 {
+			kept = append(kept, side{v, math.Atan2(float64(v.y), float64(v.x)), length})
+		}
+	}
+	n := len(kept)
+	if n < 2 {
+		return
+	}
+	slices.SortFunc(kept, func(a, b side) int { return cmp.Compare(a.angle, b.angle) })
+	// turn[i] is how far the edge of the outline turns after side i.
+	turn := make([]float64, n)
+	for i := range n - 1 {
+		turn[i] = kept[i+1].angle - kept[i].angle
+	}
+	turn[n-1] = math.Pi - (kept[n-1].angle - kept[0].angle)
+	// Drawn inwards by the radius, a side loses what the corners at its ends take
+	// of it, and the radius is at most what leaves each side some length.
+	radius := float64(r)
+	cut := make([]float64, n)
+	for i := range n {
+		cut[i] = math.Tan(turn[(i+n-1)%n]/2) + math.Tan(turn[i]/2)
+		if cut[i] > 0 {
+			radius = min(radius, 0.9*kept[i].len/cut[i])
+		}
+	}
+	corner := middle
+	inner := make([]point, n)
+	for i, s := range kept {
+		k := float32(1 - radius*cut[i]/s.len)
+		inner[i] = point{s.v.x * k, s.v.y * k}
+		corner = point{corner.x - inner[i].x/2, corner.y - inner[i].y/2}
+	}
+	add := func(a, b point) point { return point{a.x + b.x, a.y + b.y} }
+	if n == 2 {
+		parallelogram(p, corner, inner[0], inner[1], 0, col)
+	} else {
+		second := add(corner, inner[1])
+		parallelogram(p, corner, inner[0], inner[1], 0, col)
+		parallelogram(p, second, inner[0], inner[2], 0, col)
+		parallelogram(p, corner, inner[1], inner[2], 0, col)
+		// The seams between them, which the soft edges of each would show.
+		for _, end := range []point{corner, add(second, inner[0]), add(second, inner[2])} {
+			bar(p, second, end, 1.5, col)
+		}
+	}
+	if width := float32(2 * radius); width >= 0.5 {
+		at := corner
+		for _, sign := range []float32{1, -1} {
+			for _, v := range inner {
+				next := point{at.x + sign*v.x, at.y + sign*v.y}
+				bar(p, at, next, width, col)
+				at = next
+			}
+		}
+	}
 }
 
 // segment draws a straight line of width w from a to b, with round ends. The
@@ -149,6 +292,30 @@ func bar(p *ui.Painter, a, b point, w float32, col ui.Color) {
 // curveSteps is how many straight pieces stand for a curve when dashes are laid along it.
 const curveSteps = 48
 
+// curvePoint is the point at t, from 0 to 1, of the cubic Bezier curve from curve[0] to curve[3], whose handles are
+// curve[1] and curve[2].
+func curvePoint(curve [4]point, t float32) point {
+	u := 1 - t
+	a, b, c, d := u*u*u, 3*u*u*t, 3*u*t*t, t*t*t
+	return point{
+		a*curve[0].x + b*curve[1].x + c*curve[2].x + d*curve[3].x,
+		a*curve[0].y + b*curve[1].y + c*curve[2].y + d*curve[3].y,
+	}
+}
+
+// strand draws the cubic Bezier curve of curve in a line of width w of an opaque colour, whose bars show no seams
+// where their round ends meet: a bar for each 6 dp of the way from end to end, between 8 and curveSteps.
+func strand(p *ui.Painter, curve [4]point, w float32, col ui.Color) {
+	chord := math.Hypot(float64(curve[3].x-curve[0].x), float64(curve[3].y-curve[0].y))
+	steps := min(max(int(chord/6), 8), curveSteps)
+	last := curve[0]
+	for i := 1; i <= steps; i++ {
+		next := curvePoint(curve, float32(i)/float32(steps))
+		bar(p, last, next, w, col)
+		last = next
+	}
+}
+
 // marching draws the cubic Bezier curve from curve[0] to curve[3], whose handles are curve[1] and curve[2], in dashes of
 // on dp with gaps of off dp, of width w with round ends, the first start dp along it, as a path with a dash offset
 // would. The dashes of the link of an installation move, and as a path they would be a new mask of the glyph atlas at
@@ -161,13 +328,7 @@ func marching(p *ui.Painter, curve [4]point, start, on, off, w float32, col ui.C
 	var along [curveSteps + 1]float32
 	last, length := curve[0], float32(0)
 	for i := range at {
-		t := float32(i) / curveSteps
-		u := 1 - t
-		a, b, c, d := u*u*u, 3*u*u*t, 3*u*t*t, t*t*t
-		at[i] = point{
-			a*curve[0].x + b*curve[1].x + c*curve[2].x + d*curve[3].x,
-			a*curve[0].y + b*curve[1].y + c*curve[2].y + d*curve[3].y,
-		}
+		at[i] = curvePoint(curve, float32(i)/curveSteps)
 		length += float32(math.Hypot(float64(at[i].x-last.x), float64(at[i].y-last.y)))
 		last, along[i] = at[i], length
 	}
@@ -249,7 +410,18 @@ func (c camera) draw(p *ui.Painter, s solid) {
 		}
 	}
 	radius := s.radius * c.scale / 60
-	fillPolygon(p, shade(s.colour, 0.2), radius, hull(all)...)
+	// The outline of a solid that fades is a path without masks too, as bars
+	// would show twice where they meet.
+	if under := shade(s.colour, 0.2); under.A == 255 && maskless(p) {
+		middle := c.at(s.x+s.lean/2, s.y+s.h/2, s.z)
+		side := func(x, y, z float64) point {
+			end := c.at(s.x+s.lean/2+x, s.y+s.h/2+y, s.z+z)
+			return point{end.x - middle.x, end.y - middle.y}
+		}
+		outline(p, middle, [3]point{side(s.w, 0, 0), side(s.lean, s.h, 0), side(0, 0, s.d)}, radius, under)
+	} else {
+		fillPolygon(p, under, radius, hull(all)...)
+	}
 	faces := []struct {
 		nx, ny, nz float64
 		pts        [4]point
@@ -265,7 +437,7 @@ func (c camera) draw(p *ui.Painter, s solid) {
 		if face.ny == 1 && s.open || !c.sees(face.nx, face.ny, face.nz) {
 			continue
 		}
-		fillPolygon(p, shade(s.colour, face.shade), radius*0.7, face.pts[:]...)
+		fillFace(p, shade(s.colour, face.shade), radius*0.7, face.pts[0], face.pts[1], face.pts[3])
 	}
 }
 
@@ -278,23 +450,9 @@ func (c camera) onFace(p *ui.Painter, origin, u, v [3]float64, draw func()) {
 	down := c.at(origin[0]+v[0], origin[1]+v[1], origin[2]+v[2])
 	ux, uy := float64(right.x-o.x)/100, float64(right.y-o.y)/100
 	vx, vy := float64(down.x-o.x)/100, float64(down.y-o.y)/100
-	// The affine of the face is a scale, then a shear, then a turn.
-	sx := math.Hypot(ux, uy)
-	if sx < 1e-6 {
-		return
+	if transform, ok := affine(o, ux, uy, vx, vy); ok {
+		p.Transform(transform, 0, 0, draw)
 	}
-	theta := math.Atan2(uy, ux)
-	sin, cos := math.Sincos(theta)
-	k := cos*vx + sin*vy
-	sy := -sin*vx + cos*vy
-	if math.Abs(sy) < 1e-6 {
-		return
-	}
-	transform := ui.Scaling(float32(sx), float32(sy)).
-		Then(ui.Skewing(float32(math.Atan(k/sy)*180/math.Pi), 0)).
-		Then(ui.Rotation(float32(theta * 180 / math.Pi))).
-		Then(ui.Translation(o.x, o.y))
-	p.Transform(transform, 0, 0, draw)
 }
 
 // label draws a line of text centred at (x, y), in the family of the interface.

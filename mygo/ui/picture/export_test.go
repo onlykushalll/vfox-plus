@@ -14,7 +14,19 @@
 
 package picture
 
-import "github.com/egoist/mygo/ui"
+import (
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+)
+
+// Maskless has the pictures drawn without large masks, as on a phone or a GPU,
+// until the test ends.
+func Maskless(t testing.TB) {
+	saved := maskless
+	maskless = func(*ui.Painter) bool { return true }
+	t.Cleanup(func() { maskless = saved })
+}
 
 // Segment draws a straight line of width w from (x0, y0) to (x1, y1).
 func Segment(p *ui.Painter, x0, y0, x1, y1, w float32, col ui.Color) {

@@ -43,6 +43,9 @@ const (
 	parcelW = 1.58
 	parcelH = 0.94
 	parcelD = 0.96
+	// waveStep is the width of a strip of the liquid of a parcel, in the units of
+	// its face.
+	waveStep = 4
 
 	binZ = -1.32
 
@@ -387,8 +390,8 @@ func (s *scenePainter) belt() {
 	slat := mix(cs.SurfaceContainerHigh, cs.Surface, 0.35)
 	for x := -4.75 + offset; x < 4.5; x += 0.33 {
 		a, b := x, math.Min(x+0.25, 4.55)
-		fillPolygon(p, slat, 5, cam.at(a, 0.2, 0.54), cam.at(b, 0.2, 0.54), cam.at(b, 0.2, -0.54), cam.at(a, 0.2, -0.54))
-		fillPolygon(p, cs.Outline.Alpha(0.18), 2, cam.at(a, 0.2, -0.46), cam.at(b, 0.2, -0.46), cam.at(b, 0.2, -0.52), cam.at(a, 0.2, -0.52))
+		fillFace(p, slat, 5, cam.at(a, 0.2, 0.54), cam.at(b, 0.2, 0.54), cam.at(a, 0.2, -0.54))
+		fillFace(p, cs.Outline.Alpha(0.18), 2, cam.at(a, 0.2, -0.46), cam.at(b, 0.2, -0.46), cam.at(a, 0.2, -0.52))
 	}
 	rail := mix(cs.OutlineVariant, cs.Outline, 0.35)
 	for _, z := range []float64{-0.65, 0.65} {
@@ -581,14 +584,7 @@ func (s *scenePainter) parcel() {
 				if f.still {
 					amplitude = 0
 				}
-				var wave ui.Path
-				wave.MoveTo(0, float32(fh))
-				for u := float32(0); u <= float32(fw)+3; u += 3 {
-					wave.LineTo(u, level+float32(math.Sin(float64(u)*0.09+s.spin*6))*amplitude)
-				}
-				wave.LineTo(float32(fw), float32(fh))
-				wave.Close()
-				p.FillPath(&wave, base)
+				s.liquid(float32(fw), float32(fh), level, amplitude, base)
 			}
 			// The ribs of a container.
 			for u := float32(14); u < float32(fw)-8; u += 13 {
@@ -610,8 +606,8 @@ func (s *scenePainter) parcel() {
 		// The lid turns up on its hinge at the back.
 		angle := float64(f.lid) * 1.95
 		back := z + d/2
-		fillPolygon(p, shade(base, 0.45), 6, cam.at(left+0.06, y+h-0.02, back-0.06), cam.at(x+w/2-0.06, y+h-0.02, back-0.06),
-			cam.at(x+w/2-0.06, y+h-0.02, front+0.06), cam.at(left+0.06, y+h-0.02, front+0.06))
+		fillFace(p, shade(base, 0.45), 6, cam.at(left+0.06, y+h-0.02, back-0.06), cam.at(x+w/2-0.06, y+h-0.02, back-0.06),
+			cam.at(left+0.06, y+h-0.02, front+0.06))
 		ly, lz := y+h+math.Sin(angle)*d, back-math.Cos(angle)*d
 		lidShade := float32(-0.2)
 		if angle > 1.57 {
@@ -621,7 +617,7 @@ func (s *scenePainter) parcel() {
 		if f.gone > 0 {
 			colour = colour.Alpha(1 - f.gone)
 		}
-		fillPolygon(p, colour, 7, cam.at(left, y+h, back), cam.at(x+w/2, y+h, back), cam.at(x+w/2, ly, lz), cam.at(left, ly, lz))
+		fillFace(p, colour, 7, cam.at(left, y+h, back), cam.at(x+w/2, y+h, back), cam.at(left, ly, lz))
 	}
 }
 
@@ -652,7 +648,7 @@ func (s *scenePainter) scan() {
 	u := math.Mod(float64(s.now.Sub(since))/float64(1100*time.Millisecond), 1)
 	x := stationX[2] - 0.85 + smooth(u)*1.7
 	pts := []point{cam.at(x, 1.5, -0.62), cam.at(x, 1.5, 0.62), cam.at(x, beltY, 0.62), cam.at(x, beltY, -0.62)}
-	fillPolygon(p, cs.PrimaryFixedDim.Alpha(0.3), 5, pts...)
+	fillFace(p, cs.PrimaryFixedDim.Alpha(0.3), 5, pts[0], pts[1], pts[3])
 	segment(p, pts[0], pts[3], 2.5, cs.Primary)
 	segment(p, pts[3], pts[2], 2.5, cs.Primary.Alpha(0.5))
 }
@@ -734,10 +730,40 @@ func (s *scenePainter) badges() {
 	}
 }
 
-// ring is the wavy ring of the download around its station.
+// liquid fills a face of w by h units below level with a wave of the amplitude:
+// without masks in strips with the wave along their tops, as a path would take a
+// new mask of the glyph atlas at every frame.
+func (s *scenePainter) liquid(w, h, level, amplitude float32, colour ui.Color) {
+	p := s.p
+	wave := func(u float32) point {
+		return point{u, level + float32(math.Sin(float64(u)*0.09+s.spin*6))*amplitude}
+	}
+	if maskless(p) {
+		for u := float32(0); u < w; u += waveStep {
+			top := wave(u + waveStep/2).y
+			p.Fill(ui.Rect{X: u, Y: top, W: waveStep + 0.5, H: h - top}, colour, 0)
+			segment(p, wave(u), wave(u+waveStep), 2, colour)
+		}
+		return
+	}
+	var path ui.Path
+	path.MoveTo(0, h)
+	for u := float32(0); u <= w+3; u += 3 {
+		path.LineTo(u, wave(u).y)
+	}
+	path.LineTo(w, h)
+	path.Close()
+	p.FillPath(&path, colour)
+}
+
+// ring is the wavy ring of the download around its station: without masks bars of
+// one colour mixed over the ground, for the same reason as the liquid.
 func (s *scenePainter) ring(at point, radius float32, progress float64, alpha float32) {
 	cs, p := s.cs, s.p
+	bars := maskless(p)
+	colour := mix(cs.SurfaceContainerLow, cs.Primary, min(alpha, 1))
 	var path ui.Path
+	var last point
 	steps := max(2, int(120*progress))
 	wave := 1.9 * clamp01(progress*8) * clamp01((1-progress)*8)
 	if s.f.still {
@@ -746,14 +772,20 @@ func (s *scenePainter) ring(at point, radius float32, progress float64, alpha fl
 	for i := range steps + 1 {
 		a := -math.Pi/2 + float64(i)/float64(steps)*progress*math.Pi*2
 		r := float64(radius) + math.Sin(a*13-s.spin*9)*wave
-		x, y := at.x+float32(r*math.Cos(a)), at.y+float32(r*math.Sin(a))
-		if i == 0 {
-			path.MoveTo(x, y)
-		} else {
-			path.LineTo(x, y)
+		next := point{at.x + float32(r*math.Cos(a)), at.y + float32(r*math.Sin(a))}
+		switch {
+		case i == 0:
+			path.MoveTo(next.x, next.y)
+		case bars:
+			segment(p, last, next, 3.5, colour)
+		default:
+			path.LineTo(next.x, next.y)
 		}
+		last = next
 	}
-	p.StrokePath(&path, 3.5, cs.Primary.Alpha(min(alpha, 1)))
+	if !bars {
+		p.StrokePath(&path, 3.5, cs.Primary.Alpha(min(alpha, 1)))
+	}
 }
 
 // confetti bursts over the shelf when a version lands.
