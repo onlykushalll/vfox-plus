@@ -54,8 +54,8 @@ open the computer to the network.
 The server serves no page: the web interface is a single embedded page, with no
 external requests and all assets inlined, and the gateway serves it at `GET /app`
 (see [the gateway](#the-gateway)). It follows the [design system](design-system.md)
-(seed colour, shapes, motion) with inlined SVG icons, and calls the routes of this
-document. This server answers `404` for `/`, `/app` and `/manifest.webmanifest`.
+(seed colour, shapes, motion) with inlined SVG icons, takes the colours of the application
+(the [theme](#theme)), and calls the routes of this document. This server answers `404` for `/`, `/app` and `/manifest.webmanifest`.
 
 The web app manifest of the page is the gateway's too: `GET /manifest.webmanifest` on
 the gateway (no session) serves `application/manifest+json`, `Cache-Control: no-cache`:
@@ -325,6 +325,25 @@ projects do.
   plugins. A `state` is `ready`, `missing` or `installing`. `x` and `z`, from -1 to 1, place a node on its
   plane, in an order that crosses few links; the nodes come plane by plane, in that order.
 
+## Theme
+
+`GET /api/theme` (session) answers the colour scheme of the application, which the web interface takes
+on over the defaults of its style sheet:
+
+```json
+{"seed": "#f28c1b",
+ "light": {"primary": "#88521c", "on-primary": "#ffffff", "surface-container-low": "#fff1e8"},
+ "dark": {"primary": "#ffb779", "on-primary": "#4c2700", "surface-container-low": "#221a14"}}
+```
+
+`seed` is the colour that the scheme is generated from: the accent colour of the desktop while the
+settings follow it and the application has learned it from its window, which it keeps while it runs
+without one, and otherwise the colour chosen in the settings. `light` and `dark` hold every colour
+role of the scheme (the example shows three), by the names of the tokens of `mygo/ui/mcu`
+(`surface-container-low`), as `#rrggbb`. The scheme is the application's and not an environment's,
+so the route has no `/api/environments/<id>/` form. The [events](#events) say `web` when the seed
+changes. Methods other than `GET` answer `405`.
+
 ## Settings and vfox configuration
 
 | Method and path | Meaning |
@@ -346,7 +365,7 @@ environment than the computer, which name it: `{"environment": "<id>"}`. The
 client refetches what changed. Kinds: `hello` (after connecting), `task`,
 `inventory`, `vfox`, `projects` (the projects of an environment, or what vfox says of one, changed),
 `environments` (the list of environments, or whether they are being looked for, changed) and `web` (the
-connections of other devices changed). A
+connections of other devices, or the seed of the [theme](#theme), changed). A
 `: ping` heartbeat comment every 25 seconds keeps proxies from closing idle
 connections.
 

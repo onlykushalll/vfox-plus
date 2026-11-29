@@ -37,7 +37,7 @@
 
 这个服务器不提供页面。Web 界面是一个单页面，无外部请求、资源全内联，由网关在 `GET /app` 提供
 （见[网关](#网关)）。它遵循[设计系统](design-system.md)（种子色、形状、动效），图标为内联 SVG，
-并调用本文规定的路由。本服务器对 `/`、`/app` 与 `/manifest.webmanifest` 都返回 `404`。
+颜色取自应用的[配色](#配色)，并调用本文规定的路由。本服务器对 `/`、`/app` 与 `/manifest.webmanifest` 都返回 `404`。
 
 页面的 Web 应用清单同样由网关提供：网关上的 `GET /manifest.webmanifest`（无需会话）给出
 `application/manifest+json`，`Cache-Control: no-cache`：`name` 与 `short_name`
@@ -263,6 +263,21 @@ vfox 得到上传内容的一份副本，放在该环境中 vfox 临时目录下
   版本，2 是插件。`state` 为 `ready`、`missing` 或 `installing`。`x` 与 `z`（-1 到 1）把节点放在它的平面上，顺序尽量少交叉；
   节点按层依次、按该顺序列出。
 
+## 配色
+
+`GET /api/theme`（会话）回答应用的配色方案，Web 界面用它覆盖样式表里的默认值：
+
+```json
+{"seed": "#f28c1b",
+ "light": {"primary": "#88521c", "on-primary": "#ffffff", "surface-container-low": "#fff1e8"},
+ "dark": {"primary": "#ffb779", "on-primary": "#4c2700", "surface-container-low": "#221a14"}}
+```
+
+`seed` 是生成方案的颜色：设置跟随桌面强调色且应用已从窗口得知它时为强调色（应用没有窗口运行时保留它），否则为设置中
+所选颜色。`light` 与 `dark` 按 `mygo/ui/mcu` 的标记名（`surface-container-low`）列出方案的全部颜色角色（示例只列三个），
+写作 `#rrggbb`。配色属于应用而非某个运行环境，所以该路由没有 `/api/environments/<id>/` 形式。种子色变化时[事件](#事件)
+发出 `web`。`GET` 之外的方法回答 `405`。
+
 ## 设置与 vfox 配置
 
 | 方法与路径 | 含义 |
@@ -281,7 +296,7 @@ vfox 得到上传内容的一份副本，放在该环境中 vfox 临时目录下
 `GET /api/events`（会话）是 server-sent-events 流。消息为 `event: <kind>` 加 JSON 负载：除电脑之外运行环境的
 `inventory`、`vfox` 与 `projects` 带 `{"environment": "<id>"}` 外，都是 `{}`。客户端按类型重拉变化的内容。类型：`hello`
 （连接后）、`task`、`inventory`、`vfox`、`projects`（某运行环境的项目或 vfox 对其中一个的回答变了）、
-`environments`（运行环境列表或是否正在查找变了）、`web`（其他设备的连接变了）。
+`environments`（运行环境列表或是否正在查找变了）、`web`（其他设备的连接或[配色](#配色)的种子色变了）。
 每 25 秒 `: ping` 心跳注释，防止代理掐掉空闲连接。
 
 ## TLS

@@ -145,7 +145,7 @@ Settings stay reachable in every case. This is the computer's vfox; the others s
   only when a project misses versions.
 - `overviewInUse`: what is in use, as the [map](design-system.md#pictures) of the
   environment or as lists, which the header chooses between (`viewMap` and `viewList`,
-  kept as the setting `overviewList`). A press on the map opens what a node stands for: a
+  kept as the setting `overviewList`; the web interface keeps its choice in the browser). A press on the map opens what a node stands for: a
   project, the toolchain for the global versions, a plugin for a version or a plugin, and
   for what is missing the first project that misses it. The lists hold the plugins that
   have a version in use, with their avatar and version, which open them in the toolchain

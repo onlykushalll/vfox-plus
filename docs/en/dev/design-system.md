@@ -24,8 +24,11 @@ defines them.
   avatars.
 - Destructive actions use `error`.
 - The web interface (the `--m3-*` variables of `mygo/gateway/webapp.html`) holds the 48 roles
-  of the scheme as literal values, and the test `TestTheColoursOfThePageAreTheSchemeOfTheSeed`
-  in `mygo/gateway` fails when they are not the roles that `mygo/ui/mcu` computes for the seed.
+  of the scheme of the default seed as literal values, and the test
+  `TestTheColoursOfThePageAreTheSchemeOfTheSeed` in `mygo/gateway` fails when they are not the
+  roles that `mygo/ui/mcu` computes for it. They are the colours of the page until it has read
+  the scheme of the application ([`GET /api/theme`](remote-protocol.md#theme)), which it reads
+  again when the application says that its colour changed.
   The phone app holds no table of colours: it computes the scheme from the same seed, with the
   same `ui/kit`, for the light or the dark appearance that the system shows.
 
@@ -370,7 +373,8 @@ mygo (`mygo/ui/picture`) and in the web interface on a canvas, from the same sce
 and shapes of Material 3 Expressive seen from above at an angle, in the colour roles of
 the scheme, so that they follow the seed colour and the dark theme. A drag turns either
 of them around its vertical axis, and the map from above too; a turned view goes on for a
-moment when it is let go, on a spring, and a drag opens nothing.
+moment when it is let go, on a spring, and a drag opens nothing. On a touch screen the web
+interface turns them sideways only, so that a vertical swipe scrolls the page.
 
 **The conveyor** carries the installation that runs from station to station as vfox says
 that it reaches them: resolve, download, verify and unpack. The sign of a station is a
@@ -395,8 +399,9 @@ Motion follows the [springs](#motion). Frames are drawn only while something mov
 second for what moves for as long as an installation runs; with less motion the pictures
 stand still and show each stage as it is reached.
 
-The text of a picture grows with the text of the system up to 130 %, beyond which names
-would meet one another. What the pictures say is beside them in text that grows without
+The text of a picture grows with the text of the system (in the web interface, with the font
+size of the root element of the page) up to 130 %, beyond which names would meet one
+another. What the pictures say is beside them in text that grows without
 limit: the stages under the conveyor, and the lists of what is in use. A picture takes
 the keyboard focus, with its ring, and its accessible name says what it shows, which for
 the map includes the node that the keyboard is on.

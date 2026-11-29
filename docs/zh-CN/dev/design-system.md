@@ -17,8 +17,9 @@ vfox-plus 遵循 [Material 3 Expressive](https://m3.material.io/)——2025 年 
   `surfaceContainer`，突出卡片 `surfaceContainerHighest`。主、次、第三容器标记
   头像。
 - 危险操作用 `error`。
-- Web 界面（`mygo/gateway/webapp.html` 的 `--m3-*` 变量）以字面值存放方案的 48 个角色，它们与 `mygo/ui/mcu` 按种子算出的角色不同时，
-  `mygo/gateway` 里的测试 `TestTheColoursOfThePageAreTheSchemeOfTheSeed` 会失败。手机端应用不存放颜色表：它与桌面应用用同一个 `ui/kit`，
+- Web 界面（`mygo/gateway/webapp.html` 的 `--m3-*` 变量）以字面值存放默认种子色方案的 48 个角色，它们与 `mygo/ui/mcu` 按该
+  种子色算出的角色不同时，`mygo/gateway` 里的测试 `TestTheColoursOfThePageAreTheSchemeOfTheSeed` 会失败。页面读到应用的配色
+  方案（[`GET /api/theme`](remote-protocol.md#配色)）之前用这些颜色；应用说颜色变了时页面重新读取。手机端应用不存放颜色表：它与桌面应用用同一个 `ui/kit`，
   按种子为系统给出的浅色或深色外观现算方案。
 
 mygo：`mygo/ui/kit/theme.go` 的 `PaletteFor`，由 `mygo/ui/mcu`（Material 颜色工具的 Go
@@ -274,7 +275,7 @@ mygo：`mygo/ui/kit/motion.go` 的弹簧与 `AnimateTo`，只在动时绘制，�
 [总览](ui-spec.md#总览)画两幅图：桌面用 mygo 的画笔（`mygo/ui/picture`），Web 界面画在 canvas 上，数据来自同一个场景
 （`mygo/state/scene`，由 [`/api/scene`](remote-protocol.md#场景) 回答）。它们是以一定角度俯视的 Material 3 Expressive 柔和
 立体与形状，用配色方案的颜色角色，所以跟随种子色与深色主题。拖动让任一幅图绕竖直轴转动，地图还能改变俯视角；松手后
-视图靠弹簧再转一会儿，拖动不会打开任何东西。
+视图靠弹簧再转一会儿，拖动不会打开任何东西。在触摸屏上，Web 界面只左右转动它们，让竖直滑动用来滚动页面。
 
 **传送带**按 vfox 说它到达的阶段，把正在安装的版本从一站运到下一站：解析、下载、校验、解包。每站的标牌在该阶段进行时从
 圆形变为九边饼干形，结束后变为太阳形，失败时变为柔和爆裂形，名称在其上；下载站标牌周围的波浪环表示进度。包裹带着插件
@@ -288,7 +289,7 @@ mygo：`mygo/ui/kit/motion.go` 的弹簧与 `AnimateTo`，只在动时绘制，�
 动效沿用[弹簧](#动效)。只在有东西动时出帧，安装进行期间持续运动的部分每秒 30 帧；减弱动效时图画静止，按到达的阶段直接
 呈现。
 
-图中文字随系统文字大小放大到最多 130 %，再大名称会互相碰撞。图画所说的内容旁边另有可无限放大的文字：传送带下的阶段，
+图中文字随系统文字大小（Web 界面中随页面根元素的字号）放大到最多 130 %，再大名称会互相碰撞。图画所说的内容旁边另有可无限放大的文字：传送带下的阶段，
 以及在用版本的列表。图画可获得键盘焦点（带焦点环），无障碍名称说明所展示的内容，地图还包括键盘所在的节点。
 
 ## 组件
