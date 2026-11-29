@@ -511,9 +511,11 @@ asked, and an emulator is slow. After each change of theme it looks at the scree
 and has then stayed as it is for four looks in a row, not for a time that a slower emulator would overrun. It closes the soft keyboard
 that an emulator without a hardware keyboard shows over the dialog that adds a plugin: the key of Android that goes back closes the
 keyboard and keeps the dialog. It takes a picture again, up to three times, while the app shows the strip that says that the computer
-did not answer, which a change of theme on a slow emulator can make it show when the connection stays broken for a few seconds. And when the system covers the screen with the
-dialog of a process that does not answer (*System UI isn't responding*, which a loaded machine makes it show), it taps *Wait* as a
-person does, wherever it is looking at the screen.
+did not answer, which a change of theme on a slow emulator can make it show when the connection stays broken for a few seconds. When
+the overview lists no task for the picture of the tasks, because the tap that updates the plugin was lost, as one on a slow emulator
+was, it updates the plugin once more. And when the system covers the screen with the dialog of a process that does not answer
+(*System UI isn't responding*, which a loaded machine makes it show), it taps *Wait* as a person does, wherever it is looking at
+the screen.
 
 The artifact `phone-pictures` has each of them twice: in `raw/` as it came, 1080 by 2400, with the status bar of
 the emulator, and in `framed/`. `vfxtool frame-phone --top 118 NAME.png OUT.png` makes the framed one. It cuts off the

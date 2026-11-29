@@ -276,23 +276,8 @@ func (s *session) openTab(c config, name string) error {
 // morePictures takes the pictures that the tabs do not give, after the four tabs: the page of an SDK, the
 // dialog that adds a plugin, the overview in the dark theme and the list of tasks.
 func (s *session) morePictures(c config) error {
-	// The page of an SDK: its row in the toolchain opens a page above the tabs, and the key of Android goes back
-	// from it. Before it goes back, the button that updates the plugin gives the list of tasks a task to show.
-	if err := s.openTab(c, "toolchain"); err != nil {
-		return err
-	}
-	if err := s.open(c, sdkRow, updateButton); err != nil {
-		return err
-	}
-	if err := s.picture(c, sdkPicture); err != nil {
-		return err
-	}
-	if err := s.tapAndSettle(c, updateButton); err != nil {
-		return err
-	}
-	// The message that the task ended is not in the pictures that follow.
-	s.sleep(messageStays)
-	if err := s.goBack(); err != nil {
+	// The page of an SDK, whose picture is taken before its plugin is updated.
+	if err := s.updatePlugin(c, func() error { return s.picture(c, sdkPicture) }); err != nil {
 		return err
 	}
 
@@ -323,16 +308,54 @@ func (s *session) morePictures(c config) error {
 
 	// The list of tasks, which the button of the overview opens: it is at the head of the last tasks, under what the
 	// overview shows first.
-	if err := s.openTab(c, "overview"); err != nil {
-		return err
+	shot, err := s.openTasks(c)
+	if err != nil {
+		// The overview lists no task where the tap that updates the plugin was lost, as one on a slow emulator of CI
+		// was: the plugin is updated once more.
+		fmt.Fprintf(s.log, "%v: updating the plugin once more\n", err)
+		if err := s.updatePlugin(c, nil); err != nil {
+			return err
+		}
+		shot, err = s.openTasks(c)
 	}
-	shot, err := s.tapBelow(allTasksLabel, tabs[0].label, tabTimeout, "button that lists all tasks")
 	if err != nil {
 		s.keepDump(c.shots, "all-tasks-not-found", shot)
 		return err
 	}
 	s.sleep(tabSettle)
 	return s.picture(c, tasksPicture)
+}
+
+// updatePlugin opens the page of the SDK, whose row in the toolchain opens it above the tabs, updates the plugin with
+// its button, which gives the list of tasks a task to show, and goes back with the key of Android. show, when it is
+// not nil, runs on the page before the update.
+func (s *session) updatePlugin(c config, show func() error) error {
+	if err := s.openTab(c, "toolchain"); err != nil {
+		return err
+	}
+	if err := s.open(c, sdkRow, updateButton); err != nil {
+		return err
+	}
+	if show != nil {
+		if err := show(); err != nil {
+			return err
+		}
+	}
+	if err := s.tapAndSettle(c, updateButton); err != nil {
+		return err
+	}
+	// The message that the task ended is not in the pictures that follow.
+	s.sleep(messageStays)
+	return s.goBack()
+}
+
+// openTasks opens the list of tasks with the button of the overview, and returns the last screen that it saw where it
+// fails.
+func (s *session) openTasks(c config) (screen, error) {
+	if err := s.openTab(c, "overview"); err != nil {
+		return screen{}, err
+	}
+	return s.tapBelow(allTasksLabel, tabs[0].label, tabTimeout, "button that lists all tasks")
 }
 
 // tapAndSettle taps the control and waits for what the tap does. A screen that does not show it is kept as

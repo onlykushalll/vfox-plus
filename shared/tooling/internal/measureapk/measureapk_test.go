@@ -390,6 +390,8 @@ type screenMachine struct {
 	wait    int
 	// lost is how many taps at some coordinates lead nowhere, as when the strip moves the page under them.
 	lost map[string]int
+	// tapped, when it is set, hears of each tap that is not lost.
+	tapped func(string)
 	// strips is how many more dumps have the strip that says that the computer did not answer, over the page, as
 	// the app shows it for a moment when its connection is lost, and clean is how many dumps come before them.
 	strips, clean int
@@ -567,6 +569,9 @@ func (d *fakeDevice) adb(args ...string) ([]byte, error) {
 		if d.machine != nil && d.machine.lost[tap] > 0 {
 			d.machine.lost[tap]--
 			return nil, nil
+		}
+		if d.machine != nil && d.machine.tapped != nil {
+			d.machine.tapped(tap)
 		}
 		if d.machine != nil && !d.machine.ime {
 			if to, ok := d.machine.next[d.machine.now][tap]; ok {
@@ -1639,6 +1644,48 @@ func TestATapThatOpensNothingIsMadeAgain(t *testing.T) {
 				t.Errorf("the tap that was made again is not in the log: %q", log.String())
 			}
 		})
+	}
+}
+
+// TestAnUpdateThatWasLostIsMadeAgain is a tap on the button that updates the plugin that does nothing, as one on a
+// slow emulator of CI did: the overview lists no task, and the tool updates the plugin once more.
+func TestAnUpdateThatWasLostIsMadeAgain(t *testing.T) {
+	const update = "850 350"
+	m := guideMachine()
+	m.now = "overview"
+	listed := m.screens["overview-end"]
+	m.screens["overview-end"] = strings.ReplaceAll(listed, `text="All tasks"`, `text="Nothing"`)
+	m.screens["overview"] = strings.ReplaceAll(m.screens["overview"], `text="All tasks"`, `text="Nothing"`)
+	m.lost = map[string]int{update: 1}
+	// The task that the update makes is listed once the tap arrives.
+	m.tapped = func(tap string) {
+		if tap == update {
+			m.screens["overview-end"] = listed
+		}
+	}
+	d := &fakeDevice{machine: m}
+	dir := t.TempDir()
+	c := config{pictures: filepath.Join(dir, "pictures"), shots: filepath.Join(dir, "shots")}
+	if err := os.MkdirAll(c.pictures, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	s := d.session()
+	var log strings.Builder
+	s.log = &log
+	if err := s.morePictures(c); err != nil {
+		t.Fatalf("morePictures: %v\n%s", err, log.String())
+	}
+	updates := 0
+	for _, tap := range d.taps {
+		if tap == update {
+			updates++
+		}
+	}
+	if updates != 2 || !strings.Contains(log.String(), "updating the plugin once more") {
+		t.Errorf("the button was tapped %d times: %q", updates, log.String())
+	}
+	if got := readText(t, filepath.Join(c.pictures, tasksPicture+".png")); !strings.Contains(got, "screen=tasks") {
+		t.Errorf("the picture of the tasks is %q", got)
 	}
 }
 
