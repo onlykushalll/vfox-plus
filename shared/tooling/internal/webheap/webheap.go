@@ -74,8 +74,8 @@ var tabs = []string{"overview", "projects", "toolchain", "registry", "tasks", "s
 // The expressions that run in the page.
 const (
 	// overviewReady is true once the overview, which the app opens with, shows the
-	// versions in use and no spinner in their place.
-	overviewReady = `(() => { const list = document.querySelector("#inUseList"); return !!list && list.children.length > 0 && !list.querySelector(".loader"); })()`
+	// versions in use: their map, or their list with no spinner in its place.
+	overviewReady = `(() => { if (document.querySelector("vfox-atlas")) return true; const list = document.querySelector("#inUseList"); return !!list && list.children.length > 0 && !list.querySelector(".loader"); })()`
 	domNodes      = `document.querySelectorAll("*").length`
 )
 

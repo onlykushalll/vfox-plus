@@ -139,7 +139,7 @@ func init() {
 	// The overview, once its lists have come, is still at its own address: a page that is not shown does not move the
 	// address to a plugin, which a reload would take for the page that was asked for.
 	scenes["home"] = []step{
-		until(`document.querySelectorAll("#inUseList .item").length > 0`),
+		until(`!!document.querySelector("vfox-atlas, #inUseList .item")`),
 		until(`!location.hash.startsWith("#/sdk")`),
 		fitsTheWindow(),
 	}

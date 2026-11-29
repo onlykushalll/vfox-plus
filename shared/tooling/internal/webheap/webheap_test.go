@@ -118,6 +118,7 @@ const (
 	clipped                     // has a title and a button whose text does not fit, and some that do not count
 	unpaired                    // paired with no application: its page has the form that pairs it, and /app waits for that
 	refusing                    // paired with no application, and its form refuses the link of the application
+	mapped                      // draws the map of what is in use in place of the list, as the web interface does
 )
 
 // clippedMarkup is what the page of the mode clipped has besides the page of the tests: a title and the label of a button
@@ -191,6 +192,12 @@ func newServer(t *testing.T, mode serverMode) *server {
 		}
 		if mode == clipped {
 			_, _ = fmt.Fprint(w, strings.Replace(strings.Replace(testPage, "LISTED", listed, 1), "<script>", clippedMarkup+"\n<script>", 1))
+			return
+		}
+		if mode == mapped {
+			page := strings.Replace(testPage, `document.getElementById("inUseList").innerHTML = '<div class="item">nodejs 24.11.1</div>';`,
+				`document.getElementById("inUseList").replaceWith(document.createElement("vfox-atlas"));`, 1)
+			_, _ = fmt.Fprint(w, strings.Replace(page, "LISTED", listed, 1))
 			return
 		}
 		if mode == noScenes {
@@ -338,6 +345,15 @@ func TestRunMeasures(t *testing.T) {
 		if strings.HasPrefix(note, "lang=") {
 			t.Errorf("the language was pinned without -lang: %q", note)
 		}
+	}
+}
+
+// The overview shows the map of what is in use where there is something to draw, and the tool measures it as it measures
+// the list.
+func TestRunMeasuresAnOverviewThatDrawsItsMap(t *testing.T) {
+	got := runTool(t, newServer(t, mapped))
+	if got.err != nil || !strings.Contains(got.output, "webheap (app): ") {
+		t.Fatalf("%v: %q", got.err, got.output)
 	}
 }
 
