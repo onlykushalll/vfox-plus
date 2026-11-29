@@ -16,6 +16,7 @@ package state
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"runtime"
@@ -323,13 +324,13 @@ func (m *EnvModel) Run(command vfox.VfoxCommand) *VfoxTask {
 // The copy is bound to the task when it is enqueued, so that a task which
 // finishes immediately cannot outrun the registration of the copy.
 func (m *EnvModel) AddPluginFromSource(source, alias string) (*VfoxTask, error) {
+	if vfox.IsRemotePluginSource(source) {
+		return m.AddPluginFromURL(source, alias)
+	}
 	// The alias is checked before anything is copied.
 	command, err := m.Cli.AddPlugin("", source, alias)
 	if err != nil {
 		return nil, err
-	}
-	if vfox.IsRemotePluginSource(source) {
-		return m.Run(command), nil
 	}
 	files, temporary, err := m.temporaryDirectory()
 	if err != nil {
@@ -348,6 +349,23 @@ func (m *EnvModel) AddPluginFromSource(source, alias string) (*VfoxTask, error) 
 		return m.Run(command), nil
 	}
 	return m.Tasks.EnqueueWithFinalizer(command, prepared.Dispose), nil
+}
+
+// ErrNotURL reports that a plugin source is not a URL.
+var ErrNotURL = errors.New("the plugin source is not a URL")
+
+// AddPluginFromURL adds the plugin that vfox downloads from the URL source,
+// optionally under alias. It reads no file of any machine, which is why the
+// requests of other devices add plugins through it.
+func (m *EnvModel) AddPluginFromURL(source, alias string) (*VfoxTask, error) {
+	if !vfox.IsRemotePluginSource(source) {
+		return nil, ErrNotURL
+	}
+	command, err := m.Cli.AddPlugin("", source, alias)
+	if err != nil {
+		return nil, err
+	}
+	return m.Run(command), nil
 }
 
 // AddPluginUpload adds the plugin whose file, called name, holds content,

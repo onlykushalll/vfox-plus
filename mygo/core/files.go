@@ -114,8 +114,10 @@ func (LocalFiles) TemporaryCopy(root, name string, content []byte) (string, func
 // CopyName is the name of the copy of the file called name: the last element of
 // it, whatever separators it uses, or plugin.lua for a name without one.
 func CopyName(name string) string {
-	name = name[strings.LastIndexAny(name, `/\`)+1:]
-	if name == "" || name == "." || name == ".." {
+	// Base takes what is left of a separator of this system, so that no name leads
+	// out of the directory that gets the copy.
+	name = filepath.Base(name[strings.LastIndexAny(name, `/\`)+1:])
+	if name == "." || name == ".." || name == string(filepath.Separator) {
 		return "plugin.lua"
 	}
 	return name

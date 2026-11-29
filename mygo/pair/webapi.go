@@ -466,13 +466,15 @@ func startTask(model *state.EnvModel, req taskRequest) (*state.VfoxTask, error) 
 		if req.Sdk == "" || req.Version == "" {
 			return nil, &userError{"An SDK and a version are required."}
 		}
-		switch {
-		case req.Scope == "project" && listed(model, req.Path):
-			return must(cli.Use(req.Sdk, req.Version, core.UseScopeProject, req.Path))
-		case req.Scope != "" && req.Scope != "global":
-			return nil, &userError{"The browser offers the global scope and the listed projects only."}
+		switch req.Scope {
+		case "", "global":
+			return must(cli.Use(req.Sdk, req.Version, core.UseScopeGlobal, ""))
+		case "project":
+			if folder, ok := listed(model, req.Path); ok {
+				return must(cli.Use(req.Sdk, req.Version, core.UseScopeProject, folder))
+			}
 		}
-		return must(cli.Use(req.Sdk, req.Version, core.UseScopeGlobal, ""))
+		return nil, &userError{"The browser offers the global scope and the listed projects only."}
 	case "unuse":
 		if req.Sdk == "" {
 			return nil, &userError{"An SDK is required."}
@@ -485,7 +487,7 @@ func startTask(model *state.EnvModel, req taskRequest) (*state.VfoxTask, error) 
 		if !vfox.IsRemotePluginSource(req.Source) {
 			return nil, &userError{"Only plugin URLs can be added from the browser; upload local files instead."}
 		}
-		return model.AddPluginFromSource(req.Source, req.Alias)
+		return model.AddPluginFromURL(req.Source, req.Alias)
 	case "remove":
 		if req.Sdk == "" {
 			return nil, &userError{"A plugin is required."}
@@ -638,7 +640,7 @@ func (s *Server) servePlugins(writer http.ResponseWriter, request *http.Request)
 	}
 	var task *state.VfoxTask
 	if source.url != "" {
-		task, err = model.AddPluginFromSource(source.url, source.alias)
+		task, err = model.AddPluginFromURL(source.url, source.alias)
 	} else {
 		// vfox gets a copy of the upload, which the task deletes.
 		task, err = model.AddPluginUpload(source.name, source.content, source.alias)

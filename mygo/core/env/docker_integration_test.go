@@ -36,11 +36,16 @@ import (
 
 const testLabel = "dev.vfox.vfox-plus.test"
 
+// docker runs docker and returns what it prints to its standard output: what it
+// says of an image that it pulls goes to its standard error.
 func docker(t *testing.T, args ...string) string {
 	t.Helper()
-	output, err := exec.Command("docker", args...).CombinedOutput() //nolint:gosec // The docker of the test.
+	command := exec.Command("docker", args...) //nolint:gosec // The docker of the test.
+	var said strings.Builder
+	command.Stderr = &said
+	output, err := command.Output()
 	if err != nil {
-		t.Fatalf("docker %s: %v: %s", strings.Join(args, " "), err, output)
+		t.Fatalf("docker %s: %v: %s%s", strings.Join(args, " "), err, output, said.String())
 	}
 	return strings.TrimSpace(string(output))
 }

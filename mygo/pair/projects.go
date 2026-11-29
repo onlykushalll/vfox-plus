@@ -131,11 +131,15 @@ func (s *Server) serveProjects(writer http.ResponseWriter, request *http.Request
 			http.Error(writer, "A project is required.", http.StatusBadRequest)
 			return
 		}
-		if !slices.Contains(model.Projects.Suggestions(), req.Path) && !listed(model, req.Path) {
+		folder, ok := listed(model, req.Path)
+		if !ok {
+			folder, ok = suggested(model, req.Path)
+		}
+		if !ok {
 			http.Error(writer, "Only suggested projects can be added from the browser; add others in the desktop application.", http.StatusBadRequest)
 			return
 		}
-		if _, err := model.Projects.Add(req.Path); err != nil {
+		if _, err := model.Projects.Add(folder); err != nil {
 			writeTaskError(writer, &userError{err.Error()})
 			return
 		}
@@ -143,8 +147,8 @@ func (s *Server) serveProjects(writer http.ResponseWriter, request *http.Request
 		if !s.requireSameOrigin(writer, request) {
 			return
 		}
-		folder := request.URL.Query().Get("path")
-		if !listed(model, folder) {
+		folder, ok := listed(model, request.URL.Query().Get("path"))
+		if !ok {
 			http.Error(writer, "No such project.", http.StatusNotFound)
 			return
 		}
@@ -156,9 +160,26 @@ func (s *Server) serveProjects(writer http.ResponseWriter, request *http.Request
 	writeJSON(writer, projectsDTO(model))
 }
 
-// listed reports whether folder is a project of model.
-func listed(model *state.EnvModel, folder string) bool {
-	return slices.ContainsFunc(model.Projects.List(), func(ref state.ProjectRef) bool { return ref.Path == folder })
+// listed is the folder of the project of model that folder names, as the list
+// holds it: what a request sends is only compared, and goes no further.
+func listed(model *state.EnvModel, folder string) (string, bool) {
+	refs := model.Projects.List()
+	i := slices.IndexFunc(refs, func(ref state.ProjectRef) bool { return ref.Path == folder })
+	if i < 0 {
+		return "", false
+	}
+	return refs[i].Path, true
+}
+
+// suggested is the folder that the computer suggests to add and that folder
+// names, as the computer holds it, like listed.
+func suggested(model *state.EnvModel, folder string) (string, bool) {
+	suggestions := model.Projects.Suggestions()
+	i := slices.Index(suggestions, folder)
+	if i < 0 {
+		return "", false
+	}
+	return suggestions[i], true
 }
 
 // serveInstallProject queues the installation of the missing versions of a
@@ -181,7 +202,8 @@ func (s *Server) serveInstallProject(writer http.ResponseWriter, request *http.R
 		return
 	}
 	model.Vfox.EnsureChecked()
-	if !listed(model, req.Path) {
+	folder, ok := listed(model, req.Path)
+	if !ok {
 		http.Error(writer, "No such project.", http.StatusNotFound)
 		return
 	}
@@ -189,7 +211,7 @@ func (s *Server) serveInstallProject(writer http.ResponseWriter, request *http.R
 		writeTaskError(writer, err)
 		return
 	}
-	queued, err := model.Projects.InstallMissing(req.Path)
+	queued, err := model.Projects.InstallMissing(folder)
 	if err != nil && len(queued) == 0 {
 		writeTaskError(writer, err)
 		return
