@@ -42,7 +42,7 @@ func TestTasksTitleFollowsTheWebRules(t *testing.T) {
 		{"uninstall without a version", remote.Task{Operation: remote.OperationUninstall, Sdk: "java"}, "Uninstall java"},
 		{"alias set names the alias", remote.Task{Operation: remote.OperationAliasSet, Sdk: "java", Version: "21", Alias: "lts"}, "Name alias lts for java@21"},
 		{"alias unset", remote.Task{Operation: remote.OperationAliasUnset, Sdk: "java", Alias: "lts"}, "Remove alias lts of java"},
-		{"a plugin added by its name", remote.Task{Operation: remote.OperationAddPlugin, Sdk: "nodejs"}, "Add a plugin nodejs"},
+		{"a plugin added by its name", remote.Task{Operation: remote.OperationAddPlugin, Sdk: "nodejs"}, "Add plugin nodejs"},
 		{"update of every plugin", remote.Task{Operation: remote.OperationUpdateAllPlugins}, "Update all"},
 		{"an operation the phone does not know", remote.Task{Operation: "frobnicate", Sdk: "x"}, "Frobnicate x"},
 	}

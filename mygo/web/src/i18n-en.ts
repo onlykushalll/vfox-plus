@@ -238,8 +238,8 @@ export const en = {
   dismiss: "Dismiss",
   view: "View",
   log: "Log",
-  droppedHead: "",
-  droppedTail: " earlier lines dropped",
+  droppedOne: "1 earlier line dropped",
+  droppedMany: "{n} earlier lines dropped",
   downloadLog: "Download full log",
   // The settings.
   app: "Application",

@@ -14,8 +14,9 @@
 
 package i18n
 
-// english is the catalog of the web interface transcribed from mygo/web/src/i18n-en.ts:
-// its keys are the keys of that file, as they are, with their values.
+// english holds the messages that the phone took from the web interface (mygo/web/src/i18n-en.ts),
+// under the keys of that file and with its words. The web has dropped some of them since,
+// which the screens of the phone still show.
 var english = map[string]string{
 	"webH":                  "Connections",
 	"webRemote":             "Other devices",
@@ -47,7 +48,7 @@ var english = map[string]string{
 	"tasks":                 "Tasks",
 	"settings":              "Settings",
 	"installed":             "Installed",
-	"add":                   "Add a plugin",
+	"add":                   "Add plugin",
 	"tasksH":                "Tasks",
 	"clear":                 "Clear finished",
 	"app":                   "Application",
@@ -111,7 +112,7 @@ var english = map[string]string{
 	"official":              "Official",
 	"versionsN":             "Versions",
 	"active":                "In use",
-	"activeEmpty":           "No version in use yet.",
+	"activeEmpty":           "No SDK version is in use yet.",
 	"shellTitle":            "Use the versions in a terminal",
 	"shellStartup":          "Add this line to {file} so that new shells use the versions chosen here.",
 	"shellOnce":             "Run this once in {shell} so that new shells use the versions chosen here.",
@@ -128,8 +129,8 @@ var english = map[string]string{
 	"view":                  "View",
 	"all":                   "All",
 	"community":             "Community",
-	"droppedHead":           "",
-	"droppedTail":           " earlier lines dropped",
+	"droppedOne":            "1 earlier line dropped",
+	"droppedMany":           "{n} earlier lines dropped",
 	"downloadLog":           "Download full log",
 	"availableTab":          "Available",
 	"optionsTab":            "Options",

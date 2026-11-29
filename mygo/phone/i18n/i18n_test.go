@@ -33,8 +33,8 @@ func TestTheTwoLanguagesHaveTheSameKeys(t *testing.T) {
 }
 
 func TestTheWebCatalogsKeepTheWebKeys(t *testing.T) {
-	// The web's catalogs have 170 keys each; the phone's own messages are in
-	// phone.go and are not among them.
+	// The catalogs taken from the web have 170 keys each; the phone's own messages
+	// are in phone.go and are not among them.
 	if len(english) != 170 || len(chinese) != 170 {
 		t.Fatalf("the web catalogs have %d and %d keys, want 170 each", len(english), len(chinese))
 	}
@@ -62,10 +62,9 @@ func TestNoChineseMessageIsBlank(t *testing.T) {
 	}
 }
 
-func TestOnlyTheWebsPrefixIsBlankInEnglish(t *testing.T) {
-	// droppedHead is a blank prefix in English, as it is on the web.
+func TestNoEnglishMessageIsBlank(t *testing.T) {
 	for key, text := range english {
-		if text == "" && key != "droppedHead" {
+		if text == "" {
 			t.Errorf("the English message %q is blank", key)
 		}
 	}

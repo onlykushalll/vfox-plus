@@ -22,6 +22,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/version-fox/vfox-plus/mygo/phone/app"
+	"github.com/version-fox/vfox-plus/mygo/phone/i18n"
 	"github.com/version-fox/vfox-plus/mygo/phone/remote"
 )
 
@@ -56,7 +57,7 @@ func TestTheListShowsEachStatusWithItsTitle(t *testing.T) {
 	tsWaitText(t, tt, "Install nodejs@24.11.0")
 	for _, want := range []string{
 		"Queued", "Install and use go@1.24", "Running · 50%", "Uninstall java@21", "Running",
-		"Add a plugin nodejs", "Done", "Link node@20", "Failed", "Name alias lts for java@21", "Cancelled",
+		"Add plugin nodejs", "Done", "Link node@20", "Failed", "Name alias lts for java@21", "Cancelled",
 		"Clear finished",
 	} {
 		if !tsHas(tt, want) {
@@ -106,6 +107,22 @@ func TestATaskOpensItsOutputAndCanBeCancelled(t *testing.T) {
 	tsWaitText(t, tt, "Retry")
 	if !tsHas(tt, "Cancelled · 50%") {
 		t.Errorf("the cancelled task is not shown as cancelled, with its progress; the frame shows %q", tt.Texts())
+	}
+}
+
+func TestTheDroppedLinesOfAnOutputAreCounted(t *testing.T) {
+	i18n.SetLanguage(i18n.English)
+	for n, want := range map[int]string{1: "1 earlier line dropped", 2: "2 earlier lines dropped"} {
+		if got := droppedLines(n); got != want {
+			t.Errorf("droppedLines(%d) = %q, want %q", n, got, want)
+		}
+	}
+	i18n.SetLanguage(i18n.Chinese)
+	t.Cleanup(func() { i18n.SetLanguage(i18n.English) })
+	for n, want := range map[int]string{1: "更早的 1 行日志已丢弃", 2: "更早的 2 行日志已丢弃"} {
+		if got := droppedLines(n); got != want {
+			t.Errorf("droppedLines(%d) = %q, want %q", n, got, want)
+		}
 	}
 }
 

@@ -14,8 +14,9 @@
 
 package i18n
 
-// chinese is the catalog of the web interface transcribed from mygo/web/src/i18n-zh.ts:
-// its keys are the keys of that file, as they are, with their values.
+// chinese holds the messages that the phone took from the web interface (mygo/web/src/i18n-zh.ts),
+// under the keys of that file and with its words. The web has dropped some of them since,
+// which the screens of the phone still show.
 var chinese = map[string]string{
 	"webH":                  "连接",
 	"webRemote":             "其他设备",
@@ -111,7 +112,7 @@ var chinese = map[string]string{
 	"official":              "官方",
 	"versionsN":             "版本",
 	"active":                "在用",
-	"activeEmpty":           "暂无在用版本。",
+	"activeEmpty":           "还没有正在使用的 SDK 版本。",
 	"shellTitle":            "在终端中使用这些版本",
 	"shellStartup":          "将下面这行添加到 {file}，新的 Shell 就会使用这里选择的版本。",
 	"shellOnce":             "在 {shell} 中运行一次下面的命令，新的 Shell 就会使用这里选择的版本。",
@@ -128,8 +129,8 @@ var chinese = map[string]string{
 	"view":                  "查看",
 	"all":                   "全部",
 	"community":             "社区",
-	"droppedHead":           "更早的 ",
-	"droppedTail":           " 行日志已丢弃",
+	"droppedOne":            "更早的 1 行日志已丢弃",
+	"droppedMany":           "更早的 {n} 行日志已丢弃",
 	"downloadLog":           "下载完整日志",
 	"availableTab":          "可安装",
 	"optionsTab":            "选项",

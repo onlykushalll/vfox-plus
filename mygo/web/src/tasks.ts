@@ -23,7 +23,7 @@ import { api, copyText, messageOf, showError, snack, type RunRequest, type Task 
 import { loadTasks } from "./data";
 import { dockSays } from "./dock";
 import { taskPlace } from "./environment-text";
-import { t, tf } from "./i18n";
+import { t, tf, tn } from "./i18n";
 import { update } from "./render";
 import { goBack, navigate } from "./router";
 import { state } from "./state";
@@ -106,7 +106,7 @@ function outputView(task: Task, output: Output) {
   const log = (detail.log ?? []).join("\n");
   return html`<div class="tasklog">
     <p class="muted"><code>${detail.commandLine}</code></p>
-    ${detail.droppedLines ? html`<p class="muted">${t("droppedHead") + detail.droppedLines + t("droppedTail")}</p>` : nothing}
+    ${detail.droppedLines ? html`<p class="muted">${tn("droppedOne", "droppedMany", detail.droppedLines)}</p>` : nothing}
     ${detail.hasFullLog
       ? html`<div class="row"><a class="btn text" download href=${"/api/tasks/" + task.id + "/log"}>${t("downloadLog")}</a></div>`
       : nothing}

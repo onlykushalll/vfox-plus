@@ -238,8 +238,8 @@ export const zh = {
   dismiss: "忽略",
   view: "查看",
   log: "日志",
-  droppedHead: "更早的 ",
-  droppedTail: " 行日志已丢弃",
+  droppedOne: "更早的 1 行日志已丢弃",
+  droppedMany: "更早的 {n} 行日志已丢弃",
   downloadLog: "下载完整日志",
   // 设置。
   app: "应用",

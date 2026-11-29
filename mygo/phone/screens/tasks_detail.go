@@ -60,8 +60,7 @@ func (r *Root) taskDetail(k kit.Ctx, id int, lines int, inList bool) {
 		}
 		kit.Label(k, task.CommandLine, kit.Type(kit.BodySmall), cs.OnSurfaceVariant, kit.Monospace(), kit.Breakable(), kit.Selectable())
 		if task.DroppedLines > 0 {
-			dropped := i18n.Text("droppedHead") + strconv.Itoa(task.DroppedLines) + i18n.Text("droppedTail")
-			kit.Label(k, dropped, kit.Type(kit.BodySmall), cs.OnSurfaceVariant, kit.Breakable())
+			kit.Label(k, droppedLines(task.DroppedLines), kit.Type(kit.BodySmall), cs.OnSurfaceVariant, kit.Breakable())
 		}
 		text := strings.Join(task.Log, "\n")
 		output, total, shown := logTail(text, lines, taskOutputBytes)
@@ -135,4 +134,12 @@ func (r *Root) taskClearFinished() {
 	r.Do(func(ctx context.Context) error {
 		return r.service.ClearFinished(ctx)
 	}, "")
+}
+
+// droppedLines says how many old lines of the output of a task are gone.
+func droppedLines(n int) string {
+	if n == 1 {
+		return i18n.Text("droppedOne")
+	}
+	return strings.ReplaceAll(i18n.Text("droppedMany"), "{n}", strconv.Itoa(n))
 }
