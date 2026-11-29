@@ -46,6 +46,10 @@ type Web interface {
 	Publish() (string, error)
 	// Unpublish ends the public tunnel.
 	Unpublish()
+	// SetAccent says the accent colour of the desktop (0xAARRGGBB), or 0 where it
+	// has none, which the colour scheme of the web interface follows while the
+	// settings say so.
+	SetAccent(argb uint32)
 }
 
 // pairChoice is an address that a pairing link may name: what the dialog offers

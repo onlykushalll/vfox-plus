@@ -286,6 +286,29 @@ func TestThePublicAddressOfTheWebInterface(t *testing.T) {
 	}
 }
 
+// The colour scheme follows the accent of the desktop while the settings say so and there is one, and else the colour
+// that the settings choose.
+func TestTheSeedOfTheColourScheme(t *testing.T) {
+	s := settings.DefaultSettings()
+	s.SeedColor = 0xFF3F6FD8
+	for _, check := range []struct {
+		name         string
+		system       bool
+		accent, want uint32
+	}{
+		{"the accent of the desktop", true, 0xFF8800CC, 0xFF8800CC},
+		{"an accent is opaque", true, 0x808800CC, 0xFF8800CC},
+		{"a desktop without an accent", true, 0, 0xFF3F6FD8},
+		{"a transparent accent is none", true, 0x008800CC, 0xFF3F6FD8},
+		{"the colour of the settings", false, 0xFF8800CC, 0xFF3F6FD8},
+	} {
+		s.UseSystemColor = check.system
+		if got := s.ColorSeed(check.accent); got != check.want {
+			t.Errorf("%s: %#x, want %#x", check.name, got, check.want)
+		}
+	}
+}
+
 func TestLanguageCodes(t *testing.T) {
 	if settings.LanguageSystem.LanguageCode() != "" || settings.LanguageEnglish.LanguageCode() != "en" ||
 		settings.LanguageSimplifiedChinese.LanguageCode() != "zh" {

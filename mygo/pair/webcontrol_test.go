@@ -41,12 +41,23 @@ type fakeControl struct {
 	linkErr error
 	asked   []string
 	quits   atomic.Int32
+	// seed is the colour of the scheme, the default seed while 0.
+	seed uint32
 }
 
 func (f *fakeControl) Status() pair.Status {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.status
+}
+
+func (f *fakeControl) Seed() uint32 {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.seed == 0 {
+		return settings.DefaultSeedColor
+	}
+	return f.seed
 }
 
 func (f *fakeControl) RemoteLink(host string) (string, error) {

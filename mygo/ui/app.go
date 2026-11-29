@@ -106,8 +106,11 @@ type App struct {
 
 	themeKey themeKey
 	uiTheme  *mui.Theme
-	l10n     atomic.Pointer[i18n.Localizations]
-	english  i18n.ArbCatalogue
+	// accent is the accent colour of the desktop (0xAARRGGBB) that the server for
+	// other devices was told last.
+	accent  uint32
+	l10n    atomic.Pointer[i18n.Localizations]
+	english i18n.ArbCatalogue
 
 	// tray is the icon in the tray while the application runs without its window, and
 	// nil otherwise. It is changed from the main thread, and read from goroutines of any
@@ -454,10 +457,12 @@ func (a *App) watchTasks() {
 // what it depends on.
 func (a *App) syncTheme(desktopDark bool, preferences mui.Preferences) {
 	current := a.workspace.Settings.Settings()
-	seed := current.SeedColor
-	if current.UseSystemColor && preferences.Accent.A != 0 {
-		seed = 0xFF000000 | uint32(preferences.Accent.R)<<16 | uint32(preferences.Accent.G)<<8 | uint32(preferences.Accent.B)
+	if accent := argbOf(preferences.Accent); accent != a.accent {
+		// The web interface takes its colours from the accent too.
+		a.accent = accent
+		a.web.SetAccent(accent)
 	}
+	seed := current.ColorSeed(a.accent)
 	dark := false
 	switch current.Theme {
 	case settings.ThemeDark:
@@ -475,6 +480,11 @@ func (a *App) syncTheme(desktopDark bool, preferences mui.Preferences) {
 		a.env.Theme.MoveRegardless()
 	}
 	a.uiTheme = a.env.Theme.UI()
+}
+
+// argbOf is a colour as 0xAARRGGBB.
+func argbOf(c mui.Color) uint32 {
+	return uint32(c.A)<<24 | uint32(c.R)<<16 | uint32(c.G)<<8 | uint32(c.B)
 }
 
 // useSystemLanguages puts the languages that the system says the user reads before the

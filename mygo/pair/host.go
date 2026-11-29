@@ -117,6 +117,10 @@ type Host struct {
 	// tunnel publishes the server for other devices through Cloudflare, while
 	// the user keeps the switch on.
 	tunnel *Tunnel
+	// accent is the accent colour of the desktop (0xAARRGGBB) that the interface
+	// said last, 0 where the desktop has none or the interface said none yet, and
+	// seed the colour of the scheme that the listeners were told of last.
+	accent, seed uint32
 }
 
 // NewHost creates the host of the server for other devices. Nothing is served
@@ -134,7 +138,49 @@ func (h *Host) Start() {
 	if h.closed || h.stop != nil {
 		return
 	}
-	h.stop = h.workspace.Settings.AddListener(func() { go h.Apply() })
+	h.seed = h.seedLocked()
+	h.stop = h.workspace.Settings.AddListener(func() {
+		h.announceSeed()
+		go h.Apply()
+	})
+}
+
+// Seed implements Control: it is the colour (0xAARRGGBB) that the colour scheme
+// of the application is generated from: the accent of the desktop while the
+// settings follow it and the interface said that there is one, and else the
+// colour that the settings choose, as without a window.
+func (h *Host) Seed() uint32 {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.seedLocked()
+}
+
+func (h *Host) seedLocked() uint32 {
+	return h.workspace.Settings.Settings().ColorSeed(h.accent)
+}
+
+// SetAccent tells the host the accent colour of the desktop (0xAARRGGBB), as the
+// interface learns it, or 0 where the desktop has none. The host keeps it while
+// the application runs without its window, and tells its listeners when the
+// colour of the scheme changes with it.
+func (h *Host) SetAccent(argb uint32) {
+	h.mu.Lock()
+	h.accent = argb
+	h.mu.Unlock()
+	h.announceSeed()
+}
+
+// announceSeed tells the listeners that the colour of the scheme is another than
+// the one that they were told of last, when it is.
+func (h *Host) announceSeed() {
+	h.mu.Lock()
+	seed := h.seedLocked()
+	changed := seed != h.seed && !h.closed
+	h.seed = seed
+	h.mu.Unlock()
+	if changed {
+		h.NotifyListeners()
+	}
 }
 
 // Apply makes the server match the settings now: it starts it when other devices

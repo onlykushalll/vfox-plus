@@ -54,6 +54,11 @@ func TestTheInterfaceIsServedByTheGatewayAndWhatItReadsIsTheInstances(t *testing
 	if status, body := b.get("/api/sdks/nodejs/info"); status != http.StatusOK || !strings.Contains(body, "nodejs") {
 		t.Errorf("/api/sdks/nodejs/info = %d %.200s", status, body)
 	}
+	// So are the colours of the page, those of the seed that the instance has.
+	status, theme := b.get("/api/theme")
+	if _, wantTheme := direct.get("/api/theme"); status != http.StatusOK || theme != wantTheme || !strings.Contains(theme, `"seed":"#f28c1b"`) {
+		t.Errorf("/api/theme through the gateway: %d %.200s, the instance says %.200s", status, theme, wantTheme)
+	}
 	if status, _ := b.get("/api/nothing"); status != http.StatusNotFound {
 		t.Errorf("a route that the instance has not answers %d, want its 404", status)
 	}

@@ -64,6 +64,8 @@ func (f *fakeControl) Status() pair.Status {
 	}
 }
 
+func (f *fakeControl) Seed() uint32 { return settings.DefaultSeedColor }
+
 func (f *fakeControl) RemoteLink(host string) (string, error) {
 	return fmt.Sprintf("https://%s:8369/auth/connect/%s", host, strings.Repeat("a", 32)), nil
 }

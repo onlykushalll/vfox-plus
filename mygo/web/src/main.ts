@@ -17,7 +17,7 @@
 import "./theme.css";
 import { render } from "lit-html";
 import { initChrome, renderChrome } from "./chrome";
-import { loadInventory, loadProjects, loadTasks, onInventory, onTasks, refreshAll } from "./data";
+import { loadInventory, loadProjects, loadTasks, loadTheme, onInventory, onTasks, refreshAll } from "./data";
 import { renderDock, seenFailures } from "./dock";
 import { el } from "./dom";
 import { initEnvironments, loadEnvironments, renderEnvironments, restoreEnvironment } from "./environments";
@@ -35,6 +35,7 @@ import { updateDetail } from "./sdk-data";
 import { forgetSettings, loadWeb, reconcileSettings, settingsChanged, settingsPage } from "./settings";
 import { setLive, state } from "./state";
 import { refreshOutputs, tasksPage, watchTasks } from "./tasks";
+import { followAppearance } from "./theme";
 import { reconcileToolchain, toolchainPage } from "./toolchain";
 import { takeOpening, transition, type Motion } from "./transition";
 
@@ -189,22 +190,20 @@ function connectEvents(): void {
     // The folders that the computer suggests are those of its development containers.
     void loadProjects();
   });
-  es.addEventListener("web", () => loadWeb());
-  es.addEventListener("hello", () => void loadEnvironments().then(() => refreshAll()));
-}
-
-function applyTheme(): void {
-  const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  // The application says "web" when the colour of its scheme changed, too.
+  es.addEventListener("web", () => {
+    loadWeb();
+    void loadTheme();
+  });
+  es.addEventListener("hello", () => {
+    void loadTheme();
+    void loadEnvironments().then(() => refreshAll());
+  });
 }
 
 /* boot */
-applyTheme();
-try {
-  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
-} catch {
-  /* older browsers */
-}
+followAppearance();
+void loadTheme();
 {
   let stored: string | null = null;
   try {

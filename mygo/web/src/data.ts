@@ -22,6 +22,7 @@
 import { api, messageOf, showError, type DoctorReport, type Inventory, type Projects, type Task } from "./api";
 import { update } from "./render";
 import { state } from "./state";
+import { applyTheme, type Theme } from "./theme";
 
 /**
  * Runs `load` once at a time: a call while it runs makes it run once more when it
@@ -132,6 +133,15 @@ export const loadDoctor = coalesced(async () => {
   }
   doctor.loading = false;
   update();
+});
+
+/** Reads the colours of the application, which the page takes on. */
+export const loadTheme = coalesced(async () => {
+  try {
+    applyTheme((await api("/api/theme")) as Theme);
+  } catch {
+    /* the page keeps its colours */
+  }
 });
 
 /** Reads everything that the pages show again. */

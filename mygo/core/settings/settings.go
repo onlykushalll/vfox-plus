@@ -247,6 +247,15 @@ func (s AppSettings) EffectiveWebPort() int {
 	return DefaultWebPort
 }
 
+// ColorSeed is the colour (0xAARRGGBB) that the colour scheme is generated from: the accent colour of the desktop while
+// UseSystemColor is on and there is one, and SeedColor otherwise. An accent that is transparent, such as 0, is none.
+func (s AppSettings) ColorSeed(accent uint32) uint32 {
+	if s.UseSystemColor && accent>>24 != 0 {
+		return 0xFF000000 | accent
+	}
+	return s.SeedColor
+}
+
 // DefaultSettings returns the settings of a fresh installation.
 func DefaultSettings() AppSettings {
 	return AppSettings{

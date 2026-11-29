@@ -42,12 +42,17 @@ const DefaultBind = "127.0.0.1"
 const DefaultSessionTTL = 24 * time.Hour
 
 // Control is what the server asks of the application besides vfox: how
-// the other devices can connect, and the end of the application. The Host
-// implements it. Its listeners are told when the status may have changed.
+// the other devices can connect, the colour of the interface, and the end of
+// the application. The Host implements it. Its listeners are told when the
+// status or the colour may have changed.
 type Control interface {
 	state.Listenable
 	// Status describes the server for other devices.
 	Status() Status
+	// Seed is the colour (0xAARRGGBB) that the colour scheme of the application
+	// is generated from: that of the desktop while the settings follow it, and
+	// else the one that they choose.
+	Seed() uint32
 	// RemoteLink mints a pairing link for a device on the network, with host as
 	// the address of this computer in it, or the most likely one when host is
 	// empty. It fails while no server listens for other devices.
@@ -170,6 +175,7 @@ func NewServer(options Options) (*Server, error) {
 	mux.HandleFunc("/api/projects", server.serveProjects)
 	mux.HandleFunc("/api/projects/install", server.serveInstallProject)
 	mux.HandleFunc("/api/scene", server.serveScene)
+	mux.HandleFunc("/api/theme", server.serveTheme)
 	mux.HandleFunc("/api/events", server.serveEvents)
 	server.routeEnvironments(mux)
 	server.handler = mux

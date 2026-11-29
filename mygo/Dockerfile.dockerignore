@@ -19,6 +19,9 @@ build/
 coverage.out
 sandbox/
 assets/
-ui/
+# Of the window, only the colour utilities: the server that the gateway is a
+# client of makes the colours of the web interface with them (package pair).
+ui/*
+!ui/mcu
 **/*_test.go
 **/testdata/
