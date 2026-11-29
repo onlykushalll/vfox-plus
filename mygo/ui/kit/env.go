@@ -74,6 +74,10 @@ type Env struct {
 	// Compact says that the window is narrow, which the navigation shows as a
 	// bar at the bottom and which snack bars keep above.
 	Compact bool
+	// SnackbarRoom is the height in dp of what the window shows at its bottom that
+	// snack bars keep above besides the navigation bar, such as the dock of the
+	// tasks of the phone; 0 where there is nothing more.
+	SnackbarRoom float32
 	// Software says that the window is drawn by the CPU, which draws every
 	// pixel of what scales again in each frame: the transitions that scale
 	// (pages, dialogs, menus) then only fade, to keep up with the display. The

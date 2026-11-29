@@ -83,6 +83,9 @@ func (e *Env) LayoutSnackbars(c Ctx) {
 		if e.Compact {
 			bottom += BarHeight(c)
 		}
+		if e.SnackbarRoom > 0 {
+			bottom = max(bottom, e.SnackbarRoom+8)
+		}
 		viewport.Padding(16, 16, bottom, 16).AlignItems(ui.Center).Gap(8)
 		for _, t := range toasts {
 			snack, _ := t.Data.(Snack)
