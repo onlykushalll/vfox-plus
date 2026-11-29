@@ -235,8 +235,12 @@ func label(p *ui.Painter, text string, x, y, size float32, weight int, col ui.Co
 	p.RichText(x-w/2, y-h/2, 0, span)
 }
 
-// chip draws a pill with a text centred at (x, y), held between left and right.
+// chip draws a pill with a text centred at (x, y), held between left and right;
+// none where x is not between them, as what it names does not show.
 func chip(p *ui.Painter, text string, x, y, size float32, background, foreground ui.Color, left, right float32) {
+	if x < left || x > right {
+		return
+	}
 	span := ui.Span{Text: text, Font: kit.UIFamilies, Size: size, Weight: 600, Color: foreground}
 	w, h := p.MeasureText(0, span)
 	width, height := w+size*1.6, max(h, size*2.1)

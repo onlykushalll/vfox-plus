@@ -249,6 +249,7 @@ Settings of the GUI itself are stored as JSON:
 | `extraEnvironment` | object          | `{}`         | Extra environment variables for vfox on the computer, e.g. mirrors. |
 | `environments`     | object          | absent       | The `vfoxExecutable` and `extraEnvironment` of the other [environments](environments.md), by their ID: `{"wsl:Ubuntu": {"extraEnvironment": {}}}`. |
 | `railExpanded`     | boolean         | `false`      | Whether the navigation rail shows its labels.              |
+| `overviewList`     | boolean         | `false`      | Whether the overview lists what is in use rather than drawing its [map](ui-spec.md#overview). |
 | `lightweight`      | boolean         | `false`      | Closing the window leaves the application running without it, while other devices may connect. |
 | `webRemote`        | boolean         | `false`      | Let other devices on the network connect, over HTTPS: the Docker gateway, phones and other computers. |
 | `webInterface`, `remoteAccess` | boolean | absent | Retired: the application serves no web interface on its computer. Read only, so that they are dropped from the file, and never written. |

@@ -44,6 +44,7 @@ func TestSettingsRoundTrip(t *testing.T) {
 		VfoxExecutable:   "/opt/vfox",
 		ExtraEnvironment: map[string]string{"A": "1"},
 		RailExpanded:     true,
+		OverviewList:     true,
 		Lightweight:      true,
 		WebRemote:        true,
 		WebPort:          9000,
@@ -70,7 +71,7 @@ func TestSettingsWriteTheKeysOfTheSpecificationInOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(raw)
-	keys := []string{`"theme"`, `"useSystemColor"`, `"seedColor"`, `"motion"`, `"language"`, `"extraEnvironment"`, `"railExpanded"`, `"lightweight"`, `"webRemote"`, `"searches"`, `"updateMirror"`}
+	keys := []string{`"theme"`, `"useSystemColor"`, `"seedColor"`, `"motion"`, `"language"`, `"extraEnvironment"`, `"railExpanded"`, `"overviewList"`, `"lightweight"`, `"webRemote"`, `"searches"`, `"updateMirror"`}
 	previous := -1
 	for _, key := range keys {
 		index := strings.Index(text, key)
@@ -89,13 +90,13 @@ func TestSettingsWriteTheKeysOfTheSpecificationInOrder(t *testing.T) {
 func TestSettingsIgnoreMalformedValuesAndKeepUnknownKeys(t *testing.T) {
 	parsed := settings.SettingsFromJSON(decode(t, `{"theme":"purple","useSystemColor":"yes",`+
 		`"seedColor":"#fff","motion":"wild","language":42,"vfoxExecutable":"",`+
-		`"extraEnvironment":{"A":"1","B":2},"railExpanded":1,"webInterface":"yes","lightweight":1,`+
+		`"extraEnvironment":{"A":"1","B":2},"railExpanded":1,"overviewList":1,"webInterface":"yes","lightweight":1,`+
 		`"webRemote":"on","webPort":"8080","webCertificate":7,"remoteAccess":"yes","future":true}`))
 	if parsed.Theme != settings.ThemeSystem || !parsed.UseSystemColor ||
 		parsed.SeedColor != settings.DefaultSeedColor || parsed.Motion != settings.MotionSystem ||
 		parsed.Language != settings.LanguageSystem ||
 		parsed.VfoxExecutable != "" || !reflect.DeepEqual(parsed.ExtraEnvironment, map[string]string{"A": "1"}) ||
-		parsed.RailExpanded || parsed.Lightweight || parsed.WebRemote ||
+		parsed.RailExpanded || parsed.OverviewList || parsed.Lightweight || parsed.WebRemote ||
 		parsed.WebPort != 0 || parsed.WebCertificate != "" {
 		t.Errorf("got %#v", parsed)
 	}
@@ -185,6 +186,7 @@ func TestSettingsCompareByValue(t *testing.T) {
 	}
 	for name, change := range map[string]func(*settings.AppSettings){
 		"the lightweight mode":        func(s *settings.AppSettings) { s.Lightweight = true },
+		"the list of the overview":    func(s *settings.AppSettings) { s.OverviewList = true },
 		"the access of other devices": func(s *settings.AppSettings) { s.WebRemote = true },
 		"the port":                    func(s *settings.AppSettings) { s.WebPort = 9000 },
 		"the certificate":             func(s *settings.AppSettings) { s.WebCertificate = "cert.pem" },

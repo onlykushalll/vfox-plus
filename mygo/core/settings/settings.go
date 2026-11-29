@@ -108,6 +108,8 @@ type AppSettings struct {
 	Environments map[string]EnvironmentSettings
 	// Whether the navigation rail shows labels next to the icons.
 	RailExpanded bool
+	// Whether the overview lists what is in use rather than drawing its map.
+	OverviewList bool
 	// Whether closing the window keeps the application running without it, with
 	// the other devices still connected, instead of quitting. It only means
 	// something while other devices may connect.
@@ -265,7 +267,7 @@ func DefaultSettings() AppSettings {
 // are read only so that they are not kept as unknown keys, and they are never written.
 var knownKeys = map[string]bool{
 	"theme": true, "useSystemColor": true, "seedColor": true, "motion": true, "language": true,
-	"vfoxExecutable": true, "extraEnvironment": true, "railExpanded": true,
+	"vfoxExecutable": true, "extraEnvironment": true, "railExpanded": true, "overviewList": true,
 	"webInterface": true, "lightweight": true, "webRemote": true, "webPort": true,
 	"webCertificate": true, "webKey": true, "webPublicAddress": true,
 	"remoteAccess": true, "searches": true, "updateMirror": true, "environments": true,
@@ -366,6 +368,9 @@ func SettingsFromJSON(data interface{}) AppSettings {
 	if expanded, ok := object["railExpanded"].(bool); ok && expanded {
 		settings.RailExpanded = true
 	}
+	if list, ok := object["overviewList"].(bool); ok {
+		settings.OverviewList = list
+	}
 	if lightweight, ok := object["lightweight"].(bool); ok {
 		settings.Lightweight = lightweight
 	}
@@ -449,6 +454,7 @@ func settingsJSON(settings AppSettings) string {
 		}
 	}
 	fmt.Fprintf(&out, ",%q:%v", "railExpanded", settings.RailExpanded)
+	fmt.Fprintf(&out, ",%q:%v", "overviewList", settings.OverviewList)
 	fmt.Fprintf(&out, ",%q:%v", "lightweight", settings.Lightweight)
 	fmt.Fprintf(&out, ",%q:%v", "webRemote", settings.WebRemote)
 	if ValidWebPort(settings.WebPort) {
@@ -506,7 +512,7 @@ func (s AppSettings) MarshalJSON() ([]byte, error) {
 func (s AppSettings) Equal(other AppSettings) bool {
 	if s.Theme != other.Theme || s.UseSystemColor != other.UseSystemColor ||
 		s.SeedColor != other.SeedColor || s.Motion != other.Motion || s.Language != other.Language ||
-		s.VfoxExecutable != other.VfoxExecutable || s.RailExpanded != other.RailExpanded ||
+		s.VfoxExecutable != other.VfoxExecutable || s.RailExpanded != other.RailExpanded || s.OverviewList != other.OverviewList ||
 		s.Lightweight != other.Lightweight ||
 		s.WebRemote != other.WebRemote || s.EffectiveWebPort() != other.EffectiveWebPort() ||
 		s.WebCertificate != other.WebCertificate || s.WebKey != other.WebKey ||

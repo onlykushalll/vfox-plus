@@ -211,3 +211,42 @@ func TestTheSceneOfAnEnvironmentShowsItsProjects(t *testing.T) {
 		t.Errorf("links %+v", got.Map.Links)
 	}
 }
+
+func TestAParcelIsAtTheStationOfItsStage(t *testing.T) {
+	for _, tt := range []struct {
+		status string
+		stage  vfox.InstallStage
+		want   int
+	}{
+		{"running", "", scene.StationResolve},
+		{"running", vfox.StageResolving, scene.StationResolve},
+		{"running", vfox.StageDownloading, scene.StationDownload},
+		{"failed", vfox.StageVerifying, scene.StationVerify},
+		{"cancelled", vfox.StageUnpacking, scene.StationUnpack},
+		{"running", vfox.StageInstalled, scene.StationDone},
+		{"succeeded", "", scene.StationDone},
+	} {
+		if got := (scene.Parcel{Status: tt.status, Stage: tt.stage}).Station(); got != tt.want {
+			t.Errorf("%s at %q is at %d, want %d", tt.status, tt.stage, got, tt.want)
+		}
+	}
+}
+
+func TestTheConveyorShowsWhatRunsOrElseWhatEndedLast(t *testing.T) {
+	var pipeline scene.Pipeline
+	if _, ok := pipeline.Shown(); ok || !pipeline.IsEmpty() {
+		t.Error("an empty conveyor shows a parcel")
+	}
+	pipeline.Queue = []scene.Parcel{{Task: 3}}
+	if _, ok := pipeline.Shown(); ok || pipeline.IsEmpty() {
+		t.Error("what waits is on the conveyor, but not shown")
+	}
+	pipeline.Ended = []scene.Parcel{{Task: 2}, {Task: 1}}
+	if p, _ := pipeline.Shown(); p.Task != 2 {
+		t.Errorf("shown %d, want the last that ended", p.Task)
+	}
+	pipeline.Current = &scene.Parcel{Task: 4}
+	if p, _ := pipeline.Shown(); p.Task != 4 {
+		t.Errorf("shown %d, want the one that runs", p.Task)
+	}
+}

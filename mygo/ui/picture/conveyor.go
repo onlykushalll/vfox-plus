@@ -26,7 +26,6 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/version-fox/vfox-plus/mygo/core/vfox"
 	"github.com/version-fox/vfox-plus/mygo/state"
 	"github.com/version-fox/vfox-plus/mygo/state/scene"
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
@@ -48,13 +47,15 @@ const (
 
 	binZ = -1.32
 
-	conveyorPitch = 0.5
-	conveyorYaw   = -0.34
-	// signRoom is the room in dp over the heads of the stations for their signs
-	// and names, and nameRoom the room under the belt for the name of the
-	// parcel.
-	signRoom = 62
-	nameRoom = 26
+	conveyorPitch = 0.46
+	conveyorYaw   = -0.24
+	// signRoom and signText are the room in dp over the heads of the stations for
+	// their signs and, as large as their text, for their names; nameRoom and
+	// nameText that under the belt for the name of the parcel.
+	signRoom = 50
+	signText = 12
+	nameRoom = 14
+	nameText = 12
 	// yawRange is how far the view turns each way from where it starts, radians.
 	yawRange = 0.6
 
@@ -67,9 +68,6 @@ const (
 	confettiTime = 1500 * time.Millisecond
 	verifyShown  = 900 * time.Millisecond
 )
-
-// stationDone is the station of a parcel that is installed: the shelf.
-const stationDone = 4
 
 // stationMorphs turn the sign of a station from a circle into the shape of its
 // state: running, over and failed.
@@ -119,37 +117,6 @@ type conveyorState struct {
 	turn         turn
 }
 
-// shown is the parcel that the conveyor shows: the one that runs, or else the
-// one that ended last.
-func (s ConveyorSpec) shown() (scene.Parcel, bool) {
-	if s.Pipeline.Current != nil {
-		return *s.Pipeline.Current, true
-	}
-	if len(s.Pipeline.Ended) > 0 {
-		return s.Pipeline.Ended[0], true
-	}
-	return scene.Parcel{}, false
-}
-
-// StationOf is the station of a parcel: the stage that it reached, the first
-// before any, and the shelf once it is installed.
-func StationOf(parcel scene.Parcel) int {
-	if parcel.Status == string(state.TaskSucceeded) {
-		return stationDone
-	}
-	switch parcel.Stage {
-	case vfox.StageDownloading:
-		return 1
-	case vfox.StageVerifying:
-		return 2
-	case vfox.StageUnpacking:
-		return 3
-	case vfox.StageInstalled:
-		return stationDone
-	}
-	return 0
-}
-
 // frame is what one painting of the conveyor draws: the positions on their
 // springs and the time.
 type frame struct {
@@ -161,6 +128,8 @@ type frame struct {
 	// The springs.
 	x, fill, lid, gone, errored, tile, yaw float32
 	on, over, bad                          [4]float32
+	// text scales the text of the picture.
+	text float32
 	// since and ended are the moments of the state; still stops what moves with
 	// the time.
 	since, ended time.Time
@@ -173,10 +142,10 @@ func Conveyor(k kit.Ctx, s ConveyorSpec) ui.Element {
 	k.Key(s.ID)
 	el := ui.Box(k.Context).FillWidth().Cursor(ui.CursorGrab).Focusable().FocusRing(false).Label(s.Description)
 	memory := ui.Local(el, "conveyor", func() conveyorState { return conveyorState{} })
-	parcel, has := s.shown()
-	station := 0
+	parcel, has := s.Pipeline.Shown()
+	station := scene.StationResolve
 	if has {
-		station = StationOf(parcel)
+		station = parcel.Station()
 	}
 	now := k.Now()
 	if has && (parcel.Task != memory.task || !memory.seen) {
@@ -200,7 +169,7 @@ func Conveyor(k kit.Ctx, s ConveyorSpec) ui.Element {
 	still := theme.Still(k.Preferences().ReduceMotion)
 	spatial, effects := theme.Motion.SlowSpatial.Anim(), theme.Motion.DefaultEffects.Anim()
 	f := frame{
-		spec: s, parcel: parcel, has: has, station: station, since: memory.since, ended: memory.ended, still: still,
+		spec: s, parcel: parcel, has: has, station: station, since: memory.since, ended: memory.ended, still: still, text: textScale(k),
 		failed:  has && parcel.Status == string(state.TaskFailed),
 		done:    has && parcel.Status == string(state.TaskSucceeded),
 		running: has && parcel.Status == string(state.TaskRunning),
@@ -288,13 +257,21 @@ func (f *frame) view(r ui.Rect) camera {
 		minU, maxU = math.Min(minU, u), math.Max(maxU, u)
 		minV, maxV = math.Min(minV, v), math.Max(maxV, v)
 	}
+	// The belt, from the queue to the shelf.
 	for _, x := range []float64{queueX - 0.7, shelfX + 0.75} {
-		for _, y := range []float64{-0.66, headY} {
+		for _, y := range []float64{-0.66, beltY} {
 			for _, z := range []float64{-0.75, 0.95} {
 				include(x, y, z)
 			}
 		}
 	}
+	// The heads of the stations, the queue and the shelf with its name.
+	for _, x := range []float64{stationX[0] - 0.4, stationX[3] + 0.8} {
+		include(x, headY, 0)
+		include(x, headY+0.17, 0.86)
+	}
+	include(queueX-0.7, 1.4, 0)
+	include(shelfX+0.7, 2, 0.4)
 	// The bin of what failed, in front of the belt, comes into view as it is
 	// shown.
 	if f.errored > 0 {
@@ -308,7 +285,8 @@ func (f *frame) view(r ui.Rect) camera {
 		minV = before[2] + (minV-before[2])*by
 		maxV = before[3] + (maxV-before[3])*by
 	}
-	height := float64(r.H - signRoom - nameRoom)
+	signs := signRoom + signText*f.text
+	height := float64(r.H - signs - nameRoom - nameText*f.text)
 	scale := height / (maxV - minV)
 	narrow := r.W < narrowPicture
 	if narrow {
@@ -326,7 +304,7 @@ func (f *frame) view(r ui.Rect) camera {
 	}
 	cam := newCamera(float64(conveyorYaw+f.yaw), conveyorPitch, float32(scale))
 	cam.cx = r.X + r.W/2 - float32(middle*scale)
-	cam.cy = r.Y + signRoom + float32((height-(maxV-minV)*scale)/2-minV*scale)
+	cam.cy = r.Y + signs + float32((height-(maxV-minV)*scale)/2-minV*scale)
 	return cam
 }
 
@@ -472,20 +450,20 @@ func (s *scenePainter) shelf() {
 		}
 		cam.draw(p, solid{x: shelfX, y: y, z: -0.05, w: 1.0, h: 0.28, d: 0.66, colour: mix(cs.SurfaceContainerHighest, cs.OutlineVariant, 0.35), radius: 7})
 		at := cam.at(shelfX, y+0.14, -0.38)
-		label(p, before[i].Version, at.x, at.y, min(max(cam.scale*0.17, 8), 11), 700, cs.OnSurfaceVariant)
+		label(p, before[i].Version, at.x, at.y, min(max(cam.scale*0.17, 8), 11)*f.text, 700, cs.OnSurfaceVariant)
 	}
 	if t := float64(f.tile); t > 0.001 && f.done {
 		w, h := 0.9+0.14*t, 0.44*min(max(t*1.4, 0.4), 1.15)
 		cam.draw(p, solid{x: shelfX, y: 1.0, z: -0.05, w: w, h: h, d: 0.68, colour: cs.PrimaryFixedDim, radius: 10})
 		at := cam.at(shelfX, 1.0+h/2, -0.39)
-		label(p, f.parcel.Version, at.x, at.y, min(max(cam.scale*0.19, 9), 12), 800, cs.OnPrimaryFixed)
+		label(p, f.parcel.Version, at.x, at.y, min(max(cam.scale*0.19, 9), 12)*f.text, 800, cs.OnPrimaryFixed)
 		badge := cam.at(shelfX+0.55, 1.0+h+0.06, -0.4)
 		size := min(max(cam.scale*0.4, 16), 26) * float32(t)
 		shapeAt(p, shapes.ShapeSunny.Cubics, badge.x, badge.y, size, 0, cs.Tertiary)
 		icon(p, "check", badge.x, badge.y, size*0.7, cs.OnTertiary)
 	}
 	at := cam.at(shelfX, 2.0, 0)
-	chip(p, f.spec.Shelf, at.x, at.y-8, 11, cs.SurfaceContainer, cs.OnSurfaceVariant, s.r.X, s.r.X+s.r.W)
+	chip(p, f.spec.Shelf, at.x, at.y-8, 11*f.text, cs.SurfaceContainer, cs.OnSurfaceVariant, s.r.X, s.r.X+s.r.W)
 }
 
 // queue draws the tray of the installations that wait, with a parcel for each of
@@ -509,7 +487,7 @@ func (s *scenePainter) queue() {
 	}
 	if len(waiting) > 0 && f.spec.Queued != nil {
 		at := cam.at(queueX, 0.6+0.62*float64(min(len(waiting), 2)), 0)
-		chip(p, f.spec.Queued(len(waiting)), at.x, at.y, 11, cs.SurfaceContainer, cs.OnSurfaceVariant, s.r.X, s.r.X+s.r.W)
+		chip(p, f.spec.Queued(len(waiting)), at.x, at.y, 11*f.text, cs.SurfaceContainer, cs.OnSurfaceVariant, s.r.X, s.r.X+s.r.W)
 	}
 }
 
@@ -645,7 +623,7 @@ func (s *scenePainter) name() {
 	at := cam.at(float64(f.x), -0.2-0.5*slide, binZ*slide-0.72)
 	background := mix(cs.PrimaryContainer, cs.ErrorContainer, f.errored)
 	foreground := mix(cs.OnPrimaryContainer, cs.OnErrorContainer, f.errored)
-	chip(p, f.parcel.Sdk+" "+f.parcel.Version, at.x, at.y+8, 12, background.Alpha(1-2*f.gone), foreground.Alpha(1-2*f.gone), s.r.X, s.r.X+s.r.W)
+	chip(p, f.parcel.Sdk+" "+f.parcel.Version, at.x, at.y+8*f.text, 12*f.text, background.Alpha(1-2*f.gone), foreground.Alpha(1-2*f.gone), s.r.X, s.r.X+s.r.W)
 }
 
 // scan is the beam that checks the parcel at the third station.
@@ -732,7 +710,7 @@ func (s *scenePainter) badges() {
 		case i == 1 && on > 0.5 && f.parcel.Progress != nil && f.spec.Percent != nil:
 			text += " " + f.spec.Percent(int(math.Round(float64(f.fill)*100)))
 		}
-		chip(p, text, at.x, at.y-size*0.72-12-6*on, 11,
+		chip(p, text, at.x, at.y-size*0.72-12*f.text-6*on, 11*f.text,
 			mix(mix(mix(cs.SurfaceContainer, cs.PrimaryContainer, on), cs.TertiaryContainer, over), cs.ErrorContainer, bad),
 			mix(mix(mix(cs.OnSurfaceVariant, cs.OnPrimaryContainer, on), cs.OnTertiaryContainer, over), cs.OnErrorContainer, bad),
 			s.r.X, s.r.X+s.r.W)

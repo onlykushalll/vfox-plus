@@ -214,6 +214,19 @@ func optionsOf(plugin string) func(ta *testApp) {
 
 var censusScenes = []censusScene{
 	{name: "overview", tall: true, reach: func(ta *testApp) {}},
+	// The conveyor of an installation that runs, and of one that failed, with
+	// their stages in words, and what is in use as lists.
+	{name: "overview-installing", tall: true, reach: func(ta *testApp) { ta.install(false) }},
+	{name: "overview-failed", tall: true, reach: func(ta *testApp) {
+		ta.install(true)
+		// The snack bar of the failure stays at the foot of the window until it is
+		// closed.
+		ta.button("Close")
+	}},
+	{name: "overview-list", tall: true, reach: func(ta *testApp) {
+		ta.reveal(kit.RoleButton, "List")
+		ta.button("List")
+	}},
 	// Clink on Windows has the longest instruction of the overview, and a button.
 	{name: "overview-clink", goos: "windows", tall: true, reach: func(ta *testApp) {
 		ta.reveal(kit.RoleButton, "PowerShell")
@@ -436,9 +449,16 @@ func censusProject(t *testing.T) string {
 	return folder
 }
 
-// runInDock runs an installation that says how far it is, or that fails, and shows
-// the toolchain, whose dock says so.
+// runInDock runs an installation (install) and shows the toolchain, whose dock
+// says how it goes.
 func (ta *testApp) runInDock(fail bool) {
+	ta.t.Helper()
+	ta.button("Toolchain")
+	ta.install(fail)
+}
+
+// install runs an installation that says how far it is, or that fails.
+func (ta *testApp) install(fail bool) {
 	ta.t.Helper()
 	process := testsupport.NewFakeRunningProcess()
 	ta.runner.OnStart("install --yes maven@3.9.16", func() *testsupport.FakeRunningProcess { return process })
@@ -447,7 +467,6 @@ func (ta *testApp) runInDock(fail bool) {
 	if err != nil {
 		ta.t.Fatal(err)
 	}
-	ta.button("Toolchain")
 	running := ta.app.model().Run(command)
 	if fail {
 		process.WriteStderr("maven: the download of apache-maven-3.9.16-bin.tar.gz failed: connection reset by peer\n")

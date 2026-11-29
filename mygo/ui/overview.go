@@ -22,6 +22,7 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/core"
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
 	"github.com/version-fox/vfox-plus/mygo/state"
+	"github.com/version-fox/vfox-plus/mygo/state/scene"
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
 )
 
@@ -38,8 +39,8 @@ const overviewTasks = 3
 // doctorShown is how many findings of vfox the overview shows.
 const doctorShown = 5
 
-// overviewPage is what the environment does and uses, what needs attention, and
-// the line that a terminal needs.
+// overviewPage is what the environment does and uses, drawn and in words, what
+// needs attention, and the line that a terminal needs.
 func (a *App) overviewPage(k kit.Ctx) {
 	kit.Pane(k, func() {
 		model := a.model()
@@ -72,9 +73,9 @@ func (a *App) overviewPage(k kit.Ctx) {
 							finished = append(finished, task)
 						}
 					}
-					a.taskSection(k, "activity", a.T("overviewActivity"), active)
+					a.activitySection(k, active)
 					a.attentionSection(k, model, projects)
-					a.inUseSection(k, sdks, projects)
+					a.inUseSection(k, model, sdks, projects)
 					a.shellCard(k).Margin(gapXL, 0, 0, 0)
 					if len(active) == 0 {
 						a.taskSection(k, "recent", a.T("overviewRecent"), finished)
@@ -85,6 +86,23 @@ func (a *App) overviewPage(k kit.Ctx) {
 	}).Grow(1)
 }
 
+// activitySection is what installs, on the conveyor, and the tasks that run and
+// wait; none without either.
+func (a *App) activitySection(k kit.Ctx, active []*state.VfoxTask) {
+	pipeline := scene.NewPipeline(a.workspace.Tasks.Tasks())
+	if pipeline.IsEmpty() {
+		a.taskSection(k, "activity", a.T("overviewActivity"), active)
+		return
+	}
+	mui.Column(k.Key("activity")).Children(func() {
+		a.tasksHeader(k, a.T("overviewActivity"))
+		a.conveyorCard(k, pipeline)
+		if len(active) > 0 {
+			a.taskList(k, active).Margin(gapM, 0, 0, 0)
+		}
+	})
+}
+
 // taskSection is a group of tasks of the overview, under the way to all of them;
 // none without a task.
 func (a *App) taskSection(k kit.Ctx, id, title string, tasks []*state.VfoxTask) {
@@ -92,14 +110,24 @@ func (a *App) taskSection(k kit.Ctx, id, title string, tasks []*state.VfoxTask) 
 		return
 	}
 	mui.Column(k.Key(id)).Children(func() {
-		kit.GroupHeader(k, title, func() {
-			kit.Button(k, kit.ButtonSpec{ID: "all-tasks", Kind: kit.TextButton, Label: a.T("tasksAll"), OnClick: a.showTasks})
-		})
-		mui.Column(k.Context).Gap(hairline).Children(func() {
-			for i, task := range tasks {
-				a.taskRow(k, task, kit.PositionOf(i, len(tasks)))
-			}
-		})
+		a.tasksHeader(k, title)
+		a.taskList(k, tasks)
+	})
+}
+
+// tasksHeader is the title of a group of tasks, with the way to all of them.
+func (a *App) tasksHeader(k kit.Ctx, title string) {
+	kit.GroupHeader(k, title, func() {
+		kit.Button(k, kit.ButtonSpec{ID: "all-tasks", Kind: kit.TextButton, Label: a.T("tasksAll"), OnClick: a.showTasks})
+	})
+}
+
+// taskList is the segmented list of tasks.
+func (a *App) taskList(k kit.Ctx, tasks []*state.VfoxTask) mui.Element {
+	return mui.Column(k.Context).Gap(hairline).Children(func() {
+		for i, task := range tasks {
+			a.taskRow(k, task, kit.PositionOf(i, len(tasks)))
+		}
 	})
 }
 
@@ -125,9 +153,9 @@ func (a *App) activeList(k kit.Ctx, active []core.InstalledSdk) {
 	kit.ListGroup(k, items...)
 }
 
-// inUseSection is what is in use: the global version of each plugin, and the
+// inUseList lists what is in use: the global version of each plugin, and the
 // versions that each project uses.
-func (a *App) inUseSection(k kit.Ctx, sdks []core.InstalledSdk, projects []projectView) {
+func (a *App) inUseList(k kit.Ctx, sdks []core.InstalledSdk, projects []projectView) {
 	cs := k.Colors()
 	var active []core.InstalledSdk
 	for _, sdk := range sdks {
@@ -135,7 +163,6 @@ func (a *App) inUseSection(k kit.Ctx, sdks []core.InstalledSdk, projects []proje
 			active = append(active, sdk)
 		}
 	}
-	kit.GroupHeader(k, a.T("overviewInUse"), nil)
 	a.activeList(k, active)
 	var items []kit.ListItemSpec
 	for _, view := range projects {

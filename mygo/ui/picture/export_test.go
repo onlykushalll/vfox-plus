@@ -19,6 +19,6 @@ import "github.com/egoist/mygo/ui"
 // NodeAt is the node of the map that (x, y) of an element of w by h dp is on, as
 // the map is first shown.
 func NodeAt(s AtlasSpec, x, y, w, h float32) string {
-	a := &atlas{spec: s, pitch: atlasPitch}
+	a := &atlas{spec: s, pitch: atlasPitch, text: 1}
 	return a.nodeAt(x, y, ui.Rect{W: w, H: h})
 }

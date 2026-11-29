@@ -24,6 +24,14 @@ import (
 // drawn for a narrow one.
 const narrowPicture = 560
 
+// textLimit is how much the text of a picture grows with the text of the
+// interface: beyond it, names meet one another, and what the pictures say is
+// beside them in text that grows without limit.
+const textLimit = 1.3
+
+// textScale is the scale of the text of a picture.
+func textScale(k kit.Ctx) float32 { return min(max(k.Theme().TextScale, 1), textLimit) }
+
 // present makes el the picture that draw draws: the registry knows it by its
 // name as what click presses, and the ring of the keyboard focus is around it.
 func present(k kit.Ctx, el ui.Element, name string, click func(), draw func(p *ui.Painter, r ui.Rect)) {

@@ -64,7 +64,7 @@ func TestTheConveyorShowsEachStage(t *testing.T) {
 		if shown == nil {
 			shown = &stage.pipeline.Ended[0]
 		}
-		if got := picture.StationOf(*shown); got != stage.station {
+		if got := shown.Station(); got != stage.station {
 			t.Errorf("%s: station %d, want %d", stage.name, got, stage.station)
 		}
 		for _, window := range []struct {

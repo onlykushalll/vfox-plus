@@ -142,6 +142,254 @@
       }
     }
   },
+  "viewMap": "Map",
+  "@viewMap": {
+    "description": "Shows what is in use as a map, on the overview."
+  },
+  "viewList": "List",
+  "@viewList": {
+    "description": "Lists what is in use, on the overview."
+  },
+  "conveyorResolve": "Resolve",
+  "@conveyorResolve": {
+    "description": "Stage of an installation: vfox finds out what to download."
+  },
+  "conveyorDownload": "Download",
+  "@conveyorDownload": {
+    "description": "Stage of an installation."
+  },
+  "conveyorVerify": "Verify",
+  "@conveyorVerify": {
+    "description": "Stage of an installation: the checksum is checked."
+  },
+  "conveyorUnpack": "Unpack",
+  "@conveyorUnpack": {
+    "description": "Stage of an installation: the archive is unpacked."
+  },
+  "conveyorInstalled": "Installed",
+  "@conveyorInstalled": {
+    "description": "Last stage of an installation."
+  },
+  "conveyorFailed": "Failed",
+  "@conveyorFailed": {
+    "description": "The stage of an installation that failed."
+  },
+  "conveyorShelf": "Versions",
+  "@conveyorShelf": {
+    "description": "The shelf where installed versions end up, in the picture of the installations."
+  },
+  "conveyorPercent": "{percent}%",
+  "@conveyorPercent": {
+    "description": "How far a download has come.",
+    "placeholders": {
+      "percent": {
+        "type": "int",
+        "example": "42"
+      }
+    }
+  },
+  "conveyorQueued": "{count} waiting",
+  "@conveyorQueued": {
+    "description": "Installations that wait for their turn.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "conveyorInstalling": "Installing {name} {version}",
+  "@conveyorInstalling": {
+    "description": "Says what the picture of the installations shows.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "java"
+      },
+      "version": {
+        "type": "String",
+        "example": "21.0.9+10-tem"
+      }
+    }
+  },
+  "conveyorDone": "{name} {version} installed",
+  "@conveyorDone": {
+    "description": "Says what the picture of the installations shows.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "java"
+      },
+      "version": {
+        "type": "String",
+        "example": "21.0.9+10-tem"
+      }
+    }
+  },
+  "conveyorBroke": "Installing {name} {version} failed",
+  "@conveyorBroke": {
+    "description": "Says what the picture of the installations shows.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "java"
+      },
+      "version": {
+        "type": "String",
+        "example": "21.0.9+10-tem"
+      }
+    }
+  },
+  "conveyorCancelled": "Installing {name} {version} cancelled",
+  "@conveyorCancelled": {
+    "description": "Says what the picture of the installations shows.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "java"
+      },
+      "version": {
+        "type": "String",
+        "example": "21.0.9+10-tem"
+      }
+    }
+  },
+  "conveyorStepDone": "done",
+  "@conveyorStepDone": {
+    "description": "State of a stage of an installation, for screen readers."
+  },
+  "conveyorStepCurrent": "in progress",
+  "@conveyorStepCurrent": {
+    "description": "State of a stage of an installation, for screen readers."
+  },
+  "conveyorStepWaiting": "to come",
+  "@conveyorStepWaiting": {
+    "description": "State of a stage of an installation, for screen readers."
+  },
+  "mapProjects": "Projects",
+  "@mapProjects": {
+    "description": "Name of the top plane of the map, which holds the projects."
+  },
+  "mapVersions": "Versions",
+  "@mapVersions": {
+    "description": "Name of the middle plane of the map."
+  },
+  "mapPlugins": "Plugins",
+  "@mapPlugins": {
+    "description": "Name of the bottom plane of the map."
+  },
+  "mapGlobal": "Global",
+  "@mapGlobal": {
+    "description": "Node of the map for the versions that new shells use."
+  },
+  "mapDescription": "Map of what is in use. Projects: {projects}, versions: {versions}, plugins: {plugins}. Arrow keys move between them and Enter opens one.",
+  "@mapDescription": {
+    "description": "Describes the map to screen readers.",
+    "placeholders": {
+      "projects": {
+        "type": "int",
+        "example": "2"
+      },
+      "versions": {
+        "type": "int",
+        "example": "5"
+      },
+      "plugins": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "mapNodeGlobal": "Global versions, which new shells use",
+  "@mapNodeGlobal": {
+    "description": "A node of the map, for screen readers."
+  },
+  "mapNodeProject": "Project {name}",
+  "@mapNodeProject": {
+    "description": "A node of the map, for screen readers.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "storefront"
+      }
+    }
+  },
+  "mapNodeProjectMissing": "Project {name}, which misses versions",
+  "@mapNodeProjectMissing": {
+    "description": "A node of the map, for screen readers.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "storefront"
+      }
+    }
+  },
+  "mapNodeVersion": "{name} {version}",
+  "@mapNodeVersion": {
+    "description": "A node of the map, for screen readers.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "java"
+      },
+      "version": {
+        "type": "String",
+        "example": "21.0.9+10-tem"
+      }
+    }
+  },
+  "mapNodeVersionMissing": "{name} {version}, not installed",
+  "@mapNodeVersionMissing": {
+    "description": "A node of the map, for screen readers.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "java"
+      },
+      "version": {
+        "type": "String",
+        "example": "21.0.9+10-tem"
+      }
+    }
+  },
+  "mapNodeVersionInstalling": "{name} {version}, installing",
+  "@mapNodeVersionInstalling": {
+    "description": "A node of the map, for screen readers.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "java"
+      },
+      "version": {
+        "type": "String",
+        "example": "21.0.9+10-tem"
+      }
+    }
+  },
+  "mapNodePlugin": "Plugin {name}, installed versions: {count}",
+  "@mapNodePlugin": {
+    "description": "A node of the map, for screen readers.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "java"
+      },
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "mapNodePluginMissing": "Plugin {name}, not added",
+  "@mapNodePluginMissing": {
+    "description": "A node of the map, for screen readers.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "java"
+      }
+    }
+  },
   "projectsAdd": "Add project",
   "@projectsAdd": {
     "description": "Adds the folder of a project."

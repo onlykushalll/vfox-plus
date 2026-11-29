@@ -50,9 +50,11 @@ const (
 	atlasPitch = 0.46
 	// How far the view turns each way from where it starts, and how low and high
 	// it is seen from.
-	atlasYawRange   = 1.0
-	atlasPitchLow   = 0.22
-	atlasPitchHigh  = 0.95
+	atlasYawRange  = 1.0
+	atlasPitchLow  = 0.22
+	atlasPitchHigh = 0.95
+	// atlasCaption is the size of a name, and atlasRuneWidth the width of a
+	// character of it, before the text of the interface scales them.
 	atlasCaption    = 11
 	atlasRuneWidth  = 6.4
 	atlasLabelRunes = 16
@@ -105,6 +107,8 @@ type atlas struct {
 	// ring is the node that has the ring of the keyboard focus.
 	ring  string
 	still bool
+	// text scales the text of the picture.
+	text float32
 }
 
 // Atlas is the map of an environment.
@@ -120,7 +124,10 @@ func Atlas(k kit.Ctx, s AtlasSpec) ui.Element {
 		}
 	}
 	el.Height(height)
-	a := &atlas{spec: s, nodes: make(map[string]scene.Node, len(s.Map.Nodes)), still: k.Theme().Still(k.Preferences().ReduceMotion)}
+	a := &atlas{
+		spec: s, nodes: make(map[string]scene.Node, len(s.Map.Nodes)),
+		still: k.Theme().Still(k.Preferences().ReduceMotion), text: textScale(k),
+	}
 	for _, n := range s.Map.Nodes {
 		a.nodes[n.ID] = n
 	}
@@ -294,14 +301,30 @@ func place(cam camera, n scene.Node) point {
 
 func planeY(layer scene.Layer) float64 { return planeGap * float64(1-int(layer)) }
 
-// labelRunes is how many characters of the name of a node fit between it and
-// the next one of its plane: under a shape, or in the pill of a version.
-func labelRunes(cam camera, kind scene.NodeKind) int {
-	spacing := float32(2*nodeSpreadX/5) * cam.scale
-	if kind == scene.KindVersion {
-		spacing -= pillPadding
+// labelRunes is how many characters of the name of each node fit between it and
+// the next node of its plane that stands beside it: under a shape, or in the pill
+// of a version.
+func (a *atlas) labelRunes(cam camera) map[string]int {
+	places := make([]point, len(a.spec.Map.Nodes))
+	for i, n := range a.spec.Map.Nodes {
+		places[i] = place(cam, n)
 	}
-	return min(max(int(spacing/atlasRuneWidth), 5), atlasLabelRunes)
+	runes := make(map[string]int, len(places))
+	for i, n := range a.spec.Map.Nodes {
+		width := atlasRuneWidth * a.text
+		room := atlasLabelRunes*width + pillPadding
+		for j, other := range a.spec.Map.Nodes {
+			// Names on lines apart do not meet.
+			if i != j && other.Layer == n.Layer && math.Abs(float64(places[i].y-places[j].y)) < nodeSize*0.6 {
+				room = min(room, float32(math.Abs(float64(places[i].x-places[j].x))))
+			}
+		}
+		if n.Kind == scene.KindVersion {
+			room -= pillPadding
+		}
+		runes[n.ID] = min(max(int(room/width), 5), atlasLabelRunes)
+	}
+	return runes
 }
 
 // nodeAt is the node whose shape or name (x, y) of the element is on, if one
@@ -309,6 +332,7 @@ func labelRunes(cam camera, kind scene.NodeKind) int {
 // among those that are as near.
 func (a *atlas) nodeAt(x, y float32, r ui.Rect) string {
 	cam := a.view(r)
+	runes := a.labelRunes(cam)
 	found, nearest := "", float32(1)
 	// within is how far (x, y) is from the middle of an ellipse, 1 at its edge.
 	within := func(at point, halfW, halfH float32) float32 {
@@ -317,12 +341,12 @@ func (a *atlas) nodeAt(x, y float32, r ui.Rect) string {
 	}
 	for _, n := range a.spec.Map.Nodes {
 		at := place(cam, n)
-		width := float32(utf8.RuneCountInString(shorten(a.name(n), labelRunes(cam, n.Kind)))) * atlasRuneWidth / 2
+		width := float32(utf8.RuneCountInString(shorten(a.name(n), runes[n.ID]))) * atlasRuneWidth * a.text / 2
 		distance := within(at, nodeSize*0.75, nodeSize*0.75)
 		if n.Kind == scene.KindVersion {
 			distance = within(at, max(width+10, nodeSize*0.7), nodeSize*0.55)
 		} else {
-			distance = min(distance, within(point{at.x, at.y + nodeSize*0.62 + 8}, max(width, 18), 10))
+			distance = min(distance, within(point{at.x, at.y + nodeSize*0.62 + 8*a.text}, max(width, 18), 10*a.text))
 		}
 		if distance < nearest {
 			found, nearest = n.ID, distance
@@ -343,6 +367,7 @@ func (a *atlas) draw(p *ui.Painter, r ui.Rect, cs *kit.Palette) {
 	if installing && !a.still {
 		phase = float32(p.Now().UnixMilli()%1000) / 1000
 	}
+	runes := a.labelRunes(cam)
 	p.Clip(r, kit.CornerExtraLarge, func() {
 		p.Fill(r, cs.SurfaceContainerLow, 0)
 		// From the bottom plane up: each plane, the links that rise from its
@@ -358,7 +383,7 @@ func (a *atlas) draw(p *ui.Painter, r ui.Rect, cs *kit.Palette) {
 			}
 			for _, n := range a.spec.Map.Nodes {
 				if n.Layer == layer && n.ID != a.lit {
-					a.node(p, cs, n, places[n.ID], labelRunes(cam, n.Kind), phase)
+					a.node(p, cs, n, places[n.ID], runes[n.ID], phase)
 				}
 			}
 		}
@@ -390,7 +415,7 @@ func (a *atlas) plane(p *ui.Painter, cam camera, cs *kit.Palette, r ui.Rect, lay
 			left = c
 		}
 	}
-	span := ui.Span{Text: a.spec.Planes[layer], Font: kit.UIFamilies, Size: atlasCaption, Weight: 700, Color: cs.OnSurfaceVariant}
+	span := ui.Span{Text: a.spec.Planes[layer], Font: kit.UIFamilies, Size: atlasCaption * a.text, Weight: 700, Color: cs.OnSurfaceVariant}
 	if w, h := p.MeasureText(0, span); left.x-w-10 >= r.X+8 {
 		p.RichText(left.x-w-6, left.y-h/2, 0, span)
 	}
@@ -470,7 +495,7 @@ func (a *atlas) node(p *ui.Painter, cs *kit.Palette, n scene.Node, at point, run
 	if a.ring == n.ID {
 		p.Stroke(square(at, size*1.4), cs.Secondary, size*0.5, 3)
 	}
-	caption(p, cs, shorten(a.name(n), runes), at.x, at.y+size*0.62+8, tint)
+	caption(p, cs, shorten(a.name(n), runes), at.x, at.y+size*0.62+8*a.text, atlasCaption*a.text, tint)
 }
 
 // square is the square of side dp centred at a point.
@@ -487,7 +512,7 @@ func (a *atlas) version(p *ui.Painter, cs *kit.Palette, n scene.Node, at point, 
 	case scene.StateInstalling:
 		background, foreground = cs.TertiaryContainer, cs.OnTertiaryContainer
 	}
-	span := ui.Span{Text: shorten(n.Label, runes), Font: kit.UIFamilies, Size: atlasCaption * size / nodeSize, Weight: 700, Color: tint(foreground)}
+	span := ui.Span{Text: shorten(n.Label, runes), Font: kit.UIFamilies, Size: atlasCaption * a.text * size / nodeSize, Weight: 700, Color: tint(foreground)}
 	w, h := p.MeasureText(0, span)
 	box := ui.Rect{X: at.x - (w+pillPadding)/2, Y: at.y - h/2 - 4, W: w + pillPadding, H: h + 8}
 	p.Shadow(box, box.H/2, 0, 1, 4, 0, tint(black.Alpha(0.14)))
@@ -512,8 +537,8 @@ func (a *atlas) version(p *ui.Painter, cs *kit.Palette, n scene.Node, at point, 
 
 // caption is the name under a node, on a ground that keeps it readable over what
 // is behind it.
-func caption(p *ui.Painter, cs *kit.Palette, text string, x, y float32, tint func(ui.Color) ui.Color) {
-	span := ui.Span{Text: text, Font: kit.UIFamilies, Size: atlasCaption, Weight: 600, Color: tint(cs.OnSurface)}
+func caption(p *ui.Painter, cs *kit.Palette, text string, x, y, size float32, tint func(ui.Color) ui.Color) {
+	span := ui.Span{Text: text, Font: kit.UIFamilies, Size: size, Weight: 600, Color: tint(cs.OnSurface)}
 	w, h := p.MeasureText(0, span)
 	p.Fill(ui.Rect{X: x - w/2 - 4, Y: y - h/2, W: w + 8, H: h}, tint(cs.Surface.Alpha(0.8)), h/2)
 	p.RichText(x-w/2, y-h/2, 0, span)

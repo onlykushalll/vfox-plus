@@ -53,6 +53,35 @@ type Parcel struct {
 	Error string `json:"error,omitempty"`
 }
 
+// The stations of the conveyor, which a parcel goes through in this order.
+const (
+	StationResolve = iota
+	StationDownload
+	StationVerify
+	StationUnpack
+	// StationDone is where an installed parcel ends: on the shelf.
+	StationDone
+)
+
+// Station is where the parcel is on the conveyor: at the stage that vfox said it
+// reached, at the first before it said any, and at the end once installed.
+func (p Parcel) Station() int {
+	if p.Status == string(state.TaskSucceeded) {
+		return StationDone
+	}
+	switch p.Stage {
+	case vfox.StageDownloading:
+		return StationDownload
+	case vfox.StageVerifying:
+		return StationVerify
+	case vfox.StageUnpacking:
+		return StationUnpack
+	case vfox.StageInstalled:
+		return StationDone
+	}
+	return StationResolve
+}
+
 // Pipeline is the conveyor: the installation on it, those that wait for their
 // turn, the oldest first, and the latest that ended, the newest first.
 type Pipeline struct {
@@ -63,6 +92,21 @@ type Pipeline struct {
 
 // endedShown is how many installations that ended the conveyor keeps.
 const endedShown = 3
+
+// Shown is the parcel that the conveyor shows: the one that runs, or else the one
+// that ended last.
+func (p Pipeline) Shown() (Parcel, bool) {
+	if p.Current != nil {
+		return *p.Current, true
+	}
+	if len(p.Ended) > 0 {
+		return p.Ended[0], true
+	}
+	return Parcel{}, false
+}
+
+// IsEmpty reports whether nothing was installed, waits or installs.
+func (p Pipeline) IsEmpty() bool { return p.Current == nil && len(p.Queue) == 0 && len(p.Ended) == 0 }
 
 // NewPipeline is the conveyor of tasks, which are listed the newest first.
 func NewPipeline(tasks []*state.VfoxTask) Pipeline {

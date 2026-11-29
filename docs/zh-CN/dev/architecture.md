@@ -202,6 +202,7 @@ GUI 自身设置存为 JSON：
 | `extraEnvironment` | object | `{}` | 给电脑上 vfox 的额外环境变量，如镜像。 |
 | `environments` | object | 无 | 其他[运行环境](environments.md)的 `vfoxExecutable` 与 `extraEnvironment`，以环境 ID 为键：`{"wsl:Ubuntu": {"extraEnvironment": {}}}`。 |
 | `railExpanded` | boolean | `false` | 导航栏是否显示标签。 |
+| `overviewList` | boolean | `false` | 总览是否用列表显示正在使用的内容，而不画[地图](ui-spec.md#总览)。 |
 | `lightweight` | boolean | `false` | 其他设备可以连接时，关闭窗口后应用不退出，继续无窗口运行。 |
 | `webRemote` | boolean | `false` | 允许网络中的其他设备通过 HTTPS 连接：Docker 网关、手机与其他电脑。 |
 | `webInterface`、`remoteAccess` | boolean | 无 | 已退役：应用不在自己的电脑上提供 Web 界面。只读，用来让它们从文件中被丢弃，且从不写入。 |

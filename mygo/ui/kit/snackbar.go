@@ -102,7 +102,9 @@ func (e *Env) LayoutSnackbars(c Ctx) {
 				})
 			}
 			parts.Root.Children(func() {
-				Label(c, t.Title, Type(BodyMedium), cs.InverseOnSurface).Grow(1).Shrink(1)
+				// What vfox says of a failure names paths and files, which are one word
+				// each and break where the bar is narrow.
+				Label(c, t.Title, Type(BodyMedium), cs.InverseOnSurface, Breakable()).Grow(1).Shrink(1)
 				if t.Action != "" {
 					action := parts.ActionButton()
 					actionNode := c.Env.Reg.Add(Node{

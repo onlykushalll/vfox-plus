@@ -83,6 +83,7 @@ func (ta *testApp) fill(n *kit.Node, text string, submit bool) {
 
 func TestTheOverviewShowsWhatIsInUseAndTheLineForATerminal(t *testing.T) {
 	ta := defaultApp(t)
+	ta.button("List")
 	for _, text := range []string{
 		"Overview", "In use", "maven", "nodejs", "Use the versions in a terminal", `eval "$(vfox activate bash)"`,
 	} {
