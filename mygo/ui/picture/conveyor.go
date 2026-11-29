@@ -636,8 +636,8 @@ func (s *scenePainter) scan() {
 	x := stationX[2] - 0.85 + smooth(u)*1.7
 	pts := []point{cam.at(x, 1.5, -0.62), cam.at(x, 1.5, 0.62), cam.at(x, beltY, 0.62), cam.at(x, beltY, -0.62)}
 	fillPolygon(p, cs.PrimaryFixedDim.Alpha(0.3), 5, pts...)
-	p.Line(pts[0].x, pts[0].y, pts[3].x, pts[3].y, 2.5, cs.Primary)
-	p.Line(pts[3].x, pts[3].y, pts[2].x, pts[2].y, 2.5, cs.Primary.Alpha(0.5))
+	segment(p, pts[0], pts[3], 2.5, cs.Primary)
+	segment(p, pts[3], pts[2], 2.5, cs.Primary.Alpha(0.5))
 }
 
 // cubes are what the parcel unpacks, which fly to the shelf.

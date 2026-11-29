@@ -125,6 +125,22 @@ func fillPolygon(p *ui.Painter, col ui.Color, r float32, pts ...point) {
 	p.FillPath(roundedPolygon(pts, r), col)
 }
 
+// segment draws a straight line of width w from a to b, with round ends. The
+// Line of the painter draws only upright and level lines, and a path would take
+// a mask of the glyph atlas at each place a moving line passes, so the line is a
+// bar that is turned into place.
+func segment(p *ui.Painter, a, b point, w float32, col ui.Color) {
+	dx, dy := float64(b.x-a.x), float64(b.y-a.y)
+	length := float32(math.Hypot(dx, dy))
+	if col.A == 0 || length == 0 {
+		return
+	}
+	turn := ui.Rotation(float32(math.Atan2(dy, dx) * 180 / math.Pi)).Then(ui.Translation(a.x, a.y))
+	p.Transform(turn, 0, 0, func() {
+		p.Fill(ui.Rect{X: -w / 2, Y: -w / 2, W: length + w, H: w}, col, w/2)
+	})
+}
+
 // hull is the convex hull of pts, which is the outline of a solid.
 func hull(pts []point) []point {
 	sorted := slices.Clone(pts)

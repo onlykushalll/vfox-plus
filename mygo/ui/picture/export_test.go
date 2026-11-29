@@ -16,6 +16,11 @@ package picture
 
 import "github.com/egoist/mygo/ui"
 
+// Segment draws a straight line of width w from (x0, y0) to (x1, y1).
+func Segment(p *ui.Painter, x0, y0, x1, y1, w float32, col ui.Color) {
+	segment(p, point{x0, y0}, point{x1, y1}, w, col)
+}
+
 // NodeAt is the node of the map that (x, y) of an element of w by h dp is on, as
 // the map is first shown.
 func NodeAt(s AtlasSpec, x, y, w, h float32) string {
