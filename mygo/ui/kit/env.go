@@ -87,8 +87,11 @@ type Env struct {
 	// pages, which snack bars keep above; 0 without one.
 	Dock float32
 
-	frame      uint64
-	dialogs    []*dialogEntry
+	frame   uint64
+	dialogs []*dialogEntry
+	// dialogGone is whether the last build took a dialog away (see
+	// LayoutDialogs).
+	dialogGone bool
 	snacks     []Snack
 	snackClose []string
 	snackCount int

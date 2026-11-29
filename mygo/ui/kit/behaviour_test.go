@@ -397,6 +397,31 @@ func TestTheKeyBackClosesADialog(t *testing.T) {
 	}
 }
 
+// TestTwoFramesFollowADialogThatGoes is the key back of a phone after a dialog: while a dialog is modal the shortcuts of
+// the page behind it register nothing, also in the first frame without it, and the surface learns from a frame whether the
+// content takes the key back (egoist/mygo#2524). Without a second frame, the key back after a dialog on a page left the
+// app.
+func TestTwoFramesFollowADialogThatGoes(t *testing.T) {
+	var present []bool
+	var closeDialog func()
+	h := newTested(t, 700, 500, func(c Ctx) {
+		present = append(present, len(c.Env.dialogs) > 0)
+		c.Env.LayoutDialogs(c)
+	})
+	h.env.ShowDialog("d", func(_ Ctx, closeIt func()) DialogSpec {
+		closeDialog = closeIt
+		return DialogSpec{Title: "Hello"}
+	})
+	h.tester.Frame()
+	h.tester.Advance(time.Second)
+	closeDialog()
+	h.tester.Frame()
+	h.tester.Advance(time.Second)
+	if n := len(present); h.env.HasDialog() || n < 3 || present[n-1] || present[n-2] || !present[n-3] {
+		t.Errorf("the builds had a dialog: %v, want two without it after the last with it", present)
+	}
+}
+
 func TestSnackbarsShowForAWhileAndReplaceEachOther(t *testing.T) {
 	acted := 0
 	h := newTested(t, 700, 400, func(c Ctx) {

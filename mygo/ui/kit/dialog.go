@@ -89,6 +89,14 @@ func (e *Env) HasDialog() bool {
 // LayoutDialogs builds the open dialogs, above everything else. The application
 // calls it once in every build of the view, after its pages.
 func (e *Env) LayoutDialogs(c Ctx) {
+	if e.dialogGone {
+		// While a dialog is modal, the shortcuts of what is behind it register
+		// nothing, and so they do in the first frame without it, whose shortcuts
+		// tell a phone whether the app takes the key back (egoist/mygo#2524):
+		// build one more.
+		e.dialogGone = false
+		c.Invalidate()
+	}
 	for i := 0; i < len(e.dialogs); i++ {
 		if e.dialogs[i].layout(c) {
 			e.dialogs = append(e.dialogs[:i], e.dialogs[i+1:]...)
@@ -97,6 +105,7 @@ func (e *Env) LayoutDialogs(c Ctx) {
 			// out: build one more, so that no frame keeps it, for the elements that
 			// assistive technology reads are those of the last one.
 			c.Invalidate()
+			e.dialogGone = true
 		}
 	}
 }
