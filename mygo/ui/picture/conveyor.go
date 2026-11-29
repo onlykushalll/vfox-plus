@@ -148,10 +148,12 @@ func Conveyor(k kit.Ctx, s ConveyorSpec) ui.Element {
 		station = parcel.Station()
 	}
 	now := k.Now()
+	// next is whether another parcel took the place of the one that was shown.
+	next := false
 	if has && (parcel.Task != memory.task || !memory.seen) {
-		fresh := memory.seen
+		next = memory.seen
 		*memory = conveyorState{task: parcel.Task, station: station, status: parcel.Status, seen: true, turn: memory.turn}
-		if fresh {
+		if next {
 			memory.since = now
 		}
 	}
@@ -188,6 +190,14 @@ func Conveyor(k kit.Ctx, s ConveyorSpec) ui.Element {
 		progress = 1
 	case parcel.Progress != nil:
 		progress = float32(*parcel.Progress)
+	}
+	if next {
+		// Another parcel starts at the queue, closed and empty, rather than where
+		// the one before it ended.
+		el.Jump("x", float32(queueX))
+		for _, key := range []string{"fill", "lid", "gone", "errored", "tile"} {
+			el.Jump(key, 0)
+		}
 	}
 	f.x = el.AnimateTo("x", float32(target), spatial)
 	f.fill = el.AnimateTo("fill", progress, effects)
@@ -632,7 +642,12 @@ func (s *scenePainter) scan() {
 	if !f.running || f.station != 2 || f.still {
 		return
 	}
-	u := math.Mod(float64(elapsed(s.now, f.since))/float64(1100*time.Millisecond), 1)
+	since := f.since
+	if since.IsZero() {
+		// The parcel was there before the picture: the beam scans with the clock.
+		since = time.Unix(0, 0)
+	}
+	u := math.Mod(float64(s.now.Sub(since))/float64(1100*time.Millisecond), 1)
 	x := stationX[2] - 0.85 + smooth(u)*1.7
 	pts := []point{cam.at(x, 1.5, -0.62), cam.at(x, 1.5, 0.62), cam.at(x, beltY, 0.62), cam.at(x, beltY, -0.62)}
 	fillPolygon(p, cs.PrimaryFixedDim.Alpha(0.3), 5, pts...)
@@ -643,7 +658,7 @@ func (s *scenePainter) scan() {
 // cubes are what the parcel unpacks, which fly to the shelf.
 func (s *scenePainter) cubes() {
 	f, cs, cam, p := s.f, s.cs, s.cam, s.p
-	if f.still || !f.has || f.failed || f.station < 3 || f.tile > 0.99 {
+	if f.still || !f.has || !f.running && !f.done || f.station < 3 || f.tile > 0.99 {
 		return
 	}
 	colours := [4]ui.Color{cs.TertiaryContainer, cs.SecondaryContainer, cs.PrimaryContainer, cs.PrimaryFixedDim}

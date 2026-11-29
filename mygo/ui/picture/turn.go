@@ -38,8 +38,10 @@ const (
 // turn is how a picture is turned by dragging it.
 type turn struct {
 	yaw, pitch float32
-	// moved is how far the pointer moved in the press that goes on.
-	moved float32
+	// moved is how far the pointer moved in the press that goes on, and dragging
+	// whether it goes on, wherever the pointer went.
+	moved    float32
+	dragging bool
 }
 
 // turnLimits are how far a picture turns: yaw each way from where it starts,
@@ -57,7 +59,9 @@ func (l turnLimits) clamp(t *turn) {
 // draw: those under the pointer while it drags, and once it lets go, on a spring
 // that goes on the way it went.
 func (t *turn) follow(k kit.Ctx, el ui.Element, limits turnLimits) (yaw, pitch float32) {
-	if dx, dy, ok := el.Dragged(); ok {
+	dx, dy, dragging := el.Dragged()
+	t.dragging = dragging
+	if dragging {
 		t.moved += float32(math.Abs(float64(dx)) + math.Abs(float64(dy)))
 		t.yaw += dx * turnPerDip
 		t.pitch += dy * tiltPerDip
@@ -69,7 +73,7 @@ func (t *turn) follow(k kit.Ctx, el ui.Element, limits turnLimits) (yaw, pitch f
 		t.pitch += vy * tiltPerDip * flingSeconds
 		limits.clamp(t)
 	}
-	if el.Pressed() && t.moved > clickSlop {
+	if dragging && t.moved > clickSlop {
 		el.Cursor(ui.CursorGrabbing)
 		return el.Jump("yaw", t.yaw), el.Jump("pitch", t.pitch)
 	}
@@ -82,7 +86,7 @@ func (t *turn) follow(k kit.Ctx, el ui.Element, limits turnLimits) (yaw, pitch f
 // press once it ended.
 func (t *turn) clicked(el ui.Element) bool {
 	clicked := el.Clicked() && t.moved <= clickSlop
-	if !el.Pressed() {
+	if !t.dragging {
 		t.moved = 0
 	}
 	return clicked

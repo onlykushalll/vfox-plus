@@ -389,11 +389,14 @@ narrow window the view follows the parcel.
 
 **The map** lays an environment out in three planes: the projects and the global versions
 on top, the versions that they use in the middle and the plugins at the bottom, each linked
-to what it uses. What is missing is drawn in the error colour with dashed links, what
+to what it uses. A plane with more than six nodes stands them in rows, in a zigzag from
+side to side. What is missing is drawn in the error colour with dashed links, what
 installs in the tertiary colour with a spinner. Pointing at a node, or moving to it with
-the arrows of the keyboard, lights the nodes that it uses and those that use it and fades
-the others; a press, Enter or Space opens it. The map is turned between 13° and 54° from
-above and 57° to either side, and shrinks as far as it takes to stay whole.
+the arrows of the keyboard (left and right through the nodes of a plane from one side to
+the other, up and down to the nearest node of the next), lights the nodes that it uses and
+those that use it and fades the others; a press, Enter or Space opens it. The map is
+turned between 13° and 54° from above and 57° to either side, and shrinks as far as it
+takes to stay whole.
 
 Motion follows the [springs](#motion). Frames are drawn only while something moves, 30 a
 second for what moves for as long as an installation runs; with less motion the pictures

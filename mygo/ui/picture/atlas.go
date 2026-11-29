@@ -21,7 +21,9 @@ package picture
 // the keyboard move between the nodes, and Enter opens one.
 
 import (
+	"cmp"
 	"math"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -92,6 +94,9 @@ type atlasState struct {
 	turn turn
 	// selected is the node that the keyboard is on.
 	selected string
+	// byKeys is whether an arrow moved it since the pointer last pressed the map,
+	// which shows it even where the pointer gave the map the focus.
+	byKeys bool
 }
 
 // look is how a node shows: how far it grew as the one that is pointed at, and
@@ -140,7 +145,12 @@ func Atlas(k kit.Ctx, s AtlasSpec) ui.Element {
 	if _, ok := a.nodes[memory.selected]; !ok && len(s.Map.Nodes) > 0 {
 		memory.selected = s.Map.Nodes[0].ID
 	}
-	a.move(el, memory)
+	if el.Pressed() {
+		memory.byKeys = false
+	}
+	if a.move(el, memory) {
+		memory.byKeys = true
+	}
 	open := func(id string) {
 		if node, ok := a.nodes[id]; ok && s.OnOpen != nil {
 			s.OnOpen(node)
@@ -168,9 +178,9 @@ func Atlas(k kit.Ctx, s AtlasSpec) ui.Element {
 	}
 
 	a.lit = hovered
-	if el.FocusVisible() {
+	if el.FocusVisible() || el.Focused() && memory.byKeys {
 		a.ring = memory.selected
-		if a.lit == "" {
+		if a.lit == "" || memory.byKeys {
 			a.lit = memory.selected
 		}
 	}
@@ -219,25 +229,25 @@ func (a *atlas) lineageOf(id string) map[string]bool {
 	return lineage
 }
 
-// move moves the node of the keyboard: left and right along its plane, up and
-// down to the nearest node of the next plane that has one.
-func (a *atlas) move(el ui.Element, memory *atlasState) {
+// move moves the node of the keyboard: left and right through the nodes of its
+// plane from one side to the other, whatever row they stand in, and up and down
+// to the nearest node of the next plane that has one. It reports whether an arrow
+// was pressed.
+func (a *atlas) move(el ui.Element, memory *atlasState) bool {
 	left, right := el.Shortcut(0, ui.KeyLeft), el.Shortcut(0, ui.KeyRight)
 	up, down := el.Shortcut(0, ui.KeyUp), el.Shortcut(0, ui.KeyDown)
 	current, ok := a.nodes[memory.selected]
 	if !ok {
-		return
+		return false
 	}
-	// nearest is the node of the plane, to the side of the current one that
-	// direction says, or on any side for 0, that is nearest to it.
-	nearest := func(layer scene.Layer, direction int) bool {
+	// nearest selects the node of the plane that is nearest to the current one.
+	nearest := func(layer scene.Layer) bool {
 		best, distance := "", math.Inf(1)
 		for _, n := range a.spec.Map.Nodes {
-			d := n.X - current.X
-			if n.Layer != layer || n.ID == current.ID || direction < 0 && d >= 0 || direction > 0 && d <= 0 {
+			if n.Layer != layer {
 				continue
 			}
-			if away := math.Abs(d) + math.Abs(n.Z-current.Z)*0.1; away < distance {
+			if away := math.Abs(n.X-current.X) + math.Abs(n.Z-current.Z)*0.1; away < distance {
 				best, distance = n.ID, away
 			}
 		}
@@ -247,23 +257,29 @@ func (a *atlas) move(el ui.Element, memory *atlasState) {
 		return best != ""
 	}
 	switch {
-	case left:
-		nearest(current.Layer, -1)
-	case right:
-		nearest(current.Layer, 1)
+	case left, right:
+		plane := slices.DeleteFunc(slices.Clone(a.spec.Map.Nodes), func(n scene.Node) bool { return n.Layer != current.Layer })
+		slices.SortStableFunc(plane, func(x, y scene.Node) int { return cmp.Or(cmp.Compare(x.X, y.X), cmp.Compare(x.Z, y.Z)) })
+		i := slices.IndexFunc(plane, func(n scene.Node) bool { return n.ID == current.ID })
+		if left && i > 0 {
+			memory.selected = plane[i-1].ID
+		} else if right && i < len(plane)-1 {
+			memory.selected = plane[i+1].ID
+		}
 	case up:
 		for layer := current.Layer - 1; layer >= scene.LayerProjects; layer-- {
-			if nearest(layer, 0) {
+			if nearest(layer) {
 				break
 			}
 		}
 	case down:
 		for layer := current.Layer + 1; layer <= scene.LayerPlugins; layer++ {
-			if nearest(layer, 0) {
+			if nearest(layer) {
 				break
 			}
 		}
 	}
+	return left || right || up || down
 }
 
 // view is the camera that fits the map into r, turned as the person turned it:
@@ -393,8 +409,9 @@ func (a *atlas) draw(p *ui.Painter, r ui.Rect, cs *kit.Palette) {
 					a.link(p, cs, places[link.From], places[link.To], link, phase)
 				}
 			}
-			for _, n := range a.spec.Map.Nodes {
-				if n.Layer == layer && n.ID != a.lit {
+			// The farthest first, so that a node of a row in front covers one behind it.
+			for _, n := range a.farthestFirst(cam, layer) {
+				if n.ID != a.lit {
 					a.node(p, cs, n, places[n.ID], runes[n.ID], phase)
 				}
 			}
@@ -407,6 +424,17 @@ func (a *atlas) draw(p *ui.Painter, r ui.Rect, cs *kit.Palette) {
 	if installing && !a.still {
 		p.AnimationFrameRate(30)
 	}
+}
+
+// farthestFirst are the nodes of the plane of layer, those farther from the
+// viewer first.
+func (a *atlas) farthestFirst(cam camera, layer scene.Layer) []scene.Node {
+	plane := slices.DeleteFunc(slices.Clone(a.spec.Map.Nodes), func(n scene.Node) bool { return n.Layer != layer })
+	depth := func(n scene.Node) float64 {
+		return cam.depth(n.X*nodeSpreadX, planeY(n.Layer)+nodeRise, n.Z*nodeSpreadZ)
+	}
+	slices.SortStableFunc(plane, func(x, y scene.Node) int { return cmp.Compare(depth(y), depth(x)) })
+	return plane
 }
 
 // plane draws the plane of a layer, with its name beside its leftmost corner
