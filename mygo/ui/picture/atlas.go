@@ -1,0 +1,529 @@
+// Copyright 2026 Han Li and contributors
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//   http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package picture
+
+// The map of an environment in three planes, one over another: the projects, the
+// versions that they use and the plugins. It turns when it is dragged, keeps
+// turning for a moment when it is let go, lights what a node is linked to while
+// the pointer or the keyboard is on it, and opens what is pressed. The arrows of
+// the keyboard move between the nodes, and Enter opens one.
+
+import (
+	"math"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/version-fox/vfox-plus/mygo/state/scene"
+	"github.com/version-fox/vfox-plus/mygo/ui/kit"
+	"github.com/version-fox/vfox-plus/mygo/ui/shapes"
+)
+
+const (
+	planeHalfW = 3.6
+	planeHalfD = 1.2
+	planeGap   = 1.35
+	// The nodes stay within these distances of the middle of their plane.
+	nodeSpreadX = 3.1
+	nodeSpreadZ = 0.85
+	// nodeRise is how far over its plane a node stands.
+	nodeRise = 0.24
+	// nodeSize is the width of a node in dp, and atlasMargin the room over and
+	// under the planes.
+	nodeSize    = 30
+	atlasMargin = 22
+
+	atlasYaw   = -0.3
+	atlasPitch = 0.46
+	// How far the view turns each way from where it starts, and how low and high
+	// it is seen from.
+	atlasYawRange   = 1.0
+	atlasPitchLow   = 0.22
+	atlasPitchHigh  = 0.95
+	atlasCaption    = 11
+	atlasRuneWidth  = 6.4
+	atlasLabelRunes = 16
+	// pillPadding is the room of a pill of a version beyond its text.
+	pillPadding = 18
+)
+
+// AtlasSpec describes a map.
+type AtlasSpec struct {
+	// ID identifies the picture among its siblings between builds.
+	ID string
+	// Map is what the picture shows.
+	Map scene.Map
+	// Planes name the planes from the top: projects, versions and plugins.
+	Planes [3]string
+	// Global names the node of the versions that new shells use.
+	Global string
+	// Description names the picture for assistive technology, and Describe a
+	// node of it.
+	Description string
+	Describe    func(scene.Node) string
+	// OnOpen opens what a node stands for.
+	OnOpen func(scene.Node)
+	// Height is the height of the picture in dp; 380 by default, and 300 where
+	// it is narrow.
+	Height float32
+}
+
+// atlasState is what a map remembers between builds.
+type atlasState struct {
+	turn turn
+	// selected is the node that the keyboard is on.
+	selected string
+}
+
+// look is how a node shows: how far it grew as the one that is pointed at, and
+// how far it faded as one that is not linked to it.
+type look struct{ grow, fade float32 }
+
+// atlas is what one painting of the map draws.
+type atlas struct {
+	spec       AtlasSpec
+	nodes      map[string]scene.Node
+	looks      map[string]look
+	yaw, pitch float32
+	// lit is the node that is pointed at, or that the keyboard is on, and
+	// lineage the nodes that it is linked to.
+	lit     string
+	lineage map[string]bool
+	// ring is the node that has the ring of the keyboard focus.
+	ring  string
+	still bool
+}
+
+// Atlas is the map of an environment.
+func Atlas(k kit.Ctx, s AtlasSpec) ui.Element {
+	k.Key(s.ID)
+	el := ui.Box(k.Context).FillWidth().Cursor(ui.CursorGrab).Focusable().FocusRing(false)
+	memory := ui.Local(el, "atlas", func() atlasState { return atlasState{turn: turn{pitch: atlasPitch}} })
+	height := s.Height
+	if height == 0 {
+		height = 380
+		if width, _ := k.Size(); width < narrowPicture {
+			height = 300
+		}
+	}
+	el.Height(height)
+	a := &atlas{spec: s, nodes: make(map[string]scene.Node, len(s.Map.Nodes)), still: k.Theme().Still(k.Preferences().ReduceMotion)}
+	for _, n := range s.Map.Nodes {
+		a.nodes[n.ID] = n
+	}
+	a.yaw, a.pitch = memory.turn.follow(k, el, turnLimits{yaw: atlasYawRange, low: atlasPitchLow, high: atlasPitchHigh})
+
+	if _, ok := a.nodes[memory.selected]; !ok && len(s.Map.Nodes) > 0 {
+		memory.selected = s.Map.Nodes[0].ID
+	}
+	a.move(el, memory)
+	open := func(id string) {
+		if node, ok := a.nodes[id]; ok && s.OnOpen != nil {
+			s.OnOpen(node)
+		}
+	}
+	// The node under the pointer, of the view as it was drawn last.
+	x, y, over := el.PointerPosition()
+	hovered := ""
+	if over {
+		box := el.LayoutBounds()
+		hovered = a.nodeAt(x, y, ui.Rect{W: box.W, H: box.H})
+		if hovered != "" && !el.Pressed() {
+			el.Cursor(ui.CursorPointer)
+		}
+	}
+	enter, space := el.Shortcut(0, ui.KeyEnter), el.Shortcut(0, ui.KeySpace)
+	switch clicked := memory.turn.clicked(el); {
+	case enter || space:
+		open(memory.selected)
+	case clicked && over:
+		open(hovered)
+	case clicked:
+		// Pressed by assistive technology, which points at nothing.
+		open(memory.selected)
+	}
+
+	a.lit = hovered
+	if el.FocusVisible() {
+		a.ring = memory.selected
+		if a.lit == "" {
+			a.lit = memory.selected
+		}
+	}
+	a.lineage = a.lineageOf(a.lit)
+	theme := k.Theme()
+	a.looks = make(map[string]look, len(s.Map.Nodes))
+	for _, n := range s.Map.Nodes {
+		a.looks[n.ID] = look{
+			grow: el.AnimateTo("grow "+n.ID, kit.Flag(n.ID == a.lit), theme.Motion.FastSpatial.Anim()),
+			fade: el.AnimateTo("fade "+n.ID, kit.Flag(a.lit != "" && !a.lineage[n.ID]), theme.Motion.DefaultEffects.Anim()),
+		}
+	}
+
+	label := s.Description
+	if node, ok := a.nodes[memory.selected]; ok && s.Describe != nil && el.Focused() {
+		label += ", " + s.Describe(node)
+	}
+	el.Label(label)
+	colours := *k.Colors()
+	present(k, el, s.Description, func() { open(memory.selected) }, func(p *ui.Painter, r ui.Rect) { a.draw(p, r, &colours) })
+	return el
+}
+
+// lineageOf are the node with id, the nodes that it uses and those that use it.
+func (a *atlas) lineageOf(id string) map[string]bool {
+	if id == "" {
+		return nil
+	}
+	lineage := map[string]bool{id: true}
+	for _, down := range []bool{true, false} {
+		reached := map[string]bool{id: true}
+		// The links join planes that are next to each other, and there are three
+		// of them, so two steps reach all.
+		for range 2 {
+			for _, link := range a.spec.Map.Links {
+				from, to := link.From, link.To
+				if !down {
+					from, to = to, from
+				}
+				if reached[from] {
+					reached[to], lineage[to] = true, true
+				}
+			}
+		}
+	}
+	return lineage
+}
+
+// move moves the node of the keyboard: left and right along its plane, up and
+// down to the nearest node of the next plane that has one.
+func (a *atlas) move(el ui.Element, memory *atlasState) {
+	left, right := el.Shortcut(0, ui.KeyLeft), el.Shortcut(0, ui.KeyRight)
+	up, down := el.Shortcut(0, ui.KeyUp), el.Shortcut(0, ui.KeyDown)
+	current, ok := a.nodes[memory.selected]
+	if !ok {
+		return
+	}
+	// nearest is the node of the plane, to the side of the current one that
+	// direction says, or on any side for 0, that is nearest to it.
+	nearest := func(layer scene.Layer, direction int) bool {
+		best, distance := "", math.Inf(1)
+		for _, n := range a.spec.Map.Nodes {
+			d := n.X - current.X
+			if n.Layer != layer || n.ID == current.ID || direction < 0 && d >= 0 || direction > 0 && d <= 0 {
+				continue
+			}
+			if away := math.Abs(d) + math.Abs(n.Z-current.Z)*0.1; away < distance {
+				best, distance = n.ID, away
+			}
+		}
+		if best != "" {
+			memory.selected = best
+		}
+		return best != ""
+	}
+	switch {
+	case left:
+		nearest(current.Layer, -1)
+	case right:
+		nearest(current.Layer, 1)
+	case up:
+		for layer := current.Layer - 1; layer >= scene.LayerProjects; layer-- {
+			if nearest(layer, 0) {
+				break
+			}
+		}
+	case down:
+		for layer := current.Layer + 1; layer <= scene.LayerPlugins; layer++ {
+			if nearest(layer, 0) {
+				break
+			}
+		}
+	}
+}
+
+// view is the camera that fits the map into r, turned as the person turned it:
+// as large as it fits as it starts, and smaller where it is turned so that more
+// of it would not show.
+func (a *atlas) view(r ui.Rect) camera {
+	// fit is the scale that fits the map seen from yaw and pitch, and its middle.
+	fit := func(yaw, pitch float64) (scale, u, v float64) {
+		c := newCamera(yaw, pitch, 1)
+		minU, maxU, minV, maxV := math.Inf(1), math.Inf(-1), math.Inf(1), math.Inf(-1)
+		for _, x := range []float64{-planeHalfW, planeHalfW} {
+			for _, y := range []float64{-planeGap, planeGap + nodeRise} {
+				for _, z := range []float64{-planeHalfD, planeHalfD} {
+					u, v, _ := c.raw(x, y, z)
+					minU, maxU = math.Min(minU, u), math.Max(maxU, u)
+					minV, maxV = math.Min(minV, v), math.Max(maxV, v)
+				}
+			}
+		}
+		// Room for the nodes over the top plane and the names under the
+		// bottom one.
+		width, height := float64(r.W-24), float64(r.H-2*atlasMargin)
+		return math.Max(1, math.Min(width/(maxU-minU), height/(maxV-minV))), (minU + maxU) / 2, (minV + maxV) / 2
+	}
+	yaw, pitch := float64(atlasYaw+a.yaw), float64(a.pitch)
+	rest, _, _ := fit(atlasYaw, atlasPitch)
+	scale, u, v := fit(yaw, pitch)
+	scale = math.Min(rest, scale)
+	cam := newCamera(yaw, pitch, float32(scale))
+	cam.cx = r.X + r.W/2 - float32(u*scale)
+	cam.cy = r.Y + r.H/2 - float32(v*scale)
+	return cam
+}
+
+// place is where a node stands, in the window.
+func place(cam camera, n scene.Node) point {
+	return cam.at(n.X*nodeSpreadX, planeY(n.Layer)+nodeRise, n.Z*nodeSpreadZ)
+}
+
+func planeY(layer scene.Layer) float64 { return planeGap * float64(1-int(layer)) }
+
+// labelRunes is how many characters of the name of a node fit between it and
+// the next one of its plane: under a shape, or in the pill of a version.
+func labelRunes(cam camera, kind scene.NodeKind) int {
+	spacing := float32(2*nodeSpreadX/5) * cam.scale
+	if kind == scene.KindVersion {
+		spacing -= pillPadding
+	}
+	return min(max(int(spacing/atlasRuneWidth), 5), atlasLabelRunes)
+}
+
+// nodeAt is the node whose shape or name (x, y) of the element is on, if one
+// is: the nearest to the point for its size, and the one of the upper plane
+// among those that are as near.
+func (a *atlas) nodeAt(x, y float32, r ui.Rect) string {
+	cam := a.view(r)
+	found, nearest := "", float32(1)
+	// within is how far (x, y) is from the middle of an ellipse, 1 at its edge.
+	within := func(at point, halfW, halfH float32) float32 {
+		dx, dy := (x-at.x)/halfW, (y-at.y)/halfH
+		return dx*dx + dy*dy
+	}
+	for _, n := range a.spec.Map.Nodes {
+		at := place(cam, n)
+		width := float32(utf8.RuneCountInString(shorten(a.name(n), labelRunes(cam, n.Kind)))) * atlasRuneWidth / 2
+		distance := within(at, nodeSize*0.75, nodeSize*0.75)
+		if n.Kind == scene.KindVersion {
+			distance = within(at, max(width+10, nodeSize*0.7), nodeSize*0.55)
+		} else {
+			distance = min(distance, within(point{at.x, at.y + nodeSize*0.62 + 8}, max(width, 18), 10))
+		}
+		if distance < nearest {
+			found, nearest = n.ID, distance
+		}
+	}
+	return found
+}
+
+func (a *atlas) draw(p *ui.Painter, r ui.Rect, cs *kit.Palette) {
+	cam := a.view(r)
+	places := make(map[string]point, len(a.spec.Map.Nodes))
+	installing := false
+	for _, n := range a.spec.Map.Nodes {
+		places[n.ID] = place(cam, n)
+		installing = installing || n.State == scene.StateInstalling
+	}
+	phase := float32(0)
+	if installing && !a.still {
+		phase = float32(p.Now().UnixMilli()%1000) / 1000
+	}
+	p.Clip(r, kit.CornerExtraLarge, func() {
+		p.Fill(r, cs.SurfaceContainerLow, 0)
+		// From the bottom plane up: each plane, the links that rise from its
+		// nodes to the plane over it, and its nodes over them.
+		for layer := scene.LayerPlugins; layer >= scene.LayerProjects; layer-- {
+			a.plane(p, cam, cs, r, layer)
+			for _, link := range a.spec.Map.Links {
+				from, fine := a.nodes[link.From]
+				to, found := a.nodes[link.To]
+				if fine && found && to.Layer == layer && from.Layer == layer-1 {
+					a.link(p, cs, places[link.From], places[link.To], link, phase)
+				}
+			}
+			for _, n := range a.spec.Map.Nodes {
+				if n.Layer == layer && n.ID != a.lit {
+					a.node(p, cs, n, places[n.ID], labelRunes(cam, n.Kind), phase)
+				}
+			}
+		}
+		// What is pointed at is over everything, with its whole name.
+		if n, ok := a.nodes[a.lit]; ok {
+			a.node(p, cs, n, places[n.ID], math.MaxInt, phase)
+		}
+	})
+	if installing && !a.still {
+		p.AnimationFrameRate(30)
+	}
+}
+
+// plane draws the plane of a layer, with its name beside its leftmost corner
+// where there is room for it.
+func (a *atlas) plane(p *ui.Painter, cam camera, cs *kit.Palette, r ui.Rect, layer scene.Layer) {
+	y := planeY(layer)
+	corners := []point{
+		cam.at(-planeHalfW, y, planeHalfD), cam.at(planeHalfW, y, planeHalfD),
+		cam.at(planeHalfW, y, -planeHalfD), cam.at(-planeHalfW, y, -planeHalfD),
+	}
+	fill := [...]ui.Color{cs.PrimaryContainer.Alpha(0.4), cs.SurfaceContainerHighest.Alpha(0.55), cs.SecondaryContainer.Alpha(0.24)}[layer]
+	path := roundedPolygon(corners, cam.scale*0.45)
+	p.FillPath(path, fill)
+	p.StrokePath(path, 1, cs.OutlineVariant)
+	left := corners[0]
+	for _, c := range corners[1:] {
+		if c.x < left.x {
+			left = c
+		}
+	}
+	span := ui.Span{Text: a.spec.Planes[layer], Font: kit.UIFamilies, Size: atlasCaption, Weight: 700, Color: cs.OnSurfaceVariant}
+	if w, h := p.MeasureText(0, span); left.x-w-10 >= r.X+8 {
+		p.RichText(left.x-w-6, left.y-h/2, 0, span)
+	}
+}
+
+func (a *atlas) link(p *ui.Painter, cs *kit.Palette, from, to point, link scene.Link, phase float32) {
+	colour, width := cs.Outline.Alpha(0.5), float32(1.4)
+	switch link.State {
+	case scene.StateMissing:
+		colour = cs.Error.Alpha(0.8)
+	case scene.StateInstalling:
+		colour, width = cs.Tertiary, 2
+	}
+	if a.lit != "" {
+		if a.lineage[link.From] && a.lineage[link.To] {
+			width = 2.8
+			if link.State == scene.StateReady {
+				colour = cs.Primary
+			}
+		} else {
+			colour = colour.Alpha(1 - 0.7*max(a.looks[link.From].fade, a.looks[link.To].fade))
+		}
+	}
+	var path ui.Path
+	middle := (to.y - from.y) / 2
+	path.MoveTo(from.x, from.y)
+	path.CubeTo(from.x, from.y+middle, to.x, to.y-middle, to.x, to.y)
+	switch link.State {
+	case scene.StateMissing:
+		path.Dash(0, 5, 4)
+	case scene.StateInstalling:
+		path.Dash(-phase*12, 7, 5)
+	}
+	p.StrokePath(&path, width, colour)
+}
+
+// name is the name of a node as the map writes it.
+func (a *atlas) name(n scene.Node) string {
+	if n.Kind == scene.KindGlobal {
+		return a.spec.Global
+	}
+	return n.Label
+}
+
+// node draws a node: its shape, with its name under it, or for a version its
+// pill.
+func (a *atlas) node(p *ui.Painter, cs *kit.Palette, n scene.Node, at point, runes int, phase float32) {
+	shown := a.looks[n.ID]
+	size := nodeSize * (1 + 0.18*shown.grow)
+	tint := func(c ui.Color) ui.Color { return c.Alpha(1 - 0.6*shown.fade) }
+	switch n.Kind {
+	case scene.KindGlobal:
+		p.Shadow(square(at, size*0.9), size*0.45, 0, 2, 6, 0, tint(black.Alpha(0.16)))
+		shapeAt(p, shapes.ShapeCookie9.Cubics, at.x, at.y, size*1.15, 0, tint(cs.Primary))
+		icon(p, "globalScope", at.x, at.y, size*0.6, tint(cs.OnPrimary))
+	case scene.KindProject:
+		p.Shadow(square(at, size), size*0.3, 0, 2, 6, 0, tint(black.Alpha(0.16)))
+		p.Fill(square(at, size), tint(cs.PrimaryContainer), size*0.3)
+		icon(p, "projects", at.x, at.y, size*0.62, tint(cs.OnPrimaryContainer))
+		if n.State == scene.StateMissing {
+			badge := point{at.x + size*0.45, at.y - size*0.45}
+			p.Fill(square(badge, 15), tint(cs.Error), 7.5)
+			icon(p, "warning", badge.x, badge.y, 11, tint(cs.OnError))
+		}
+	case scene.KindVersion:
+		a.version(p, cs, n, at, size, runes, tint, phase)
+		return
+	case scene.KindPlugin:
+		background, foreground := kit.AvatarColors(cs, n.Sdk)
+		if n.State == scene.StateMissing {
+			background, foreground = cs.ErrorContainer, cs.OnErrorContainer
+		}
+		p.Shadow(square(at, size*0.8), size*0.4, 0, 2, 6, 0, tint(black.Alpha(0.14)))
+		shapeAt(p, kit.DecorativeShape(n.Sdk).Cubics, at.x, at.y, size, 0, tint(background))
+		label(p, kit.Initial(n.Sdk), at.x, at.y, size*0.42, 800, tint(foreground))
+	}
+	if a.ring == n.ID {
+		p.Stroke(square(at, size*1.4), cs.Secondary, size*0.5, 3)
+	}
+	caption(p, cs, shorten(a.name(n), runes), at.x, at.y+size*0.62+8, tint)
+}
+
+// square is the square of side dp centred at a point.
+func square(at point, side float32) ui.Rect {
+	return ui.Rect{X: at.x - side/2, Y: at.y - side/2, W: side, H: side}
+}
+
+// version is a pill with the name of a version.
+func (a *atlas) version(p *ui.Painter, cs *kit.Palette, n scene.Node, at point, size float32, runes int, tint func(ui.Color) ui.Color, phase float32) {
+	background, foreground := cs.SecondaryContainer, cs.OnSecondaryContainer
+	switch n.State {
+	case scene.StateMissing:
+		background, foreground = cs.ErrorContainer, cs.OnErrorContainer
+	case scene.StateInstalling:
+		background, foreground = cs.TertiaryContainer, cs.OnTertiaryContainer
+	}
+	span := ui.Span{Text: shorten(n.Label, runes), Font: kit.UIFamilies, Size: atlasCaption * size / nodeSize, Weight: 700, Color: tint(foreground)}
+	w, h := p.MeasureText(0, span)
+	box := ui.Rect{X: at.x - (w+pillPadding)/2, Y: at.y - h/2 - 4, W: w + pillPadding, H: h + 8}
+	p.Shadow(box, box.H/2, 0, 1, 4, 0, tint(black.Alpha(0.14)))
+	p.Fill(box, tint(background), box.H/2)
+	switch n.State {
+	case scene.StateMissing:
+		p.StrokeDashed(box, tint(cs.Error), box.H/2, 1.2)
+	case scene.StateInstalling:
+		// A spinner on a disc at the corner.
+		corner := point{box.X + box.W - 2, box.Y + 2}
+		p.Fill(square(corner, 16), tint(cs.Tertiary), 8)
+		var spinner ui.Path
+		spinner.Circle(corner.x, corner.y, 4.5)
+		spinner.Dash(-phase*28.3, 19, 9.3)
+		p.StrokePath(&spinner, 2, tint(cs.OnTertiary))
+	}
+	if a.ring == n.ID {
+		p.Stroke(ui.Rect{X: box.X - 4, Y: box.Y - 4, W: box.W + 8, H: box.H + 8}, cs.Secondary, box.H/2+4, 3)
+	}
+	p.RichText(at.x-w/2, at.y-h/2, 0, span)
+}
+
+// caption is the name under a node, on a ground that keeps it readable over what
+// is behind it.
+func caption(p *ui.Painter, cs *kit.Palette, text string, x, y float32, tint func(ui.Color) ui.Color) {
+	span := ui.Span{Text: text, Font: kit.UIFamilies, Size: atlasCaption, Weight: 600, Color: tint(cs.OnSurface)}
+	w, h := p.MeasureText(0, span)
+	p.Fill(ui.Rect{X: x - w/2 - 4, Y: y - h/2, W: w + 8, H: h}, tint(cs.Surface.Alpha(0.8)), h/2)
+	p.RichText(x-w/2, y-h/2, 0, span)
+}
+
+// shorten cuts text to runes characters, with an ellipsis.
+func shorten(text string, runes int) string {
+	if utf8.RuneCountInString(text) <= runes {
+		return text
+	}
+	cut := []rune(text)[:max(runes-1, 1)]
+	return strings.TrimRight(string(cut), "-+._ ") + "…"
+}

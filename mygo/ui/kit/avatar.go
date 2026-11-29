@@ -41,6 +41,22 @@ func DecorativeShape(name string) *shapes.Polygon {
 	return shapes.AvatarShapes[int(StableHash(name))%len(shapes.AvatarShapes)]
 }
 
+// AvatarColors are the colours of the avatar of name, one of three pairs picked
+// by a hash of it. They avoid the secondary container, which marks selected list
+// items, and the primary container, which some seeds make just as light.
+func AvatarColors(cs *Palette, name string) (background, foreground ui.Color) {
+	switch StableHash(name) % 3 {
+	case 1:
+		return cs.Secondary, cs.OnSecondary
+	case 2:
+		return cs.TertiaryContainer, cs.OnTertiaryContainer
+	}
+	return cs.PrimaryFixedDim, cs.OnPrimaryFixed
+}
+
+// Initial is the first character of name in upper case, as an avatar shows it.
+func Initial(name string) string { return initial(name) }
+
 // AvatarSpec describes the avatar of a plugin.
 type AvatarSpec struct {
 	// Name is the name that decides the shape and the colours.
@@ -59,16 +75,7 @@ func Avatar(c Ctx, a AvatarSpec) ui.Element {
 	if size == 0 {
 		size = 40
 	}
-	hash := StableHash(a.Name)
-	// Avatars avoid the secondary container, which marks selected list items,
-	// and the primary container, which some seeds make just as light.
-	background, foreground := cs.PrimaryFixedDim, cs.OnPrimaryFixed
-	switch hash % 3 {
-	case 1:
-		background, foreground = cs.Secondary, cs.OnSecondary
-	case 2:
-		background, foreground = cs.TertiaryContainer, cs.OnTertiaryContainer
-	}
+	background, foreground := AvatarColors(cs, a.Name)
 	box := ui.Box(c.Context).Size(size, size).Shrink(0).Center()
 	rotation := box.AnimateTo("spin", Flag(box.Hovered())*math.Pi/6, c.Env.Theme.Motion.FastSpatial.Anim())
 	cubics := DecorativeShape(a.Name).Cubics

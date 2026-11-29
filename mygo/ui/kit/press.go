@@ -111,12 +111,7 @@ func paintPress(c Ctx, el ui.Element, node *Node, radii Radii, layer float32, co
 		}
 	})
 	if keyboard {
-		el.DrawOver(func(p *ui.Painter, r ui.Rect) {
-			const offset, width = 2, 3
-			grown := ui.Rect{X: r.X - offset, Y: r.Y - offset, W: r.W + 2*offset, H: r.H + 2*offset}
-			fit := radii.fit(r.W, r.H)
-			strokeRRect(p, grown, Radii{fit[0] + offset, fit[1] + offset, fit[2] + offset, fit[3] + offset}, width, ring)
-		})
+		el.DrawOver(func(p *ui.Painter, r ui.Rect) { DrawFocusRing(p, r, radii, ring) })
 	}
 }
 

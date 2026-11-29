@@ -115,6 +115,15 @@ func strokeRRect(p *ui.Painter, r ui.Rect, radii Radii, width float32, col ui.Co
 	p.StrokePath(roundedRect(inner, shrunk), width, col)
 }
 
+// DrawFocusRing draws the ring that shows the keyboard focus around a rectangle
+// with corners of radii: 3 dp wide, 2 dp out of it.
+func DrawFocusRing(p *ui.Painter, r ui.Rect, radii Radii, col ui.Color) {
+	const offset, width = 2, 3
+	grown := ui.Rect{X: r.X - offset, Y: r.Y - offset, W: r.W + 2*offset, H: r.H + 2*offset}
+	fit := radii.fit(r.W, r.H)
+	strokeRRect(p, grown, Radii{fit[0] + offset, fit[1] + offset, fit[2] + offset, fit[3] + offset}, width, col)
+}
+
 // Elevation gives an element the shadow of a surface at a level of the
 // Material 3 elevation scale (0 to 5), as the two lights of the specification
 // cast it: a sharp shadow under the edge, and a soft one around.

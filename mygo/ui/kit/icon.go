@@ -117,6 +117,16 @@ func iconsOf(meaning string) (outlined, filled *ui.SVG) {
 	return set.svg(meaning)
 }
 
+// IconSVG is the drawing of the icon with the meaning name, filled or outlined,
+// for what a painter draws itself; nil for an icon that is not registered.
+func IconSVG(name string, filled bool) *ui.SVG {
+	outlined, solid := iconsOf(name)
+	if filled {
+		return solid
+	}
+	return outlined
+}
+
 // HasIcon reports whether the interface has an icon with that meaning.
 func HasIcon(name string) bool {
 	outlined, _ := iconsOf(name)
