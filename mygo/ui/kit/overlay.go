@@ -36,10 +36,23 @@ func popIn(c Ctx, el ui.Element, from, originX, originY float32, spring Spring) 
 	settlePose(c, el, pose, spring)
 }
 
+// arrive moves an element that has just appeared from the pose from, which only
+// moves it, into its place on a spatial spring.
+func arrive(c Ctx, el ui.Element, from ui.Pose, spring Spring) {
+	shown := ui.Local(el, "arrive", func() bool { return false })
+	pose := ui.Pose{}
+	if !*shown {
+		*shown = true
+		pose = from
+		c.AnimationFrame()
+	}
+	settlePose(c, el, pose, spring)
+}
+
 // settlePose moves el to the pose on the spring, while it paints. While the
 // desktop asks for less motion, a pose is taken at once, all but its fade, so a
-// spring that moves regardless takes its scale there itself, building each frame
-// until it rests.
+// spring that moves regardless takes its scale and its place there itself,
+// building each frame until it rests.
 func settlePose(c Ctx, el ui.Element, pose ui.Pose, spring Spring) {
 	if spring.Regardless && c.Preferences().ReduceMotion {
 		scale := pose.Scale
@@ -47,6 +60,8 @@ func settlePose(c Ctx, el ui.Element, pose ui.Pose, spring Spring) {
 			scale = 1
 		}
 		pose.Scale = el.AnimateTo("pose", scale, spring.Anim())
+		pose.X = el.AnimateTo("pose x", pose.X, spring.Anim())
+		pose.Y = el.AnimateTo("pose y", pose.Y, spring.Anim())
 	}
 	el.AnimatePose(pose, spring.Anim())
 }

@@ -33,10 +33,18 @@ const (
 	SharedAxisX
 )
 
+// How far in dp a view comes in from, where the interface draws no transitions.
+const (
+	riseFrom  = 24
+	slideFrom = 30
+)
+
 // SwitchView builds the view that belongs to key. When the key changes, the
 // view of the old key gives way to the new one on a slow effects spring: mygo
 // keeps a copy of what the old view last showed, under the new one, until it has
-// gone.
+// gone. Where the interface draws no transitions (Theme.Transitions), the old
+// view goes at once and the new one moves into its place, from below or from its
+// side, which needs no copy of either.
 //
 // side tells where a view of SharedAxisX lives, so that it comes from there and
 // goes back there: -1 for the list at the start, 1 for the details at the end.
@@ -44,17 +52,25 @@ const (
 func SwitchView(c Ctx, kind Transition, side float32, key any, build func()) ui.Element {
 	spring := c.Env.Theme.Motion.SlowEffects.Anim()
 	var enter, exit ui.Motion
+	var from ui.Pose
 	switch kind {
 	case SharedAxisX:
-		enter, exit = ui.Motion{X: 30 * side}, ui.Motion{X: 30 * side}
+		enter, exit = ui.Motion{X: slideFrom * side}, ui.Motion{X: slideFrom * side}
+		from = ui.Pose{X: slideFrom * side}
 	default:
 		enter, exit = ui.Motion{Scale: c.Env.scaled(0.92)}, ui.Motion{}
+		from = ui.Pose{Y: riseFrom}
 	}
 	if !c.Env.Theme.Transitions || c.Env.Theme.ReducedMotion {
 		// Without a transition the view is built where it is, and the layers that a transition draws its
 		// children in are not made (in v0.8 of the toolkit they are, and every frame of a page of text or
-		// of a list composites the whole page; see Theme.Transitions).
-		return ui.Column(c.Key(key)).Children(build)
+		// of a list composites the whole page; see Theme.Transitions). A pose that only moves it, which
+		// draws no layer, brings it into place.
+		view := ui.Column(c.Key(key)).Children(build)
+		if !c.Env.Theme.Still(c.Preferences().ReduceMotion) {
+			arrive(c, view, from, c.Env.Theme.Motion.DefaultSpatial)
+		}
+		return view
 	}
 	return ui.Column(c.Key(key)).Transition(ui.ElementTransition{
 		Animation: &spring, Enter: &enter, Exit: &exit,

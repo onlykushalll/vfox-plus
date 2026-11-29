@@ -800,7 +800,8 @@ func TestSwitchViewKeepsTheViewOfTheKeyAndGivesWayToTheNext(t *testing.T) {
 }
 
 // The desktop has no transitions, so a view that another one replaces is gone at once, also where the
-// platform asks for motion: the layers that a transition draws in cost memory (see Theme.Transitions).
+// platform asks for motion: the layers that a transition draws in cost memory (see Theme.Transitions). The
+// new view moves into its place.
 func TestTheDesktopSwitchesItsViewsAtOnce(t *testing.T) {
 	key := "a"
 	env := testEnv(t, false)
@@ -818,6 +819,40 @@ func TestTheDesktopSwitchesItsViewsAtOnce(t *testing.T) {
 	tester.Frame()
 	if tester.HasText("View a") || !tester.HasText("View b") {
 		t.Errorf("the view of b takes the place of a at once; there is %q", tester.Texts())
+	}
+}
+
+func TestAViewThatComesInMovesIntoItsPlace(t *testing.T) {
+	for _, kind := range []Transition{FadeThrough, SharedAxisX} {
+		for _, reduced := range []bool{false, true} {
+			key := "a"
+			env := testEnv(t, false)
+			tester := ui.NewTester(view(env, func(c Ctx) {
+				Column(c).Fill().Children(func() {
+					SwitchView(c, kind, 1, key, func() {
+						ui.Box(c.Context).FillWidth().Height(40).Background(c.Colors().Primary)
+					}).Grow(1)
+				})
+			}), 400, 300)
+			tester.SetPreferences(ui.Preferences{ReduceMotion: reduced, TextScale: 1})
+			tester.Frame()
+			tester.Advance(2 * time.Second)
+			// The top left corner is covered by a view at rest.
+			corner := func() bool { return env.Theme.Colors.Primary == pixelAt(tester.Image(), 2, 2) }
+			if !corner() {
+				t.Fatalf("kind %v, reduced %v: the view does not rest in its place", kind, reduced)
+			}
+			key = "b"
+			tester.Frame()
+			tester.Advance(30 * time.Millisecond)
+			if moving := !corner(); moving == reduced {
+				t.Errorf("kind %v, reduced %v: the new view is on its way 30 ms after it came: %v", kind, reduced, moving)
+			}
+			tester.Advance(2 * time.Second)
+			if !corner() {
+				t.Errorf("kind %v, reduced %v: the new view does not come to its place", kind, reduced)
+			}
+		}
 	}
 }
 
