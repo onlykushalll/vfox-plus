@@ -532,6 +532,9 @@ type SdkDetailController struct {
 	// profile that it ships, the variables and version files that it reads and
 	// whether it finds installs that are already on the machine.
 	Files *AsyncResource[profile.PluginFiles]
+	// Detected are the SDKs that are on the machine already, which the plugin finds
+	// and vfox can link (`vfox link --detect <name>`), loaded on demand.
+	Detected *AsyncResource[[]vfox.DetectedInstall]
 
 	cli      *vfox.Client
 	profiles *profile.Registry
@@ -581,10 +584,11 @@ func NewSdkDetailController(cli *vfox.Client, name string, profiles *profile.Reg
 		return cli.SearchVersions(name, c.SearchArguments()...)
 	})
 	c.Aliases = NewAsyncResource(func() ([]vfox.VersionAlias, error) { return cli.Aliases(name) })
+	c.Detected = NewAsyncResource(func() ([]vfox.DetectedInstall, error) { return cli.Detect(name) })
 	c.Files = NewAsyncResource(func() (profile.PluginFiles, error) { return c.readFiles(), nil })
 	c.stops = []Unsubscribe{
 		c.Versions.AddListener(c.NotifyListeners), c.Info.AddListener(c.resolve), c.Files.AddListener(c.resolve),
-		c.Aliases.AddListener(c.NotifyListeners), profiles.OnChange(c.resolve),
+		c.Aliases.AddListener(c.NotifyListeners), c.Detected.AddListener(c.NotifyListeners), profiles.OnChange(c.resolve),
 	}
 	// Looked up once the changes are listened to, so that none is missed.
 	c.applyProfile()
@@ -965,6 +969,7 @@ func (c *SdkDetailController) Dispose() {
 	c.Info.Dispose()
 	c.Versions.Dispose()
 	c.Aliases.Dispose()
+	c.Detected.Dispose()
 	c.Files.Dispose()
 	c.Notifier.Dispose()
 }

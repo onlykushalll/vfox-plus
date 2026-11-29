@@ -34,6 +34,20 @@ import (
 
 func (ta *testApp) item(name string) { ta.t.Helper(); ta.click(kit.RoleListItem, name) }
 
+// openRegistry goes to the registry of the plugins, in the toolchain.
+func (ta *testApp) openRegistry() {
+	ta.t.Helper()
+	ta.button("Toolchain")
+	ta.button("Add plugin")
+}
+
+// openTasks shows the list of the tasks, as the dock and the overview do.
+func (ta *testApp) openTasks() {
+	ta.t.Helper()
+	ta.app.showTasks()
+	ta.settle()
+}
+
 // buttonNear clicks the button in the list item that is called row.
 func (ta *testApp) buttonNear(row, name string) {
 	ta.t.Helper()
@@ -67,10 +81,10 @@ func (ta *testApp) fill(n *kit.Node, text string, submit bool) {
 	ta.settle()
 }
 
-func TestHomeShowsWhatIsInUseAndTheLineForATerminal(t *testing.T) {
+func TestTheOverviewShowsWhatIsInUseAndTheLineForATerminal(t *testing.T) {
 	ta := defaultApp(t)
 	for _, text := range []string{
-		"vfox+", "Versions in use", "maven", "nodejs", "Use the versions in a terminal", `eval "$(vfox activate bash)"`,
+		"Overview", "In use", "maven", "nodejs", "Use the versions in a terminal", `eval "$(vfox activate bash)"`,
 	} {
 		ta.mustText(text)
 	}
@@ -80,7 +94,7 @@ func TestHomeShowsWhatIsInUseAndTheLineForATerminal(t *testing.T) {
 	// The counts of what the lists hold, and the shortcuts to what the navigation reaches, are not on the page.
 	for _, text := range []string{"Installed versions", "Add more SDKs", "vfox documentation"} {
 		if ta.text(text) {
-			t.Errorf("the home page says %q", text)
+			t.Errorf("the overview says %q", text)
 		}
 	}
 	ta.button("Copy")
@@ -88,12 +102,12 @@ func TestHomeShowsWhatIsInUseAndTheLineForATerminal(t *testing.T) {
 		t.Errorf("the activation command is copied, got %q", ta.desktop.copied)
 	}
 	ta.mustText("Copied to the clipboard")
-	ta.snapshot("home")
+	ta.snapshot("overview")
 	ta.button("Refresh")
 	ta.until("the SDKs to be listed again", func() bool { return len(ta.runner.Calls("list")) >= 2 })
 }
 
-func TestHomeSaysHowToActivateTheShellThatIsChosen(t *testing.T) {
+func TestTheOverviewSaysHowToActivateTheShellThatIsChosen(t *testing.T) {
 	ta := defaultApp(t)
 	ta.mustText("Add this line to ~/.bashrc so that new shells use the versions chosen here.")
 	ta.click(kit.RoleButton, "Bash")
@@ -109,7 +123,7 @@ func TestHomeSaysHowToActivateTheShellThatIsChosen(t *testing.T) {
 	}
 }
 
-func TestHomeOnWindowsActivatesPowerShellAndSaysWhatClinkNeeds(t *testing.T) {
+func TestTheOverviewOnWindowsActivatesPowerShellAndSaysWhatClinkNeeds(t *testing.T) {
 	ta := newTestAppOn(t, "windows", testsupport.FixtureRunner(), windowWidth, windowHeight, settings.NewMemorySettingsStore(settings.DefaultSettings()))
 	ta.start()
 	ta.mustText(`Invoke-Expression "$(vfox activate pwsh)"`)
@@ -143,11 +157,11 @@ func TestTheDefaultSdkIsTheFirstInUseOrElseTheFirst(t *testing.T) {
 	}
 }
 
-func TestTheSdksPageOpensAPluginNextToTheListAndTheChoiceOfTheUserWins(t *testing.T) {
+func TestTheToolchainOpensAPluginNextToTheListAndTheChoiceOfTheUserWins(t *testing.T) {
 	ta := defaultApp(t)
-	ta.button("SDKs")
+	ta.button("Toolchain")
 	// Nothing was chosen: the first plugin that has a version in use is open, and is the one that the list marks.
-	ta.mustText("Installed (2)")
+	ta.mustText("Versions (2)")
 	ta.until("the details of maven", func() bool { return ta.app.pages.detail != nil && ta.app.pages.detail.name == "maven" })
 	if ta.app.shell.selectedSdk != "" {
 		t.Errorf("the page opens a plugin without making it the choice: %q", ta.app.shell.selectedSdk)
@@ -159,22 +173,31 @@ func TestTheSdksPageOpensAPluginNextToTheListAndTheChoiceOfTheUserWins(t *testin
 	}
 }
 
-func TestTheRailNavigatesBetweenThePagesAndTheBadgeCountsTasks(t *testing.T) {
+func TestTheRailNavigatesBetweenThePages(t *testing.T) {
 	ta := defaultApp(t)
-	for destination, title := range map[string]string{"SDKs": "Installed (2)", "Tasks": "Nothing is running", "Settings": "Appearance"} {
-		ta.button(destination)
-		ta.mustText(title)
+	for _, page := range [][2]string{
+		{"Projects", "No projects yet"}, {"Toolchain", "Versions (2)"}, {"Settings", "Appearance"}, {"Overview", "In use"},
+	} {
+		ta.button(page[0])
+		ta.mustText(page[1])
 	}
-	ta.button("Plugins")
+	// The registry of the plugins is a page of the toolchain, which its back button returns to.
+	ta.openRegistry()
 	ta.until("the registry", func() bool { return ta.app.model().Registry.HasValue() })
 	ta.settle()
 	ta.mustText("Add from source…")
-	ta.button("Home")
-	ta.mustText("Versions in use")
-	// The action button of the rail leads to the plugins, and the menu button
-	// shows the labels.
-	ta.button("Add plugin")
-	ta.mustText("Add from source…")
+	ta.button("Back")
+	ta.mustText("Versions (2)")
+	// So does choosing the toolchain in the rail.
+	ta.openRegistry()
+	ta.button("Toolchain")
+	ta.mustText("Versions (2)")
+	// The list of the tasks is over the page that it was opened from.
+	ta.openTasks()
+	ta.mustText("Nothing is running")
+	ta.button("Back")
+	ta.mustText("Versions (2)")
+	// The menu button shows the labels.
 	ta.button("Show labels")
 	if !ta.app.workspace.Settings.Settings().RailExpanded {
 		t.Error("the rail is expanded")
@@ -186,20 +209,66 @@ func TestTheRailNavigatesBetweenThePagesAndTheBadgeCountsTasks(t *testing.T) {
 	}
 }
 
+func TestTheDockShowsTheWorkUntilAFailureIsSeen(t *testing.T) {
+	runner := testsupport.FixtureRunner()
+	process := testsupport.NewFakeRunningProcess()
+	runner.OnStart("install --yes maven@3.9.16", func() *testsupport.FakeRunningProcess { return process })
+	ta := newTestApp(t, runner, windowWidth, windowHeight, settings.NewMemorySettingsStore(settings.DefaultSettings()))
+	ta.start()
+	command, err := ta.app.model().Cli.Install("maven", "3.9.16")
+	if err != nil {
+		t.Fatal(err)
+	}
+	running := ta.app.model().Run(command)
+	ta.settle()
+	// The overview shows the work itself.
+	ta.mustText("Activity")
+	if _, ok := ta.find(kit.RoleButton, "View"); ok {
+		t.Errorf("the overview has a dock: %q", ta.texts())
+	}
+	ta.button("Toolchain")
+	process.WriteStderr("\rDownloading...  42% [===>  ]\r")
+	ta.until("the progress", func() bool { progress, ok := running.Progress(); return ok && progress == 0.42 })
+	ta.settle()
+	ta.mustText("Install maven@3.9.16")
+	ta.mustText("Downloading… 42%")
+	ta.snapshot("dock")
+	ta.button("View")
+	ta.mustText("Downloading… 42%")
+	ta.button("Back")
+	ta.mustText("Versions (2)")
+	process.Exit(1)
+	ta.until("the failure", func() bool { return running.Status() == state.TaskFailed })
+	ta.settle()
+	ta.mustText("Install maven@3.9.16: failed")
+	ta.snapshot("dock-failed")
+	// The dock closes on its spring, and goes on saying the failure meanwhile.
+	ta.tester.SetPreferences(mui.Preferences{TextScale: 1})
+	ta.settle()
+	ta.click(kit.RoleButton, "Dismiss")
+	if ta.app.news() != nil {
+		t.Error("a failure that was dismissed is still news")
+	}
+	ta.settle()
+	if ta.text("Install maven@3.9.16: failed") {
+		t.Errorf("the dock stays: %q", ta.texts())
+	}
+}
+
 func TestTheSdkPageSearchesAndShowsTheVersionsOfThePluginThatWasChosen(t *testing.T) {
 	ta := defaultApp(t)
-	ta.button("SDKs")
+	ta.button("Toolchain")
 	for _, text := range []string{"maven", "mvn2", "nodejs", "In use: 24.11.1\n2 versions installed", "No version in use\nNo version installed"} {
 		ta.mustText(text)
 	}
-	ta.snapshot("sdks-list")
+	ta.snapshot("toolchain-list")
 	ta.item("nodejs")
 	ta.until("the plugin information", func() bool { _, ok := ta.app.detailFor("nodejs").controller.Info.Value(); return ok })
 	ta.settle()
-	for _, text := range []string{"Node.js runtime environment.", "Installed (2)", "24.11.1", "22.21.0", "In use", "Plugin 0.5.4"} {
+	for _, text := range []string{"Node.js runtime environment.", "Versions (2)", "24.11.1", "22.21.0", "Global", "Plugin 0.5.4"} {
 		ta.mustText(text)
 	}
-	ta.snapshot("sdks")
+	ta.snapshot("toolchain")
 	// The search narrows the list of plugins.
 	ta.app.pages.sdksQuery = "mvn"
 	ta.settle()
@@ -225,9 +294,9 @@ func TestTheSdkPageSearchesAndShowsTheVersionsOfThePluginThatWasChosen(t *testin
 
 func TestTheVersionsThatCanBeInstalledAreFilteredAndInstalled(t *testing.T) {
 	ta := defaultApp(t)
-	ta.button("SDKs")
+	ta.button("Toolchain")
 	ta.item("nodejs")
-	ta.button("Available")
+	ta.button("Add version")
 	ta.until("the versions", func() bool { return ta.app.detailFor("nodejs").controller.Versions.HasValue() })
 	ta.settle()
 	ta.mustText("877 versions")
@@ -254,9 +323,9 @@ func TestTheVersionsThatCanBeInstalledAreFilteredAndInstalled(t *testing.T) {
 
 func TestTheFilterFieldOfTheVersionsTakesTheTextTheUserTypes(t *testing.T) {
 	ta := defaultApp(t)
-	ta.button("SDKs")
+	ta.button("Toolchain")
 	ta.item("nodejs")
-	ta.button("Available")
+	ta.button("Add version")
 	ta.until("the versions", func() bool { return ta.app.detailFor("nodejs").controller.Versions.HasValue() })
 	ta.settle()
 	field, ok := ta.find(kit.RoleTextField, "Filter versions")
@@ -277,7 +346,7 @@ func TestTheFilterFieldOfTheVersionsTakesTheTextTheUserTypes(t *testing.T) {
 
 func TestRemovingAPluginAsksForConfirmationFirst(t *testing.T) {
 	ta := defaultApp(t)
-	ta.button("SDKs")
+	ta.button("Toolchain")
 	ta.item("maven")
 	ta.settle()
 	ta.click(kit.RoleButton, "More actions")
@@ -304,7 +373,7 @@ func TestRemovingAPluginAsksForConfirmationFirst(t *testing.T) {
 
 func TestVersionsAreUninstalledAfterAConfirmation(t *testing.T) {
 	ta := defaultApp(t)
-	ta.button("SDKs")
+	ta.button("Toolchain")
 	ta.item("nodejs")
 	ta.settle()
 	ta.click(kit.RoleButton, "More actions for 22.21.0")
@@ -323,7 +392,7 @@ func TestVersionsAreUninstalledAfterAConfirmation(t *testing.T) {
 
 func TestUsingAVersionInAProjectAsksForTheDirectory(t *testing.T) {
 	ta := defaultApp(t)
-	ta.button("SDKs")
+	ta.button("Toolchain")
 	ta.item("nodejs")
 	ta.settle()
 	ta.click(kit.RoleButton, "More ways to use this version")
@@ -350,7 +419,7 @@ func TestUsingAVersionInAProjectAsksForTheDirectory(t *testing.T) {
 func TestTheProjectDirectoryCanBeChosenWithTheChooser(t *testing.T) {
 	ta := defaultApp(t)
 	ta.desktop.chosen = t.TempDir()
-	ta.button("SDKs")
+	ta.button("Toolchain")
 	ta.item("nodejs")
 	ta.settle()
 	ta.click(kit.RoleButton, "More ways to use this version")
@@ -368,7 +437,7 @@ func TestTheProjectDirectoryCanBeChosenWithTheChooser(t *testing.T) {
 
 func TestThePluginRegistryListsAndAddsPlugins(t *testing.T) {
 	ta := defaultApp(t)
-	ta.button("Plugins")
+	ta.openRegistry()
 	ta.until("the registry", func() bool { return ta.app.model().Registry.HasValue() })
 	ta.settle()
 	ta.mustText("dotnet")
@@ -416,6 +485,7 @@ func TestThePluginRegistryListsAndAddsPlugins(t *testing.T) {
 		}
 		return false
 	})
+	ta.button("Back")
 	ta.button("Update all plugins")
 	ta.until("the update", func() bool { return len(ta.runner.Calls("update --all")) == 1 })
 }
@@ -437,7 +507,7 @@ func TestTasksShowTheirStateAndOutput(t *testing.T) {
 		t.Fatal(err)
 	}
 	queued := ta.app.model().Run(update)
-	ta.button("Tasks")
+	ta.openTasks()
 	ta.mustText("Install maven@3.9.16")
 	ta.mustText("Update plugin java")
 	ta.mustText("Waiting")
@@ -602,16 +672,16 @@ func TestCompactWindowsGetTheBottomBarAndOnePaneAtATime(t *testing.T) {
 	ta := newTestApp(t, testsupport.FixtureRunner(), 412, 800, settings.NewMemorySettingsStore(settings.DefaultSettings()))
 	ta.start()
 	ta.settle()
-	ta.mustText("Versions in use")
-	ta.snapshot("compact-home")
-	ta.button("SDKs")
+	ta.mustText("In use")
+	ta.snapshot("compact-overview")
+	ta.button("Toolchain")
 	ta.mustText("nodejs")
 	ta.item("nodejs")
 	ta.settle()
 	ta.mustText("Node.js runtime environment.")
 	ta.snapshot("compact-detail")
 	// The back button leads to the list again.
-	ta.button("Close")
+	ta.button("Back")
 	ta.mustText("In use: 24.11.1\n2 versions installed")
 	if !ta.app.env.Compact {
 		t.Error("snack bars stay above the navigation bar")
@@ -643,7 +713,7 @@ func TestUnavailableVfoxShowsHowToFixIt(t *testing.T) {
 	ta.mustText("Appearance")
 	runner.SetMissingExecutable(false)
 	runner.On("--version", core.ProcessOutput{Stdout: "hello"})
-	ta.button("Home")
+	ta.button("Overview")
 	ta.button("Retry")
 	ta.until("vfox to be broken", func() bool { return ta.app.model().Vfox.Availability() == state.VfoxBroken })
 	ta.settle()
@@ -669,7 +739,7 @@ func TestLoadingAndFailedListsOfSdks(t *testing.T) {
 	ta.until("the failure", func() bool { return ta.app.model().Installed.Error() != nil })
 	ta.settle()
 	ta.mustText("Could not list the installed SDKs.")
-	ta.button("SDKs")
+	ta.button("Toolchain")
 	ta.mustText("Could not list the installed SDKs.")
 	ta.button("Retry")
 }
@@ -680,7 +750,7 @@ func TestTheLanguageFollowsTheDesktopLocale(t *testing.T) {
 	ta.app.locales = []string{"zh_CN.UTF-8"}
 	ta.start()
 	ta.settle()
-	ta.mustText("正在使用的版本")
+	ta.mustText("在用版本")
 	if got := ta.app.T("availableCount", "count", 1); got != "1 个版本" {
 		t.Errorf("got %q", got)
 	}
@@ -718,9 +788,9 @@ func TestTheLanguageFollowsTheDisplayLanguagesOfTheSystem(t *testing.T) {
 				t.Fatalf("the language is %q, want %q", got, c.want)
 			}
 			if c.want == i18n.SimplifiedChinese {
-				ta.mustText("正在使用的版本")
+				ta.mustText("在用版本")
 			} else {
-				ta.mustText("Versions in use")
+				ta.mustText("In use")
 			}
 		})
 	}
@@ -805,9 +875,9 @@ func TestTheVersionOfTheApplicationIsTheOneInTheVersionFile(t *testing.T) {
 	}
 }
 
-func TestHomeShowsHealthAndChecksAgain(t *testing.T) {
+func TestTheOverviewShowsHealthAndChecksAgain(t *testing.T) {
 	ta := defaultApp(t)
-	ta.mustText("Health")
+	ta.mustText("Needs attention")
 	ta.until("the doctor", func() bool { return len(ta.runner.Calls("doctor --json")) >= 1 })
 	ta.settle()
 	ta.mustText("No problems found.")
@@ -816,7 +886,7 @@ func TestHomeShowsHealthAndChecksAgain(t *testing.T) {
 }
 
 // The health check asks for a frame when it ends, which the window needs to show it: a check that
-// ended after everything else had loaded left the home page saying that it was still checking.
+// ended after everything else had loaded left the overview saying that it was still checking.
 func TestTheHealthCheckAsksForAFrameWhenItEnds(t *testing.T) {
 	ta := defaultApp(t)
 	ta.app.showWindow()
@@ -837,7 +907,7 @@ func TestTheHealthCheckAsksForAFrameWhenItEnds(t *testing.T) {
 
 func TestInstalledVersionsOfferReinstallAndAlias(t *testing.T) {
 	ta := defaultApp(t)
-	ta.button("SDKs")
+	ta.button("Toolchain")
 	ta.item("nodejs")
 	ta.settle()
 	ta.click(kit.RoleButton, "More actions for 22.21.0")
@@ -864,6 +934,6 @@ func TestInstalledVersionsOfferReinstallAndAlias(t *testing.T) {
 	ta.fill(ver, "22.21.0", true)
 	ta.until("the alias", func() bool { return len(ta.runner.Calls("alias set")) == 1 })
 	// The task says which alias it names, and for what.
-	ta.button("Tasks")
+	ta.openTasks()
 	ta.mustText("Name alias lts for nodejs@22.21.0")
 }

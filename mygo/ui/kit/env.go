@@ -79,6 +79,9 @@ type Env struct {
 	// (pages, dialogs, menus) then only fade, to keep up with the display. The
 	// application sets it from the painter, after the first frame.
 	Software bool
+	// Dock is the height in dp that the task dock takes at the bottom of the
+	// pages, which snack bars keep above; 0 without one.
+	Dock float32
 
 	frame      uint64
 	dialogs    []*dialogEntry

@@ -45,29 +45,13 @@ func (a *App) partsLine(parts profile.Parts) string {
 	return strings.Join(append(words, parts.Flavors...), " · ")
 }
 
-// availableActions is the row above the available versions: the choice of what a
-// search lists, where the plugin has one, and at its end the menu with the other
-// ways to add an SDK that the list does not offer: by its name, or one that is
-// already on the machine.
+// availableActions is the row above the versions to download: the choice of what
+// a search lists, where the plugin has one, and the way to name a version that
+// the list does not show.
 func (a *App) availableActions(k kit.Ctx, d *detailState) {
 	controller := d.controller
 	known, hasKnown := controller.Profile()
-	menu := []kit.MenuItem{
-		{Label: a.T("availableInstallByName"), Icon: "terminal", OnClick: func() { a.askInstallName(d.name, known, hasKnown, "") }},
-	}
-	// A plugin without the Detect hook cannot find what is installed already.
-	if controller.CanDetect() {
-		menu = append(menu, kit.MenuItem{Label: a.T("linkDetect"), Icon: "link", OnClick: func() {
-			command, err := a.model().Cli.LinkDetect(d.name, true)
-			if err != nil {
-				a.notify(describeError(err))
-				return
-			}
-			a.run(command, nil)
-		}})
-	}
-	menu = append(menu, kit.MenuItem{Label: a.T("linkManual"), Icon: "folder", OnClick: func() { a.askLinkPath(d.name) }})
-	mui.Row(k.Context).Gap(gapM).AlignItems(mui.Center).Margin(0, gapL, gapS, gapXL).Children(func() {
+	mui.Row(k.Context).Wrap().Gap(gapS).GapY(gapS).AlignItems(mui.Center).Margin(0, gapXL, gapS, gapXL).Children(func() {
 		if hasKnown && known.Search != nil {
 			search := known.Search
 			current, _ := search.Choice(controller.Search())
@@ -77,10 +61,118 @@ func (a *App) availableActions(k kit.Ctx, d *detailState) {
 				OnClick: func() { a.chooseSearch(d) },
 			}).Shrink(1)
 		}
-		mui.Spacer(k.Context)
-		kit.IconButton(k, kit.IconButtonSpec{
-			ID: "more-ways", Icon: "add", Tooltip: a.T("availableMoreWays"), Menu: menu, MenuAlignEnd: true,
+		kit.Button(k, kit.ButtonSpec{
+			ID: "install-by-name", Kind: kit.TextButton, Icon: "terminal", Label: a.T("availableInstallByName"),
+			OnClick: func() { a.askInstallName(d.name, known, hasKnown, "") },
 		})
+	})
+}
+
+// detectedSection lists the SDKs on the machine that the plugin finds and vfox
+// can link, for a plugin that can look.
+func (a *App) detectedSection(k kit.Ctx, d *detailState) {
+	controller := d.controller
+	// What the plugin can do is known once its files are.
+	if _, known := controller.Files.Value(); !known || !controller.CanDetect() || d.model.Vfox.Availability() != state.VfoxReady {
+		return
+	}
+	detected := controller.Detected
+	if !detected.HasValue() && detected.Error() == nil && !detected.IsLoading() {
+		detected.EnsureLoaded()
+	}
+	mui.Column(k.Context).Padding(0, gapXL, 0, gapXL).Children(func() {
+		kit.GroupHeader(k, a.T("detectTitle"), func() {
+			kit.IconButton(k, kit.IconButtonSpec{
+				ID: "detect-again", Icon: "refresh", Tooltip: a.T("actionRefresh"), Disabled: detected.IsLoading(),
+				OnClick: func() { detected.Load() },
+			})
+		})
+		a.detectedList(k, d, nil)
+	})
+}
+
+// detectedList is what the plugin found: each can be linked; chosen runs after
+// one was.
+func (a *App) detectedList(k kit.Ctx, d *detailState, chosen func()) {
+	cs := k.Colors()
+	detected := d.controller.Detected
+	found, known := detected.Value()
+	switch {
+	case !known && detected.Error() == nil:
+		mui.Row(k.Context).Gap(gapM).AlignItems(mui.Center).Padding(gapS, gapL).Children(func() {
+			kit.LoadingIndicator(k, kit.LoadingSpec{ID: "detecting", Size: 32, Label: a.T("detectLoading")})
+			kit.Label(k, a.T("detectLoading"), kit.Type(kit.BodyMedium), cs.OnSurfaceVariant).Grow(1).Shrink(1)
+		})
+	case !known:
+		kit.Label(k, a.vfoxDetectError(detected.Error()), kit.Type(kit.BodyMedium), cs.Error, kit.Breakable()).Padding(gapS, gapL)
+	case len(found) == 0:
+		mui.Row(k.Context).Wrap().Gap(gapM).GapY(gapS).AlignItems(mui.Center).Padding(gapS, gapL).Children(func() {
+			kit.Label(k, a.T("detectNone"), kit.Type(kit.BodyMedium), cs.OnSurfaceVariant)
+			// The dialog that links one offers the folder with its actions.
+			if chosen == nil {
+				kit.Button(k, kit.ButtonSpec{
+					ID: "detect-folder", Kind: kit.TextButton, Icon: "folder", Label: a.T("detectChooseFolder"),
+					OnClick: func() { a.askLinkPath(d.name) },
+				})
+			}
+		})
+	default:
+		mui.Column(k.Context).Gap(hairline).Children(func() {
+			for i, install := range found {
+				subtitle := install.Path
+				if install.Note != "" {
+					subtitle += " · " + install.Note
+				}
+				kit.ListItem(k, kit.ListItemSpec{
+					ID: "found:" + install.Version, Title: install.Version, Subtitle: subtitle, SubtitleLines: 2,
+					Position: kit.PositionOf(i, len(found)), Leading: icon(k, "detect"), Wrap: a.itemWraps(),
+					Trailing: func() {
+						kit.Button(k, kit.ButtonSpec{
+							ID: "link:" + install.Version, Kind: kit.TonalButton, Icon: "link", Label: a.T("detectLink"),
+							OnClick: func() {
+								command, err := d.model.Cli.Link(d.name, install.Version, install.Path, false)
+								a.runIn(d.model, command, err)
+								if chosen != nil {
+									chosen()
+								}
+							},
+						})
+					},
+				})
+			}
+		})
+	}
+}
+
+// askLinkExisting links an SDK that is on the machine already: one that the
+// plugin finds, or the folder that the person chooses, which is all that there is
+// for a plugin that cannot look.
+func (a *App) askLinkExisting(d *detailState) {
+	if !d.controller.CanDetect() || d.model.Vfox.Availability() != state.VfoxReady {
+		a.askLinkPath(d.name)
+		return
+	}
+	d.controller.Detected.Load()
+	a.env.ShowDialog("link-existing", func(k kit.Ctx, closeDialog func()) kit.DialogSpec {
+		return kit.DialogSpec{
+			Icon: "link", Title: a.T("linkExistingTitle", "name", d.name), MaxWidth: 560,
+			Content: func() {
+				a.detectedList(k, d, closeDialog)
+				// The folder of an install that the plugin did not find is the last of
+				// the choices, where a window that is short scrolls to it.
+				mui.Row(k.Context).Margin(gapM, 0, 0, 0).Children(func() {
+					kit.Button(k, kit.ButtonSpec{ID: "choose-folder", Kind: kit.TextButton, Icon: "folder", Label: a.T("detectChooseFolder"), OnClick: func() {
+						closeDialog()
+						a.askLinkPath(d.name)
+					}})
+				})
+			},
+			Actions: []func(){
+				func() {
+					kit.Button(k, kit.ButtonSpec{ID: "cancel", Kind: kit.TextButton, Label: a.T("actionCancel"), OnClick: closeDialog})
+				},
+			},
+		}
 	})
 }
 
@@ -329,7 +421,7 @@ func (a *App) askLinkPath(name string) {
 					if !canBrowse(model) {
 						return
 					}
-					a.browseButton(k, "browse", func() {
+					a.browseButton(k, func() {
 						a.choosePath(model, chooseOptions{Title: a.T("linkPathField"), Initial: strings.TrimSpace(path), Directory: true},
 							func(picked string) { path, pathProblem = picked, "" },
 							func() {

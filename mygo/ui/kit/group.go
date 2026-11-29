@@ -188,6 +188,9 @@ type SplitButtonSpec struct {
 	Items []MenuItem
 	// Disabled makes both buttons inert.
 	Disabled bool
+	// Filled fills the buttons with the primary colour, for the main action of a
+	// page.
+	Filled bool
 }
 
 // SplitButton is a button with an action and a menu next to it. The trailing
@@ -195,6 +198,9 @@ type SplitButtonSpec struct {
 func SplitButton(c Ctx, b SplitButtonSpec) ui.Element {
 	cs := c.Colors()
 	container, content := cs.SecondaryContainer, cs.OnSecondaryContainer
+	if b.Filled {
+		container, content = cs.Primary, cs.OnPrimary
+	}
 	if b.Disabled {
 		container, content = cs.OnSurface.Alpha(0.1), cs.OnSurface.Alpha(0.38)
 	}

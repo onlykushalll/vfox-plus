@@ -161,7 +161,7 @@ func TestClosingTheWindowQuitsUnlessTheLightweightModeKeepsTheApplicationRunning
 	if a.window() != nil || !a.released {
 		t.Fatal("the window is gone")
 	}
-	if a.shell.destination != destHome || a.pages.portText != "" || len(a.pending) != 0 {
+	if a.shell.destination != destOverview || a.pages.portText != "" || len(a.pending) != 0 {
 		t.Errorf("what the window held is gone with it: %+v %+v %d", a.shell, a.pages, len(a.pending))
 	}
 	// What is meant for the window has no place to go, and does not pile up.

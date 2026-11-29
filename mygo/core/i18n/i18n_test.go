@@ -143,8 +143,8 @@ func TestLocalizations(t *testing.T) {
 	if got := zh.T("taskInstall", i18n.MessageArguments{"subject": "maven@3.9.16"}); got != "安装 maven@3.9.16" {
 		t.Errorf("got %q", got)
 	}
-	fallback := i18n.NewLocalizations(i18n.SimplifiedChinese, i18n.ArbCatalogue{"navHome": "首页"}, english)
-	if got := fallback.T("navSdks", nil); got != "SDKs" {
+	fallback := i18n.NewLocalizations(i18n.SimplifiedChinese, i18n.ArbCatalogue{"navOverview": "总览"}, english)
+	if got := fallback.T("navProjects", nil); got != "Projects" {
 		t.Errorf("got %q", got)
 	}
 	if got := en.T("noSuchKey", nil); got != "noSuchKey" {

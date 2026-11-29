@@ -179,7 +179,7 @@ func TakeCensus(nodes []*Node, window ui.Rect, img image.Image) Census {
 			}
 			// A title of 22 dp and more, the title of a group or of a card, and the text of a tooltip are copy: a name, which the title of a
 			// row is, may end with an ellipsis.
-			counted := !n.Initial && (n.Size >= 22 || n.Heading || n.Scope == "tooltip" || within(n, shown, func(o *Node) bool { return controls[o.Role] }))
+			counted := !n.Initial && !n.Excerpt && (n.Size >= 22 || n.Heading || n.Scope == "tooltip" || within(n, shown, func(o *Node) bool { return controls[o.Role] }))
 			if n.Natural > 0 && n.Rect.W < n.Natural-cutSlack && counted {
 				census.Cut = append(census.Cut, fmt.Sprintf("%q is %.0f dp wide where it has %.0f", truncate(n.Text, 30), n.Natural, n.Rect.W))
 			}
@@ -244,7 +244,8 @@ const pageEndRoom = 48
 
 // taller says whether the page, which is every node of the screen that is not in a dialog, goes beyond its window or up to it.
 // The room of a page is the window, or what the bar of the navigation leaves of it: a button as high as the bar (BarHeight, which is
-// more than NavBarHeight where the text is larger), whose bottom is the bottom of the window.
+// more than NavBarHeight where the text is larger), whose bottom is the bottom of the window. The task dock, which is fixed
+// above it, takes of the room too.
 func (c *Census) taller(shown []*Node, window ui.Rect) {
 	room := window.Y + window.H
 	for _, n := range shown {
@@ -252,10 +253,15 @@ func (c *Census) taller(shown []*Node, window ui.Rect) {
 			room = min(room, n.Rect.Y)
 		}
 	}
+	for _, n := range shown {
+		if n.Scope == dockScope {
+			room = min(room, n.Rect.Y)
+		}
+	}
 	var lowest *Node
 	for _, n := range shown {
-		if n.Rect.Y >= room-0.5 {
-			continue // the bar of the navigation, and what is in it
+		if n.Rect.Y >= room-0.5 || n.Scope == dockScope {
+			continue // the bar of the navigation and the dock, and what is in them
 		}
 		if lowest == nil || n.Rect.Y+n.Rect.H > lowest.Rect.Y+lowest.Rect.H {
 			lowest = n

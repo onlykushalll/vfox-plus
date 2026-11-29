@@ -48,18 +48,6 @@
   "@loading": {
     "description": "Accessibility label of loading indicators."
   },
-  "navHome": "Home",
-  "@navHome": {
-    "description": "Navigation destination: overview page."
-  },
-  "navSdks": "SDKs",
-  "@navSdks": {
-    "description": "Navigation destination: installed SDKs and their versions."
-  },
-  "navPlugins": "Plugins",
-  "@navPlugins": {
-    "description": "Navigation destination: the plugin registry."
-  },
   "navTasks": "Tasks",
   "@navTasks": {
     "description": "Navigation destination: running and finished operations."
@@ -75,6 +63,320 @@
   "navCollapse": "Hide labels",
   "@navCollapse": {
     "description": "Tooltip of the button that collapses the navigation rail."
+  },
+  "navOverview": "Overview",
+  "@navOverview": {
+    "description": "Label of the overview destination."
+  },
+  "navProjects": "Projects",
+  "@navProjects": {
+    "description": "Label of the projects destination."
+  },
+  "navToolchain": "Toolchain",
+  "@navToolchain": {
+    "description": "Label of the destination of the plugins and their versions."
+  },
+  "actionBack": "Back",
+  "@actionBack": {
+    "description": "Goes back to the page before."
+  },
+  "tasksAll": "All tasks",
+  "@tasksAll": {
+    "description": "Opens the list of the tasks."
+  },
+  "tasksDockDismiss": "Dismiss",
+  "@tasksDockDismiss": {
+    "description": "Takes a failure off the task dock."
+  },
+  "tasksDockRunning": "{count} more running",
+  "@tasksDockRunning": {
+    "description": "Other tasks that run, on the task dock.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "tasksDockQueued": "{count} queued",
+  "@tasksDockQueued": {
+    "description": "Tasks that wait, on the task dock.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "overviewActivity": "Activity",
+  "@overviewActivity": {
+    "description": "Header of the tasks that run, on the overview."
+  },
+  "overviewAttention": "Needs attention",
+  "@overviewAttention": {
+    "description": "Header of what needs attention, on the overview."
+  },
+  "overviewInUse": "In use",
+  "@overviewInUse": {
+    "description": "Header of the versions in use, on the overview."
+  },
+  "overviewInstall": "Install",
+  "@overviewInstall": {
+    "description": "Installs the missing versions of a project, on the overview."
+  },
+  "overviewRecent": "Recent tasks",
+  "@overviewRecent": {
+    "description": "Header of the latest tasks, on the overview."
+  },
+  "overviewMissing": "{count, plural, =1{{name}: 1 version is missing} other{{name}: {count} versions are missing}}",
+  "@overviewMissing": {
+    "description": "A project that misses versions.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "my-app"
+      },
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "projectsAdd": "Add project",
+  "@projectsAdd": {
+    "description": "Adds the folder of a project."
+  },
+  "projectsAddSuggestion": "Add",
+  "@projectsAddSuggestion": {
+    "description": "Adds a suggested project."
+  },
+  "projectsAddTitle": "Add project",
+  "@projectsAddTitle": {
+    "description": "Title of the dialog that adds a project."
+  },
+  "projectsAddTool": "Add tool",
+  "@projectsAddTool": {
+    "description": "Has a project use a version."
+  },
+  "projectsAddToolEmpty": "Install a version in Toolchain first.",
+  "@projectsAddToolEmpty": {
+    "description": "No version can be added to a project."
+  },
+  "projectsAddToolPlugin": "Plugin",
+  "@projectsAddToolPlugin": {
+    "description": "Field of the plugin of a tool of a project."
+  },
+  "projectsAddToolTitle": "Add a tool to {name}",
+  "@projectsAddToolTitle": {
+    "description": "Title of the dialog that adds a tool.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "my-app"
+      }
+    }
+  },
+  "projectsAddToolVersion": "Version",
+  "@projectsAddToolVersion": {
+    "description": "Field of the version of a tool of a project."
+  },
+  "projectsCandidates": "Installed: {versions}",
+  "@projectsCandidates": {
+    "description": "Installed versions a project could use.",
+    "placeholders": {
+      "versions": {
+        "type": "String",
+        "example": "24.11.1"
+      }
+    }
+  },
+  "projectsChecking": "Asking vfox…",
+  "@projectsChecking": {
+    "description": "A project is being read."
+  },
+  "projectsContainerTag": "Dev container",
+  "@projectsContainerTag": {
+    "description": "Marks the project of a development container."
+  },
+  "projectsEmptyTitle": "No projects yet",
+  "@projectsEmptyTitle": {
+    "description": "Title when no project is listed."
+  },
+  "projectsEmptyBody": "Add the folder of a project to see the versions that its .vfox.toml asks for.",
+  "@projectsEmptyBody": {
+    "description": "Explains projects."
+  },
+  "projectsError": "Cannot read the project",
+  "@projectsError": {
+    "description": "Title of a project that cannot be read."
+  },
+  "projectsInstall": "Install",
+  "@projectsInstall": {
+    "description": "Installs the missing versions of a project."
+  },
+  "projectsInstallMissing": "Install missing ({count})",
+  "@projectsInstallMissing": {
+    "description": "Installs every missing version.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "projectsMissing": "{count} missing",
+  "@projectsMissing": {
+    "description": "A project misses versions.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "projectsNoFile": "No .vfox.toml",
+  "@projectsNoFile": {
+    "description": "A project without the file of vfox."
+  },
+  "projectsNoFileTitle": "No .vfox.toml yet",
+  "@projectsNoFileTitle": {
+    "description": "Title of a project without the file of vfox."
+  },
+  "projectsNoFileBody": "Add a tool to write one: the project then uses that version.",
+  "@projectsNoFileBody": {
+    "description": "How a project gets the file of vfox."
+  },
+  "projectsNotInstalled": "Not installed",
+  "@projectsNotInstalled": {
+    "description": "A version of a project is not installed."
+  },
+  "projectsPath": "Project folder",
+  "@projectsPath": {
+    "description": "Field of the folder of a project."
+  },
+  "projectsPathAbsolute": "Enter the full path of a folder.",
+  "@projectsPathAbsolute": {
+    "description": "A folder has to be absolute."
+  },
+  "projectsPluginMissing": "Plugin not added",
+  "@projectsPluginMissing": {
+    "description": "The plugin of a tool is missing."
+  },
+  "projectsRemove": "Remove from list",
+  "@projectsRemove": {
+    "description": "Forgets a project."
+  },
+  "projectsSuggestions": "Found in development containers",
+  "@projectsSuggestions": {
+    "description": "Header of suggested projects."
+  },
+  "projectsTools": "{count, plural, =1{1 tool} other{{count} tools}}",
+  "@projectsTools": {
+    "description": "How many tools a project uses.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "projectsUse": "Use {version}",
+  "@projectsUse": {
+    "description": "Uses an installed version in a project.",
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "24.11.1"
+      }
+    }
+  },
+  "projectsUses": "Uses {version}",
+  "@projectsUses": {
+    "description": "The version a project uses.",
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "24.11.1"
+      }
+    }
+  },
+  "toolchainAddVersion": "Add version",
+  "@toolchainAddVersion": {
+    "description": "The main button of a plugin."
+  },
+  "toolchainDownload": "Download a version…",
+  "@toolchainDownload": {
+    "description": "Lists versions to download."
+  },
+  "toolchainDownloadTitle": "Download a version",
+  "@toolchainDownloadTitle": {
+    "description": "Title of the versions to download."
+  },
+  "toolchainLinkExisting": "Link one on this computer…",
+  "@toolchainLinkExisting": {
+    "description": "Links an SDK that is on the machine."
+  },
+  "versionCopyOf": "Copy of {version}",
+  "@versionCopyOf": {
+    "description": "Marks a copy of a version.",
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "24.11.1"
+      }
+    }
+  },
+  "versionGlobal": "Global",
+  "@versionGlobal": {
+    "description": "Marks the global version."
+  },
+  "versionInProject": "In {name}",
+  "@versionInProject": {
+    "description": "Marks a version that a project uses.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "my-app"
+      }
+    }
+  },
+  "versionLinked": "Linked",
+  "@versionLinked": {
+    "description": "Marks a linked version."
+  },
+  "detectTitle": "Found on this computer",
+  "@detectTitle": {
+    "description": "Header of the installs that a plugin finds."
+  },
+  "detectLoading": "Looking for installs…",
+  "@detectLoading": {
+    "description": "A plugin looks for installs."
+  },
+  "detectNone": "Nothing found",
+  "@detectNone": {
+    "description": "A plugin found no install."
+  },
+  "detectLink": "Link",
+  "@detectLink": {
+    "description": "Links a found install."
+  },
+  "detectChooseFolder": "Choose a folder…",
+  "@detectChooseFolder": {
+    "description": "Links an install in a folder."
+  },
+  "linkExistingTitle": "Link {name} on this computer",
+  "@linkExistingTitle": {
+    "description": "Title of the dialog that links an SDK of the machine.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "nodejs"
+      }
+    }
+  },
+  "detectUnsupported": "This plugin cannot look for installs.",
+  "@detectUnsupported": {
+    "description": "A plugin cannot detect installs."
   },
   "navAddPlugin": "Add plugin",
   "@navAddPlugin": {
@@ -123,10 +425,6 @@
         "example": "1.0.12"
       }
     }
-  },
-  "homeActiveTitle": "Versions in use",
-  "@homeActiveTitle": {
-    "description": "Heading of the list of current SDK versions."
   },
   "homeActiveEmpty": "No SDK version is in use yet.",
   "@homeActiveEmpty": {
@@ -224,13 +522,19 @@
       }
     }
   },
-  "sdkTabInstalled": "Installed",
-  "@sdkTabInstalled": {
-    "description": "Tab with the installed versions of an SDK."
+  "sdkTabVersions": "Versions ({count})",
+  "@sdkTabVersions": {
+    "description": "Tab with the installed versions of a plugin.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
   },
-  "sdkTabAvailable": "Available",
-  "@sdkTabAvailable": {
-    "description": "Tab with the versions that can be installed."
+  "sdkVersions": "Versions",
+  "@sdkVersions": {
+    "description": "Leads back to the versions of a plugin."
   },
   "sdkUpdatePlugin": "Update plugin",
   "@sdkUpdatePlugin": {
@@ -281,10 +585,6 @@
   "sdkBrowseVersions": "Browse versions",
   "@sdkBrowseVersions": {
     "description": "Switches to the available versions."
-  },
-  "versionInUse": "In use",
-  "@versionInUse": {
-    "description": "Badge of the current version."
   },
   "versionUse": "Use",
   "@versionUse": {
@@ -1373,14 +1673,6 @@
   },
   "versionInstallOptions": "More ways to install this version",
   "@versionInstallOptions": { "description": "Tooltip of the button that opens the menu of the install button of a version." },
-  "linkDetect": "Detect and link",
-  "@linkDetect": {
-    "description": "Button that lets the plugin find the SDKs that are already on the machine and links them (vfox link --detect)."
-  },
-  "linkManual": "Link existing…",
-  "@linkManual": {
-    "description": "Button that opens the dialog that links an SDK in a directory that the user names."
-  },
   "linkPathTitle": "Link {name} at a directory",
   "@linkPathTitle": {
     "description": "Title of the dialog that links an SDK in a directory.",
@@ -1445,10 +1737,6 @@
   },
   "aliasHint": "j17",
   "@aliasHint": { "description": "Example of an alias, shown in the empty field." },
-  "doctorTitle": "Health",
-  "@doctorTitle": {
-    "description": "Heading of the health of vfox and of the installed SDKs on Home."
-  },
   "doctorCheck": "Check health",
   "@doctorCheck": {
     "description": "Button that asks vfox doctor again."

@@ -86,9 +86,9 @@ func (a *App) choose(options chooseOptions, onChosen func(path string)) {
 func (a *App) home() string { return a.environment["HOME"] }
 
 // browseButton is the button that opens a chooser to fill a field.
-func (a *App) browseButton(k kit.Ctx, id string, onClick func()) mui.Element {
+func (a *App) browseButton(k kit.Ctx, onClick func()) mui.Element {
 	return kit.IconButton(k, kit.IconButtonSpec{
-		ID: id, Kind: kit.TonalIconButton, Icon: "folder", Tooltip: a.T("actionBrowse"), OnClick: onClick,
+		ID: "browse", Kind: kit.TonalIconButton, Icon: "folder", Tooltip: a.T("actionBrowse"), OnClick: onClick,
 	})
 }
 
@@ -156,7 +156,7 @@ func (a *App) askProjectDirectory(name, version string) {
 						OnSubmit: func(string) { submit() }, OnChange: func(string) { problem = "" },
 					}).Grow(1).Shrink(1).Basis(scaled(k, 200))
 					if canBrowse(model) {
-						a.browseButton(k, "browse", browse).Margin(gapS, 0, 0, 0)
+						a.browseButton(k, browse).Margin(gapS, 0, 0, 0)
 					}
 				})
 			},
@@ -224,7 +224,7 @@ func (a *App) askCustomPlugin() {
 						ID: "source", Label: a.T("pluginsCustomSource"), Helper: a.T("pluginsCustomSourceHelp"), Error: sourceProblem,
 						AutoFocus: true, Text: &source, OnSubmit: func(string) { submit() },
 					}).Grow(1).Shrink(1)
-					a.browseButton(k, "browse", browse).Margin(gapS, 0, 0, 0)
+					a.browseButton(k, browse).Margin(gapS, 0, 0, 0)
 				})
 				kit.TextField(k, kit.TextFieldSpec{
 					ID: "alias", Label: a.T("pluginsCustomAlias"), Helper: a.T("pluginsCustomAliasHelp"), Error: aliasProblem,

@@ -51,14 +51,17 @@ func TestAPluginThatDescribesItself(t *testing.T) {
 		}
 	}
 	ta.start()
-	ta.openAvailable("ruby")
+	ta.openPlugin("ruby")
 	ta.until("the files of the plugin", func() bool { return ta.app.detailFor("ruby").controller.Files.HasValue() })
-	ta.click(kit.RoleButton, "More ways to add")
-	if _, offered := ta.find(kit.RoleMenuItem, "Detect and link"); offered {
-		t.Error("a plugin without the Detect hook cannot find installs")
-	}
-	ta.click(kit.RoleMenuItem, "Install by name…")
+	ta.settle()
+	// A plugin without the Detect hook cannot find installs: linking one names its
+	// folder.
+	ta.addMore("Link one on this computer…")
+	ta.mustText("Link ruby at a directory")
 	ta.button("Cancel")
+	if calls := ta.runner.Calls("link --detect"); len(calls) != 0 {
+		t.Errorf("the plugin was asked to find installs: %v", calls)
+	}
 
 	ta.openTab("Options")
 	ta.mustText("VFOX_RUBY_QUIET")

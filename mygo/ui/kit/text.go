@@ -30,6 +30,7 @@ type labelOptions struct {
 	breakable  bool
 	heading    bool
 	initial    bool
+	excerpt    bool
 }
 
 // LabelOption changes how a label lays out its text.
@@ -62,6 +63,10 @@ func Heading() LabelOption { return func(o *labelOptions) { o.heading = true } }
 // InitialText says that the text is the initial of a name in an avatar, not copy: a name may be cut short without being a
 // budget failure, so the census does not hold it to the size of the shape that holds it.
 func InitialText() LabelOption { return func(o *labelOptions) { o.initial = true } }
+
+// Excerpt says that the label shows the start of data that is read in full elsewhere, such as a message of vfox that the
+// task has in full: it may be cut short without being a budget failure.
+func Excerpt() LabelOption { return func(o *labelOptions) { o.excerpt = true } }
 
 // Selectable lets the user select the text and copy it.
 func Selectable() LabelOption { return func(o *labelOptions) { o.selectable = true } }
@@ -103,7 +108,10 @@ func Label(c Ctx, s string, style TextStyle, col ui.Color, options ...LabelOptio
 		e.Selectable()
 	}
 	if c.Env.Reg.CollectText && s != "" {
-		node := c.Env.Reg.Add(Node{Role: RoleText, Text: s, Size: style.Size, Weight: style.Weight, Color: col, Mono: o.mono, Heading: o.heading, Initial: o.initial})
+		node := c.Env.Reg.Add(Node{
+			Role: RoleText, Text: s, Size: style.Size, Weight: style.Weight, Color: col,
+			Mono: o.mono, Heading: o.heading, Initial: o.initial, Excerpt: o.excerpt,
+		})
 		span := ui.Span{Text: s, Size: size, Weight: style.Weight, LetterSpacing: spacing}
 		if o.mono {
 			span.Font = MonoFamilies

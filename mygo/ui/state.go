@@ -38,6 +38,9 @@ type pageStates struct {
 	pluginsList      mui.ListState
 
 	tasksList mui.ListState
+	// dock is the news that the task dock said last, which it goes on saying while
+	// it closes.
+	dock *dockNews
 
 	// terminalShell is the shell whose activation the home page shows, as the person
 	// chose it; empty is the shell of the person.
@@ -86,6 +89,7 @@ func (a *App) resetEnvironmentPages() {
 	}
 	p := &a.pages
 	p.sdksQuery, p.sdksList = "", mui.ListState{}
+	a.shell.selectedProject = ""
 	p.pluginsRequested, p.pluginsQuery, p.pluginsFilter, p.pluginsList = false, "", "", mui.ListState{}
 	p.terminalShell = ""
 	p.configRequested, p.configFields = false, nil

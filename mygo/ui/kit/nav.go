@@ -75,6 +75,9 @@ type NavRailSpec struct {
 const (
 	railCollapsed = 96
 	railExpanded  = 240
+	// railExpandedLabelRoom is the room in dp of the label of a destination of the expanded rail: beside the icon, within
+	// the indicator.
+	railExpandedLabelRoom = railExpanded - (12 + 16 + 24 + 12) - 24
 	// NavBarHeight is the height of the navigation bar in dp, where the text of the system is not larger than usual; BarHeight is
 	// what it is where it is.
 	NavBarHeight = 64
@@ -129,14 +132,15 @@ func NavRail(c Ctx, r NavRailSpec) ui.Element {
 		}
 		// An item is as high as its label needs, which is more than the 16 dp of a line at 100 % where the text is larger.
 		labelScale := railLabelScale(c, r)
+		expandedScale := fitLabelScale(c, r.Destinations, Type(LabelLarge), railExpandedLabelRoom, c.Env.Theme.TextScale)
 		itemHeight := Lerp(64, 56, t) + 4 + Type(LabelMedium).Line*max(labelScale-1, 0)*(1-t)
 		for i, d := range r.Destinations {
-			railItem(c, r, i, d, t, width, itemHeight, labelScale)
+			railItem(c, r, i, d, t, width, itemHeight, labelScale, expandedScale)
 		}
 	})
 }
 
-func railItem(c Ctx, r NavRailSpec, index int, d NavDestination, t, width, height, labelScale float32) {
+func railItem(c Ctx, r NavRailSpec, index int, d NavDestination, t, width, height, labelScale, expandedScale float32) {
 	cs := c.Colors()
 	selected := index == r.Selected
 	el, in, node := press(c, pressSpec{
@@ -177,8 +181,9 @@ func railItem(c Ctx, r NavRailSpec, index int, d NavDestination, t, width, heigh
 			if selected {
 				colour, weight = cs.OnSecondaryContainer, 700
 			}
-			Line(c, d.Label, Type(LabelLarge).WithWeight(weight), colour).
-				Absolute().Left(indicator.X + 16 + 24 + 12).Top(indicator.Y + indicator.H/2 - 10).
+			line := Type(LabelLarge).Line * min(c.Env.Theme.TextScale, expandedScale)
+			Line(c, d.Label, Type(LabelLarge).WithWeight(weight), colour, ScaleCap(expandedScale)).
+				Absolute().Left(indicator.X + 16 + 24 + 12).Top(indicator.Y + (indicator.H-line)/2).
 				Width(max(0, width-(indicator.X+16+24+12)-24)).Opacity(expanded)
 		}
 	})
@@ -232,7 +237,7 @@ func navSwitcher(c Ctx, s NavSwitcher, t, width float32) {
 		surface(bar).Children(func() {
 			badge()
 			ui.Column(c.Context).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-				Label(c, s.Label, Type(TitleSmall), cs.OnSurface, Lines(2), Breakable())
+				Label(c, s.Label, Type(TitleSmall), cs.OnSurface, Lines(3), Breakable())
 				if s.Detail != "" {
 					Label(c, s.Detail, Type(BodySmall), cs.OnSurfaceVariant, Lines(3), Breakable())
 				}
@@ -355,8 +360,8 @@ func NavBar(c Ctx, b NavBarSpec) ui.Element {
 		})
 }
 
-// barLabelMaxScale is the text scale beyond which the labels of the navigation bar do not grow: each destination has a
-// fifth of the window to be read in, and the bar is as high as it is.
+// barLabelMaxScale is the text scale beyond which the labels of the navigation bar do not grow: each destination has its
+// share of the window to be read in, and the bar is as high as it is.
 const barLabelMaxScale = 1.3
 
 // navLabelMargin is the room in dp that a label of a destination leaves in its slot, between itself and what is beside it.
@@ -379,7 +384,7 @@ func fitLabelScale(c Ctx, destinations []NavDestination, style TextStyle, room, 
 	return max(scale, floor)
 }
 
-// barLabelScale is the text scale of the labels of the bar: each has a fifth of the window.
+// barLabelScale is the text scale of the labels of the bar: each has its share of the window.
 func barLabelScale(c Ctx, b NavBarSpec) float32 {
 	windowWidth, _ := c.Size()
 	room := windowWidth/float32(max(1, len(b.Destinations))) - navLabelMargin

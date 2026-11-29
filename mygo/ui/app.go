@@ -388,6 +388,7 @@ func (a *App) listenModel(model *state.EnvModel) {
 	model.Registry.AddListener(a.invalidate)
 	model.VfoxConfig.AddListener(a.invalidate)
 	model.Doctor.AddListener(a.invalidate)
+	model.Projects.AddListener(a.invalidate)
 }
 
 // restDelay is how long the window has to build no frame before the application frees what
@@ -521,7 +522,7 @@ func (a *App) announce(task *state.VfoxTask) {
 			title = a.T("taskInEnvironment", "title", title, "name", place)
 		}
 		failed := task.Status() == state.TaskFailed
-		if !failed && a.shell.destination == destTasks {
+		if !failed && a.shell.destination == destTasks || failed && a.dockSays(task) {
 			return
 		}
 		snack := kit.Snack{CloseLabel: a.T("actionClose")}
@@ -532,7 +533,7 @@ func (a *App) announce(task *state.VfoxTask) {
 			// read in full.
 			snack.Persist, snack.Closable = true, true
 			snack.Action = a.T("taskView")
-			snack.OnAction = func() { a.navigate(destTasks) }
+			snack.OnAction = a.showTasks
 		} else {
 			snack.Text = a.T("taskSucceeded", "title", title)
 		}

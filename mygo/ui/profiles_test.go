@@ -48,8 +48,7 @@ func javaApp(t *testing.T) *testApp {
 	return app
 }
 
-// addMore chooses one of the ways to add an SDK that the list does not offer, in the menu at the end of the row above
-// the available versions.
+// addMore chooses one of the ways to add a version in the menu of the button that adds one, on a page of a plugin.
 func (ta *testApp) addMore(item string) {
 	ta.t.Helper()
 	ta.click(kit.RoleButton, "More ways to add")
@@ -57,7 +56,7 @@ func (ta *testApp) addMore(item string) {
 }
 
 // openTab goes to a tab of the details of a plugin: its button, or, where the room is too short for the tabs and they are a
-// dropdown that shows the tab that is open (the first, Installed, when the details have just been opened), the dropdown and
+// dropdown that shows the tab that is open (the first, Versions, when the details have just been opened), the dropdown and
 // the entry of the tab in its menu.
 func (ta *testApp) openTab(name string) {
 	ta.t.Helper()
@@ -66,7 +65,7 @@ func (ta *testApp) openTab(name string) {
 		return
 	}
 	for _, n := range ta.nodes() {
-		if n.Role == kit.RoleButton && n.Visible() && strings.HasPrefix(n.Name, "Installed") {
+		if n.Role == kit.RoleButton && n.Visible() && strings.HasPrefix(n.Name, "Versions (") {
 			ta.click(kit.RoleButton, n.Name)
 			ta.click(kit.RoleMenuItem, name)
 			return
@@ -75,12 +74,18 @@ func (ta *testApp) openTab(name string) {
 	ta.t.Fatalf("no tab %q and no dropdown of the tabs (on screen: %q)", name, ta.texts())
 }
 
-// openAvailable opens the details of a plugin and its available versions, which it waits for.
+// openPlugin opens the details of a plugin in the toolchain.
+func (ta *testApp) openPlugin(plugin string) {
+	ta.t.Helper()
+	ta.button("Toolchain")
+	ta.item(plugin)
+}
+
+// openAvailable opens the details of a plugin and the versions to download, which it waits for.
 func (ta *testApp) openAvailable(plugin string) {
 	ta.t.Helper()
-	ta.button("SDKs")
-	ta.item(plugin)
-	ta.openTab("Available")
+	ta.openPlugin(plugin)
+	ta.button("Add version")
 	ta.until("the versions", func() bool { return ta.app.detailFor(plugin).controller.Versions.HasValue() })
 	ta.settle()
 }
@@ -167,7 +172,7 @@ func pythonApp(t *testing.T) *testApp {
 
 func TestThePythonOptionsSetTheInstallMethodAndShowTheVersionFiles(t *testing.T) {
 	ta := pythonApp(t)
-	ta.button("SDKs")
+	ta.button("Toolchain")
 	ta.item("python")
 	ta.button("Options")
 	ta.until("the configuration", func() bool { return ta.app.model().VfoxConfig.HasValue() })
@@ -208,11 +213,11 @@ func TestThePythonVersionsFilterOnTheGraalPyBuilds(t *testing.T) {
 
 func TestTheVersionsOfJavaSayWhichDistributionTheyAreOf(t *testing.T) {
 	ta := javaApp(t)
-	ta.button("SDKs")
+	ta.button("Toolchain")
 	ta.item("java")
 	ta.until("the plugin information", func() bool { _, ok := ta.app.detailFor("java").controller.Info.Value(); return ok })
 	ta.settle()
-	for _, text := range []string{"Installed (3)", "21.0.12.1+1-tem", "Temurin", "25.0.4+9-librca-fx", "Liberica · JavaFX", "25.0.2+10", "OpenJDK"} {
+	for _, text := range []string{"Versions (3)", "21.0.12.1+1-tem", "Temurin", "25.0.4+9-librca-fx", "Liberica · JavaFX", "25.0.2+10", "OpenJDK"} {
 		ta.mustText(text)
 	}
 	ta.snapshot("java-installed")
@@ -260,7 +265,7 @@ func TestAnotherDistributionOfJavaIsChosenFromAListThatAFieldFilters(t *testing.
 	ta.app.showSdk("")
 	ta.settle()
 	ta.item("java")
-	ta.button("Available")
+	ta.button("Add version")
 	ta.until("the versions of Temurin again", func() bool { return ta.app.detailFor("java").controller.Versions.HasValue() })
 	ta.settle()
 	if _, ok := ta.find(kit.RoleButton, "Distribution: Temurin"); !ok {
@@ -321,9 +326,9 @@ func TestTheFilterChipsNarrowTheVersionsThatAreListed(t *testing.T) {
 func TestAnErrorOfASearchLeavesTheChoiceOfAnotherOne(t *testing.T) {
 	ta := javaApp(t)
 	ta.runner.On("search java bsg", core.ProcessOutput{ExitCode: 1, Stderr: "no available version"})
-	ta.button("SDKs")
+	ta.button("Toolchain")
 	ta.item("java")
-	ta.button("Available")
+	ta.button("Add version")
 	ta.until("OpenJDK", func() bool { return ta.app.detailFor("java").controller.Versions.HasValue() })
 	ta.settle()
 	ta.button("Distribution: OpenJDK")
@@ -344,7 +349,7 @@ func TestAnErrorOfASearchLeavesTheChoiceOfAnotherOne(t *testing.T) {
 
 func TestAVersionIsInstalledByTheNameThatTheUserTypes(t *testing.T) {
 	ta := defaultApp(t)
-	ta.openAvailable("nodejs")
+	ta.openPlugin("nodejs")
 	ta.addMore("Install by name…")
 	ta.mustText("Install nodejs by name")
 	ta.mustText("24, 24.21 or 24.21.0 install the newest release of that line; latest the newest of any line. There is no lts alias: name the line.")
@@ -384,18 +389,19 @@ func TestAPluginWithoutAProfileTakesNamesToo(t *testing.T) {
 	ta.runner.
 		On("info mvn2 --format "+vfox.PluginInfoTemplate, testsupport.FixtureOutput("info-unknown", 1)).
 		On("search mvn2", testsupport.FixtureOutput("search-maven-installed", 0))
-	ta.button("SDKs")
+	ta.button("Toolchain")
 	ta.item("mvn2")
 	if _, ok := ta.find(kit.RoleButton, "Options"); ok {
 		t.Error("mvn2 has no options tab")
 	}
-	ta.button("Available")
+	ta.button("Add version")
 	ta.until("the versions", func() bool { return ta.app.detailFor("mvn2").controller.Versions.HasValue() })
 	ta.settle()
 	if strings.Contains(strings.Join(ta.texts(), "|"), "Distribution") {
 		t.Error("mvn2 has no distribution to choose")
 	}
-	ta.addMore("Install by name…")
+	// The versions to download offer it themselves.
+	ta.button("Install by name…")
 	ta.mustText("Install mvn2 by name")
 	if ta.text("Names to try") {
 		t.Error("mvn2 has no names to suggest")
@@ -417,7 +423,7 @@ func TestAPluginAddedUnderAnAliasHasTheChoicesOfThePluginItWasMadeFrom(t *testin
 		On("search coffee tem", testsupport.FixtureOutput("search-java-tem", 0))
 	ta.app.model().Installed.Load()
 	ta.until("coffee", func() bool { _, ok := ta.app.model().InstalledSdk("coffee"); return ok })
-	ta.button("SDKs")
+	ta.button("Toolchain")
 	ta.item("coffee")
 	// The plugin is called coffee, and says that it is java: the details learn it from the
 	// information, and show what they show for java.
@@ -426,7 +432,7 @@ func TestAPluginAddedUnderAnAliasHasTheChoicesOfThePluginItWasMadeFrom(t *testin
 	ta.mustText("Temurin")
 	ta.button("Options")
 	ta.mustText("GitHub mirror")
-	ta.button("Available")
+	ta.button("Add version")
 	ta.until("the versions", func() bool { return ta.app.detailFor("coffee").controller.Versions.HasValue() })
 	ta.settle()
 	ta.button("Distribution: OpenJDK")
@@ -471,7 +477,7 @@ func TestTheChannelsAndTheArchitecturesOfFlutterAreFilterChips(t *testing.T) {
 
 func TestTheOptionsOfNodejsSetTheMirrorAndShowTheVersionFiles(t *testing.T) {
 	ta := defaultApp(t)
-	ta.button("SDKs")
+	ta.button("Toolchain")
 	ta.item("nodejs")
 	ta.button("Options")
 	ta.until("the configuration", func() bool { return ta.app.model().VfoxConfig.HasValue() })
@@ -551,7 +557,7 @@ func mustVariable(t *testing.T, ta *testApp, plugin, key string) (variable profi
 
 func TestTheVersionFilesAreReadThroughThePluginIfVfoxReadsThem(t *testing.T) {
 	ta := javaApp(t)
-	ta.button("SDKs")
+	ta.button("Toolchain")
 	ta.item("java")
 	ta.button("Options")
 	ta.until("the configuration", func() bool { return ta.app.model().VfoxConfig.HasValue() })
@@ -579,7 +585,7 @@ func TestTheVersionFilesAreReadThroughThePluginIfVfoxReadsThem(t *testing.T) {
 func TestAShorthandFillsTheFieldOfTheNames(t *testing.T) {
 	ta := javaApp(t)
 	ta.openAvailable("java")
-	ta.addMore("Install by name…")
+	ta.button("Install by name…")
 	ta.button("21-tem")
 	ta.mustText("The newest Temurin 21")
 	field, ok := ta.find(kit.RoleTextField, "Version name")
@@ -594,7 +600,7 @@ func TestTheOptionsFollowTheLanguage(t *testing.T) {
 	ta := defaultApp(t)
 	ta.app.updateSettings(func(s *settings.AppSettings) { s.Language = settings.LanguageSimplifiedChinese })
 	ta.settle()
-	ta.button("SDK")
+	ta.button("工具链")
 	ta.item("nodejs")
 	ta.button("选项")
 	ta.until("the configuration", func() bool { return ta.app.model().VfoxConfig.HasValue() })
@@ -609,7 +615,7 @@ func TestTheOptionsFollowTheLanguage(t *testing.T) {
 
 func TestInstallByNameOffersUseAfterInstall(t *testing.T) {
 	ta := defaultApp(t)
-	ta.openAvailable("nodejs")
+	ta.openPlugin("nodejs")
 	ta.addMore("Install by name…")
 	// The switch says what it is for, in the text of the dialog and not only for assistive technology.
 	ta.mustText("Use after install")
@@ -623,7 +629,7 @@ func TestInstallByNameOffersUseAfterInstall(t *testing.T) {
 	ta.app.showSdk("")
 	ta.settle()
 	// On: install and use.
-	ta.openAvailable("nodejs")
+	ta.openPlugin("nodejs")
 	ta.addMore("Install by name…")
 	ta.mustText("Use after install")
 	ta.click(kit.RoleSwitch, "Use after install")
@@ -650,26 +656,50 @@ func TestVersionsListedOncePerChannelGetTheirOwnRows(t *testing.T) {
 	}
 }
 
-func TestAvailableVersionsOfferInstallAndUseAndLink(t *testing.T) {
+func TestTheWaysToAddAVersionAreInTheMenuOfTheButtonThatAddsOne(t *testing.T) {
 	ta := defaultApp(t)
 	ta.openAvailable("nodejs")
 	ta.click(kit.RoleButton, "More ways to install this version")
 	ta.mustText("Install and use")
 	ta.click(kit.RoleMenuItem, "Install and use")
-	// The other ways to add an SDK are the items of one menu, and not buttons of their own.
-	for _, text := range []string{"Install by name…", "Detect and link", "Link existing…"} {
+	ta.openPlugin("nodejs")
+	// The ways to add a version are the items of one menu, and not buttons of their own.
+	for _, text := range []string{"Download a version…", "Link one on this computer…", "Install by name…"} {
 		if ta.text(text) {
-			t.Errorf("the row above the list shows %q", text)
+			t.Errorf("the page of the plugin shows %q", text)
 		}
 	}
-	ta.addMore("Detect and link")
-	ta.until("the detection", func() bool { return len(ta.runner.Calls("link --detect")) == 1 })
+	ta.addMore("Download a version…")
+	ta.mustText("Download a version")
+	ta.button("Versions")
+	ta.mustText("Versions (2)")
+}
+
+func TestAPluginThatFindsInstallsLinksThem(t *testing.T) {
+	ta := defaultApp(t)
+	ta.runner.On("link --detect nodejs", core.ProcessOutput{
+		ExitCode: 1, Stdout: "Found:\n  nodejs@system  /usr/local/node  (installed with the system)\n",
+		Stderr: "Use the -y flag to link them.\n",
+	})
+	ta.openPlugin("nodejs")
+	ta.addMore("Link one on this computer…")
+	ta.until("the detection", func() bool { return ta.text("system") })
+	ta.mustText("/usr/local/node · installed with the system")
+	ta.snapshot("link-existing")
+	ta.button("Link")
+	ta.until("the link", func() bool { return len(ta.runner.Calls("link nodejs@system /usr/local/node")) == 1 })
+	// The folder of an install that the plugin did not find is named.
+	ta.openPlugin("nodejs")
+	ta.addMore("Link one on this computer…")
+	ta.button("Choose a folder…")
+	ta.mustText("Link nodejs at a directory")
 }
 
 func TestManualLinkNeedsAVersionAndADirectory(t *testing.T) {
 	ta := defaultApp(t)
-	ta.openAvailable("nodejs")
-	ta.addMore("Link existing…")
+	ta.openPlugin("nodejs")
+	ta.addMore("Link one on this computer…")
+	ta.button("Choose a folder…")
 	ta.mustText("Link nodejs at a directory")
 	ta.mustText("Repoint an already linked version")
 	// Submit empty: stays open with errors.
@@ -680,7 +710,7 @@ func TestManualLinkNeedsAVersionAndADirectory(t *testing.T) {
 
 func TestAnAliasIsNamedForAVersion(t *testing.T) {
 	ta := defaultApp(t)
-	ta.button("SDKs")
+	ta.button("Toolchain")
 	ta.item("nodejs")
 	ta.button("Options")
 	ta.mustText("Aliases")
@@ -705,7 +735,7 @@ func TestAliasesAreListedAndRemoved(t *testing.T) {
 		On("alias list nodejs", core.ProcessOutput{Stdout: "nodejs@lts -> nodejs@22.21.0\n"})
 	ta := newTestApp(t, runner, windowWidth, windowHeight, settings.NewMemorySettingsStore(settings.DefaultSettings()))
 	ta.start()
-	ta.button("SDKs")
+	ta.button("Toolchain")
 	ta.item("nodejs")
 	// An installed version says the alias that names it, after what the plugin says of it.
 	ta.until("the alias of a version", func() bool { return strings.Contains(strings.Join(ta.texts(), "\n"), "@lts") })
@@ -715,7 +745,7 @@ func TestAliasesAreListedAndRemoved(t *testing.T) {
 	ta.button("Remove")
 	ta.until("the removal", func() bool { return len(ta.runner.Calls("alias unset nodejs lts")) == 1 })
 	// The task says which alias it removes, and of what.
-	ta.button("Tasks")
+	ta.openTasks()
 	ta.mustText("Remove alias lts of nodejs")
 }
 

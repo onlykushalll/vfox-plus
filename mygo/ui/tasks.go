@@ -26,12 +26,19 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/ui/shapes"
 )
 
-// tasksPage lists what vfox did and is doing.
+// tasksPage lists what vfox did and is doing, in every environment.
 func (a *App) tasksPage(k kit.Ctx) {
+	// What fails while the list is open is seen.
+	a.seeTasks()
 	kit.Pane(k, func() {
 		tasks := a.workspace.Tasks.Tasks()
+		back := func() {
+			kit.IconButton(k, kit.IconButtonSpec{
+				ID: "back", Icon: "back", Tooltip: a.T("actionBack"), OnClick: func() { a.navigate(a.shell.back) },
+			})
+		}
 		header := func() {
-			kit.PageHeader(k, a.T("navTasks"), "", nil, func() {
+			kit.PageHeader(k, a.T("navTasks"), "", back, func() {
 				kit.Button(k, kit.ButtonSpec{
 					ID: "clear", Kind: kit.TextButton, Icon: "succeeded", Label: a.T("tasksClearFinished"),
 					Disabled: !a.workspace.Tasks.HasFinished(), OnClick: a.workspace.Tasks.ClearFinished,

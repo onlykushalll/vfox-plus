@@ -20,6 +20,9 @@ package kit
 
 import "github.com/egoist/mygo/ui"
 
+// dockScope is the scope of the nodes of the task dock, which the census takes as fixed at the foot of the page.
+const dockScope = "task-dock"
+
 // DockSpec describes the task dock.
 type DockSpec struct {
 	// ID identifies the dock among its siblings between builds.
@@ -45,6 +48,8 @@ func TaskDock(c Ctx, s DockSpec) ui.Element {
 	if s.Detail != "" {
 		name += ", " + s.Detail
 	}
+	leave := c.Env.Reg.EnterScope(dockScope)
+	defer leave()
 	return Card(c, CardSpec{
 		ID: s.ID, Color: cs.SurfaceContainerHigh, Radius: CornerLargeInc, Content: cs.OnSurface, Name: name,
 		OnClick: s.OnClick,
@@ -59,13 +64,14 @@ func TaskDock(c Ctx, s DockSpec) ui.Element {
 					// The text keeps a room to be read in, and the buttons go under it
 					// where both do not fit.
 					ui.Column(c.Context).Grow(1).Shrink(1).Basis(200 * c.Env.Theme.TextScale).MinWidth(0).Children(func() {
-						Label(c, s.Title, Type(TitleSmall), cs.OnSurface, Lines(2), Breakable())
+						Label(c, s.Title, Type(TitleSmall), cs.OnSurface, Lines(3), Breakable())
 						if s.Detail != "" {
-							color := cs.OnSurfaceVariant
+							color, options := cs.OnSurfaceVariant, []LabelOption{Lines(2), Breakable()}
 							if s.Failed {
-								color = cs.Error
+								// The list of the tasks has the message of a failure in full.
+								color, options = cs.Error, append(options, Excerpt())
 							}
-							Label(c, s.Detail, Type(BodySmall), color, Lines(2), Breakable())
+							Label(c, s.Detail, Type(BodySmall), color, options...)
 						}
 					})
 					ui.Row(c.Context).Gap(4).AlignItems(ui.Center).Children(func() {

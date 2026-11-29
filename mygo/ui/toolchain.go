@@ -20,20 +20,21 @@ import (
 	mui "github.com/egoist/mygo/ui"
 
 	"github.com/version-fox/vfox-plus/mygo/core"
+	"github.com/version-fox/vfox-plus/mygo/core/vfox"
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
 	"github.com/version-fox/vfox-plus/mygo/ui/shapes"
 )
 
-// twoPaneWidth is the width in dp from which the SDKs page shows the list and the
-// versions of the selected plugin next to each other.
+// twoPaneWidth is the width in dp from which a page of a list shows the list and
+// the details of the selected item next to each other.
 const twoPaneWidth = 840
 
 // listPaneWidth is the width in dp of the list of plugins next to the details.
 const listPaneWidth = 360
 
-// sdksPage lists the installed plugins and shows the versions of the one that is
-// selected.
-func (a *App) sdksPage(k kit.Ctx) {
+// toolchainPage lists the installed plugins and shows the versions of the one
+// that is selected.
+func (a *App) toolchainPage(k kit.Ctx) {
 	sdks, ok := a.model().Installed.Value()
 	if !ok {
 		kit.Pane(k, func() {
@@ -79,6 +80,18 @@ func (a *App) sdksPage(k kit.Ctx) {
 	}).Grow(1)
 }
 
+// updateAllButton updates every plugin, and shows that it does.
+func (a *App) updateAllButton(k kit.Ctx) {
+	if a.model().Tasks.ActiveTask(vfox.OperationUpdateAllPlugins, "", "") != nil {
+		kit.LoadingIndicator(k, kit.LoadingSpec{ID: "updating-all", Size: 40})
+		return
+	}
+	kit.IconButton(k, kit.IconButtonSpec{
+		ID: "update-all", Icon: "update", Tooltip: a.T("pluginsUpdateAll"),
+		OnClick: func() { a.run(a.model().Cli.UpdateAllPlugins(), nil) },
+	})
+}
+
 // defaultSdk is the plugin that the details show before the user chooses one: the
 // first that has a version in use, or else the first.
 func defaultSdk(sdks []core.InstalledSdk) string {
@@ -98,7 +111,7 @@ func (a *App) sdkList(k kit.Ctx, sdks []core.InstalledSdk, selected string, chev
 			Actions: []func(){func() {
 				kit.Button(k, kit.ButtonSpec{
 					ID: "add-plugin", Kind: kit.FilledButton, Icon: "add", Label: a.T("navAddPlugin"),
-					OnClick: func() { a.navigate(destPlugins) },
+					OnClick: a.showRegistry,
 				})
 			}},
 		})
@@ -113,9 +126,17 @@ func (a *App) sdkList(k kit.Ctx, sdks []core.InstalledSdk, selected string, chev
 		}
 	}
 	header := func() {
-		kit.PageHeader(k, a.T("navSdks"), "", nil, func() {
-			a.refreshButton(k, "refresh", a.model().Installed.IsLoading(), func() { a.model().Installed.Load() })
-		})
+		kit.PageHeader(k, a.T("navToolchain"), "", nil,
+			func() {
+				a.refreshButton(k, "refresh", a.model().Installed.IsLoading(), func() { a.model().Installed.Load() })
+			},
+			func() { a.updateAllButton(k) },
+			func() {
+				kit.Button(k, kit.ButtonSpec{
+					ID: "add-plugin", Kind: kit.TonalButton, Icon: "add", Label: a.T("navAddPlugin"), OnClick: a.showRegistry,
+				})
+			},
+		)
 	}
 	search := func() mui.Element {
 		return kit.SearchBar(k, kit.SearchBarSpec{

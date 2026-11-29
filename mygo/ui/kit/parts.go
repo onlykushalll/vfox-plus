@@ -76,14 +76,14 @@ func PageHeader(c Ctx, title, subtitle string, leading func(), actions ...func()
 	cs := c.Colors()
 	style := Emph(HeadlineMedium)
 	// The title is what the actions give way to: it keeps the width that it needs, and the actions go under it when
-	// there is no room for both on a line.
+	// there is no room for both on a line. A title that is wider than the page goes on more lines.
 	room, _ := c.MeasureText(0, ui.Span{Text: title, Size: style.Size * c.Env.Theme.TextScale, Weight: style.Weight})
 	return ui.Row(c.Context).Padding(24, 16, 16, 24).Gap(8).GapY(8).Wrap().Children(func() {
 		if leading != nil {
 			leading()
 		}
-		ui.Column(c.Context).Grow(1).Shrink(1).Basis(room).MinWidth(room).Gap(4).Children(func() {
-			Line(c, title, style, cs.OnSurface).Role(ui.RoleHeading).Level(1)
+		ui.Column(c.Context).Grow(1).Shrink(1).Basis(room).MinWidth(0).Gap(4).Children(func() {
+			Label(c, title, style, cs.OnSurface, Breakable()).Role(ui.RoleHeading).Level(1)
 			if subtitle != "" {
 				Label(c, subtitle, Type(BodyMedium), cs.OnSurfaceVariant, Lines(2))
 			}

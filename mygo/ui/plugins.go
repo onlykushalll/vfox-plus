@@ -68,18 +68,13 @@ func (a *App) pluginsPage(k kit.Ctx) {
 			}
 		}
 
+		back := func() {
+			kit.IconButton(k, kit.IconButtonSpec{
+				ID: "back", Icon: "back", Tooltip: a.T("actionBack"), OnClick: func() { a.showSdk(a.shell.selectedSdk) },
+			})
+		}
 		header := func() {
-			kit.PageHeader(k, a.T("pluginsTitle"), "", nil,
-				func() {
-					if a.model().Tasks.ActiveTask(vfox.OperationUpdateAllPlugins, "", "") != nil {
-						kit.LoadingIndicator(k, kit.LoadingSpec{ID: "updating-all", Size: 40})
-						return
-					}
-					kit.IconButton(k, kit.IconButtonSpec{
-						ID: "update-all", Icon: "update", Tooltip: a.T("pluginsUpdateAll"), Disabled: len(installed) == 0,
-						OnClick: func() { a.run(a.model().Cli.UpdateAllPlugins(), nil) },
-					})
-				},
+			kit.PageHeader(k, a.T("pluginsTitle"), "", back,
 				func() {
 					a.refreshButton(k, "refresh", a.model().Registry.IsLoading(), func() { a.model().Registry.Load() })
 				},

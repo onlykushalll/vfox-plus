@@ -346,7 +346,7 @@ func TestTheScreensAreWithinTheBudgetsMeasureWhatTheyDraw(t *testing.T) {
 	for _, family := range families {
 		for _, weight := range []int{400, 500, 700} {
 			for _, size := range []float32{12, 15.6, 24} {
-				for _, text := range []string{"Home", "SDKs", "Plugins", "Tasks", "Settings"} {
+				for _, text := range []string{"Overview", "Projects", "Toolchain", "Settings"} {
 					labels = append(labels, &measuredLabel{family: family, weight: weight, size: size, text: text})
 				}
 			}
@@ -425,10 +425,11 @@ func TestTheScreensAreWithinTheBudgetsMeasureWhatTheyDraw(t *testing.T) {
 			t.Errorf("%-24s %3d %5.1f %-9s a box that is 2 dp wider than the %.2f dp that the engine measured still cuts the label", l.family, l.weight, l.size, l.text, l.measured)
 		}
 	}
-	// The label that was drawn as "Settin..." on macOS: a fifth of a window of 360 dp is 72, and the bar read its labels at 130 %, 15.6 sp.
+	// The label that was drawn as "Settin..." on macOS, when the bar had five destinations of 72 dp in a window of 360 dp and
+	// read its labels at 130 %, 15.6 sp; each of the four of now has 90.
 	for _, l := range labels {
 		if l.text == "Settings" && l.size == 15.6 {
-			t.Logf("%q at 15.6 sp, weight %d, in %s: the engine measures %.2f dp, and a destination of the bar of a window of 360 dp has 72", l.text, l.weight, l.family, l.measured)
+			t.Logf("%q at 15.6 sp, weight %d, in %s: the engine measures %.2f dp, and a destination of the bar of a window of 360 dp has 90", l.text, l.weight, l.family, l.measured)
 		}
 	}
 	t.Logf("%d labels in %d families, at 3 weights and 3 sizes: a label that wants no room is %.2f to %.2f dp wider than the engine measures it (%d by more than a dp); "+

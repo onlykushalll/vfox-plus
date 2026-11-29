@@ -126,6 +126,11 @@ func ListItem(c Ctx, it ListItemSpec) ui.Element {
 		el, in, node = press(c, pressSpec{
 			id: it.ID, role: RoleListItem, name: name, selected: it.Selected, onClick: it.OnClick,
 		})
+		// A button takes what is inside it as its name, and shows assistive technology none of it: an item that holds
+		// controls is an item of a list that can be pressed, which shows them.
+		if it.Trailing != nil {
+			el.Role(ui.RoleListItem)
+		}
 	} else {
 		if it.ID != nil {
 			c.Key(it.ID)

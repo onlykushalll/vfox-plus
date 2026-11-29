@@ -48,7 +48,7 @@ func newTestEnvironments(t *testing.T) *testEnvironments {
 	}
 	e.box = testsupport.NewFakeEnvironment(env.Info{
 		ID: boxID, Kind: env.KindContainer, Name: "payments-api", Detail: "mcr.microsoft.com/devcontainers/base:bookworm",
-		Instance: "1",
+		Project: "/home/me/work/payments-api", Instance: "1",
 	}, e.boxRunner, t.TempDir())
 	e.ubuntu = testsupport.NewFakeEnvironment(env.Info{ID: ubuntuID, Kind: env.KindWSL, Name: "Ubuntu-24.04", Running: true},
 		e.ubuntuRunner, e.ubuntuHome)
@@ -176,7 +176,7 @@ func TestAStoppedEnvironmentStartsFromItsPage(t *testing.T) {
 	if ta.app.workspace.Local.Preference().VfoxExecutable != "" {
 		t.Error("the executable of the container is not that of the machine")
 	}
-	ta.button("Home")
+	ta.button("Overview")
 	ta.button("Start")
 	ta.until("the container to be ready", func() bool { return ta.app.model().Vfox.Availability() == state.VfoxReady })
 	ta.until("its SDKs", func() bool { return ta.app.model().Installed.HasValue() })
@@ -198,7 +198,7 @@ func TestAVersionIsUsedInAProjectOfTheEnvironment(t *testing.T) {
 	ta.app.selectEnvironment(boxID)
 	ta.until("the SDKs of the container", func() bool { return ta.app.model().Installed.HasValue() })
 	ta.settle()
-	ta.button("SDKs")
+	ta.button("Toolchain")
 	ta.item("nodejs")
 	ta.click(kit.RoleButton, "More ways to use this version")
 	ta.click(kit.RoleMenuItem, "Use in a project…")
@@ -230,7 +230,7 @@ func TestAVersionIsUsedInAProjectOfTheEnvironment(t *testing.T) {
 		t.Errorf("the use ran %+v", used)
 	}
 	// The tasks of every environment are listed, each with its place.
-	ta.button("Tasks")
+	ta.openTasks()
 	ta.mustText("payments-api · " + ta.app.T("taskStatusSucceeded"))
 }
 
@@ -245,8 +245,9 @@ func TestALinkTakesAPathThatTheChooserFindsInTheEnvironment(t *testing.T) {
 	ta.app.selectEnvironment(boxID)
 	ta.until("the SDKs of the container", func() bool { return ta.app.model().Installed.HasValue() })
 	ta.settle()
-	ta.openAvailable("nodejs")
-	ta.addMore("Link existing…")
+	ta.openPlugin("nodejs")
+	ta.addMore("Link one on this computer…")
+	ta.button("Choose a folder…")
 	ta.desktop.chosen = "/tmp/elsewhere"
 	ta.button("Browse…")
 	ta.until("the problem", func() bool { return ta.text("payments-api cannot see this folder or file.") })
@@ -266,7 +267,7 @@ func TestANarrowWindowNamesTheEnvironmentAboveThePages(t *testing.T) {
 	ta.until("the banner", func() bool { return ta.text("vfox 1.0.13 is only read here") })
 	ta.snapshot("environments-compact")
 	// The tasks are those of every environment, so no strip names one.
-	ta.button("Tasks")
+	ta.openTasks()
 	if ta.text("Ubuntu-24.04") {
 		t.Errorf("the tasks page names an environment: %q", ta.texts())
 	}

@@ -65,7 +65,7 @@ func (a *App) selectEnvironment(id string) {
 		}
 	}
 	a.shell.environment = id
-	a.shell.selectedSdk = ""
+	a.shell.selectedSdk, a.shell.registry = "", false
 	a.resetEnvironmentPages()
 	a.invalidate()
 }

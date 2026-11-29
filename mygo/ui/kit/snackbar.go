@@ -79,7 +79,7 @@ func (e *Env) LayoutSnackbars(c Ctx) {
 	e.snacks = nil
 	cs := c.Colors()
 	ui.ToastViewportBase(c.Context, func(viewport ui.Element, toasts []ui.Toast) {
-		bottom := float32(16)
+		bottom := 16 + e.Dock
 		if e.Compact {
 			bottom += BarHeight(c)
 		}

@@ -328,8 +328,7 @@ func (m *EnvModel) AddPluginFromSource(source, alias string) (*VfoxTask, error) 
 		return m.AddPluginFromURL(source, alias)
 	}
 	// The alias is checked before anything is copied.
-	command, err := m.Cli.AddPlugin("", source, alias)
-	if err != nil {
+	if _, err := m.Cli.AddPlugin("", source, alias); err != nil {
 		return nil, err
 	}
 	files, temporary, err := m.temporaryDirectory()
@@ -340,7 +339,7 @@ func (m *EnvModel) AddPluginFromSource(source, alias string) (*VfoxTask, error) 
 	if err != nil {
 		return nil, err
 	}
-	command, err = m.Cli.AddPlugin("", prepared.Path, alias)
+	command, err := m.Cli.AddPlugin("", prepared.Path, alias)
 	if err != nil {
 		prepared.Dispose()
 		return nil, err

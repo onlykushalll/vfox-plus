@@ -199,7 +199,10 @@ func (c *ProjectsController) Add(folder string) (string, error) {
 func cleanFolder(goos, folder string) (string, error) {
 	folder = strings.TrimSpace(folder)
 	if goos == "windows" {
-		if filepath.VolumeName(folder) == "" && !strings.HasPrefix(folder, `\\`) && !(len(folder) > 2 && folder[1] == ':') {
+		// The drive of a path of Windows is no volume to the filepath of another
+		// system, where the application runs for a distribution.
+		drive := len(folder) > 2 && folder[1] == ':'
+		if filepath.VolumeName(folder) == "" && !strings.HasPrefix(folder, `\\`) && !drive {
 			return "", ErrNotAbsolute
 		}
 		return filepath.Clean(folder), nil
@@ -369,5 +372,5 @@ func (c *ProjectsController) reset() {
 
 func (c *ProjectsController) dispose() {
 	c.reset()
-	c.Notifier.Dispose()
+	c.Dispose()
 }
