@@ -77,6 +77,11 @@ more if they were drawn the obvious way:
 
 - **A view that arrives** is moved into its place by a pose
   ([the design system](design-system.md#motion)), which draws no layer.
+- **The dashes of an installation** move along the links of the map. As a dashed path
+  they were a new mask of the glyph atlas in every frame, and at 2x the masks filled the
+  atlas, so that every frame drew the whole window: about 55 ms for a map of 38 nodes
+  (1000 × 420 dp, drawn in memory on the host above). Each dash is now a bar laid along
+  the curve, which takes no mask, and a frame takes about 3 ms.
 - **The map** lays its planes as rounded rectangles on them rather than as paths: the
   masks of paths that large grew the glyph atlas of the toolkit from 1 MB to 4 MB, which
   it keeps, and the overview and the list of versions then took 6 MB of PSS more.

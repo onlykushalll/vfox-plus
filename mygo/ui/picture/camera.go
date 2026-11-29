@@ -130,15 +130,68 @@ func fillPolygon(p *ui.Painter, col ui.Color, r float32, pts ...point) {
 // a mask of the glyph atlas at each place a moving line passes, so the line is a
 // bar that is turned into place.
 func segment(p *ui.Painter, a, b point, w float32, col ui.Color) {
-	dx, dy := float64(b.x-a.x), float64(b.y-a.y)
-	length := float32(math.Hypot(dx, dy))
-	if col.A == 0 || length == 0 {
+	if col.A == 0 || a == b {
 		return
 	}
+	bar(p, a, b, w, col)
+}
+
+// bar draws the bar of segment, whatever its colour and its length are.
+func bar(p *ui.Painter, a, b point, w float32, col ui.Color) {
+	dx, dy := float64(b.x-a.x), float64(b.y-a.y)
+	length := float32(math.Hypot(dx, dy))
 	turn := ui.Rotation(float32(math.Atan2(dy, dx) * 180 / math.Pi)).Then(ui.Translation(a.x, a.y))
 	p.Transform(turn, 0, 0, func() {
 		p.Fill(ui.Rect{X: -w / 2, Y: -w / 2, W: length + w, H: w}, col, w/2)
 	})
+}
+
+// curveSteps is how many straight pieces stand for a curve when dashes are laid along it.
+const curveSteps = 48
+
+// marching draws the cubic Bezier curve from curve[0] to curve[3], whose handles are curve[1] and curve[2], in dashes of
+// on dp with gaps of off dp, of width w with round ends, the first start dp along it, as a path with a dash offset
+// would. The dashes of the link of an installation move, and as a path they would be a new mask of the glyph atlas at
+// every frame: at 2x such masks fill the atlas, and every frame is drawn anew. Each dash is a bar from one end of its
+// stretch of the curve to the other, as straight as the curve is over so short a way. A curve has as many bars wherever
+// its dashes are, those that are off it unseen: the renderer draws only what differs from the frame before where both
+// have as many operations.
+func marching(p *ui.Painter, curve [4]point, start, on, off, w float32, col ui.Color) {
+	var at [curveSteps + 1]point
+	var along [curveSteps + 1]float32
+	last, length := curve[0], float32(0)
+	for i := range at {
+		t := float32(i) / curveSteps
+		u := 1 - t
+		a, b, c, d := u*u*u, 3*u*u*t, 3*u*t*t, t*t*t
+		at[i] = point{
+			a*curve[0].x + b*curve[1].x + c*curve[2].x + d*curve[3].x,
+			a*curve[0].y + b*curve[1].y + c*curve[2].y + d*curve[3].y,
+		}
+		length += float32(math.Hypot(float64(at[i].x-last.x), float64(at[i].y-last.y)))
+		last, along[i] = at[i], length
+	}
+	// pointAt is the point s along the curve.
+	pointAt := func(s float32) point {
+		i, _ := slices.BinarySearch(along[:], s)
+		i = min(max(i, 1), curveSteps)
+		f := min(max((s-along[i-1])/max(along[i]-along[i-1], 1e-6), 0), 1)
+		return point{at[i-1].x + (at[i].x-at[i-1].x)*f, at[i-1].y + (at[i].y-at[i-1].y)*f}
+	}
+	period := on + off
+	// The dash that is coming in at the start of the curve is drawn as far as it is on it.
+	first := float32(math.Mod(float64(start), float64(period)))
+	if first > 0 {
+		first -= period
+	}
+	for k := range int(length/period) + 2 {
+		s := first + float32(k)*period
+		if from, to := max(s, 0), min(s+on, length); to > from {
+			bar(p, pointAt(from), pointAt(to), w, col)
+		} else {
+			bar(p, curve[0], curve[0], w, ui.Color{})
+		}
+	}
 }
 
 // hull is the convex hull of pts, which is the outline of a solid.

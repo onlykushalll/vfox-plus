@@ -51,3 +51,46 @@ func TestASlantedSegmentGoesFromEndToEnd(t *testing.T) {
 		}
 	}
 }
+
+// The dashes of a link that moves start where they have got to along its curve, and what comes in at its start shows as
+// far as it has come.
+func TestDashesMarchAlongACurve(t *testing.T) {
+	red := mui.RGB(0xff, 0, 0)
+	for _, test := range []struct {
+		start         float32
+		painted, gaps []float32
+	}{
+		{0, []float32{13, 25, 37}, []float32{19, 31}},
+		{9, []float32{11, 22, 34}, []float32{16, 28}},
+		{21, []float32{11, 22, 34}, []float32{16, 28}},
+	} {
+		tester := mui.NewTester(func(c *mui.Context) {
+			mui.Box(c).Fill().Background(mui.RGB(0xff, 0xff, 0xff)).Draw(func(p *mui.Painter, _ mui.Rect) {
+				// A straight curve from x = 10 to x = 100, so that what is s along it is at 10 + s.
+				picture.Marching(p, [4][2]float32{{10, 20}, {40, 20}, {70, 20}, {100, 20}}, test.start, 6, 6, 2, red)
+				// A bent one ends at its last point.
+				picture.Marching(p, [4][2]float32{{20, 40}, {20, 80}, {100, 60}, {100, 100}}, 0, 200, 1, 4, red)
+			})
+		}, 120, 120)
+		tester.Frame()
+		img := tester.Image()
+		scale := float32(img.Bounds().Dx()) / 120
+		painted := func(x, y float32) bool {
+			r, g, _, _ := img.At(int(x*scale), int(y*scale)).RGBA()
+			return r > 0x8000 && g < 0x8000
+		}
+		for _, x := range test.painted {
+			if !painted(x, 20) {
+				t.Errorf("start %v: no dash at x = %v", test.start, x)
+			}
+		}
+		for _, x := range test.gaps {
+			if painted(x, 20) {
+				t.Errorf("start %v: no gap at x = %v", test.start, x)
+			}
+		}
+		if !painted(20, 40) || !painted(100, 99) || painted(60, 45) {
+			t.Errorf("start %v: the bent curve is not where it should be", test.start)
+		}
+	}
+}

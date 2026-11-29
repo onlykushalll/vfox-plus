@@ -21,6 +21,15 @@ func Segment(p *ui.Painter, x0, y0, x1, y1, w float32, col ui.Color) {
 	segment(p, point{x0, y0}, point{x1, y1}, w, col)
 }
 
+// Marching draws the curve of the four points, each x and y, in moving dashes.
+func Marching(p *ui.Painter, curve [4][2]float32, start, on, off, w float32, col ui.Color) {
+	var at [4]point
+	for i, c := range curve {
+		at[i] = point{c[0], c[1]}
+	}
+	marching(p, at, start, on, off, w, col)
+}
+
 // NodeAt is the node of the map that (x, y) of an element of w by h dp is on, as
 // the map is first shown.
 func NodeAt(s AtlasSpec, x, y, w, h float32) string {

@@ -484,15 +484,18 @@ func (a *atlas) link(p *ui.Painter, cs *kit.Palette, from, to point, link scene.
 			colour = colour.Alpha(1 - 0.7*max(a.looks[link.From].fade, a.looks[link.To].fade))
 		}
 	}
-	var path ui.Path
 	middle := (to.y - from.y) / 2
+	curve := [4]point{from, {from.x, from.y + middle}, {to.x, to.y - middle}, to}
+	if link.State == scene.StateInstalling {
+		// Moving from the plugin to the version, a stretch of 12 dp a second.
+		marching(p, curve, phase*12, 7, 5, width, colour)
+		return
+	}
+	var path ui.Path
 	path.MoveTo(from.x, from.y)
-	path.CubeTo(from.x, from.y+middle, to.x, to.y-middle, to.x, to.y)
-	switch link.State {
-	case scene.StateMissing:
+	path.CubeTo(curve[1].x, curve[1].y, curve[2].x, curve[2].y, to.x, to.y)
+	if link.State == scene.StateMissing {
 		path.Dash(0, 5, 4)
-	case scene.StateInstalling:
-		path.Dash(-phase*12, 7, 5)
 	}
 	p.StrokePath(&path, width, colour)
 }
