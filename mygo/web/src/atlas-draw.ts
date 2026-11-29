@@ -23,6 +23,7 @@ import {
   nodeName,
   PILL_PADDING,
   place,
+  PLANE_CORNER,
   PLANE_HALF_D,
   PLANE_HALF_W,
   planeY,
@@ -85,7 +86,7 @@ class AtlasScene {
     private readonly frame: AtlasFrame,
     private readonly texts: AtlasTexts,
   ) {
-    this.runes = labelRunes(frame.map, frame.camera, frame.text);
+    this.runes = labelRunes(frame.map, frame.camera, frame.text, texts.global);
     this.phase = frame.still ? 0 : (frame.now % 1000) / 1000;
   }
 
@@ -101,9 +102,12 @@ class AtlasScene {
       camera.at(-PLANE_HALF_W, y, -PLANE_HALF_D),
     ];
     const fill = [alpha(cs.primaryContainer, 0.4), alpha(cs.surfaceContainerHighest, 0.55), alpha(cs.secondaryContainer, 0.24)][layer];
-    this.p.fillPolygon(fill, camera.scale * 0.45, ...corners);
-    this.p.roundedPolygonPath(corners, camera.scale * 0.45);
-    this.p.strokePath(cs.outlineVariant, 1);
+    // A rounded rectangle laid on the plane.
+    this.p.onFace(camera, [-PLANE_HALF_W, y, PLANE_HALF_D], [1, 0, 0], [0, 0, -1], () => {
+      const rect = { x: 0, y: 0, w: 200 * PLANE_HALF_W, h: 200 * PLANE_HALF_D };
+      this.p.fill(rect, fill, 100 * PLANE_CORNER);
+      this.p.stroke(rect, cs.outlineVariant, 100 * PLANE_CORNER, 100 / camera.scale);
+    });
     const left = corners.reduce((a, b) => (b.x < a.x ? b : a));
     const size = CAPTION * this.frame.text;
     const { w, h } = this.p.measure(this.texts.planes[layer], size, 700);

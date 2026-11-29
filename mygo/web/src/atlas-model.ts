@@ -24,6 +24,8 @@ import { SPRINGS, type Motions } from "./spring";
 
 export const PLANE_HALF_W = 3.6;
 export const PLANE_HALF_D = 1.2;
+/** The radius of the corners of a plane. */
+export const PLANE_CORNER = 0.45;
 export const PLANE_GAP = 1.35;
 // The nodes stay within these distances of the middle of their plane.
 const SPREAD_X = 3.1;
@@ -44,8 +46,9 @@ export const PITCH_HIGH = 0.95;
 export const CAPTION = 11;
 const RUNE_WIDTH = 6.4;
 const LABEL_RUNES = 16;
-/** The room of a pill of a version beyond its text. */
+/** The room of a pill of a version beyond its text, and between two names. */
 export const PILL_PADDING = 18;
+const NAME_GAP = 2;
 
 /** The height of a plane. */
 export function planeY(layer: number): number {
@@ -103,22 +106,26 @@ export function shorten(text: string, runes: number): string {
 
 /**
  * How many characters of the name of each node fit between it and the next node of its plane that stands beside it: under
- * a shape, or in the pill of a version.
+ * a shape, or in the pill of a version. Two names beside one another share the room between them, and a short one leaves
+ * more of it.
  */
-export function labelRunes(map: SceneMap, camera: Camera, text: number): Map<string, number> {
+export function labelRunes(map: SceneMap, camera: Camera, text: number, global: string): Map<string, number> {
   const places = map.nodes.map((node) => place(camera, node));
   const width = RUNE_WIDTH * text;
+  // What the pill of a version is wider than its name.
+  const padding = (node: MapNode) => (node.kind === "version" ? PILL_PADDING : 0);
+  const widths = map.nodes.map((node) => Array.from(nodeName(node, global)).length * width + padding(node));
   return new Map(
     map.nodes.map((node, i) => {
-      let room = LABEL_RUNES * width + PILL_PADDING;
+      let room = LABEL_RUNES * width + padding(node);
       map.nodes.forEach((other, j) => {
         // Names on lines apart do not meet.
         if (i !== j && other.layer === node.layer && Math.abs(places[i].y - places[j].y) < NODE_SIZE * 0.6) {
-          room = Math.min(room, Math.abs(places[i].x - places[j].x));
+          const apart = Math.abs(places[i].x - places[j].x);
+          room = Math.min(room, Math.max(apart, 2 * apart - widths[j]) - NAME_GAP);
         }
       });
-      if (node.kind === "version") room -= PILL_PADDING;
-      return [node.id, Math.min(Math.max(Math.trunc(room / width), 5), LABEL_RUNES)];
+      return [node.id, Math.min(Math.max(Math.trunc((room - padding(node)) / width), 5), LABEL_RUNES)];
     }),
   );
 }
@@ -136,7 +143,7 @@ export interface AtlasView {
  */
 export function nodeAt(map: SceneMap, view: AtlasView, x: number, y: number): string {
   const { camera, text, global } = view;
-  const runes = labelRunes(map, camera, text);
+  const runes = labelRunes(map, camera, text, global);
   let found = "";
   let nearest = 1;
   // How far (x, y) is from the middle of an ellipse, 1 at its edge.

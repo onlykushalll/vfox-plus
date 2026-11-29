@@ -37,6 +37,7 @@ import {
   type Direction,
 } from "./atlas-model";
 import { recordingPainter } from "./canvas-recorder";
+import type { SceneMap } from "./scene";
 import { Motions } from "./spring";
 
 const map = exampleMap();
@@ -78,13 +79,30 @@ describe("the names of the nodes", () => {
     expect(shorten("21.0.9+10-tem", 5)).toBe("21.0…");
     expect(shorten("工作台账服务端", 4)).toBe("工作台…");
     expect(shorten("ab", 1)).toBe("a…");
-    const wide = labelRunes(map, atlasCamera(sizes[0], 0, PITCH), 1);
-    const narrow = labelRunes(map, atlasCamera(sizes[2], 0, PITCH), 1.3);
+    const wide = labelRunes(map, atlasCamera(sizes[0], 0, PITCH), 1, "Global");
+    const narrow = labelRunes(map, atlasCamera(sizes[2], 0, PITCH), 1.3, "Global");
     for (const node of map.nodes) {
       expect(wide.get(node.id)).toBeGreaterThanOrEqual(5);
       expect(wide.get(node.id)).toBeLessThanOrEqual(16);
       expect(narrow.get(node.id)!).toBeLessThanOrEqual(wide.get(node.id)!);
     }
+  });
+});
+
+describe("the room of the names", () => {
+  // Two versions side by side, whose pills share the room between their nodes.
+  const pair = (left: string, right: string): SceneMap => ({
+    nodes: [left, right].map((label, i) => ({ id: label, layer: 1, kind: "version", label, state: "ready", x: i ? 0.2 : -0.2, z: 0 })),
+    links: [],
+  });
+  const runes = (map: SceneMap) => labelRunes(map, atlasCamera(sizes[1], 0, PITCH), 1, "Global");
+
+  it("is shared between two names side by side, and a short one leaves more of it to the other", () => {
+    const long = "21.0.9+10-temurin";
+    const both = runes(pair(long, long.replace("21", "25")));
+    const beside = runes(pair(long, "17"));
+    expect(beside.get(long)!).toBeGreaterThan(both.get(long)!);
+    expect(both.get(long)).toBe(both.get(long.replace("21", "25")));
   });
 });
 
