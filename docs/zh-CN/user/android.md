@@ -39,55 +39,52 @@
 
 截图用的是英文界面。
 
-| 配对界面 | 询问是否信任这台电脑 | 配对之后的主页 |
-| --- | --- | --- |
-| ![手机端 App 的配对界面（英文界面）：配对链接输入框，以及 Paste、Photo、Picture 三个按钮](https://iili.io/oFvjPwJ.png) | ![询问是否信任这台电脑的对话框：PC 证书的指纹，以及 Cancel 与 Trust and pair 两个按钮](https://iili.io/oFvw9us.png) | ![手机端 App 的主页：vfox 的版本、在用的 SDK、健康检查与终端里要用的命令](https://iili.io/oFvwoAu.png) |
+| 配对界面 | 询问是否信任这台电脑 |
+| --- | --- |
+| ![手机端 App 的配对界面（英文界面）：配对链接输入框，以及 Paste、Photo、Picture 三个按钮](https://iili.io/oFvjPwJ.png) | ![询问是否信任这台电脑的对话框：PC 证书的指纹，以及 Cancel 与 Trust and pair 两个按钮](https://iili.io/oFvw9us.png) |
 
 链接一次性有效，五分钟后过期。如果 App 提示链接无效、已使用或已过期，请在 PC 上重新生成。
 
 深链 `vfoxplus://pair?link=…` 会打开配对界面并填入链接，同样去检查 PC。它不会自行配对：仍需核对指纹，
 并点**信任并配对**。
 
-## 五个标签页
+## 四个目的地
 
-底部栏有五个标签页：**主页**（Home）、**SDK**（SDKs）、**插件**（Plugins）、**任务**（Tasks）与
-**设置**（Settings）。它们显示的内容与桌面应用相同，差别见[与桌面应用的区别](#与桌面应用的区别)。
+底部栏有四个目的地，与桌面应用相同：**总览**（Overview）、**项目**（Projects）、**工具链**（Toolchain）与
+**设置**（Settings）。有任务在运行、排队或失败时，它们上方的任务条会说明，点它打开任务列表。它们显示的内容与桌面应用相同，
+差别见[与桌面应用的区别](#与桌面应用的区别)。
 
-| SDK 标签页 | 一个 SDK 的页面 | 插件标签页 |
-| --- | --- | --- |
-| ![手机端 App 的 SDK 标签页：搜索框，以及已安装的 SDK flutter、java、maven 与 nodejs](https://iili.io/oFvwztj.png) | ![SDK nodejs 的页面：Installed、Available、Options 三个页签，以及它已安装的版本](https://iili.io/oFvwTox.png) | ![手机端 App 的插件标签页：Update all 与 Add from source 两个操作、搜索框、All、Official、Community 三个筛选，以及插件仓库里的插件](https://iili.io/oFvwcHF.png) |
+**总览**显示 vfox 的版本与刷新按钮；**进行中**（Activity）列出排队与运行中的任务；**待处理**（Needs attention）
+列出缺版本的项目（带**补齐**（Install））以及健康检查的前五条发现，发现提供**纳入**（Adopt）或**重装**（Reinstall）时
+显示相应按钮；**在用版本**（In use）是每个 SDK 的全局版本与每个项目用到的版本。下面的**在终端中使用这些版本**
+（Use the versions in a terminal）说明电脑上的终端怎样激活 vfox：选择 Shell（电脑自己用的排在最前），按命令上方的说明
+操作，点**复制**（Copy）。Clink 另有**获取 clink_vfox.lua**（Get clink_vfox.lua）。电脑上的 vfox+ 要和手机端 App
+一样新，才有这张卡片。没有任务在运行时，**最近任务**（Recent tasks）列出最后三个，**全部任务**（All tasks）打开全部。
 
-| 添加插件 | 任务标签页 | 设置标签页 |
-| --- | --- | --- |
-| ![添加插件的对话框：Source URL 与 Alias 两个输入框，以及 Upload & add 下的 Choose a file 按钮](https://iili.io/oFvwMVR.png) | ![手机端 App 的任务标签页，还没有运行过任务](https://iili.io/oFvwNHX.png) | ![手机端 App 的设置标签页：This phone（有 Pair a new link 与 Disconnect）以及 Connections 一节](https://iili.io/oFvwsRe.png) |
+**项目**列出由 `.vfox.toml` 指定所用版本的文件夹，在电脑上添加；**添加项目**（Add project）提供电脑上开发容器的项目。
+项目页写出文件要求的每个版本以及补救办法：**安装**（Install）、**使用**（Use）名称所指的某个已安装版本，或用**补齐缺失**
+（Install missing）安装所有靠安装能补上的版本。**添加工具**（Add tool）把某个插件的已安装版本固定到项目里，刷新按钮重新
+读取文件。**从列表移除**（Remove from list）忘掉添加过的项目，文件保留。
 
-**主页**显示 vfox 的版本与刷新按钮、在用的 SDK，以及健康检查的前五条发现；发现提供**纳入**（Adopt）或
-**重装**（Reinstall）时，会显示相应按钮。下面的**在终端中使用这些版本**（Use the versions in a terminal）
-说明电脑上的终端怎样激活 vfox：选择 Shell（电脑自己用的排在最前），按命令上方的说明操作，点**复制**
-（Copy）。Clink 另有**获取 clink_vfox.lua**（Get clink_vfox.lua）。电脑上的 vfox+ 要和手机端 App 一样新，
-才有这张卡片。
+**工具链**列出已安装的插件及其当前版本，并可搜索；**全部更新**（Update all）更新它们，**添加插件**（Add plugin）打开
+插件仓库。在仓库里搜索，用**全部**（All）、**官方**（Official）或**社区**（Community）筛选，在某个插件上点**安装**
+（Install）；每张卡片上的**主页**（Homepage）按钮会在浏览器里打开插件主页。**从来源添加**（Add from source）按来源
+地址（*Source URL*，来源地址）添加插件，别名可选。同一个对话框里的**上传并添加**（Upload & add）下面，**选择文件**
+（Choose a file）会打开手机的文件选择器：选一个不超过 32 MiB 的 `.zip` 压缩包或 `.lua` 脚本，App 把它发给 PC，由 PC
+按它添加插件，别名用你填写的那个。别的文件会被立即拒绝。
 
-**SDK** 列出你已安装的插件及其当前版本，并可搜索。点开一个插件，即可看到它的详情，其中有三个页签：
-**已安装**（Installed），标出版本数；**可安装**（Available）；以及**选项**（Options），只有插件有选项时才出现。
+点开一个插件进入它的页面。**添加版本**（Add version）下载版本，**链接本机已有…**（Link one on this computer…）
+把 PC 上已有的 SDK 纳入 vfox-plus，**按名称安装…**（Install by name…）安装下载列表里没有的版本。能在 PC 上查找
+SDK 的插件，会把找到的列在**本机发现**（Found on this computer）下，每个带**链接**（Link）。**版本**（Versions）页签
+列出已安装版本，带**全局**（Global）、使用它的项目、**链接**（Linked）或它所复制的版本等标签；每个版本可以**设为全局**
+（Use globally）、**重装**（Reinstall）、**命名别名**（Name alias）或**卸载**（Uninstall）。**选项**（Options）页签只在
+插件有选项时出现，包含**插件变量**（Plugin variables，每项都有**更改**（Change））、**版本文件**（Version files）、
+**别名**（Aliases，每个都可以**删除别名**（Remove alias））、**须知**（Notes）与**文档**（Documentation）。下载版本
+时可以搜索可安装版本，用列表上方的筛选 Chip 收窄，再**安装**（Install）或**安装并使用**（Install and use）。
 
-在**已安装**里，每个版本都可以**设为全局**（Use globally）、**重装**（Reinstall）、**命名别名**（Name alias）
-或**卸载**（Uninstall）。在**可安装**里可以搜索版本，点**安装**（Install）或**安装并使用**（Install and use）。
-**按名称安装…**（Install by name…）安装列表里没有的版本；**探测并链接**（Detect and link）与**链接已有…**
-（Link existing…）把 PC 上已有的 SDK 纳入 vfox-plus。列表上方的筛选 Chip 可以收窄列表。在**选项**里有
-**插件变量**（Plugin variables，每项都有**更改**（Change））、**版本文件**（Version files）、**别名**
-（Aliases，每个都可以**删除别名**（Remove alias））、**须知**（Notes）与**文档**（Documentation）。
-
-**插件**列出插件仓库。可以搜索，用**全部**（All）、**官方**（Official）或**社区**（Community）筛选，并在某个
-插件上点**安装**（Install）。每张卡片上的**主页**（Homepage）按钮会在浏览器里打开插件主页。**全部更新**
-（Update all）更新已安装的插件；**从来源添加**（Add from source）按来源地址（*Source URL*，来源地址）添加
-插件，别名可选。同一个对话框里的**上传并添加**（Upload & add）下面，**选择文件**（Choose a file）会打开手机的文件选择器：
-选一个不超过 32 MiB 的 `.zip` 压缩包或 `.lua` 脚本，App 把它发给 PC，由 PC 按它添加插件，别名用你填写的那个。
-别的文件会被立即拒绝。
-
-**任务**列出 PC 上以任务运行的操作及其状态。点开一条任务即可看到它的输出，然后用**取消**（Cancel）、
-**重试**（Retry）、**完整日志**（Full log）或**复制日志**（Copy log）。**清除已完成**（Clear finished）会忘掉
-已完成的任务。标签页上的角标数字是排队中与运行中的任务数。当一条排队或运行中的任务在你看别的标签页时
-结束，会有消息提示，并带**查看**（View）按钮，点它打开任务页。
+任务列表列出 PC 上以任务运行的操作及其状态。点开一条任务即可看到它的输出，然后用**取消**（Cancel）、**重试**
+（Retry）、**完整日志**（Full log）或**复制日志**（Copy log）。**清除已完成**（Clear finished）会忘掉已完成的任务。
+排队或运行中的任务结束时，如果任务条没有显示它，会有消息提示，并带**查看**（View）按钮。
 
 **设置**从上到下有以下几节：
 
@@ -108,13 +105,11 @@
 
 App 跟随手机的深色主题；文字大小与动效跟随系统设置。
 
-| 深色主题下的配对界面 | 深色主题下的主页 |
-| --- | --- |
-| ![深色主题下手机端 App 的配对界面](https://iili.io/oFvjbat.png) | ![深色主题下手机端 App 的主页](https://iili.io/oFvN9UP.png) |
+![深色主题下手机端 App 的配对界面](https://iili.io/oFvjbat.png)
 
 ## 手机无法连到 PC 时
 
-如果手机与 PC 断开，App 会继续尝试。PC 仍无响应时，标签页上方会出现一条提示：“电脑没有响应。请检查网络，
+如果手机与 PC 断开，App 会继续尝试。PC 仍无响应时，底部栏上方会出现一条提示：“电脑没有响应。请检查网络，
 并确认电脑上的 vfox+ 正在运行。”并提供**重试**（Retry）。
 
 会话结束后，配对界面会显示*需要重新配对*（This phone must pair again）。这发生在 PC 上的 vfox-plus 重新启动
@@ -127,6 +122,6 @@ App 跟随手机的深色主题；文字大小与动效跟随系统设置。
 ## 与桌面应用的区别
 
 - **相机**拍下二维码，不是实时扫描。
-- **版本**只能设为全局（**设为全局**）。手机不能把版本固定到项目，也不能复制安装路径。
+- **项目**在电脑上添加（开发容器的文件夹除外），手机也不能复制安装路径。
 - **证书、公网地址与公网隧道**只在 PC 上设置。
 - **断开连接**只在这台手机上忘记 PC。PC 上的会话会保持到 24 小时后过期，PC 不会撤销它。

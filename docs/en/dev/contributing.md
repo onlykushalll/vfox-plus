@@ -89,7 +89,7 @@ size. To pair it with the desktop application on an emulator, see
 | [`memory.yml`](../../../.github/workflows/memory.yml) | the end of the `mygo` or `phone` workflow, on pull requests | One comment on the pull request with the memory of the application, and the difference from `main` (see [Memory in pull requests](memory.md#memory-in-pull-requests)) |
 | [`mygo.yml`](../../../.github/workflows/mygo.yml) | `mygo/`, `shared/` | Formatting and lint (golangci-lint, with and without the end-to-end build tag), unit tests with the race detector and the coverage gates, the licenses of the Go modules, end-to-end scenarios that drive the built application against captured output and against the real vfox, the real vfox in [development containers and in a distribution of WSL](environments.md#tests), the Docker image of the gateway built and run against the application, the memory measurement, the census of the screens of the desktop on Linux, on Windows (Server 2025 and 2022, and 11 on ARM) and on macOS (26 and 15, and 15 on Intel), release build with a smoke test, `.deb` and `.tar.gz` for amd64 validated with lintian and installed into a clean Ubuntu container, the classic snap packed from that `.deb` on core26 and started, and the arm64 `.deb` and `.tar.gz` validated with lintian and by the machine type of their program, as no arm64 machine installs them, unsigned `.msix` and `.msixbundle` for Windows 11 (x64 and arm64) validated with `vfxtool validate-msix` on Linux, and validated plus installed/uninstalled on Windows Server 2025 (x64) and Windows 11 on ARM (arm64) |
 | [`sandboxes.yml`](../../../.github/workflows/sandboxes.yml) | `mygo/sandbox/`, `mygo/versions.env`, `shared/sandbox/`, `shared/tooling/` | Builds the Docker sandbox and runs its parts in it (`vfxtool sandbox check`, `e2e` and `package`, and the four groups of the census), each in a job of its own |
-| [`phone.yml`](../../../.github/workflows/phone.yml) | `mygo/phone/`, `mygo/pair/`, `mygo/ui/kit/`, `mygo/VERSION`, `mygo/go.mod`, `mygo/go.sum`, `mygo/versions.env`, `shared/tooling/`, `shared/icons.json`, `shared/scripts/sign-apk.ps1` | Builds the APK and the AAB of the [phone app](#the-phone-app) for the x86_64 emulator, signed with the debug key, and drives it on an emulator against the fake vfox: it pairs the app with the desktop application through the deep link, visits its five tabs, measures it cold (the median of five starts) and paired (see [The phone app](memory.md#the-phone-app)) and takes the pictures of its guide ([Screenshots](#screenshots)). A job on a Windows runner rehearses the signing of the APK of the release ([Signing status](packaging-android.md#signing-status)) |
+| [`phone.yml`](../../../.github/workflows/phone.yml) | `mygo/phone/`, `mygo/pair/`, `mygo/ui/kit/`, `mygo/VERSION`, `mygo/go.mod`, `mygo/go.sum`, `mygo/versions.env`, `shared/tooling/`, `shared/icons.json`, `shared/scripts/sign-apk.ps1` | Builds the APK and the AAB of the [phone app](#the-phone-app) for the x86_64 emulator, signed with the debug key, and drives it on an emulator against the fake vfox: it pairs the app with the desktop application through the deep link, visits its four tabs, measures it cold (the median of five starts) and paired (see [The phone app](memory.md#the-phone-app)) and takes the pictures of its guide ([Screenshots](#screenshots)). A job on a Windows runner rehearses the signing of the APK of the release ([Signing status](packaging-android.md#signing-status)) |
 | [`devcontainer.yml`](../../../.github/workflows/devcontainer.yml) | `.devcontainer/`, `mygo/versions.env`, `mygo/phone/versions.env` | Builds the [dev container](environment.md#the-dev-container), starts it the way an editor does and uses it: the tools against the pinned versions, lint, the end-to-end scenarios in the virtual display, the build of the phone app, and the checks that use Docker |
 | [`release.yml`](../../../.github/workflows/release.yml) | by hand, from `main`, or a `v*` tag | Sets the version and commits it to `main`, tags `v<version>`, packages and publishes the GitHub release that the self-update check reads, with the phone app's APK and the Linux arm64 packages |
 
@@ -465,7 +465,7 @@ Flutter installed and a registry of plugins, as a person's do. `VFOX_PLUS_E2E_AD
 address at which the emulator reaches the runner. The job runs `vfxtool phone-link` (which allows other
 devices and writes a pairing link for `10.0.2.2`), and then `vfxtool measure-apk --pictures DIR`. The
 tool installs the APK, starts the app cold, and pairs it through the deep link `vfoxplus://pair?link=…`:
-it taps *Trust and pair*, visits the five tabs, and keeps a screenshot and a dump of the accessibility
+it taps *Trust and pair*, visits the four tabs, and keeps a screenshot and a dump of the accessibility
 tree of each. Once the pairing succeeds, the app writes the line
 `vfoxplus: paired host=… fingerprint=…` to its log, and `measure-apk` waits for that line. The first
 screen is the artifact `screenshot-android`. The screenshots and dumps of the tabs, the log of the app,
@@ -478,10 +478,11 @@ back when it ends. There are eleven:
 | --- | --- |
 | `android-pairing`, `android-dark-pairing` | the pairing page, in the light theme and in the dark one |
 | `android-trust` | the question *Trust this computer?*, with the fingerprint, before its button is tapped |
-| `android-home`, `android-sdks`, `android-plugins`, `android-tasks`, `android-settings` | the five tabs |
+| `android-overview`, `android-projects`, `android-toolchain`, `android-settings` | the four tabs |
 | `android-sdk` | the page of an SDK (`nodejs`), which the key BACK closes |
 | `android-add-plugin` | the dialog that adds a plugin, with the source and the upload of a file |
-| `android-dark-home` | the home page, in the dark theme |
+| `android-dark-overview` | the overview, in the dark theme |
+| `android-tasks` | the list of the tasks, with the task that the picture of the SDK started |
 
 What makes the pictures alike is the tool's work, because the app and the system draw what they show seconds after they are
 asked, and an emulator is slow. After each change of theme it looks at the screen under the status bar until the screen has changed
@@ -497,8 +498,9 @@ the emulator, and in `framed/`. `vfxtool frame-phone --top 118 NAME.png OUT.png`
 status bar, which is 118 px high on this emulator: it shows the real time, and what the system draws there is not the
 same from one run to the next (the demo mode of Android, which would fix it, throws an exception in System UI at every
 `enter` and `exit` on the image of CI, and leaves some of what listens to it out of the demo mode, at random: two icons
-of the wifi in one run and one in the next). What the guide shows is the app. (The picture of the dialog that adds a plugin is cut
-at 168 px, under the bar that Android keeps over the page of a tab, which the shade of the dialog does not cover.) Then it gives the
+of the wifi in one run and one in the next). What the guide shows is the app. (The picture of the dialog that adds a plugin, which opens on
+the page of the registry, is cut under the bar that Android keeps over that page, which the shade of the dialog does not
+cover: look at the picture of the run for where that is.) Then it gives the
 picture the rounded corners
 of a phone display (a radius of 96 px, transparent outside) and a grey border of 5 px (`#7A7A84`) over the edge, as the
 cream screens of the light theme have no edge against the white page of GitHub. The pictures are in English, which both
