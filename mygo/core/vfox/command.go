@@ -77,6 +77,11 @@ type VfoxCommand struct {
 	RequiresHookEnvironment bool
 }
 
+// IsInstall reports whether the command installs a version.
+func (c VfoxCommand) IsInstall() bool {
+	return c.Operation == OperationInstall || c.Operation == OperationInstallUse
+}
+
 // Subject is the SDK and version as `name@version`, or just the name.
 func (c VfoxCommand) Subject() string {
 	if c.Sdk != "" && c.Version != "" {

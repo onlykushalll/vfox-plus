@@ -110,6 +110,7 @@ type VfoxTask struct {
 	status       TaskStatus
 	progress     float64
 	hasProgress  bool
+	stage        vfox.InstallStage
 	startedAt    time.Time
 	hasStarted   bool
 	finishedAt   time.Time
@@ -152,6 +153,14 @@ func (t *VfoxTask) Progress() (float64, bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return t.progress, t.hasProgress
+}
+
+// Stage returns the stage that an installation has reached, as vfox said, empty
+// for another task and before vfox said any.
+func (t *VfoxTask) Stage() vfox.InstallStage {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.stage
 }
 
 // StartedAt returns when the process started.
@@ -212,6 +221,11 @@ func (t *VfoxTask) LastLine() (string, bool) {
 
 func (t *VfoxTask) append(line string, isError bool) {
 	t.mu.Lock()
+	if t.Command.IsInstall() {
+		if stage := vfox.ParseInstallStage(line); stage != "" {
+			t.stage = stage
+		}
+	}
 	if progress := vfox.ParseDownloadProgress(line); progress >= 0 {
 		t.progress, t.hasProgress = progress, true
 	} else {
@@ -304,6 +318,10 @@ func (t *VfoxTask) settle(code int) {
 	case t.status == TaskCancelled:
 	case code == 0:
 		t.status = TaskSucceeded
+		if t.Command.IsInstall() {
+			// vfox says nothing of the stages of a version that it has already.
+			t.stage = vfox.StageInstalled
+		}
 	default:
 		t.status = TaskFailed
 		message := t.summaryLocked()

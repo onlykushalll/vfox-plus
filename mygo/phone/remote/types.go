@@ -363,9 +363,12 @@ type Task struct {
 	Alias       string `json:"alias,omitempty"`
 	// Path is the folder of the project that the task works in, empty for the
 	// others; a computer with an older vfox+ says none.
-	Path         string   `json:"path,omitempty"`
-	CommandLine  string   `json:"commandLine"`
-	Status       string   `json:"status"`
+	Path        string `json:"path,omitempty"`
+	CommandLine string `json:"commandLine"`
+	Status      string `json:"status"`
+	// Stage is the stage that vfox said an installation reached: resolve,
+	// download, verify, unpack or done; empty for other tasks and before any.
+	Stage        string   `json:"stage,omitempty"`
 	Progress     *float64 `json:"progress,omitempty"`
 	CreatedAt    string   `json:"createdAt"`
 	StartedAt    string   `json:"startedAt,omitempty"`

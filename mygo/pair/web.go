@@ -39,6 +39,7 @@ import (
 //	/api/doctor               health of vfox and the installed SDKs
 //	/api/projects             the projects (GET), add a suggested one (POST), forget one (DELETE)
 //	/api/projects/install     install the missing versions of a project (POST)
+//	/api/scene                the conveyor of the installations and the map
 //	/api/tasks                list tasks (GET) and start one (POST)
 //	/api/tasks/finished       forget finished tasks (DELETE)
 //	/api/tasks/<id>           one task with its log tail (GET)

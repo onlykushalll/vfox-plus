@@ -77,7 +77,7 @@ other environment has them under `/api/environments/<id>/`, with its ID URL-enco
 | `GET /api/environments` | The environments, the computer first, then those that the last [discovery](environments.md#discovery) found: `{environments, discovering}`. |
 | `POST /api/environments/refresh` | Look for them again (same-origin) and answer the list; `504` when that takes more than two minutes. |
 | `POST /api/environments/<id>/start` | Start an environment that does not run (same-origin), and answer the list once it runs. A failure answers `502` with `{"error": "…"}`; the computer and an unknown ID `404`. |
-| `/api/environments/<id>/inventory`, `…/sdks/<name>/…`, `…/projects`, `…/projects/install`, `…/doctor`, `…/tasks`, `…/tasks/…`, `…/plugins`, `…/settings`, `…/config` | The route of that name below, of the environment. An unknown ID answers `404`. |
+| `/api/environments/<id>/inventory`, `…/sdks/<name>/…`, `…/projects`, `…/projects/install`, `…/scene`, `…/doctor`, `…/tasks`, `…/tasks/…`, `…/plugins`, `…/settings`, `…/config` | The route of that name below, of the environment. An unknown ID answers `404`. |
 
 An environment is
 `{id, kind, name, detail?, project?, running, starting?, vfox?}`, such as
@@ -233,7 +233,7 @@ still serialize mutations.
 
 | Method and path | Meaning |
 | --- | --- |
-| `GET /api/tasks` | List the tasks of the environment, newest first, with the newest 50 log lines each. `?environment=all`, on the route of the computer, lists those of every environment. |
+| `GET /api/tasks` | List the tasks of the environment, newest first, with the newest 50 log lines each. An installation has `stage`, as in the [scene](#scene). `?environment=all`, on the route of the computer, lists those of every environment. |
 | `POST /api/tasks` | Start a task in the environment: `{operation, sdk?, version?, scope?, source?, alias?, path?, force?, yes?, use?, reinstall?}`. Answers 201 with the task. |
 | `GET /api/tasks/<id>` | One task with the newest 500 log lines. The route of the computer, as the three below it, takes a task of any environment; that of another environment only its own. |
 | `GET /api/tasks/<id>/log` | The retained full log of a failed task as plain text (404 when none was kept). |
@@ -299,6 +299,31 @@ whose own path it then uses; no request names a folder of the machine for the ap
 `current`, the version that vfox puts in effect in the folder; it can be installed when it is missing and has no
 `candidates`, installed versions that the written version names in part or by an alias. `plugin` says whether the
 plugin is added; installing adds it.
+
+## Scene
+
+`GET /api/scene` (session) answers what the pictures of the [overview](ui-spec.md#overview) show of an
+environment, which both interfaces draw from the same answer (`mygo/state/scene`). It waits for vfox as the
+projects do.
+
+```json
+{"pipeline": {"current": {"task": 4, "environment": "local", "sdk": "java", "version": "21-tem", "status": "running",
+   "stage": "download", "progress": 0.42, "line": "Preinstalling java@21-tem..."},
+  "queue": [], "ended": []},
+ "map": {"nodes": [{"id": "global", "layer": 0, "kind": "global", "state": "ready", "x": 0, "z": 0},
+   {"id": "version:java@21-tem", "layer": 1, "kind": "version", "label": "21-tem", "sdk": "java", "state": "installing", "x": 0, "z": 0},
+   {"id": "plugin:java", "layer": 2, "kind": "plugin", "label": "java", "sdk": "java", "versions": 2, "state": "ready", "x": 0, "z": 0}],
+  "links": [{"from": "version:java@21-tem", "to": "plugin:java", "state": "installing"}]}}
+```
+
+- `pipeline` is the conveyor of the installations of every environment: `current`, the one that runs (left
+  out without one), `queue`, those that wait, the oldest first (installations that run beside the current one
+  are among them), and `ended`, the three latest that ended, the newest first. `stage` is what vfox said it
+  reached: `resolve`, `download`, `verify`, `unpack` or `done`, left out before it said any.
+- `map` is the environment in three planes: `layer` 0 holds the global versions (`kind` `global`, which a
+  client names) and the projects, 1 the versions that they use, miss or that are installed now, and 2 the
+  plugins. A `state` is `ready`, `missing` or `installing`. `x` and `z`, from -1 to 1, place a node on its
+  plane, in an order that crosses few links; the nodes come plane by plane, in that order.
 
 ## Settings and vfox configuration
 

@@ -433,6 +433,39 @@ func ParseDownloadProgress(line string) float64 {
 	return float64(percent) / 100
 }
 
+// InstallStage is how far an installation of vfox has come, as its output says.
+type InstallStage string
+
+// The stages of `vfox install` that it prints a line about: it looks up the
+// package ("Preinstalling"), downloads it, with a progress bar, checks its
+// checksum, unpacks it and says that it succeeded.
+const (
+	StageResolving   InstallStage = "resolve"
+	StageDownloading InstallStage = "download"
+	StageVerifying   InstallStage = "verify"
+	StageUnpacking   InstallStage = "unpack"
+	StageInstalled   InstallStage = "done"
+)
+
+// ParseInstallStage is the stage that a line of `vfox install` says that it
+// reached, empty for a line that says none.
+func ParseInstallStage(line string) InstallStage {
+	line = strings.TrimSpace(core.StripANSI(line))
+	switch {
+	case ParseDownloadProgress(line) >= 0:
+		return StageDownloading
+	case strings.HasPrefix(line, "Preinstalling "):
+		return StageResolving
+	case strings.HasPrefix(line, "Verifying checksum "):
+		return StageVerifying
+	case strings.HasPrefix(line, "Unpacking "):
+		return StageUnpacking
+	case strings.HasPrefix(line, "Install ") && strings.HasSuffix(line, " success!"):
+		return StageInstalled
+	}
+	return ""
+}
+
 // SummarizeError picks a short, human readable error message from a failed
 // command.
 //

@@ -169,6 +169,7 @@ func NewServer(options Options) (*Server, error) {
 	mux.HandleFunc("/api/config", server.serveConfig)
 	mux.HandleFunc("/api/projects", server.serveProjects)
 	mux.HandleFunc("/api/projects/install", server.serveInstallProject)
+	mux.HandleFunc("/api/scene", server.serveScene)
 	mux.HandleFunc("/api/events", server.serveEvents)
 	server.routeEnvironments(mux)
 	server.handler = mux

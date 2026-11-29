@@ -56,7 +56,7 @@ vfox 运行在电脑上，以及电脑能进入的[运行环境](environments.md
 | `GET /api/environments` | 运行环境列表，电脑本身在前，其后是上一次[发现](environments.md#发现)找到的环境：`{environments, discovering}`。 |
 | `POST /api/environments/refresh` | 重新查找（需同源）并返回列表；超过两分钟返回 `504`。 |
 | `POST /api/environments/<id>/start` | 启动未运行的环境（需同源），运行后返回列表。失败返回 `502` 与 `{"error": "…"}`；电脑本身和未知 ID 返回 `404`。 |
-| `/api/environments/<id>/inventory`、`…/sdks/<name>/…`、`…/projects`、`…/projects/install`、`…/doctor`、`…/tasks`、`…/tasks/…`、`…/plugins`、`…/settings`、`…/config` | 该环境中与下文同名路由相同的路由。未知 ID 返回 `404`。 |
+| `/api/environments/<id>/inventory`、`…/sdks/<name>/…`、`…/projects`、`…/projects/install`、`…/scene`、`…/doctor`、`…/tasks`、`…/tasks/…`、`…/plugins`、`…/settings`、`…/config` | 该环境中与下文同名路由相同的路由。未知 ID 返回 `404`。 |
 
 一个运行环境为 `{id, kind, name, detail?, project?, running, starting?, vfox?}`，例如 `{"id": "wsl:Ubuntu", "kind": "wsl", "name": "Ubuntu", "running": true, "vfox": {…}}`：`kind` 为 `local`、`wsl` 或 `container`；电脑本身的 `name` 为空，客户端称之为*这台电脑*；`detail` 是容器的镜像，前面带运行它的 Docker 所在发行版；`project` 是其项目文件夹；`vfox` 与[总览](#总览)中的相同，在有请求问过该环境的 vfox 后才出现。
 
@@ -184,7 +184,7 @@ vfox 进程运行时另持所在环境的跨进程文件锁（设置旁，电脑
 
 | 方法与路径 | 含义 |
 | --- | --- |
-| `GET /api/tasks` | 列出该环境的任务，最新在前，每条带最新 50 行日志。电脑本身的路由加 `?environment=all` 列出所有环境的任务。 |
+| `GET /api/tasks` | 列出该环境的任务，最新在前，每条带最新 50 行日志。安装任务带 `stage`，见 [Scene](#scene)。电脑本身的路由加 `?environment=all` 列出所有环境的任务。 |
 | `POST /api/tasks` | 在该环境启动任务：`{operation, sdk?, version?, scope?, source?, alias?, path?, force?, yes?, use?, reinstall?}`。201 返回该任务。 |
 | `GET /api/tasks/<id>` | 单条任务，带最新 500 行日志。电脑本身的路由（连同下面三个）接受任意环境的任务，其他环境的路由只接受它自己的。 |
 | `GET /api/tasks/<id>/log` | 失败任务保留的完整日志，纯文本（未保留返回 404）。 |
@@ -240,6 +240,28 @@ vfox 得到上传内容的一份副本，放在该环境中 vfox 临时目录下
 `source` 为 `added`，开发容器的项目为 `container`（不能忘掉）。`error` 说明项目为何读不了。`file` 表示是否有
 `.vfox.toml`。没有 `current`（vfox 在该文件夹里生效的版本）的工具即缺失；缺失且没有 `candidates`（写法只写了一部分或用别名
 指到的已安装版本）时可以安装。`plugin` 表示插件是否已添加；安装会添加它。
+
+## Scene
+
+`GET /api/scene`（会话）回答[总览](ui-spec.md#总览)里的图对某运行环境展示的内容，两个界面用同一份回答绘制（`mygo/state/scene`）。
+它像项目接口一样等待 vfox。
+
+```json
+{"pipeline": {"current": {"task": 4, "environment": "local", "sdk": "java", "version": "21-tem", "status": "running",
+   "stage": "download", "progress": 0.42, "line": "Preinstalling java@21-tem..."},
+  "queue": [], "ended": []},
+ "map": {"nodes": [{"id": "global", "layer": 0, "kind": "global", "state": "ready", "x": 0, "z": 0},
+   {"id": "version:java@21-tem", "layer": 1, "kind": "version", "label": "21-tem", "sdk": "java", "state": "installing", "x": 0, "z": 0},
+   {"id": "plugin:java", "layer": 2, "kind": "plugin", "label": "java", "sdk": "java", "versions": 2, "state": "ready", "x": 0, "z": 0}],
+  "links": [{"from": "version:java@21-tem", "to": "plugin:java", "state": "installing"}]}}
+```
+
+- `pipeline` 是所有运行环境安装任务的传送带：`current` 为正在运行的那个（没有时省略），`queue` 为等待中的，最早的在前
+  （与 current 同时运行的其他安装也在其中），`ended` 为最近结束的三个，最新在前。`stage` 是 vfox 说它到达的阶段：
+  `resolve`、`download`、`verify`、`unpack` 或 `done`，在 vfox 说出之前省略。
+- `map` 把运行环境分成三层：`layer` 0 是全局版本（`kind` 为 `global`，由客户端命名）与项目，1 是它们使用、缺少或正在安装的
+  版本，2 是插件。`state` 为 `ready`、`missing` 或 `installing`。`x` 与 `z`（-1 到 1）把节点放在它的平面上，顺序尽量少交叉；
+  节点按层依次、按该顺序列出。
 
 ## 设置与 vfox 配置
 

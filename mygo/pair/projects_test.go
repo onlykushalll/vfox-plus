@@ -156,3 +156,17 @@ func TestWebProjectsAreBeingReadWhileVfoxIsProbed(t *testing.T) {
 	}
 	<-done
 }
+
+func TestWebScene(t *testing.T) {
+	model := testModel(t, testsupport.FixtureRunner())
+	server := webServer(t, model)
+	session := webSession(t, server)
+	status, text := send(t, http.MethodGet, server.BaseURL()+"/api/scene", session, "", "")
+	if status != http.StatusOK || !strings.Contains(text, `"pipeline":{"queue":[],"ended":[]}`) ||
+		!strings.Contains(text, `"id":"plugin:maven"`) || !strings.Contains(text, `"kind":"global"`) {
+		t.Errorf("%d %s", status, text)
+	}
+	if status, _ := send(t, http.MethodPost, server.BaseURL()+"/api/scene", session, "{}", ""); status != http.StatusMethodNotAllowed {
+		t.Errorf("post: %d", status)
+	}
+}

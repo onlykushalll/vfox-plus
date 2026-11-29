@@ -75,10 +75,12 @@ type TaskDTO struct {
 	Alias       string `json:"alias,omitempty"`
 	// Path is the folder of the project that the task works in, left out for the
 	// others.
-	Path         string   `json:"path,omitempty"`
-	CommandLine  string   `json:"commandLine"`
-	Status       string   `json:"status"`
-	Progress     *float64 `json:"progress,omitempty"`
+	Path        string   `json:"path,omitempty"`
+	CommandLine string   `json:"commandLine"`
+	Status      string   `json:"status"`
+	Progress    *float64 `json:"progress,omitempty"`
+	// Stage is the stage that vfox said an installation reached.
+	Stage        string   `json:"stage,omitempty"`
 	CreatedAt    string   `json:"createdAt"`
 	StartedAt    string   `json:"startedAt,omitempty"`
 	FinishedAt   string   `json:"finishedAt,omitempty"`
@@ -104,6 +106,7 @@ func taskDTO(task *state.VfoxTask, tailLines int) TaskDTO {
 		Path:        task.Command.WorkingDirectory,
 		CommandLine: task.Command.CommandLine(),
 		Status:      string(task.Status()),
+		Stage:       string(task.Stage()),
 		CreatedAt:   task.CreatedAt.Format(time.RFC3339),
 		Dropped:     task.DroppedLines(),
 	}

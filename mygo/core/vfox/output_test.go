@@ -244,6 +244,24 @@ func TestParseDownloadProgress(t *testing.T) {
 	}
 }
 
+func TestParseInstallStage(t *testing.T) {
+	for line, want := range map[string]vfox.InstallStage{
+		"Preinstalling maven@3.9.16...":                    vfox.StageResolving,
+		"Downloading...  42% [===>  ] (1 MB/s) [1s:2s]":    vfox.StageDownloading,
+		"Verifying checksum 831a8591fe20c8243b1dbe7d71...": vfox.StageVerifying,
+		"Unpacking /home/u/.vfox/cache/maven/a.tar.gz...":  vfox.StageUnpacking,
+		"Install maven@3.9.16 success! ":                   vfox.StageInstalled,
+		"\x1b[32mInstall maven@3.9.16 success!\x1b[0m":     vfox.StageInstalled,
+		"Downloading plugin from: https://example.com/p":   "",
+		"Please use `vfox use maven@3.9.16` to use it.":    "",
+		"Install failed": "",
+	} {
+		if got := vfox.ParseInstallStage(line); got != want {
+			t.Errorf("%q: got %q, want %q", line, got, want)
+		}
+	}
+}
+
 func TestSummarizeError(t *testing.T) {
 	if got := vfox.SummarizeError("Removing...\n", "Use the -y flag\n"); got != "Use the -y flag" {
 		t.Errorf("got %q", got)
