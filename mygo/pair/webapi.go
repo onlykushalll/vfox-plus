@@ -185,12 +185,6 @@ func (s *Server) serveInventory(writer http.ResponseWriter, request *http.Reques
 		Error   string `json:"error,omitempty"`
 		Value   T      `json:"value"`
 	}
-	errText := func(err error) string {
-		if err == nil {
-			return ""
-		}
-		return err.Error()
-	}
 	writeJSON(writer, map[string]interface{}{
 		"vfox":      vfoxDTO(model),
 		"installed": section[[]core.InstalledSdk]{Loading: model.Installed.IsLoading(), Error: errText(installedErr), Value: orEmpty(installed)},
@@ -200,6 +194,14 @@ func (s *Server) serveInventory(writer http.ResponseWriter, request *http.Reques
 	})
 }
 
+// errText is the message of err, empty for none.
+func errText(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
+}
+
 func orEmpty[T any](value []T) []T {
 	if value == nil {
 		return []T{}
@@ -207,9 +209,16 @@ func orEmpty[T any](value []T) []T {
 	return value
 }
 
+// DetectedDTO is an SDK on the computer that a plugin found and vfox can link.
+type DetectedDTO struct {
+	Version string `json:"version"`
+	Path    string `json:"path"`
+	Note    string `json:"note,omitempty"`
+}
+
 // serveSdks answers plugin metadata and installable versions:
 // /api/sdks/<name>/info and /api/sdks/<name>/versions, with what the plugin offers
-// besides them: /api/sdks/<name>/profile, /search and /variables.
+// besides them: /api/sdks/<name>/profile, /search, /variables and /detect.
 func (s *Server) serveSdks(writer http.ResponseWriter, request *http.Request) {
 	if !s.requireSession(writer, request) {
 		return
@@ -282,6 +291,21 @@ func (s *Server) serveSdks(writer http.ResponseWriter, request *http.Request) {
 		writeJSON(writer, annotate(known, hasKnown, versions))
 	case "profile":
 		s.serveProfile(writer, model, detail)
+	case "detect":
+		model.Vfox.EnsureChecked()
+		found, err := model.Cli.Detect(name)
+		switch {
+		case errors.Is(err, vfox.ErrDetectUnsupported):
+			http.Error(writer, err.Error(), http.StatusNotFound)
+		case err != nil:
+			writeVfoxError(writer, err)
+		default:
+			installs := make([]DetectedDTO, 0, len(found))
+			for _, one := range found {
+				installs = append(installs, DetectedDTO{Version: one.Version, Path: one.Path, Note: one.Note})
+			}
+			writeJSON(writer, installs)
+		}
 	case "aliases":
 		if request.Method != http.MethodGet {
 			http.Error(writer, "Method not allowed.", http.StatusMethodNotAllowed)
@@ -327,9 +351,9 @@ func (s *Server) serveDoctor(writer http.ResponseWriter, request *http.Request) 
 	writeJSON(writer, report)
 }
 
-// taskRequest starts a state-changing task from the web interface. Project
-// scopes are rejected: the browser cannot name a directory on the machine
-// that runs vfox, so only the global scope is offered there.
+// taskRequest starts a state-changing task from the web interface. Of the project
+// scopes, only that of a listed project is accepted: the browser cannot name
+// another directory on the machine that runs vfox.
 type taskRequest struct {
 	Operation string `json:"operation"`
 	Sdk       string `json:"sdk"`
@@ -442,8 +466,11 @@ func startTask(model *state.EnvModel, req taskRequest) (*state.VfoxTask, error) 
 		if req.Sdk == "" || req.Version == "" {
 			return nil, &userError{"An SDK and a version are required."}
 		}
-		if req.Scope != "" && req.Scope != "global" {
-			return nil, &userError{"Only the global scope is offered in the browser; pin projects in the desktop application."}
+		switch {
+		case req.Scope == "project" && listed(model, req.Path):
+			return must(cli.Use(req.Sdk, req.Version, core.UseScopeProject, req.Path))
+		case req.Scope != "" && req.Scope != "global":
+			return nil, &userError{"The browser offers the global scope and the listed projects only."}
 		}
 		return must(cli.Use(req.Sdk, req.Version, core.UseScopeGlobal, ""))
 	case "unuse":

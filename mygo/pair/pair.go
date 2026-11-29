@@ -167,6 +167,8 @@ func NewServer(options Options) (*Server, error) {
 	mux.HandleFunc("/api/web/pairing", server.serveWebPairing)
 	mux.HandleFunc("/api/quit", server.serveQuit)
 	mux.HandleFunc("/api/config", server.serveConfig)
+	mux.HandleFunc("/api/projects", server.serveProjects)
+	mux.HandleFunc("/api/projects/install", server.serveInstallProject)
 	mux.HandleFunc("/api/events", server.serveEvents)
 	server.routeEnvironments(mux)
 	server.handler = mux

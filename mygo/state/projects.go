@@ -236,6 +236,21 @@ func (c *ProjectsController) Status(folder string) *AsyncResource[Project] {
 	return resource
 }
 
+// Ensure loads what vfox says of the project in folder unless it was loaded or
+// is loading; a load that failed is not tried again until something changes. The
+// result closes once the load settles.
+func (c *ProjectsController) Ensure(folder string) (*AsyncResource[Project], <-chan struct{}) {
+	resource := c.Status(folder)
+	if resource.HasValue() || resource.Error() != nil {
+		done := make(chan struct{})
+		if !resource.IsLoading() {
+			close(done)
+			return resource, done
+		}
+	}
+	return resource, resource.EnsureLoaded()
+}
+
 // read asks vfox about the project in folder.
 func (c *ProjectsController) read(folder string) (Project, error) {
 	project := Project{Path: folder}

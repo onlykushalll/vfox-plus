@@ -1,0 +1,203 @@
+// Copyright 2026 Han Li and contributors
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//   http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+// The projects of an environment (see docs/en/dev/remote-protocol.md#projects).
+
+package pair
+
+import (
+	"encoding/json"
+	"net/http"
+	"slices"
+
+	"github.com/version-fox/vfox-plus/mygo/state"
+)
+
+// ProjectToolDTO is a version that a project asks for.
+type ProjectToolDTO struct {
+	Sdk      string `json:"sdk"`
+	Required string `json:"required"`
+	// Current is the version that vfox puts in effect in the project, left out when
+	// it cannot.
+	Current string `json:"current,omitempty"`
+	// Plugin reports whether the plugin is added.
+	Plugin bool `json:"plugin"`
+	// Candidates are installed versions that the project could use instead of a
+	// version that vfox cannot use.
+	Candidates []string `json:"candidates,omitempty"`
+}
+
+// ProjectDTO is one project for the web interface.
+type ProjectDTO struct {
+	Path string `json:"path"`
+	Name string `json:"name"`
+	// Source is added, or container for the project of a development container.
+	Source  string `json:"source"`
+	Loading bool   `json:"loading"`
+	Error   string `json:"error,omitempty"`
+	// File reports whether it has a .vfox.toml.
+	File  bool             `json:"file"`
+	Tools []ProjectToolDTO `json:"tools"`
+	// Missing counts the tools that vfox cannot put in effect.
+	Missing int `json:"missing"`
+}
+
+// ProjectsDTO are the projects of an environment, with the folders that the
+// computer suggests to add.
+type ProjectsDTO struct {
+	Projects    []ProjectDTO `json:"projects"`
+	Suggestions []string     `json:"suggestions"`
+}
+
+// projectsDTO lists the projects of model, with what vfox says of each that
+// answers in time.
+func projectsDTO(model *state.EnvModel) ProjectsDTO {
+	model.Vfox.EnsureChecked()
+	usable := model.Vfox.Availability().Usable()
+	refs := model.Projects.List()
+	var resources []*state.AsyncResource[state.Project]
+	var loads []<-chan struct{}
+	if usable {
+		for _, ref := range refs {
+			resource, done := model.Projects.Ensure(ref.Path)
+			resources, loads = append(resources, resource), append(loads, done)
+		}
+		awaitLoad(allDone(loads))
+	}
+	dto := ProjectsDTO{Projects: []ProjectDTO{}, Suggestions: orEmpty(model.Projects.Suggestions())}
+	for i, ref := range refs {
+		one := ProjectDTO{Path: ref.Path, Name: ref.Name(), Source: string(ref.Source), Tools: []ProjectToolDTO{}}
+		if !usable {
+			one.Error = errText(model.Vfox.Error())
+		} else {
+			project, _ := resources[i].Value()
+			one.Loading, one.Error, one.File = resources[i].IsLoading(), errText(resources[i].Error()), project.File
+			for _, tool := range project.Tools {
+				one.Tools = append(one.Tools, ProjectToolDTO{
+					Sdk: tool.Sdk, Required: tool.Required, Current: tool.Current, Plugin: tool.Plugin, Candidates: tool.Candidates,
+				})
+			}
+			one.Missing = project.Missing()
+		}
+		dto.Projects = append(dto.Projects, one)
+	}
+	return dto
+}
+
+// allDone is closed once every one of channels is.
+func allDone(channels []<-chan struct{}) <-chan struct{} {
+	done := make(chan struct{})
+	go func() {
+		for _, channel := range channels {
+			<-channel
+		}
+		close(done)
+	}()
+	return done
+}
+
+// projectRequest names a project.
+type projectRequest struct {
+	Path string `json:"path"`
+}
+
+// serveProjects lists the projects (GET), adds one that the computer suggests
+// (POST) and forgets one that was added (DELETE ?path=). A browser cannot name
+// another folder of the computer.
+func (s *Server) serveProjects(writer http.ResponseWriter, request *http.Request) {
+	if !s.requireSession(writer, request) {
+		return
+	}
+	model := s.modelOf(request)
+	switch request.Method {
+	case http.MethodGet:
+	case http.MethodPost:
+		if !s.requireSameOrigin(writer, request) {
+			return
+		}
+		var req projectRequest
+		if err := json.NewDecoder(request.Body).Decode(&req); err != nil || req.Path == "" {
+			http.Error(writer, "A project is required.", http.StatusBadRequest)
+			return
+		}
+		if !slices.Contains(model.Projects.Suggestions(), req.Path) && !listed(model, req.Path) {
+			http.Error(writer, "Only suggested projects can be added from the browser; add others in the desktop application.", http.StatusBadRequest)
+			return
+		}
+		if _, err := model.Projects.Add(req.Path); err != nil {
+			writeTaskError(writer, &userError{err.Error()})
+			return
+		}
+	case http.MethodDelete:
+		if !s.requireSameOrigin(writer, request) {
+			return
+		}
+		folder := request.URL.Query().Get("path")
+		if !listed(model, folder) {
+			http.Error(writer, "No such project.", http.StatusNotFound)
+			return
+		}
+		model.Projects.Remove(folder)
+	default:
+		http.Error(writer, "Method not allowed.", http.StatusMethodNotAllowed)
+		return
+	}
+	writeJSON(writer, projectsDTO(model))
+}
+
+// listed reports whether folder is a project of model.
+func listed(model *state.EnvModel, folder string) bool {
+	return slices.ContainsFunc(model.Projects.List(), func(ref state.ProjectRef) bool { return ref.Path == folder })
+}
+
+// serveInstallProject queues the installation of the missing versions of a
+// project, and answers the tasks.
+func (s *Server) serveInstallProject(writer http.ResponseWriter, request *http.Request) {
+	if !s.requireSession(writer, request) {
+		return
+	}
+	if request.Method != http.MethodPost {
+		http.Error(writer, "Method not allowed.", http.StatusMethodNotAllowed)
+		return
+	}
+	if !s.requireSameOrigin(writer, request) {
+		return
+	}
+	model := s.modelOf(request)
+	var req projectRequest
+	if err := json.NewDecoder(request.Body).Decode(&req); err != nil || req.Path == "" {
+		http.Error(writer, "A project is required.", http.StatusBadRequest)
+		return
+	}
+	model.Vfox.EnsureChecked()
+	if !listed(model, req.Path) {
+		http.Error(writer, "No such project.", http.StatusNotFound)
+		return
+	}
+	if err := outdated(model); err != nil {
+		writeTaskError(writer, err)
+		return
+	}
+	queued, err := model.Projects.InstallMissing(req.Path)
+	if err != nil && len(queued) == 0 {
+		writeTaskError(writer, err)
+		return
+	}
+	tasks := make([]TaskDTO, 0, len(queued))
+	for _, task := range queued {
+		tasks = append(tasks, taskDTO(task, 50))
+	}
+	writer.WriteHeader(http.StatusCreated)
+	writeJSON(writer, tasks)
+}

@@ -37,6 +37,8 @@ import (
 //	/api/sdks/<name>/versions installable versions
 //	/api/sdks/<name>/aliases  version aliases
 //	/api/doctor               health of vfox and the installed SDKs
+//	/api/projects             the projects (GET), add a suggested one (POST), forget one (DELETE)
+//	/api/projects/install     install the missing versions of a project (POST)
 //	/api/tasks                list tasks (GET) and start one (POST)
 //	/api/tasks/finished       forget finished tasks (DELETE)
 //	/api/tasks/<id>           one task with its log tail (GET)
@@ -48,12 +50,12 @@ import (
 //	/api/web                  how other devices connect, and the lightweight mode (GET and PUT)
 //	/api/web/pairing          a pairing link and code for another device (POST)
 //	/api/quit                 end the application (POST)
-//	/api/events               server-sent events: task, inventory, vfox, environments and web
+//	/api/events               server-sent events: task, inventory, vfox, projects, environments and web
 //	/api/environments         the environments that vfox runs in (GET)
 //	/api/environments/refresh        look for them again (POST)
 //	/api/environments/<id>/start     start one that does not run (POST)
 //	/api/environments/<id>/...       inventory, sdks, doctor, tasks, plugins,
-//	                                 settings and config of that environment
+//	                                 projects, settings and config of that environment
 //
 // requireSession rejects unpaired browsers. Every route of the API needs a paired
 // session, except the pairing links. State-changing routes additionally refuse
@@ -108,11 +110,11 @@ func (e event) data() []byte {
 	return []byte("{}")
 }
 
-// serveEvents streams task, inventory, vfox, environments and web changes to the
-// web interface. Each message is `event: <kind>\ndata: {…}\n\n`; the data names
-// the environment of an inventory or vfox event of another one than the machine
-// of the application, and the browser refetches what changed. A heartbeat comment
-// keeps proxies from closing idle connections.
+// serveEvents streams task, inventory, vfox, projects, environments and web
+// changes to the web interface. Each message is `event: <kind>\ndata: {…}\n\n`;
+// the data names the environment of an inventory, vfox or projects event of
+// another one than the machine of the application, and the browser refetches what
+// changed. A heartbeat comment keeps proxies from closing idle connections.
 func (s *Server) serveEvents(writer http.ResponseWriter, request *http.Request) {
 	if !s.requireSession(writer, request) {
 		return
@@ -206,6 +208,7 @@ func (s *Server) listen(changes *changes) {
 			model.Registry.AddListener(inventory),
 			model.VfoxConfig.AddListener(inventory),
 			model.Vfox.AddListener(func() { changes.add(event{"vfox", environment}) }),
+			model.Projects.AddListener(func() { changes.add(event{"projects", environment}) }),
 		)
 	}
 	changes.stopWith(
