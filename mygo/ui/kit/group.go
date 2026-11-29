@@ -158,7 +158,8 @@ func connectedButton(c Ctx, s Segment, selected, first, last bool, g ButtonGroup
 		right = full
 	}
 	radii := Radii{left, right, right, left}
-	el.Height(buttonHeight).MinWidth(segmentMinWidth).PaddingX(fit.padding).Gap(segmentIconGap).Background(container).TextColor(content)
+	// As high as a button, and as its label needs beyond that: at 225 % its line is 45 dp.
+	el.MinHeight(buttonHeight).MinWidth(segmentMinWidth).PaddingX(fit.padding).Gap(segmentIconGap).Background(container).TextColor(content)
 	radii.Apply(el)
 	if g.Expand {
 		el.Grow(1).Basis(0)
