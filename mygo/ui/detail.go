@@ -211,7 +211,7 @@ func (a *App) addVersionRow(k kit.Ctx, d *detailState, name string) {
 	known, hasKnown := d.controller.Profile()
 	mui.Row(k.Context).Margin(0, gapXL, gapL, gapXL).Children(func() {
 		kit.SplitButton(k, kit.SplitButtonSpec{
-			ID: "add-version", Label: a.T("toolchainAddVersion"), Icon: "add", Filled: true, OnClick: browse,
+			ID: "add-version", Label: a.T("toolchainAddVersion"), Icon: "add", Filled: true, Wrap: true, OnClick: browse,
 			MenuTooltip: a.T("availableMoreWays"),
 			Items: []kit.MenuItem{
 				{Label: a.T("toolchainDownload"), Icon: "install", OnClick: browse},

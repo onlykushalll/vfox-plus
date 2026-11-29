@@ -21,12 +21,12 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// A split button that has not the room for its label wraps it, as a button does,
-// and keeps both of its buttons inside what holds it.
+// A split button on a row of its own that has not the room for its label wraps
+// it, as a button does, and keeps both of its buttons inside what holds it.
 func TestASplitButtonThatHasNoRoomWrapsItsLabel(t *testing.T) {
 	h := newTested(t, 220, 200, func(c Ctx) {
 		Column(c).Padding(16).AlignItems(ui.Start).Children(func() {
-			SplitButton(c, SplitButtonSpec{ID: "add", Label: "Add a version of the plugin", Icon: "add", MenuTooltip: "More"})
+			SplitButton(c, SplitButtonSpec{ID: "add", Label: "Add a version of the plugin", Icon: "add", MenuTooltip: "More", Wrap: true})
 		})
 	})
 	h.tester.Advance(0)
