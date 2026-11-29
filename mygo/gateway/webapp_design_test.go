@@ -17,6 +17,7 @@ package gateway
 import (
 	"fmt"
 	"math"
+	"os"
 	"regexp"
 	"sort"
 	"strconv"
@@ -170,6 +171,95 @@ func TestTheSpringsOfThePageAreTheExpressiveSprings(t *testing.T) {
 			t.Errorf("the page does not have the spring %s of mygo/ui/kit (damping %v, stiffness %v); in :root and in the @supports block of its CSS they must be\n  %s\n  %s",
 				name, pageSprings[name].Damping, pageSprings[name].Stiffness, wantTime, wantCurve)
 		}
+	}
+}
+
+// The canvas of the pictures of the overview moves on springs of its own code, which must be those of the desktop.
+func TestTheSpringsOfThePicturesAreTheExpressiveSprings(t *testing.T) {
+	source, err := os.ReadFile("../web/src/spring.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, spring := range pageSprings {
+		words := strings.Split(name, "-")
+		key := words[0]
+		for _, word := range words[1:] {
+			key += strings.ToUpper(word[:1]) + word[1:]
+		}
+		want := fmt.Sprintf("  %s: { damping: %v, stiffness: %v },\n", key, spring.Damping, spring.Stiffness)
+		if !strings.Contains(string(source), want) {
+			t.Errorf("mygo/web/src/spring.ts does not have the spring %s of mygo/ui/kit, which must be\n%s", name, want)
+		}
+	}
+}
+
+// morphsModule is the module of the page with the signs of the stations of the conveyor: a circle that morphs into the
+// shape of a stage that runs, that is over or that failed, as the curves of its start and of its end, which the page
+// interpolates between as shapes.Morph.AsCubics does.
+func morphsModule() string {
+	var module strings.Builder
+	module.WriteString(`/*
+ * Copyright 2026 Han Li and contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+// The signs of the stations of the conveyor: a circle that morphs into the shape of a stage that runs, that is over or
+// that failed. Each is a list of curves of the unit square, those of the circle and those of the shape that they become,
+// which shapes.ts interpolates between. Generated from mygo/ui/shapes; webapp_design_test.go says when it differs:
+// VFOX_PLUS_WRITE_MORPHS=1 go test ./gateway/ -run Morph writes it again.
+
+/** The curves of the start and of the end of a morph, each eight numbers: [x0, y0, x1, y1, x2, y2, x3, y3]. */
+export interface MorphData {
+  start: readonly (readonly number[])[];
+  end: readonly (readonly number[])[];
+}
+`)
+	for _, morph := range []struct {
+		name  string
+		shape *shapes.Polygon
+	}{{"running", shapes.ShapeCookie9}, {"over", shapes.ShapeSunny}, {"failed", shapes.ShapeSoftBurst}} {
+		m := shapes.NewMorph(shapes.ShapeCircle, morph.shape)
+		fmt.Fprintf(&module, "\nexport const %s: MorphData = {\n", morph.name)
+		for _, end := range []struct {
+			name     string
+			progress float64
+		}{{"start", 0}, {"end", 1}} {
+			fmt.Fprintf(&module, "  %s: [\n", end.name)
+			for _, cubic := range m.AsCubics(end.progress) {
+				numbers := make([]string, len(cubic))
+				for i, x := range cubic {
+					numbers[i] = svgNumber(x)
+				}
+				fmt.Fprintf(&module, "    [%s],\n", strings.Join(numbers, ", "))
+			}
+			module.WriteString("  ],\n")
+		}
+		module.WriteString("};\n")
+	}
+	return module.String()
+}
+
+func TestTheStationSignsOfThePageMorphAsThoseOfTheDesktop(t *testing.T) {
+	const file = "../web/src/morphs.ts"
+	want := morphsModule()
+	if os.Getenv("VFOX_PLUS_WRITE_MORPHS") != "" {
+		if err := os.WriteFile(file, []byte(want), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err := os.ReadFile(file); err != nil || string(got) != want {
+		t.Errorf("mygo/web/src/morphs.ts is not what the shape library makes (%v); write it again with\n  VFOX_PLUS_WRITE_MORPHS=1 go test ./gateway/ -run Morph", err)
 	}
 }
 
