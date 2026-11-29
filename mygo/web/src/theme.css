@@ -617,7 +617,7 @@ vfox-conveyor:focus-visible,vfox-atlas:focus-visible{outline:3px solid var(--m3-
 vfox-conveyor~.tasklist{margin-top:12px}
 /* the choice between the map and the list */
 .viewseg{flex:none}
-.viewseg button{min-height:32px;padding:0 12px}
+.viewseg button{padding:0 12px}
 .viewseg .ic.sm{width:18px;height:18px}
 @media (max-width:379.98px){.viewseg .ic{display:none}}
 /* what only screen readers read */
