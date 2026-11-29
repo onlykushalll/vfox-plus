@@ -198,8 +198,67 @@ func TestTheNodesOfAPlaneGoOnRows(t *testing.T) {
 			t.Errorf("%s is off the plane: %v %v", n.ID, n.X, n.Z)
 		}
 	}
-	if len(slices.Compact(slices.Sorted(slices.Values(zs)))) != 2 || xs[0] != -1 || xs[5] != 1 || xs[6] != -0.2 || xs[7] != 0.2 {
-		t.Errorf("xs %v zs %v", xs, zs)
+	// A zigzag from side to side: each node to the right of the one before, on the
+	// other row, and as far from it as the map shows it, which moves the row at
+	// the back to the left by 0.085 of a half depth.
+	for i := range 8 {
+		z := -0.6
+		if i%2 == 1 {
+			z = 0.6
+		}
+		x := -0.949 + float64(i)*1.898/7 + 0.085*z
+		if len(xs) != 8 || math.Abs(xs[i]-x) > 1e-9 || math.Abs(zs[i]-z) > 1e-9 {
+			t.Fatalf("xs %v zs %v", xs, zs)
+		}
+	}
+}
+
+// What ended last comes first, whatever was queued first.
+func TestTheLatestToEndIsTheFirstThatEnded(t *testing.T) {
+	runner := testsupport.FixtureRunner()
+	long, short := testsupport.NewFakeRunningProcess(), testsupport.NewFakeRunningProcess()
+	runner.OnStart("install --yes java@21", func() *testsupport.FakeRunningProcess { return long })
+	runner.OnStart("install --yes maven@3.9.16", func() *testsupport.FakeRunningProcess { return short })
+	workspace := state.NewWorkspace(state.WorkspaceOptions{
+		Runner: runner, SettingsStore: settings.NewMemorySettingsStore(settings.DefaultSettings()),
+		Environment: map[string]string{"HOME": t.TempDir()},
+		Locator:     vfox.NewVfoxLocator(map[string]string{}, func(path string) bool { return path == "/usr/bin/vfox" }),
+		Discover:    testsupport.Discover(),
+	})
+	t.Cleanup(workspace.Dispose)
+	t.Cleanup(func() { long.Exit(0) })
+	workspace.Start()
+	model := workspace.Local
+	model.Vfox.Check()
+	install := func(sdk, version string) vfox.VfoxCommand {
+		t.Helper()
+		command, err := model.Cli.Install(sdk, version)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return command
+	}
+	java := model.Run(install("java", "21"))
+	// Another environment installs beside it, and ends first.
+	other := workspace.Tasks.View("wsl:Ubuntu", model.Cli, "").Enqueue(install("maven", "3.9.16"))
+	short.Exit(0)
+	waitFor(t, "the other environment", func() bool { return other.Status() == state.TaskSucceeded })
+	// Queued ones are cancelled while the first runs.
+	var cancelled []*state.VfoxTask
+	for _, version := range []string{"3.9.15", "3.9.14", "3.9.13"} {
+		task := model.Run(install("maven", version))
+		workspace.Tasks.Cancel(task)
+		cancelled = append(cancelled, task)
+	}
+	long.Exit(1)
+	waitFor(t, "the failure", func() bool { return java.Status() == state.TaskFailed })
+	pipeline := scene.NewPipeline(workspace.Tasks.Tasks())
+	var ended []int
+	for _, parcel := range pipeline.Ended {
+		ended = append(ended, parcel.Task)
+	}
+	if want := []int{java.ID, cancelled[2].ID, cancelled[1].ID}; !slices.Equal(ended, want) {
+		t.Errorf("ended %v, want %v: the failure that ended last, then the latest cancelled", ended, want)
 	}
 }
 

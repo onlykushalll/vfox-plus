@@ -23,6 +23,7 @@ import (
 	"cmp"
 	"slices"
 	"strings"
+	"time"
 
 	core "github.com/version-fox/vfox-plus/mygo/core"
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
@@ -111,6 +112,14 @@ func (p Pipeline) IsEmpty() bool { return p.Current == nil && len(p.Queue) == 0 
 // NewPipeline is the conveyor of tasks, which are listed the newest first.
 func NewPipeline(tasks []*state.VfoxTask) Pipeline {
 	pipeline := Pipeline{Queue: []Parcel{}, Ended: []Parcel{}}
+	type end struct {
+		parcel Parcel
+		at     time.Time
+		// ending is whether the task was cancelled and its process has not exited
+		// yet, which ends later than those that have.
+		ending bool
+	}
+	var ends []end
 	for _, task := range tasks {
 		if !task.Command.IsInstall() {
 			continue
@@ -128,10 +137,26 @@ func NewPipeline(tasks []*state.VfoxTask) Pipeline {
 		case state.TaskQueued:
 			pipeline.Queue = append(pipeline.Queue, parcel)
 		default:
-			if len(pipeline.Ended) < endedShown {
-				pipeline.Ended = append(pipeline.Ended, parcel)
-			}
+			at, finished := task.FinishedAt()
+			ends = append(ends, end{parcel: parcel, at: at, ending: !finished})
 		}
+	}
+	// Tasks end in another order than they were queued in: those of other
+	// environments run beside each other, and a queued one is cancelled while an
+	// older one runs.
+	slices.SortStableFunc(ends, func(x, y end) int {
+		switch {
+		case x.ending != y.ending:
+			if x.ending {
+				return -1
+			}
+			return 1
+		default:
+			return y.at.Compare(x.at)
+		}
+	})
+	for _, e := range ends[:min(len(ends), endedShown)] {
+		pipeline.Ended = append(pipeline.Ended, e.parcel)
 	}
 	slices.Reverse(pipeline.Queue)
 	return pipeline
@@ -310,12 +335,18 @@ func NewMap(installed []core.InstalledSdk, projects []Project, installs []Parcel
 	return b.layout()
 }
 
-// perRow is how many nodes a row of a plane holds before another one starts, and
+// perRow is how many nodes a row of a plane holds before another one starts,
 // widestStep how far apart, of half the plane, the nodes of a single row stand at
-// most, so that their names have room in a narrow window.
+// most, so that their names have room in a narrow window, and widestRowStep how
+// far apart the rows stand at most, of half the depth of the plane. The pictures
+// show the map turned a little, which moves what is farther back to the left:
+// lean is how far to the right, of half the plane, a node stands for each half
+// depth that it is back, so that the nodes show evenly spaced.
 const (
-	perRow     = 6
-	widestStep = 0.7
+	perRow        = 6
+	widestStep    = 0.7
+	widestRowStep = 1.2
+	lean          = 0.085
 )
 
 // layout places the nodes of each plane, in an order that crosses few links: the
@@ -375,23 +406,30 @@ func (b *builder) layout() Map {
 	return result
 }
 
-// place spreads the nodes of a plane in rows of perRow, in their order, centred
-// on the plane.
+// place spreads the nodes of a plane, in their order from left to right, centred
+// on it. The nodes of a single row stand apart, up to widestStep between two, so
+// that their names have room on a narrow window. More than perRow nodes go on
+// several rows in a zigzag, each node as it shows a little to the right of the one
+// before, so that none stands behind another and the order from the left stays
+// that of the links.
 func place(nodes []*Node) {
 	rows := (len(nodes) + perRow - 1) / perRow
-	rowStep := 0.0
-	if rows > 1 {
-		rowStep = min(0.6, 2/float64(rows-1))
+	if len(nodes) < 2 {
+		return
 	}
-	step := 2 / float64(perRow-1)
-	if rows == 1 && len(nodes) > 1 {
-		step = min(widestStep, 2/float64(len(nodes)-1))
+	if rows == 1 {
+		step := min(widestStep, 2/float64(len(nodes)-1))
+		for i, n := range nodes {
+			n.X = (float64(i) - float64(len(nodes)-1)/2) * step
+		}
+		return
 	}
+	rowStep := min(widestRowStep, 2/float64(rows-1))
+	// How far to each side the zigzag goes, leaving room for the lean.
+	half := 1 - lean*rowStep*float64(rows-1)/2
 	for i, n := range nodes {
-		row := i / perRow
-		inRow := min(perRow, len(nodes)-row*perRow)
-		n.X = (float64(i%perRow) - float64(inRow-1)/2) * step
-		n.Z = (float64(row) - float64(rows-1)/2) * rowStep
+		n.Z = (float64(i%rows) - float64(rows-1)/2) * rowStep
+		n.X = -half + float64(i)*2*half/float64(len(nodes)-1) + lean*n.Z
 	}
 }
 

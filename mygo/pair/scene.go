@@ -36,7 +36,9 @@ func (s *Server) serveScene(writer http.ResponseWriter, request *http.Request) {
 	model := s.modelOf(request)
 	model.Vfox.EnsureChecked()
 	if model.Vfox.Availability().Usable() {
-		loads := []<-chan struct{}{model.Installed.EnsureLoaded()}
+		// The pictures are read again on every change that is told of, which a load
+		// that fails is: see retryAfter.
+		loads := []<-chan struct{}{model.Installed.EnsureLoadedUnlessFailed(retryAfter)}
 		for _, ref := range model.Projects.List() {
 			_, done := model.Projects.Ensure(ref.Path)
 			loads = append(loads, done)
