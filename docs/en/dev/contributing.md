@@ -304,11 +304,11 @@ of mygo, and captures the screen with ImageMagick when the page has settled:
 
 | Run | What it shows |
 | --- | --- |
-| plain | every page, in both themes and languages: `home`, `sdks`, `available`, `tasks`, `plugins`, `dialog`, `settings`, `dark-expanded`, `dark-sdks`, `dark-available`, `zh-home`, `zh-settings` |
+| plain | every page, in both themes and languages: `overview`, `toolchain`, `download`, `tasks`, `projects`, `plugins`, `dialog`, `settings`, `dark-expanded`, `dark-toolchain`, `dark-download`, `zh-overview`, `zh-settings` |
 | `VFOX_PLUS_FAKE_DELAY=4` | an installation in progress: `installing` |
 | `VFOX_PLUS_FAKE_INVENTORY=profiles` | a machine that has Java and Flutter installed next to Node.js, and what vfox-plus offers for these plugins: `java-installed`, `java-available`, `java-choose`, `java-temurin`, `java-install-name`, `java-all`, `flutter-available`, `options`, `options-mirror`, `options-aliases`, `alias-set`, `link-manual`, `zh-options`, `zh-java-available` |
 | `VFOX_PLUS_FAKE_INVENTORY=python` | a machine that has Python installed next to the others, and the options of Python with the filter of the GraalPy builds: `python-options`, `python-install-method` and `python-graalpy-community`, and in the dark theme `dark-python-options` |
-| `VFOX_PLUS_E2E_WINDOW=412x800` | the compact layout, where the window is narrower than 600 dp: `compact-home`, `compact-detail` |
+| `VFOX_PLUS_E2E_WINDOW=412x800` | the compact layout, where the window is narrower than 600 dp: `compact-overview`, `compact-detail` |
 | both of the above | the distributions of Java in the compact layout: `compact-java` |
 | `VFOX_PLUS_E2E_ADDRESSES=192.168.1.20` | the settings of other devices, as a person goes through them: the section while other devices are not allowed, the question that asks before they may connect, the settings that come with them, and the code that pairs a phone: `web-interface`, `web-allow`, `web-remote`, `web-pair` |
 | the same, with the language chosen first | the same four in Simplified Chinese: `zh-web-interface`, `zh-web-allow`, `zh-web-remote`, `zh-web-pair` |
@@ -325,9 +325,9 @@ person with a screen reader does, through the names that the user sees (the labe
 of a button, the key that a component gave it), so a renamed button fails the
 scenario instead of taking a wrong picture.
 
-The README and the [user guide](../user/index.md) link `home`, `sdks`,
-`dark-available`, `installing`, `tasks`, `plugins`, `settings` (`zh-settings` in Simplified Chinese),
-`compact-home`, `compact-detail`, `java-choose`, `java-temurin`, `flutter-available` and `options`, and
+The README and the [user guide](../user/index.md) link `overview`, `toolchain`,
+`dark-download`, `installing`, `tasks`, `plugins`, `settings` (`zh-settings` in Simplified Chinese),
+`compact-overview`, `compact-detail`, `java-choose`, `java-temurin`, `flutter-available` and `options`, and
 the web interface on a phone, `webapp-en` and `web-phone-java-temurin` (`webapp-zh` and
 `web-phone-zh-java-temurin` in Simplified Chinese; see below). The
 [usage guide](../user/using.md) links `java-install-name` and `options-mirror`,
@@ -341,7 +341,7 @@ pictures are there to look at when the interface changes; nothing links them.
 
 **The web interface.** Render it with the end-to-end build of the application, in a virtual
 display, and headless Chrome, in a language pinned for the picture. `vfxtool webheap` takes the screenshot of the page
-that `--tab` opens (`home`, `sdks`, `plugins`, `tasks`, `settings`) or of a scene
+that `--tab` opens (`overview`, `projects`, `toolchain`, `registry`, `tasks`, `settings`) or of a scene
 that `--scene` plays: `home`, `connections`, `connections-pair`, `flutter-chips`, `java-available`,
 `java-choose`, `java-temurin`, `java-install-name`, `options`, `options-mirror`, `options-aliases`,
 `options-legacy`, `settings-languages`, `alias-set`, `link-manual`, `python-options` and `python-available` (see

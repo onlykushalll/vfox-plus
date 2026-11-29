@@ -219,11 +219,11 @@ Ubuntu 默认壁纸而非裸 X 的黑色。它对着假 vfox 把端到端构建�
 
 | 运行 | 拍什么 |
 | --- | --- |
-| 普通 | 每个页面 × 双主题 × 双语言：`home`、`sdks`、`available`、`tasks`、`plugins`、`dialog`、`settings`、`dark-expanded`、`dark-sdks`、`dark-available`、`zh-home`、`zh-settings` |
+| 普通 | 每个页面 × 双主题 × 双语言：`overview`、`toolchain`、`download`、`tasks`、`projects`、`plugins`、`dialog`、`settings`、`dark-expanded`、`dark-toolchain`、`dark-download`、`zh-overview`、`zh-settings` |
 | `VFOX_PLUS_FAKE_DELAY=4` | 安装中：`installing` |
 | `VFOX_PLUS_FAKE_INVENTORY=profiles` | 一台同时装着 Java、Flutter 与 Node.js 的机器，以及 vfox-plus 为这些插件提供的功能：`java-installed`、`java-available`、`java-choose`、`java-temurin`、`java-install-name`、`java-all`、`flutter-available`、`options`、`options-mirror`、`options-aliases`、`alias-set`、`link-manual`、`zh-options`、`zh-java-available` |
 | `VFOX_PLUS_FAKE_INVENTORY=python` | 一台装着 Python 与其他插件的机器，以及 Python 的选项与 GraalPy 构建的筛选：`python-options`、`python-install-method` 与 `python-graalpy-community`，深色主题下为 `dark-python-options` |
-| `VFOX_PLUS_E2E_WINDOW=412x800` | 窄布局（窗口窄于 600 dp）：`compact-home`、`compact-detail` |
+| `VFOX_PLUS_E2E_WINDOW=412x800` | 窄布局（窗口窄于 600 dp）：`compact-overview`、`compact-detail` |
 | 上面两个一起 | 窄布局下 Java 的发行版：`compact-java` |
 | `VFOX_PLUS_E2E_ADDRESSES=192.168.1.20` | 其他设备的设置，像用户操作那样一步步走：尚未允许时的分区、允许其他设备连接前的询问、随之出现的设置，以及给手机配对的二维码：`web-interface`、`web-allow`、`web-remote`、`web-pair` |
 | 同上，先选好语言 | 同样四张的简体中文版：`zh-web-interface`、`zh-web-allow`、`zh-web-remote`、`zh-web-pair` |
@@ -237,8 +237,8 @@ Ubuntu 默认壁纸而非裸 X 的黑色。它对着假 vfox 把端到端构建�
 `c.shot(s, "名称")`。它之前的步骤像用屏幕阅读器的人一样点击、等待，靠用户看到的名字
 （按钮的标签，或组件给它的 key）找控件，所以改了名的按钮会让场景失败，而不是拍出一张错的图。
 
-README 与[用户指南](../user/index.md)引用 `home`、`sdks`、`dark-available`、`installing`、
-`tasks`、`plugins`、`settings`（简体中文是 `zh-settings`）、`compact-home`、`compact-detail`、`java-choose`、
+README 与[用户指南](../user/index.md)引用 `overview`、`toolchain`、`dark-download`、`installing`、
+`tasks`、`plugins`、`settings`（简体中文是 `zh-settings`）、`compact-overview`、`compact-detail`、`java-choose`、
 `java-temurin`、`flutter-available` 与 `options`，以及手机上的网页界面 `webapp-en` 与
 `web-phone-java-temurin`（简体中文是 `webapp-zh` 与 `web-phone-zh-java-temurin`，见下）。
 [使用说明](../user/using.md)引用 `java-install-name` 与 `options-mirror`，中文版引用
@@ -249,7 +249,7 @@ README 与[用户指南](../user/index.md)引用 `home`、`sdks`、`dark-availab
 是改界面时用来看的，没有文档引用它们。
 
 **Web 界面。** 用应用的端到端构建（在虚拟显示里）与 headless Chrome 渲染，语言为截图固定。`vfxtool webheap`
-可以拍 `--tab` 打开的页面（`home`、`sdks`、`plugins`、`tasks`、`settings`），或 `--scene` 演出的场景：
+可以拍 `--tab` 打开的页面（`overview`、`projects`、`toolchain`、`registry`、`tasks`、`settings`），或 `--scene` 演出的场景：
 `home`、`connections`、`connections-pair`、`flutter-chips`、`java-available`、`java-choose`、`java-temurin`、
 `java-install-name`、`options`、`options-mirror`、`options-aliases`、`options-legacy`、`settings-languages`、
 `alias-set`、`link-manual`、`python-options` 与 `python-available`（见 `shared/tooling/internal/webheap/scenes.go`，它的测试会对照
