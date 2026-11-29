@@ -495,6 +495,11 @@ func censusApp(t *testing.T, scene censusScene, window censusWindow) *testApp {
 	goos := scene.goos
 	if goos == "" {
 		goos = "linux"
+		// The project of the census is a folder of the machine that runs it, and
+		// a path of Windows is no full path on a machine of Linux.
+		if scene.projects && runtime.GOOS == "windows" {
+			goos = "windows"
+		}
 	}
 	var places []env.Environment
 	if scene.environments {
