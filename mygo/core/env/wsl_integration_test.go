@@ -29,20 +29,41 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	core "github.com/version-fox/vfox-plus/mygo/core"
 	"github.com/version-fox/vfox-plus/mygo/core/env"
 )
 
-// wsl runs wsl.exe with args.
-func wsl(t *testing.T, args ...string) {
-	t.Helper()
+// wsl runs wsl.exe with args, and returns what it wrote and how it ended.
+func wsl(args ...string) (string, error) {
 	command := exec.Command("wsl.exe", args...) //nolint:gosec // The wsl.exe of the test.
 	command.Env = append(os.Environ(), "WSL_UTF8=1")
-	if output, err := command.CombinedOutput(); err != nil {
-		t.Fatalf("wsl.exe %s: %v: %s", strings.Join(args, " "), err, output)
+	output, err := command.CombinedOutput()
+	return string(output), err
+}
+
+// terminate stops the distribution and waits until WSL has not listed it as running
+// for two seconds: on a runner of CI, it was listed again a moment after
+// --terminate returned.
+func terminate(t *testing.T, name string) {
+	t.Helper()
+	if output, err := wsl("--terminate", name); err != nil {
+		t.Fatalf("wsl.exe --terminate %s: %v: %s", name, err, output)
+	}
+	listed := time.Now()
+	for deadline := listed.Add(time.Minute); time.Since(listed) < 2*time.Second; time.Sleep(200 * time.Millisecond) {
+		// wsl.exe says in words, and may exit with a failure, that none runs.
+		output, _ := wsl("--list", "--running", "--quiet")
+		if slices.ContainsFunc(strings.Split(output, "\n"), func(line string) bool { return strings.TrimSpace(line) == name }) {
+			listed = time.Now()
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the distribution %s still runs", name)
+		}
 	}
 }
 
@@ -70,7 +91,7 @@ func TestDistributionsOfWSL(t *testing.T) {
 
 	// A distribution that does not run is listed as such, and only Start starts
 	// it.
-	wsl(t, "--terminate", name)
+	terminate(t, name)
 	distribution := discover()
 	if info := distribution.Info(); info.Running || info.Kind != env.KindWSL || info.Name != name {
 		t.Fatalf("info %+v", info)
@@ -87,7 +108,7 @@ func TestDistributionsOfWSL(t *testing.T) {
 	// Last, once everything else that the test did in the distribution is undone, a
 	// terminated distribution is stopped again.
 	t.Cleanup(func() {
-		wsl(t, "--terminate", name)
+		terminate(t, name)
 		if discover().Info().Running {
 			t.Error("the distribution still runs")
 		}
