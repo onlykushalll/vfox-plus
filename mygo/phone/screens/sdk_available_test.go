@@ -184,7 +184,7 @@ func TestTheSearchFiltersTheVersionsByVersionAndNote(t *testing.T) {
 		t.Fatalf("Click(search): %v", err)
 	}
 	tt.Type("stable")
-	availWaitText(t, tt, "1 versions")
+	availWaitText(t, tt, "1 version")
 	if hasText(tt, "1.22.0") {
 		t.Errorf("a version that does not match is shown: %q", tt.Texts())
 	}

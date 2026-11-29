@@ -329,7 +329,7 @@ func TestADockThatStandsStillDrawsNoMoreFrames(t *testing.T) {
 	}, 480, 900)
 	// A page that loads moves, so the tab is read first.
 	sdkWaitText(t, tt, "Install go@1.24 failed")
-	sdkWaitText(t, tt, "2 Versions")
+	sdkWaitText(t, tt, "2 versions")
 	sdkSettle(tt)
 	sdkSettle(tt)
 	if root.env.SnackbarRoom <= 0 {

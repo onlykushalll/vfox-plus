@@ -250,3 +250,11 @@ func availSourceName(version remote.AvailableVersion) string {
 func availCount(key string, n int) string {
 	return strings.ReplaceAll(i18n.Text(key), "{n}", strconv.Itoa(n))
 }
+
+// versionCount says how many versions there are.
+func versionCount(n int) string {
+	if n == 1 {
+		return i18n.Text("oneVersion")
+	}
+	return availCount("nVersions", n)
+}

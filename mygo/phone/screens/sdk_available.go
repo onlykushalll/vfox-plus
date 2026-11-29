@@ -160,7 +160,7 @@ func (r *Root) availList(k kit.Ctx, name string, st *availState, search *remote.
 		})
 	}
 	ui.Column(k.Context).Padding(0, 16, 8, 16).Children(func() {
-		kit.Label(k, availCount("nVersions", len(rows)), kit.Type(kit.LabelLarge), cs.OnSurfaceVariant)
+		kit.Label(k, versionCount(len(rows)), kit.Type(kit.LabelLarge), cs.OnSurfaceVariant)
 	})
 	if len(rows) == 0 {
 		kit.StatusMessage(k, kit.StatusSpec{Icon: "notFound", Title: i18n.Text("noMatch")})

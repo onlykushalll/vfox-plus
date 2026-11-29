@@ -19,7 +19,6 @@ package screens
 // plugin is in page_sdk.go and its files.
 
 import (
-	"strconv"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -148,14 +147,9 @@ func (r *Root) sdkRows(k kit.Ctx, plugins []remote.InstalledSdk, limit *int) {
 }
 
 // sdkRow is the row of a plugin: its avatar, its name, how many versions it has, the
-// version in use, and a tap that opens its page. Without a version in use the count
-// starts with a dash, as on the web.
+// version in use, and a tap that opens its page.
 func (r *Root) sdkRow(k kit.Ctx, sdk remote.InstalledSdk) kit.ListItemSpec {
 	name := sdk.Name
-	count := strconv.Itoa(len(sdk.Versions)) + " " + i18n.Text("versionsN")
-	if !sdk.HasCurrent {
-		count = i18n.Text("empty") + " · " + count
-	}
 	return kit.ListItemSpec{
 		ID:   name,
 		Name: name,
@@ -165,7 +159,7 @@ func (r *Root) sdkRow(k kit.Ctx, sdk remote.InstalledSdk) kit.ListItemSpec {
 		TitleWidget: func(foreground ui.Color) {
 			kit.Label(k, name, kit.Type(kit.BodyLarge), foreground, kit.Monospace(), kit.Breakable())
 		},
-		Subtitle: count,
+		Subtitle: versionCount(len(sdk.Versions)),
 		Trailing: func() {
 			ui.Row(k.Context).Gap(8).AlignItems(ui.Center).Children(func() {
 				if sdk.HasCurrent {

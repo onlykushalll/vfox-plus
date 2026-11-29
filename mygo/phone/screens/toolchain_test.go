@@ -44,8 +44,8 @@ func TestTheToolchainShowsEachPluginWithTheVersionInUse(t *testing.T) {
 	root := sdkRoot(t, fake)
 	root.App().SelectTab(app.TabToolchain)
 	tt := sdkWindow(root)
-	sdkWaitText(t, tt, "2 Versions")
-	for _, text := range []string{"Toolchain", "Add plugin", "go", "java", "1.22.0", "— · 1 Versions"} {
+	sdkWaitText(t, tt, "2 versions")
+	for _, text := range []string{"Toolchain", "Add plugin", "go", "java", "1.22.0", "1 version"} {
 		if !sdkHasText(tt, text) {
 			t.Errorf("the list has no %q; the frame shows %q", text, tt.Texts())
 		}
@@ -62,7 +62,7 @@ func TestSDKListSearchMatchesNamesWithoutRegardToCase(t *testing.T) {
 	root := sdkRoot(t, fake)
 	root.App().SelectTab(app.TabToolchain)
 	tt := sdkWindow(root)
-	sdkWaitText(t, tt, "2 Versions")
+	sdkWaitText(t, tt, "2 versions")
 	if err := tt.Click("Search installed plugins…"); err != nil {
 		t.Fatalf("the search field is not there: %v; the frame shows %q", err, tt.Texts())
 	}
@@ -79,7 +79,7 @@ func TestSDKListSaysWhenNothingMatches(t *testing.T) {
 	root := sdkRoot(t, fake)
 	root.App().SelectTab(app.TabToolchain)
 	tt := sdkWindow(root)
-	sdkWaitText(t, tt, "2 Versions")
+	sdkWaitText(t, tt, "2 versions")
 	if err := tt.Click("Search installed plugins…"); err != nil {
 		t.Fatalf("the search field is not there: %v", err)
 	}
@@ -114,7 +114,7 @@ func TestUpdateAllStartsAnUpdateOfEveryPlugin(t *testing.T) {
 	root := sdkRoot(t, fake)
 	root.App().SelectTab(app.TabToolchain)
 	tt := sdkWindow(root)
-	sdkWaitText(t, tt, "2 Versions")
+	sdkWaitText(t, tt, "2 versions")
 	if err := tt.Click("Update all"); err != nil {
 		t.Fatalf("Click(Update all): %v", err)
 	}
@@ -159,7 +159,7 @@ func TestSDKListAsksAgainWhenTheComputerFails(t *testing.T) {
 	if err := tt.Click("Retry"); err != nil {
 		t.Fatalf("the failure has no retry button: %v; the frame shows %q", err, tt.Texts())
 	}
-	sdkWaitText(t, tt, "2 Versions")
+	sdkWaitText(t, tt, "2 versions")
 }
 
 func TestSDKListTapOpensThePageOfThePlugin(t *testing.T) {
@@ -168,7 +168,7 @@ func TestSDKListTapOpensThePageOfThePlugin(t *testing.T) {
 	root := sdkRoot(t, fake)
 	root.App().SelectTab(app.TabToolchain)
 	tt := sdkWindow(root)
-	sdkWaitText(t, tt, "2 Versions")
+	sdkWaitText(t, tt, "2 versions")
 	if err := tt.Click("go"); err != nil {
 		t.Fatalf("Click(go): %v", err)
 	}

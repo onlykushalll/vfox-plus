@@ -46,6 +46,10 @@ func init() {
 			"Versions ({n})",
 			"版本（{n}）",
 		},
+		"oneVersion": {
+			"1 version",
+			"1 个版本",
+		},
 		"tagGlobal": {
 			"Global",
 			"全局",

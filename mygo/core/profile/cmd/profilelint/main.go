@@ -83,8 +83,16 @@ func run(arguments []string, output io.Writer) error {
 		}
 	}
 	if failed > 0 {
-		return fmt.Errorf("%d of %d files have problems", failed, len(files))
+		return fmt.Errorf("problems in %d of %s", failed, countFiles(len(files)))
 	}
-	_, err := fmt.Fprintf(output, "%d files checked\n", len(files))
+	_, err := fmt.Fprintf(output, "%s checked\n", countFiles(len(files)))
 	return err
+}
+
+// countFiles says how many files there are.
+func countFiles(n int) string {
+	if n == 1 {
+		return "1 file"
+	}
+	return fmt.Sprintf("%d files", n)
 }
