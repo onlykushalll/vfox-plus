@@ -29,35 +29,51 @@
 
 ## 截图
 
-![vfox+ 主页](https://iili.io/nmPt4s9.png)
+![vfox+ 总览：需要处理的事项与在用版本地图](https://iili.io/oBr23pS.png)
+
+| 项目与它的 `.vfox.toml` 要求的版本 | 深色主题的总览 |
+| --- | --- |
+| ![项目列表与其中一个项目要求的版本](https://iili.io/oBr2KT7.png) | ![深色主题的总览](https://iili.io/oBr9VLJ.png) |
+
+| WSL 发行版与开发容器 | 安装的传送带 |
+| --- | --- |
+| ![vfox 的运行环境：这台电脑、WSL 发行版与开发容器](https://iili.io/oBr9eet.png) | ![传送带上正在安装的版本与排队的另一个](https://iili.io/oBr9uWb.png) |
 
 | 某 SDK 的已安装版本 | 可安装版本（深色主题） |
 | --- | --- |
-| ![已安装的 nodejs 版本](https://iili.io/nD3UCUQ.png) | ![可安装的 nodejs 版本，深色主题](https://iili.io/nmsEYaR.png) |
+| ![已安装的 nodejs 版本](https://iili.io/oBrds7p.png) | ![可安装的 nodejs 版本，深色主题](https://iili.io/oBr970Q.png) |
 
 | 正在安装 | 可跟随、可取消的任务 |
 | --- | --- |
-| ![正在安装 nodejs 版本](https://iili.io/nmserve.png) | ![任务](https://iili.io/nD3UuzF.png) |
+| ![正在安装 nodejs 版本](https://iili.io/oBrHNGj.png) | ![任务](https://iili.io/oBrd6rv.png) |
 
-| 插件仓库 | 简体中文设置 |
+| 插件仓库 | 设置 |
 | --- | --- |
-| ![插件](https://iili.io/nmPmysS.png) | ![设置](https://iili.io/oFDBArX.png) |
+| ![插件](https://iili.io/oBrdNdQ.png) | ![设置](https://iili.io/oBr2fj9.png) |
 
-| 窄窗口主页 | 窄窗口 SDK 页 |
+| 窄窗口的总览 | 窄窗口 SDK 页 |
 | --- | --- |
-| ![窄窗口主页](https://iili.io/nmsehps.png) | ![窄窗口 SDK 页](https://iili.io/nyiVOCB.png) |
+| ![窄窗口的总览](https://iili.io/oBr9nJS.png) | ![窄窗口 SDK 页](https://iili.io/oBr93WG.png) |
 
 | 选择要列出的 Java 发行版 | Temurin，用 Chip 筛选长期支持版 |
 | --- | --- |
-| ![Java 的发行版](https://iili.io/nmscPIe.png) | ![Temurin 的长期支持版](https://iili.io/nmsE73v.png) |
+| ![Java 的发行版](https://iili.io/oBrJHns.png) | ![Temurin 的长期支持版](https://iili.io/oBrdfqJ.png) |
 
 | Flutter 的通道与架构 | Node.js 的选项 |
 | --- | --- |
-| ![稳定通道的 Flutter 版本](https://iili.io/nmiddRn.png) | ![Node.js 的选项](https://iili.io/nmixiJf.png) |
+| ![稳定通道的 Flutter 版本](https://iili.io/oBrHJ2V.png) | ![Node.js 的选项](https://iili.io/oBrdcdl.png) |
 
-| 手机上的网页界面 | 网页界面里的 Java |
-| --- | --- |
-| ![手机上的网页界面主页](https://iili.io/nmiu8kG.png) | ![网页界面里的 Temurin 长期支持版](https://iili.io/nmiADFt.png) |
+| 浏览器里的网页界面 |
+| --- |
+| ![宽窗口里网页界面的总览](https://iili.io/oBr2U92.png) |
+
+| 手机上的网页界面 | 网页界面里的项目 | 网页界面里的 Java |
+| --- | --- | --- |
+| ![手机上网页界面的总览](https://iili.io/oBr2b9V.png) | ![手机上网页界面里的项目](https://iili.io/oBr2kFf.png) | ![网页界面里的 Temurin 长期支持版](https://iili.io/oBr2O6G.png) |
+
+| 安卓 App | 它的项目 | 一个插件 |
+| --- | --- | --- |
+| ![安卓 App 的总览](https://iili.io/oBPseKN.png) | ![安卓 App 里的项目](https://iili.io/oBPsgNs.png) | ![安卓 App 里插件的页面](https://iili.io/oBPsiil.png) |
 
 ## 许可证
 

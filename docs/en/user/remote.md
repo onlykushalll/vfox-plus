@@ -19,7 +19,7 @@ that you trust.
 
 | The question that comes first | What the settings show once it is allowed |
 | --- | --- |
-| ![The question that asks whether other devices may connect](https://iili.io/oFDBQQp.png) | ![The settings with other devices allowed: the port, the code that pairs a phone and the certificate](https://iili.io/oFDCMtR.png) |
+| ![The question that asks whether other devices may connect](https://iili.io/oBrdQpI.png) | ![The settings with other devices allowed: the port, the code that pairs a phone and the certificate](https://iili.io/oBrdyEG.png) |
 
 - vfox-plus listens on the **port** that the settings show, 8369 unless you change it. The
   firewall of this computer has to allow it.
@@ -46,7 +46,7 @@ that you trust.
 
 | The code and the link of *Pair a phone*, on the computer | The same code, in the settings of the interface that the gateway shows |
 | --- | --- |
-| ![The code that pairs a phone, with its link, in the window of vfox-plus](https://iili.io/oFDnBxR.png) | ![The code that pairs a phone, in the settings of the interface](https://iili.io/oFDo8Cl.png) |
+| ![The code that pairs a phone, with its link, in the window of vfox-plus](https://iili.io/oBrdtIt.png) | ![The code that pairs a phone, in the settings of the interface](https://iili.io/oBr2Gvp.png) |
 
 The settings of the phone app and of the interface that the gateway shows have the same
 switches: from a paired device you can allow
@@ -54,7 +54,7 @@ other devices, change the port and turn the lightweight mode on or off, and *Pai
 shows the code there, too, which is how a computer without a window (lightweight mode)
 pairs a phone.
 
-![The connections in the settings of a paired interface, on a phone](https://iili.io/nmDNrvI.png)
+![The connections in the settings of a paired interface, on a phone](https://iili.io/oBr2aCg.png)
 
 ## Publishing to the internet
 

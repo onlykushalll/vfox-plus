@@ -54,7 +54,7 @@ The phone must reach the PC, on the same Wi-Fi or on another network route.
 
 | The pairing page | The question that asks to trust the computer |
 | --- | --- |
-| ![The pairing page of the phone app, with the field for the pairing link and the buttons Paste, Photo and Picture](https://iili.io/oFvjPwJ.png) | ![The question Trust this computer?, with the fingerprint of the certificate of the PC and the buttons Cancel and Trust and pair](https://iili.io/oFvw9us.png) |
+| ![The pairing page of the phone app, with the field for the pairing link and the buttons Paste, Photo and Picture](https://iili.io/oBPsvSt.png) | ![The question Trust this computer?, with the fingerprint of the certificate of the PC and the buttons Cancel and Trust and pair](https://iili.io/oBPL9xj.png) |
 
 The link works once and expires after five minutes. If the app says that the link is
 invalid, already used or expired, make a new one on the PC.
@@ -70,6 +70,10 @@ The bottom bar has four destinations, those of the desktop application: **Overvi
 failed, a bar above them says so; tap it to open the list of the tasks. They show what the desktop
 application shows, with the differences that
 [What differs from the desktop application](#what-differs-from-the-desktop-application) lists.
+
+| Overview | Projects | Toolchain | Settings |
+| --- | --- | --- | --- |
+| ![The overview of the phone app](https://iili.io/oBPseKN.png) | ![The projects in the phone app](https://iili.io/oBPsgNs.png) | ![The toolchain in the phone app](https://iili.io/oBPspDb.png) | ![The settings of the phone app](https://iili.io/oBPsQlS.png) |
 
 **Overview** shows the version of vfox with a refresh button; **Activity** (进行中), the installations on
 a conveyor, which carries the one that runs from stage to stage (resolve, download, verify, unpack) to the
@@ -122,6 +126,10 @@ open its output, then use **Cancel** (取消), **Retry** (重试), **Full log** 
 running finishes, a message says so, with **View** (查看): not a success while you see the list of the
 tasks, nor a failure that the bar says. The message of a failure stays until you close it.
 
+| The page of a plugin | Adding a plugin | The tasks |
+| --- | --- | --- |
+| ![The page of nodejs, with its installed versions](https://iili.io/oBPsiil.png) | ![The dialog that adds a plugin from a source or a file](https://iili.io/oBPsWNa.png) | ![The list of the tasks](https://iili.io/oBPsZU7.png) |
+
 **Settings** has these sections, from the top:
 
 - **This phone** (这台手机): *Connected to* (已连接到) the address of the PC, with
@@ -145,7 +153,9 @@ tasks, nor a failure that the bar says. The message of a failure stays until you
 The app follows the dark theme of the phone, and its text size and motion follow the
 system's settings.
 
-![The pairing page of the phone app in the dark theme](https://iili.io/oFvjbat.png)
+| The pairing page in the dark theme | The overview in the dark theme |
+| --- | --- |
+| ![The pairing page of the phone app in the dark theme](https://iili.io/oBPsjov.png) | ![The overview of the phone app in the dark theme](https://iili.io/oBPsXDJ.png) |
 
 ## When the phone cannot reach the PC
 

@@ -41,7 +41,7 @@
 
 | 配对界面 | 询问是否信任这台电脑 |
 | --- | --- |
-| ![手机端 App 的配对界面（英文界面）：配对链接输入框，以及 Paste、Photo、Picture 三个按钮](https://iili.io/oFvjPwJ.png) | ![询问是否信任这台电脑的对话框：PC 证书的指纹，以及 Cancel 与 Trust and pair 两个按钮](https://iili.io/oFvw9us.png) |
+| ![手机端 App 的配对界面（英文界面）：配对链接输入框，以及 Paste、Photo、Picture 三个按钮](https://iili.io/oBPsvSt.png) | ![询问是否信任这台电脑的对话框：PC 证书的指纹，以及 Cancel 与 Trust and pair 两个按钮](https://iili.io/oBPL9xj.png) |
 
 链接一次性有效，五分钟后过期。如果 App 提示链接无效、已使用或已过期，请在 PC 上重新生成。
 
@@ -53,6 +53,10 @@
 底部栏有四个目的地，与桌面应用相同：**总览**（Overview）、**项目**（Projects）、**工具链**（Toolchain）与
 **设置**（Settings）。有任务在运行、排队或失败时，它们上方的任务条会说明，点它打开任务列表。它们显示的内容与桌面应用相同，
 差别见[与桌面应用的区别](#与桌面应用的区别)。
+
+| 总览 | 项目 | 工具链 | 设置 |
+| --- | --- | --- | --- |
+| ![手机端 App 的总览](https://iili.io/oBPseKN.png) | ![手机端 App 的项目页](https://iili.io/oBPsgNs.png) | ![手机端 App 的工具链](https://iili.io/oBPspDb.png) | ![手机端 App 的设置](https://iili.io/oBPsQlS.png) |
 
 **总览**显示 vfox 的版本与刷新按钮；**进行中**（Activity）是安装的传送带，把正在安装的版本从一站运到下一站（解析、
 下载、校验、解压）直到版本货架，下面是排队与运行中的任务；**待处理**（Needs attention）列出缺版本的项目（带**补齐**
@@ -88,6 +92,10 @@ SDK 的插件，会把找到的列在**本机发现**（Found on this computer�
 （Retry）、**完整日志**（Full log）或**复制日志**（Copy log）。**清除已完成**（Clear finished）会忘掉已完成的任务。
 排队或运行中的任务结束时会有消息提示，并带**查看**（View）按钮；正在看任务列表时不提示成功，任务条显示的失败也不再提示。失败的消息会一直保留，直到你关闭它。
 
+| 插件页面 | 添加插件 | 任务 |
+| --- | --- | --- |
+| ![nodejs 页面与已安装版本](https://iili.io/oBPsiil.png) | ![从来源或文件添加插件的对话框](https://iili.io/oBPsWNa.png) | ![任务列表](https://iili.io/oBPsZU7.png) |
+
 **设置**从上到下有以下几节：
 
 - **这台手机**（This phone）：*已连接到*（Connected to）PC 的地址，有**配对新链接**（Pair a new link）
@@ -107,7 +115,9 @@ SDK 的插件，会把找到的列在**本机发现**（Found on this computer�
 
 App 跟随手机的深色主题；文字大小与动效跟随系统设置。
 
-![深色主题下手机端 App 的配对界面](https://iili.io/oFvjbat.png)
+| 深色主题的配对界面 | 深色主题的总览 |
+| --- | --- |
+| ![深色主题下手机端 App 的配对界面](https://iili.io/oBPsjov.png) | ![深色主题下手机端 App 的总览](https://iili.io/oBPsXDJ.png) |
 
 ## 手机无法连到 PC 时
 
