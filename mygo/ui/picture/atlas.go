@@ -35,7 +35,9 @@ import (
 const (
 	planeHalfW = 3.6
 	planeHalfD = 1.2
-	planeGap   = 1.35
+	// planeCorner is the radius of the corners of a plane.
+	planeCorner = 0.45
+	planeGap    = 1.35
 	// The nodes stay within these distances of the middle of their plane.
 	nodeSpreadX = 3.1
 	nodeSpreadZ = 0.85
@@ -58,8 +60,10 @@ const (
 	atlasCaption    = 11
 	atlasRuneWidth  = 6.4
 	atlasLabelRunes = 16
-	// pillPadding is the room of a pill of a version beyond its text.
+	// pillPadding is the room of a pill of a version beyond its text, and
+	// nameGap the room between two names.
 	pillPadding = 18
+	nameGap     = 2
 )
 
 // AtlasSpec describes a map.
@@ -306,23 +310,31 @@ func planeY(layer scene.Layer) float64 { return planeGap * float64(1-int(layer))
 // of a version.
 func (a *atlas) labelRunes(cam camera) map[string]int {
 	places := make([]point, len(a.spec.Map.Nodes))
+	widths := make([]float32, len(a.spec.Map.Nodes))
+	width := atlasRuneWidth * a.text
+	// padding is what the pill of a version is wider than its name.
+	padding := func(n scene.Node) float32 {
+		if n.Kind == scene.KindVersion {
+			return pillPadding
+		}
+		return 0
+	}
 	for i, n := range a.spec.Map.Nodes {
 		places[i] = place(cam, n)
+		widths[i] = float32(utf8.RuneCountInString(a.name(n)))*width + padding(n)
 	}
 	runes := make(map[string]int, len(places))
 	for i, n := range a.spec.Map.Nodes {
-		width := atlasRuneWidth * a.text
-		room := atlasLabelRunes*width + pillPadding
+		room := atlasLabelRunes*width + padding(n)
 		for j, other := range a.spec.Map.Nodes {
-			// Names on lines apart do not meet.
+			// Names on lines apart do not meet. Two names beside one another
+			// share the room between them, and a short one leaves more of it.
 			if i != j && other.Layer == n.Layer && math.Abs(float64(places[i].y-places[j].y)) < nodeSize*0.6 {
-				room = min(room, float32(math.Abs(float64(places[i].x-places[j].x))))
+				apart := float32(math.Abs(float64(places[i].x - places[j].x)))
+				room = min(room, max(apart, 2*apart-widths[j])-nameGap)
 			}
 		}
-		if n.Kind == scene.KindVersion {
-			room -= pillPadding
-		}
-		runes[n.ID] = min(max(int(room/width), 5), atlasLabelRunes)
+		runes[n.ID] = min(max(int((room-padding(n))/width), 5), atlasLabelRunes)
 	}
 	return runes
 }
@@ -406,9 +418,14 @@ func (a *atlas) plane(p *ui.Painter, cam camera, cs *kit.Palette, r ui.Rect, lay
 		cam.at(planeHalfW, y, -planeHalfD), cam.at(-planeHalfW, y, -planeHalfD),
 	}
 	fill := [...]ui.Color{cs.PrimaryContainer.Alpha(0.4), cs.SurfaceContainerHighest.Alpha(0.55), cs.SecondaryContainer.Alpha(0.24)}[layer]
-	path := roundedPolygon(corners, cam.scale*0.45)
-	p.FillPath(path, fill)
-	p.StrokePath(path, 1, cs.OutlineVariant)
+	// A rounded rectangle laid on the plane, rather than a path: the masks of
+	// paths as large as the planes would grow the glyph atlas of the toolkit,
+	// which keeps what it grew to (docs/en/dev/memory.md#motion-and-memory).
+	cam.onFace(p, [3]float64{-planeHalfW, y, planeHalfD}, [3]float64{1, 0, 0}, [3]float64{0, 0, -1}, func() {
+		rect := ui.Rect{W: 200 * planeHalfW, H: 200 * planeHalfD}
+		p.Fill(rect, fill, 100*planeCorner)
+		p.Stroke(rect, cs.OutlineVariant, 100*planeCorner, 100/cam.scale)
+	})
 	left := corners[0]
 	for _, c := range corners[1:] {
 		if c.x < left.x {
