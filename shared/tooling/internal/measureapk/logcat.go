@@ -40,6 +40,40 @@ const uiautomatorFrame = "com.android.commands.uiautomator."
 // shaders, and nothing failed (docs/en/dev/memory.md, the first screen of the emulator).
 var emulatorGLNoise = regexp.MustCompile(`s_glBindAttribLocation: bind attrib`)
 
+// processStart is in the line that Android writes when it starts a process, with its number and its
+// name, and crashProcess starts the line of a crash of Java that names the process that crashed.
+var (
+	processStart = regexp.MustCompile(`Start proc (\d+):([^/\s]+)/`)
+	crashProcess = regexp.MustCompile(`^Process: ([^,\s]+), PID: (\d+)`)
+)
+
+// otherProcesses returns the numbers of the processes that the log shows to be of other
+// applications than the package pkg: a slow emulator crashes its launcher or its dialer now and
+// then, and their errors are not the app's. A process that the log names for the package, or one of
+// its processes (pkg:name), or does not name at all, is not among them.
+func otherProcesses(entries []logEntry, pkg string) map[string]bool {
+	own, other := map[string]bool{}, map[string]bool{}
+	note := func(process, name string) {
+		if name == pkg || strings.HasPrefix(name, pkg+":") {
+			own[process] = true
+		} else {
+			other[process] = true
+		}
+	}
+	for _, e := range entries {
+		if match := processStart.FindStringSubmatch(e.message); match != nil && e.tag == "ActivityManager" {
+			note(match[1], match[2])
+		}
+		if match := crashProcess.FindStringSubmatch(e.message); match != nil && e.tag == "AndroidRuntime" {
+			note(match[2], match[1])
+		}
+	}
+	for process := range own {
+		delete(other, process)
+	}
+	return other
+}
+
 // parseLog reads the entries of a log. Lines that are not entries, such as the markers of the
 // buffers, are left out.
 func parseLog(text string) []logEntry {
@@ -52,13 +86,15 @@ func parseLog(text string) []logEntry {
 	return entries
 }
 
-// appErrors returns the errors of the application that the log shows, one line each: a fatal
-// message of any tag, an error of the Android runtime (a crash) that is not uiautomator's, and an
-// error that the app writes to its standard error, which the system logs at the error level under the
-// tag mygo (the standard output is logged at the info level). An empty result means the app logged no
+// appErrors returns the errors of the application of the package pkg that the log shows, one line
+// each: a fatal message of any tag, an error of the Android runtime (a crash) that is not
+// uiautomator's, and an error that the app writes to its standard error, which the system logs at the
+// error level under the tag mygo (the standard output is logged at the info level), of every process
+// but those that the log shows to be of other applications. An empty result means the app logged no
 // error.
-func appErrors(text string) []string {
+func appErrors(text, pkg string) []string {
 	entries := parseLog(text)
+	other := otherProcesses(entries, pkg)
 	uiautomator := map[string]bool{}
 	for _, e := range entries {
 		if e.tag == "AndroidRuntime" && strings.Contains(e.message, uiautomatorFrame) {
@@ -67,6 +103,9 @@ func appErrors(text string) []string {
 	}
 	var problems []string
 	for _, e := range entries {
+		if other[e.process] {
+			continue
+		}
 		switch {
 		case e.level == "F",
 			e.tag == "AndroidRuntime" && e.level == "E" && !uiautomator[e.process],

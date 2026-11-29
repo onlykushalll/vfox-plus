@@ -476,7 +476,7 @@ func (s *session) paired(c config, pkg string) (err error) {
 	if err := writeFile(filepath.Join(c.shots, "logcat.txt"), logText); err != nil {
 		return err
 	}
-	if problems := appErrors(logText); len(problems) > 0 {
+	if problems := appErrors(logText, pkg); len(problems) > 0 {
 		return fmt.Errorf("the log of the app has %d error(s), the first: %s", len(problems), problems[0])
 	}
 	if warnings := anrs(logText, pkg); len(warnings) > 0 {

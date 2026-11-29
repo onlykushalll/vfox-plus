@@ -271,7 +271,8 @@ func TestLowestClickable(t *testing.T) {
 }
 
 func TestAppErrors(t *testing.T) {
-	if got := appErrors(cleanLog); len(got) != 0 {
+	const pkg = "dev.vfox.vfoxplus"
+	if got := appErrors(cleanLog, pkg); len(got) != 0 {
 		t.Fatalf("appErrors(clean) = %v", got)
 	}
 	for name, line := range map[string]string{
@@ -279,7 +280,7 @@ func TestAppErrors(t *testing.T) {
 		"a crash":                     "11-20 10:00:03.000  2551  2551 E AndroidRuntime: FATAL EXCEPTION: main",
 		"a fatal line of another tag": "11-20 10:00:03.000  2551  2551 F libc    : Fatal signal 11",
 	} {
-		if got := appErrors(cleanLog + line + "\n"); len(got) != 1 {
+		if got := appErrors(cleanLog+line+"\n", pkg); len(got) != 1 {
 			t.Errorf("%s: appErrors = %v, want one error", name, got)
 		}
 	}
@@ -288,16 +289,32 @@ func TestAppErrors(t *testing.T) {
 	uiautomator := "11-20 10:00:04.000  5661  5661 E AndroidRuntime: FATAL EXCEPTION: main\n" +
 		"11-20 10:00:04.000  5661  5661 E AndroidRuntime: java.lang.RuntimeException: java.util.concurrent.TimeoutException: Timeout while connecting UiAutomation@3f16fb4\n" +
 		"11-20 10:00:04.000  5661  5661 E AndroidRuntime: \tat com.android.commands.uiautomator.DumpCommand.run(DumpCommand.java:78)\n"
-	if got := appErrors(cleanLog + uiautomator); len(got) != 0 {
+	if got := appErrors(cleanLog+uiautomator, pkg); len(got) != 0 {
 		t.Errorf("a crash of uiautomator counted as the app's: %v", got)
 	}
 	app := "11-20 10:00:05.000  2551  2551 E AndroidRuntime: FATAL EXCEPTION: main\n"
-	if got := appErrors(cleanLog + uiautomator + app); len(got) != 1 {
+	if got := appErrors(cleanLog+uiautomator+app, pkg); len(got) != 1 {
 		t.Errorf("a crash of the app next to one of uiautomator: %v", got)
 	}
 	// A warning of another tag, or an error of another tag, is not an error of the app.
-	if got := appErrors("11-20 10:00:03.000  2551  2551 E SurfaceSyncGroup: Failed to receive transaction ready\n"); len(got) != 0 {
+	if got := appErrors("11-20 10:00:03.000  2551  2551 E SurfaceSyncGroup: Failed to receive transaction ready\n", pkg); len(got) != 0 {
 		t.Errorf("an error of the framework counted as the app's: %v", got)
+	}
+	// What other applications do, which the log names them for, is not the app's: a slow emulator crashes its launcher,
+	// which was started before the log, and its dialer.
+	others := "11-20 10:00:06.000  1332  1345 E AndroidRuntime: FATAL EXCEPTION: FinalizerWatchdogDaemon\n" +
+		"11-20 10:00:06.000  1332  1345 E AndroidRuntime: Process: com.google.android.apps.nexuslauncher, PID: 1332\n" +
+		"11-20 10:00:06.000  1332  1345 E AndroidRuntime: java.util.concurrent.TimeoutException: android.window.WindowContext.finalize() timed out after 10 seconds\n" +
+		"11-20 10:00:07.000   624   684 I ActivityManager: Start proc 4605:com.google.android.dialer/u0a99 for service {com.google.android.dialer/x}\n" +
+		"11-20 10:00:08.000  4605  4605 F libc    : Fatal signal 6 (SIGABRT)\n"
+	if got := appErrors(cleanLog+others, pkg); len(got) != 0 {
+		t.Errorf("errors of other applications counted as the app's: %v", got)
+	}
+	// A crash of the app counts, whatever others did, in a process of its own too.
+	own := "11-20 10:00:09.000   624   684 I ActivityManager: Start proc 2551:dev.vfox.vfoxplus/u0a216 for next-top-activity {dev.vfox.vfoxplus/dev.mygo.MyGoActivity}\n" +
+		app + "11-20 10:00:09.000  3000  3000 E AndroidRuntime: Process: dev.vfox.vfoxplus:remote, PID: 3000\n"
+	if got := appErrors(cleanLog+others+own, pkg); len(got) != 2 {
+		t.Errorf("a crash of the app next to those of others: %v", got)
 	}
 }
 
