@@ -24,13 +24,14 @@
 //
 // With --pair-link-file it then drives the paired session the way a person does: the pairing
 // link comes in through the deep link vfoxplus://pair, the button that trusts the certificate is
-// tapped, the five tabs are visited with a screenshot and a dump of each, the log of the app is
+// tapped, the four tabs are visited with a screenshot and a dump of each, the log of the app is
 // checked for errors, and the paired session is measured apart: memory(apk-paired), in
 // memory-paired.txt, because the memory report reads one line of its artifact.
 //
 // With --pictures it takes the pictures of the user guide on the way, in the same session (see
-// pictures.go): the pairing page in both themes, the dialog of the trust, the five tabs, the detail of an
-// SDK, the dialog that adds a plugin and the home page in the dark theme, in a directory of their own.
+// pictures.go): the pairing page in both themes, the dialog of the trust, the four tabs, the page of an
+// SDK, the dialog that adds a plugin, the overview in the dark theme and the list of tasks, in a
+// directory of their own.
 //
 // With --check-back-key it presses the key back with the dialog of the pairing open, before the pairing, and fails when
 // the dialog stays open or the app is taken out of the front (see backKeepsTheApp). With --check-input-type it reads what the
@@ -106,7 +107,7 @@ const (
 )
 
 // The labels of the paired session, as the phone app shows them in English and in Simplified
-// Chinese. The tabs are the five pages of the web interface (mygo/web/src/router.ts), in their
+// Chinese. The tabs are the four destinations of the app (mygo/phone/app/tab.go), in their
 // order. The confirmation is the one button that trusts the certificate and pairs the phone.
 var (
 	confirmLabel = regexp.MustCompile(`^(Trust and pair|信任并配对)$`)
@@ -123,10 +124,9 @@ var (
 	notRespondingLabel = regexp.MustCompile(`isn.t responding$`)
 	waitLabel          = regexp.MustCompile(`^Wait$`)
 	tabs               = []tab{
-		{"home", regexp.MustCompile(`^(Home|主页)$`)},
-		{"sdks", regexp.MustCompile(`^(SDKs|SDK)$`)},
-		{"plugins", regexp.MustCompile(`^(Plugins|插件)$`)},
-		{"tasks", regexp.MustCompile(`^(Tasks|任务)$`)},
+		{"overview", regexp.MustCompile(`^(Overview|总览)$`)},
+		{"projects", regexp.MustCompile(`^(Projects|项目)$`)},
+		{"toolchain", regexp.MustCompile(`^(Toolchain|工具链)$`)},
 		{"settings", regexp.MustCompile(`^(Settings|设置)$`)},
 	}
 	// pairedLog is the line that the app writes to its standard output when a pairing succeeds:

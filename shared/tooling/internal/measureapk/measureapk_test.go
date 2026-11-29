@@ -75,15 +75,14 @@ const unreachableScreen = `<?xml version='1.0' encoding='UTF-8' standalone='yes'
 </hierarchy>
 `
 
-// tabsScreen is the home page, with its tab bar at the bottom. The title "Home" is not clickable.
+// tabsScreen is the overview, with its tab bar at the bottom. The title "Overview" is not clickable.
 const tabsScreen = `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
 <hierarchy rotation="0">
-  <node index="0" text="Home" class="android.view.View" clickable="false" bounds="[0,0][1080,120]" />
-  <node index="1" text="Home" class="android.view.View" clickable="true" bounds="[0,2200][216,2400]" />
-  <node index="2" text="SDKs" class="android.view.View" clickable="true" bounds="[216,2200][432,2400]" />
-  <node index="3" text="Plugins" class="android.view.View" clickable="true" bounds="[432,2200][648,2400]" />
-  <node index="4" text="Tasks" class="android.view.View" clickable="true" bounds="[648,2200][864,2400]" />
-  <node index="5" text="Settings" class="android.view.View" clickable="true" bounds="[864,2200][1080,2400]" />
+  <node index="0" text="Overview" class="android.view.View" clickable="false" bounds="[0,0][1080,120]" />
+  <node index="1" text="Overview" class="android.view.View" clickable="true" bounds="[0,2200][270,2400]" />
+  <node index="2" text="Projects" class="android.view.View" clickable="true" bounds="[270,2200][540,2400]" />
+  <node index="3" text="Toolchain" class="android.view.View" clickable="true" bounds="[540,2200][810,2400]" />
+  <node index="4" text="Settings" class="android.view.View" clickable="true" bounds="[810,2200][1080,2400]" />
 </hierarchy>
 `
 
@@ -255,18 +254,18 @@ func TestLowestClickable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// "Home" is on the title too, but only the tab is clickable; the lowest clickable one is taken.
-	home, ok := lowestClickable(screen.elements, tabs[0].label)
+	// "Overview" is on the title too, but only the tab is clickable; the lowest clickable one is taken.
+	overview, ok := lowestClickable(screen.elements, tabs[0].label)
 	if !ok {
-		t.Fatal("no clickable Home")
+		t.Fatal("no clickable Overview")
 	}
-	if x, y := home.center(); x != 108 || y != 2300 {
-		t.Errorf("tap of Home = %d, %d", x, y)
+	if x, y := overview.center(); x != 135 || y != 2300 {
+		t.Errorf("tap of Overview = %d, %d", x, y)
 	}
 	if _, ok := lowestClickable(screen.elements, confirmLabel); ok {
 		t.Error("found a confirmation on the tabs")
 	}
-	if got := labelsOf(screen.elements); !strings.Contains(got, `"Settings"`) || strings.Count(got, `"Home"`) != 1 {
+	if got := labelsOf(screen.elements); !strings.Contains(got, `"Settings"`) || strings.Count(got, `"Overview"`) != 1 {
 		t.Errorf("labelsOf = %s", got)
 	}
 }
@@ -402,6 +401,9 @@ const notRespondingScreen = `<?xml version='1.0' encoding='UTF-8' standalone='ye
 // waitTap is where a tap on Wait of the dialog goes.
 const waitTap = "540 1363"
 
+// swipe is what the screen machine calls a swipe up, among the taps that lead from a screen.
+const swipe = "swipe"
+
 // stripNode is the strip of the app that says that the computer did not answer, as the accessibility tree has it.
 const stripNode = `  <node index="99" text="The computer did not answer. Check the network, and that vfox+ runs on the computer." class="android.view.View" clickable="false" bounds="[0,206][1080,340]" />
 `
@@ -515,6 +517,11 @@ func (d *fakeDevice) adb(args ...string) ([]byte, error) {
 		text := d.screens[min(d.screenIndex, len(d.screens)-1)]
 		d.screenIndex++
 		return []byte(text), nil
+	case command == "shell "+swipeUp:
+		if d.machine != nil && !d.machine.ime {
+			d.machine.move(d.machine.next[d.machine.now], swipe)
+		}
+		return nil, nil
 	case strings.HasPrefix(command, "shell input tap "):
 		tap := strings.TrimPrefix(command, "shell input tap ")
 		d.taps = append(d.taps, tap)
@@ -758,8 +765,8 @@ func TestMeasurePairing(t *testing.T) {
 	if !slices.Contains(d.commands, deep) {
 		t.Errorf("the deep link is missing: %q", d.commands)
 	}
-	// The confirmation, then the five tabs, each at the centre of its element.
-	if want := []string{"540 1880", "108 2300", "324 2300", "540 2300", "756 2300", "972 2300"}; !slices.Equal(d.taps, want) {
+	// The confirmation, then the four tabs, each at the centre of its element.
+	if want := []string{"540 1880", "135 2300", "405 2300", "675 2300", "945 2300"}; !slices.Equal(d.taps, want) {
 		t.Errorf("taps = %v, want %v", d.taps, want)
 	}
 	if got, want := readText(t, filepath.Join(dir, "memory-paired.txt")), "memory (apk-paired): RSS 127 MB, PSS 80 MB in 1 processes\n"; got != want {
@@ -769,7 +776,7 @@ func TestMeasurePairing(t *testing.T) {
 	if got := readText(t, filepath.Join(dir, "meminfo-paired.txt")); got != meminfoReport {
 		t.Errorf("meminfo-paired.txt = %q, want the report of the device", got)
 	}
-	for _, name := range []string{"tab-home.png", "tab-sdks.png", "tab-plugins.png", "tab-tasks.png", "tab-settings.png", "tab-home.xml", "confirm.xml", "logcat.txt"} {
+	for _, name := range []string{"tab-overview.png", "tab-projects.png", "tab-toolchain.png", "tab-settings.png", "tab-overview.xml", "confirm.xml", "logcat.txt"} {
 		if _, err := os.Stat(filepath.Join(shots, name)); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
@@ -937,8 +944,8 @@ func TestMeasurePairingTriesAgainWhenTheComputerDoesNotAnswer(t *testing.T) {
 	if got := deepLinkCommands(d); got != 2 {
 		t.Errorf("the link was opened %d times, want 2: once, and again after the computer did not answer", got)
 	}
-	// The button that closes the dialog, then the confirmation, then the five tabs.
-	if want := []string{"864 1398", "540 1880", "108 2300", "324 2300", "540 2300", "756 2300", "972 2300"}; !slices.Equal(d.taps, want) {
+	// The button that closes the dialog, then the confirmation, then the four tabs.
+	if want := []string{"864 1398", "540 1880", "135 2300", "405 2300", "675 2300", "945 2300"}; !slices.Equal(d.taps, want) {
 		t.Errorf("taps = %v, want %v", d.taps, want)
 	}
 	if !strings.Contains(output.String(), "the computer did not answer (attempt 1 of 3)") {
@@ -980,17 +987,16 @@ func TestMeasurePairingGivesUpWhenTheComputerNeverAnswers(t *testing.T) {
 }
 
 // pageScreen is a page above the bar of the tabs, as the device dumps it: a title, the elements in extra, and
-// the five tabs at the bottom, each at the centre that tabsScreen gives it.
+// the four tabs at the bottom, each at the centre that tabsScreen gives it.
 func pageScreen(title, extra string) string {
 	return `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
 <hierarchy rotation="0">
   <node index="0" text="` + title + `" class="android.view.View" clickable="false" bounds="[0,0][1080,120]" />
 ` + extra + `
-  <node index="1" text="Home" class="android.view.View" clickable="true" bounds="[0,2200][216,2400]" />
-  <node index="2" text="SDKs" class="android.view.View" clickable="true" bounds="[216,2200][432,2400]" />
-  <node index="3" text="Plugins" class="android.view.View" clickable="true" bounds="[432,2200][648,2400]" />
-  <node index="4" text="Tasks" class="android.view.View" clickable="true" bounds="[648,2200][864,2400]" />
-  <node index="5" text="Settings" class="android.view.View" clickable="true" bounds="[864,2200][1080,2400]" />
+  <node index="1" text="Overview" class="android.view.View" clickable="true" bounds="[0,2200][270,2400]" />
+  <node index="2" text="Projects" class="android.view.View" clickable="true" bounds="[270,2200][540,2400]" />
+  <node index="3" text="Toolchain" class="android.view.View" clickable="true" bounds="[540,2200][810,2400]" />
+  <node index="4" text="Settings" class="android.view.View" clickable="true" bounds="[810,2200][1080,2400]" />
 </hierarchy>
 `
 }
@@ -1005,11 +1011,13 @@ func coverScreen(title, extra string) string {
 `
 }
 
-// guideMachine is the app as the pictures of the guide go through it: the pairing page, the dialog of the
-// trust that the deep link opens, the five tabs, the detail of an SDK that the row opens (and that the key of
-// Android closes), and the dialog of a plugin that its button opens (and that Cancel closes).
+// guideMachine is the app as the pictures of the guide go through it: the pairing page, the dialog of the trust that
+// the deep link opens, the four tabs, the page of an SDK that the row of the toolchain opens (and that the key of
+// Android closes), whose button updates the plugin, the plugin registry that the toolchain opens, the dialog of a plugin
+// that its button opens (and that Cancel closes), and the list of tasks that the button of the overview opens, once the
+// overview is swiped up to it.
 func guideMachine() *screenMachine {
-	tabTaps := map[string]string{"108 2300": "home", "324 2300": "sdks", "540 2300": "plugins", "756 2300": "tasks", "972 2300": "settings"}
+	tabTaps := map[string]string{"135 2300": "overview", "405 2300": "projects", "675 2300": "toolchain", "945 2300": "settings"}
 	with := func(extra map[string]string) map[string]string {
 		out := map[string]string{}
 		for k, v := range tabTaps {
@@ -1020,32 +1028,41 @@ func guideMachine() *screenMachine {
 		}
 		return out
 	}
+	allTasks := func(top, bottom int) string {
+		return fmt.Sprintf(`  <node index="9" text="All tasks" class="android.view.View" clickable="true" bounds="[800,%d][1040,%d]" />`, top, bottom)
+	}
 	return &screenMachine{
 		lag:           3,
 		keyboard:      true,
 		opensKeyboard: map[string]bool{"addplugin": true},
 		now:           "pairing",
 		screens: map[string]string{
-			"pairing":   coverScreen("Pair with the computer", ""),
-			"confirm":   confirmScreen,
-			"home":      pageScreen("Home", ""),
-			"sdks":      pageScreen("SDKs", `  <node index="9" text="nodejs" class="android.view.View" clickable="true" bounds="[40,500][1040,700]" />`),
-			"sdk":       coverScreen("nodejs", ""),
-			"plugins":   pageScreen("Plugins", `  <node index="9" text="Add from source" class="android.view.View" clickable="true" bounds="[500,200][1000,300]" />`),
+			"pairing": coverScreen("Pair with the computer", ""),
+			"confirm": confirmScreen,
+			// The button of the overview is under the bar of the tabs, where a tap would be on a tab.
+			"overview": pageScreen("Overview", allTasks(2250, 2350)),
+			// Swiped up, the head of the overview is above the screen, and the button of the tasks is on it.
+			"overview-end": pageScreen("In use", `  <node index="8" text="Overview" class="android.view.View" clickable="false" bounds="[40,-300][1040,-200]" />`+"\n"+allTasks(1850, 1950)),
+			"projects":     pageScreen("Projects", ""),
+			"toolchain": pageScreen("Toolchain", `  <node index="9" text="nodejs" class="android.view.View" clickable="true" bounds="[40,500][1040,700]" />
+  <node index="10" text="Add plugin" class="android.view.View" clickable="true" bounds="[600,200][1000,300]" />`),
+			"sdk":       coverScreen("nodejs", `  <node index="9" text="Update" class="android.view.View" clickable="true" bounds="[800,300][900,400]" />`),
+			"registry":  coverScreen("Plugins", `  <node index="9" text="Add from source" class="android.view.View" clickable="true" bounds="[500,200][1000,300]" />`),
 			"addplugin": coverScreen("Add a plugin", `  <node index="9" text="Cancel" class="android.widget.Button" clickable="true" bounds="[100,1300][300,1400]" />`),
-			"tasks":     pageScreen("Tasks", ""),
+			"tasks":     coverScreen("Tasks", ""),
 			"settings":  pageScreen("Settings", ""),
 		},
 		next: map[string]map[string]string{
-			"confirm":   {"540 1880": "home"},
-			"home":      with(nil),
-			"sdks":      with(map[string]string{"540 600": "sdk"}),
-			"plugins":   with(map[string]string{"750 250": "addplugin"}),
-			"tasks":     with(nil),
-			"settings":  with(nil),
-			"addplugin": {"200 1350": "plugins"},
+			"confirm":      {"540 1880": "overview"},
+			"overview":     with(map[string]string{swipe: "overview-end"}),
+			"overview-end": with(map[string]string{"920 1900": "tasks"}),
+			"projects":     with(nil),
+			"toolchain":    with(map[string]string{"540 600": "sdk", "800 250": "registry"}),
+			"registry":     {"750 250": "addplugin"},
+			"settings":     with(nil),
+			"addplugin":    {"200 1350": "registry"},
 		},
-		back: map[string]string{"confirm": "pairing", "sdk": "sdks", "addplugin": "plugins"},
+		back: map[string]string{"confirm": "pairing", "sdk": "toolchain", "registry": "toolchain", "addplugin": "registry", "tasks": "overview-end"},
 	}
 }
 
@@ -1067,17 +1084,17 @@ func TestMeasurePairingTakesThePicturesOfTheGuide(t *testing.T) {
 	// Every picture is of the screen and in the theme that its name says: the one of the trust is of the
 	// dialog before its button is tapped, and the dark ones are dark.
 	for name, want := range map[string]string{
-		"android-pairing":      "screen=pairing night=false",
-		"android-dark-pairing": "screen=pairing night=true",
-		"android-trust":        "screen=confirm night=false",
-		"android-home":         "screen=home night=false",
-		"android-sdks":         "screen=sdks night=false",
-		"android-plugins":      "screen=plugins night=false",
-		"android-tasks":        "screen=tasks night=false",
-		"android-settings":     "screen=settings night=false",
-		"android-sdk":          "screen=sdk night=false",
-		"android-add-plugin":   "screen=addplugin night=false",
-		"android-dark-home":    "screen=home night=true",
+		"android-pairing":       "screen=pairing night=false",
+		"android-dark-pairing":  "screen=pairing night=true",
+		"android-trust":         "screen=confirm night=false",
+		"android-overview":      "screen=overview night=false",
+		"android-projects":      "screen=projects night=false",
+		"android-toolchain":     "screen=toolchain night=false",
+		"android-settings":      "screen=settings night=false",
+		"android-sdk":           "screen=sdk night=false",
+		"android-add-plugin":    "screen=addplugin night=false",
+		"android-dark-overview": "screen=overview night=true",
+		"android-tasks":         "screen=tasks night=false",
 	} {
 		got := readText(t, filepath.Join(pictures, name+".png"))
 		if !strings.Contains(got, want) {
@@ -1107,7 +1124,7 @@ func TestMeasurePairingTakesThePicturesOfTheGuide(t *testing.T) {
 			t.Errorf("the run used the demo mode of the status bar: %q", command)
 		}
 	}
-	// The dark theme was asked for twice (the pairing page and the home page), and each time given back.
+	// The dark theme was asked for twice (the pairing page and the overview), and each time given back.
 	var themes []string
 	for _, command := range d.commands {
 		if strings.HasPrefix(command, "shell cmd uimode night ") {
@@ -1117,23 +1134,27 @@ func TestMeasurePairingTakesThePicturesOfTheGuide(t *testing.T) {
 	if want := []string{"yes", "no", "yes", "no"}; !slices.Equal(themes, want) {
 		t.Errorf("the themes were %v, want %v", themes, want)
 	}
-	// The detail of the SDK and the dialog were opened by their elements and closed, in this order: the row, the
-	// key of Android, the button, Cancel.
+	// The pages and the dialog were opened by their elements and closed, in this order: the row, the button that
+	// updates the plugin, the one that opens the registry, the one that adds a plugin, Cancel, and the button of the
+	// tasks of the overview, which is tapped once it is swiped above the bar of the tabs.
 	var steps []string
 	for _, tap := range d.taps {
 		switch tap {
-		case "540 600", "750 250", "200 1350":
+		case "540 600", "850 350", "800 250", "750 250", "200 1350", "920 1900", "920 2300":
 			steps = append(steps, tap)
 		}
 	}
-	if want := []string{"540 600", "750 250", "200 1350"}; !slices.Equal(steps, want) {
+	if want := []string{"540 600", "850 350", "800 250", "750 250", "200 1350", "920 1900"}; !slices.Equal(steps, want) {
 		t.Errorf("the taps of the pictures were %v, want %v", steps, want)
 	}
-	if got := slices.Index(d.commands, "shell input keyevent 4"); got < 0 {
-		t.Error("the page of the SDK was not closed with the key of Android")
+	if want := []string{"sdk", "registry"}; !slices.Equal(m.backs, want) {
+		t.Errorf("the key of Android went back from %v, want %v", m.backs, want)
+	}
+	if got := slices.Index(d.commands, "shell "+swipeUp); got < 0 {
+		t.Error("the overview was not swiped up to the button of the tasks")
 	}
 	// What the pictures are of is kept as dumps beside the screenshots, and the memory is still measured.
-	for _, name := range []string{"picture-android-sdk.xml", "picture-android-add-plugin.xml", "picture-android-trust.xml"} {
+	for _, name := range []string{"picture-android-sdk.xml", "picture-android-add-plugin.xml", "picture-android-trust.xml", "picture-android-tasks.xml"} {
 		if _, err := os.Stat(filepath.Join(shots, name)); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
@@ -1337,7 +1358,7 @@ func pictureOfHome(t *testing.T, strips int) (*fakeDevice, *session, *strings.Bu
 	t.Helper()
 	dir := t.TempDir()
 	m := guideMachine()
-	m.now, m.strips = "home", strips
+	m.now, m.strips = "overview", strips
 	d := &fakeDevice{machine: m}
 	var log strings.Builder
 	s := d.session()
@@ -1360,7 +1381,7 @@ func screenshots(d *fakeDevice) int {
 // screenshot and the third is the first that is clean: the last attempt that is allowed, and a picture.
 func TestAPictureIsTakenAgainWhileTheComputerDoesNotAnswer(t *testing.T) {
 	d, s, log, c := pictureOfHome(t, 3)
-	if err := s.picture(c, "android-home"); err != nil {
+	if err := s.picture(c, "android-overview"); err != nil {
 		t.Fatal(err)
 	}
 	if got := screenshots(d); got != pictureAttempts {
@@ -1369,11 +1390,11 @@ func TestAPictureIsTakenAgainWhileTheComputerDoesNotAnswer(t *testing.T) {
 	if got := strings.Count(log.String(), "taking it again"); got != pictureAttempts-1 {
 		t.Errorf("the log says %d times that the picture is taken again, want %d:\n%s", got, pictureAttempts-1, log)
 	}
-	if _, err := os.Stat(filepath.Join(c.pictures, "android-home.png")); err != nil {
+	if _, err := os.Stat(filepath.Join(c.pictures, "android-overview.png")); err != nil {
 		t.Errorf("the picture was not kept: %v", err)
 	}
 	// What is kept beside it is the dump of the clean screen, which says what the picture is of.
-	if dump := readText(t, filepath.Join(c.shots, "picture-android-home.xml")); strings.Contains(dump, "did not answer") {
+	if dump := readText(t, filepath.Join(c.shots, "picture-android-overview.xml")); strings.Contains(dump, "did not answer") {
 		t.Errorf("the dump that is kept has the strip:\n%s", dump)
 	}
 }
@@ -1383,7 +1404,7 @@ func TestAPictureIsTakenAgainWhileTheComputerDoesNotAnswer(t *testing.T) {
 func TestAPictureIsTakenAgainWhenOnlyTheDumpAfterItHasTheStrip(t *testing.T) {
 	d, s, _, c := pictureOfHome(t, 1)
 	d.machine.clean = 1
-	if err := s.picture(c, "android-home"); err != nil {
+	if err := s.picture(c, "android-overview"); err != nil {
 		t.Fatal(err)
 	}
 	if got := screenshots(d); got != 2 {
@@ -1393,7 +1414,7 @@ func TestAPictureIsTakenAgainWhenOnlyTheDumpAfterItHasTheStrip(t *testing.T) {
 
 func TestAPictureThatKeepsShowingTheStripFails(t *testing.T) {
 	d, s, _, c := pictureOfHome(t, 1000)
-	err := s.picture(c, "android-home")
+	err := s.picture(c, "android-overview")
 	if err == nil || !strings.Contains(err.Error(), "shows that the computer did not answer") {
 		t.Fatalf("picture = %v, want it to fail where the computer never answers", err)
 	}
@@ -1404,7 +1425,7 @@ func TestAPictureThatKeepsShowingTheStripFails(t *testing.T) {
 
 func TestAPictureOfAScreenThatAnswersIsTakenOnce(t *testing.T) {
 	d, s, _, c := pictureOfHome(t, 0)
-	if err := s.picture(c, "android-home"); err != nil {
+	if err := s.picture(c, "android-overview"); err != nil {
 		t.Fatal(err)
 	}
 	if got := screenshots(d); got != 1 {
@@ -1422,8 +1443,8 @@ func TestADialogThatTheKeyboardCoversIsClosed(t *testing.T) {
 	if err := d.session().closeDialog(); err != nil {
 		t.Fatalf("closeDialog = %v, want the dialog closed", err)
 	}
-	if m.now != "plugins" {
-		t.Errorf("the screen is %q, want the page of the plugins that the dialog covered", m.now)
+	if m.now != "registry" {
+		t.Errorf("the screen is %q, want the registry that the dialog covered", m.now)
 	}
 	if got := slices.Index(d.commands, "shell input keyevent 4"); got < 0 {
 		t.Error("the key of Android that goes back was not used")
@@ -1460,22 +1481,81 @@ func TestAPictureOfTheDialogHasNoKeyboard(t *testing.T) {
 // goes on to the tab.
 func TestTheDialogOfAProcessThatDoesNotAnswerIsWaitedOn(t *testing.T) {
 	m := guideMachine()
-	m.now, m.anr = "home", true
+	m.now, m.anr = "overview", true
 	d := &fakeDevice{machine: m}
 	var log strings.Builder
 	s := d.session()
 	s.log = &log
-	if _, err := s.tapWhen(tabs[1].label, tabTimeout, "SDKs tab"); err != nil {
+	if _, err := s.tapWhen(tabs[1].label, tabTimeout, "projects tab"); err != nil {
 		t.Fatalf("tapWhen = %v, want the tab after the dialog was waited on", err)
 	}
-	if want := []string{waitTap, "324 2300"}; !slices.Equal(d.taps, want) {
+	if want := []string{waitTap, "405 2300"}; !slices.Equal(d.taps, want) {
 		t.Errorf("the taps were %v, want %v: Wait first, then the tab", d.taps, want)
 	}
-	if m.now != "sdks" {
-		t.Errorf("the screen is %q, want the SDKs tab", m.now)
+	if m.now != "projects" {
+		t.Errorf("the screen is %q, want the projects tab", m.now)
 	}
 	if !strings.Contains(log.String(), `the system says "System UI isn't responding": waiting for it`) {
 		t.Errorf("the dialog that was waited on is not in the log: %q", log.String())
+	}
+}
+
+// TestAPictureWhoseElementIsMissingFailsAndKeepsTheScreen is an app whose labels changed: the run fails at the first
+// element of the pictures that is not there, says which one, and keeps the screen for the diagnosis.
+func TestAPictureWhoseElementIsMissingFailsAndKeepsTheScreen(t *testing.T) {
+	for _, missing := range []struct{ screen, label, what, dump string }{
+		{"toolchain", "nodejs", "row of the SDK", "sdk-row-not-found"},
+		{"sdk", "Update", "button that updates the plugin", "sdk-update-not-found"},
+		{"toolchain", "Add plugin", "button that opens the registry", "registry-not-found"},
+		{"registry", "Add from source", "button that adds a plugin", "add-plugin-not-found"},
+		{"overview-end", "All tasks", "button that lists all tasks", "all-tasks-not-found"},
+		{"overview", "Toolchain", "toolchain tab", "tab-toolchain-not-found"},
+	} {
+		t.Run(missing.what, func(t *testing.T) {
+			m := guideMachine()
+			m.now = "overview"
+			text := strings.ReplaceAll(m.screens[missing.screen], `text="`+missing.label+`"`, `text="Gone"`)
+			if text == m.screens[missing.screen] {
+				t.Fatalf("the screen %s has no %q", missing.screen, missing.label)
+			}
+			m.screens[missing.screen] = text
+			d := &fakeDevice{machine: m}
+			dir := t.TempDir()
+			c := config{pictures: filepath.Join(dir, "pictures"), shots: filepath.Join(dir, "shots")}
+			if err := os.MkdirAll(c.pictures, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			err := d.session().morePictures(c)
+			if err == nil || !strings.Contains(err.Error(), "no "+missing.what) {
+				t.Fatalf("morePictures = %v, want no %s", err, missing.what)
+			}
+			if _, err := os.Stat(filepath.Join(c.shots, missing.dump+".xml")); err != nil {
+				t.Errorf("the screen was not kept: %v", err)
+			}
+		})
+	}
+}
+
+// TestAButtonThatNeverComesAboveTheBarIsAnError is a button that stays under the bar of the tabs, however often the
+// page is swiped up.
+func TestAButtonThatNeverComesAboveTheBarIsAnError(t *testing.T) {
+	m := guideMachine()
+	m.now = "overview"
+	delete(m.next["overview"], swipe)
+	d := &fakeDevice{machine: m}
+	_, err := d.session().tapBelow(allTasksLabel, tabs[0].label, 20*time.Second, "button that lists all tasks")
+	if err == nil || !strings.Contains(err.Error(), "above the bar of the tabs") {
+		t.Fatalf("tapBelow = %v, want the button that never comes above the bar to be reported", err)
+	}
+	if len(d.taps) != 0 {
+		t.Errorf("the taps were %v, want none: a tap under the bar is on a tab", d.taps)
+	}
+	if !slices.Contains(d.commands, "shell "+swipeUp) {
+		t.Error("the page was not swiped up")
+	}
+	// Without the bar, nothing says where the screen ends.
+	if _, ok := aboveBar(nil, allTasksLabel, tabs[0].label); ok {
+		t.Error("an element was found on a screen without the bar of the tabs")
 	}
 }
 
@@ -1483,10 +1563,10 @@ func TestTheDialogOfAProcessThatDoesNotAnswerIsWaitedOn(t *testing.T) {
 // takes the screen as it is, which says what is on it.
 func TestADialogThatNeverGoesIsNotWaitedOnForEver(t *testing.T) {
 	m := guideMachine()
-	m.now, m.anr, m.anrStays = "home", true, true
+	m.now, m.anr, m.anrStays = "overview", true, true
 	d := &fakeDevice{machine: m}
 	s := d.session()
-	_, err := s.tapWhen(tabs[1].label, 20*time.Second, "SDKs tab")
+	_, err := s.tapWhen(tabs[1].label, 20*time.Second, "projects tab")
 	if err == nil || !strings.Contains(err.Error(), "isn't responding") {
 		t.Fatalf("tapWhen = %v, want the dialog that stays to be what the screen has", err)
 	}
@@ -1552,7 +1632,7 @@ func TestTheKeyBackWithTheDialogOfThePairingOpenLeavesTheAppInFront(t *testing.T
 	if want := []string{"link", "back", "link"}; !slices.Equal(steps, want) {
 		t.Errorf("the steps were %v, want %v", steps, want)
 	}
-	if want := []string{"540 1880", "108 2300", "324 2300", "540 2300", "756 2300", "972 2300"}; !slices.Equal(d.taps, want) {
+	if want := []string{"540 1880", "135 2300", "405 2300", "675 2300", "945 2300"}; !slices.Equal(d.taps, want) {
 		t.Errorf("taps = %v, want %v", d.taps, want)
 	}
 	if !strings.Contains(output, "the key back closed the dialog of the pairing, and the app stayed in front") {
@@ -1685,7 +1765,7 @@ func TestTheFieldOfThePairingLinkAsksTheKeyboardForAddresses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{linkFieldTap, "540 1880", "108 2300", "324 2300", "540 2300", "756 2300", "972 2300"}; !slices.Equal(d.taps, want) {
+	if want := []string{linkFieldTap, "540 1880", "135 2300", "405 2300", "675 2300", "945 2300"}; !slices.Equal(d.taps, want) {
 		t.Errorf("taps = %v, want %v: the field first, then the pairing", d.taps, want)
 	}
 	if !strings.Contains(output, "asks for the keyboard of addresses, with no capitalization and no corrections (input type 0x80011)") {

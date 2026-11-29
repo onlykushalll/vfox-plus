@@ -300,9 +300,9 @@ jobs:
             name="$(basename "$picture")"
             top=118
             if [ "$name" = android-add-plugin.png ]; then
-              # The shade of the dialog does not cover the bar that Android keeps over the page of a tab: it is 168 px
-              # high (the status bar and the 64 dp of the toolbar, which has no title there, as the tabs draw their
-              # own), and under the shade it would be a bright band. The picture is cut under it.
+              # The shade of the dialog does not cover the bar that Android keeps over a page: it is 168 px high (the
+              # status bar and the 64 dp of the toolbar, which on the page of the registry has its title and the way
+              # back), and under the shade it would be a bright band. The picture is cut under it.
               top=168
             fi
             "$RUNNER_TEMP/vfxtool" frame-phone --top "$top" "$picture" "$RUNNER_TEMP/phone-pictures/framed/$name"

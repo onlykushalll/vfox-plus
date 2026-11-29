@@ -17,8 +17,8 @@ package measureapk
 // The pictures of the user guide of the phone app (docs/en/user/android.md), taken in the paired
 // session of the emulator job by the steps of a person, so that the guide shows what the app is and
 // not what a drawing of it was: the pairing page in the light theme and in the dark one, the dialog
-// that asks to trust the computer, the five tabs, the detail of an SDK, the dialog that adds a plugin,
-// and the home page in the dark theme.
+// that asks to trust the computer, the four tabs, the page of an SDK, the dialog that adds a plugin,
+// the overview in the dark theme and the list of tasks.
 //
 // The computer is the end-to-end build of the desktop application against the fake vfox, which has
 // SDKs installed and plugins to offer, so the pictures show what a person who uses the app has. The app
@@ -42,21 +42,28 @@ import (
 // The names of the pictures that are not of a tab (those are "android-" and the name of the tab). The
 // guides link them: docs/en/dev/contributing.md lists them all.
 const (
-	pairingPicture     = "android-pairing"
-	darkPairingPicture = "android-dark-pairing"
-	trustPicture       = "android-trust"
-	sdkPicture         = "android-sdk"
-	addPluginPicture   = "android-add-plugin"
-	darkHomePicture    = "android-dark-home"
+	pairingPicture      = "android-pairing"
+	darkPairingPicture  = "android-dark-pairing"
+	trustPicture        = "android-trust"
+	sdkPicture          = "android-sdk"
+	addPluginPicture    = "android-add-plugin"
+	darkOverviewPicture = "android-dark-overview"
+	tasksPicture        = "android-tasks"
 )
 
 var (
-	// sdkRowLabel is the row of the SDK whose detail is pictured: Node.js is installed in the fake inventory,
+	// sdkRowLabel is the row of the SDK whose page is pictured: Node.js is installed in the fake inventory,
 	// with versions, in every inventory that the pictures are taken with.
 	sdkRowLabel = regexp.MustCompile(`^nodejs$`)
-	// addPluginLabel is the button that opens the dialog that adds a plugin, and cancelLabel the one that closes it.
+	// updateLabel is the button of the page of an SDK that updates its plugin, whose task the list of tasks shows.
+	updateLabel = regexp.MustCompile(`^(Update|更新)$`)
+	// registryLabel is the button of the toolchain that opens the plugin registry, addPluginLabel the button of the
+	// registry that opens the dialog that adds a plugin, and cancelLabel the one that closes it.
+	registryLabel  = regexp.MustCompile(`^(Add plugin|添加插件)$`)
 	addPluginLabel = regexp.MustCompile(`^(Add from source|从来源添加)$`)
 	cancelLabel    = regexp.MustCompile(`^(Cancel|取消)$`)
+	// allTasksLabel is the button of the overview that opens the list of tasks.
+	allTasksLabel = regexp.MustCompile(`^(All tasks|全部任务)$`)
 )
 
 // keyBack is the key of Android that goes back.
@@ -76,6 +83,11 @@ const (
 	// dialogAttempts how many times the tool tries to close a dialog.
 	pictureAttempts = 3
 	dialogAttempts  = 3
+	// messageStays is how long the tool waits for the message of a task that ended to leave the screen: the app
+	// shows it for 4 seconds.
+	messageStays = 10 * time.Second
+	// swipeUp swipes the page of the app up, which shows what is under it, on the 1080 by 2400 of the pictures.
+	swipeUp = "input swipe 540 1800 540 800 300"
 )
 
 // theme sets the theme of the system, which the app follows: dark or light. It returns when the screen has followed.
@@ -235,46 +247,114 @@ func (s *session) openTab(c config, name string) error {
 	return fmt.Errorf("no tab is named %q", name)
 }
 
-// morePictures takes the pictures that the tabs do not give, after the five tabs: the detail of an SDK, the
-// dialog that adds a plugin, and the home page in the dark theme.
+// morePictures takes the pictures that the tabs do not give, after the four tabs: the page of an SDK, the
+// dialog that adds a plugin, the overview in the dark theme and the list of tasks.
 func (s *session) morePictures(c config) error {
-	// The detail of an SDK: the row opens a page above the tabs, and the key of Android goes back from it.
-	if err := s.openTab(c, "sdks"); err != nil {
+	// The page of an SDK: its row in the toolchain opens a page above the tabs, and the key of Android goes back
+	// from it. Before it goes back, the button that updates the plugin gives the list of tasks a task to show.
+	if err := s.openTab(c, "toolchain"); err != nil {
 		return err
 	}
-	shot, err := s.tapWhen(sdkRowLabel, tabTimeout, "row of the SDK")
-	if err != nil {
-		s.keepDump(c.shots, "sdk-row-not-found", shot)
+	if err := s.tapAndSettle(c, sdkRowLabel, "row of the SDK", "sdk-row"); err != nil {
 		return err
 	}
-	s.sleep(tabSettle)
 	if err := s.picture(c, sdkPicture); err != nil {
 		return err
 	}
-	if _, err := s.adb("shell", "input", "keyevent", keyBack); err != nil {
+	if err := s.tapAndSettle(c, updateLabel, "button that updates the plugin", "sdk-update"); err != nil {
 		return err
 	}
-	s.sleep(tabSettle)
+	// The message that the task ended is not in the pictures that follow.
+	s.sleep(messageStays)
+	if err := s.goBack(); err != nil {
+		return err
+	}
 
-	// The dialog that adds a plugin, which has the source and, under it, the upload of a file.
-	if err := s.openTab(c, "plugins"); err != nil {
+	// The dialog that adds a plugin, which has the source and, under it, the upload of a file: it is on the page of
+	// the registry, which the toolchain opens.
+	if err := s.tapAndSettle(c, registryLabel, "button that opens the registry", "registry"); err != nil {
 		return err
 	}
-	shot, err = s.tapWhen(addPluginLabel, tabTimeout, "button that adds a plugin")
-	if err != nil {
-		s.keepDump(c.shots, "add-plugin-not-found", shot)
+	if err := s.tapAndSettle(c, addPluginLabel, "button that adds a plugin", "add-plugin"); err != nil {
 		return err
 	}
-	s.sleep(tabSettle)
 	if err := s.picture(c, addPluginPicture); err != nil {
 		return err
 	}
 	if err := s.closeDialog(); err != nil {
 		return err
 	}
+	if err := s.goBack(); err != nil {
+		return err
+	}
 
-	// The home page in the dark theme.
-	return s.darkPicture(c, darkHomePicture, func() error { return s.openTab(c, "home") })
+	// The overview in the dark theme.
+	if err := s.darkPicture(c, darkOverviewPicture, func() error { return s.openTab(c, "overview") }); err != nil {
+		return err
+	}
+
+	// The list of tasks, which the button of the overview opens: it is at the head of the last tasks, under what the
+	// overview shows first.
+	if err := s.openTab(c, "overview"); err != nil {
+		return err
+	}
+	shot, err := s.tapBelow(allTasksLabel, tabs[0].label, tabTimeout, "button that lists all tasks")
+	if err != nil {
+		s.keepDump(c.shots, "all-tasks-not-found", shot)
+		return err
+	}
+	s.sleep(tabSettle)
+	return s.picture(c, tasksPicture)
+}
+
+// tapAndSettle taps the element whose label matches pattern, which is what, and waits for what it opens. A screen that
+// does not show it is kept as name-not-found beside the screenshots.
+func (s *session) tapAndSettle(c config, pattern *regexp.Regexp, what, name string) error {
+	shot, err := s.tapWhen(pattern, tabTimeout, what)
+	if err != nil {
+		s.keepDump(c.shots, name+"-not-found", shot)
+		return err
+	}
+	s.sleep(tabSettle)
+	return nil
+}
+
+// goBack goes back with the key of Android, as a person does, and waits for the page that it goes back to.
+func (s *session) goBack() error {
+	if _, err := s.adb("shell", "input", "keyevent", keyBack); err != nil {
+		return err
+	}
+	s.sleep(tabSettle)
+	return nil
+}
+
+// tapBelow swipes the page up until the screen shows, above the bar of the tabs, a clickable element whose label matches
+// pattern, taps it and returns the screen. bar is the label of a tab of the bar, which says where the bar begins: what
+// is scrolled out of the screen is in the accessibility tree as well, and what is under the bar cannot be tapped. The
+// screen it returns when it fails is the last one it dumped.
+func (s *session) tapBelow(pattern, bar *regexp.Regexp, timeout time.Duration, what string) (screen, error) {
+	deadline := s.now().Add(timeout)
+	var last screen
+	for {
+		shot, err := s.dump()
+		if err == nil {
+			last = shot
+			if target, ok := aboveBar(shot.elements, pattern, bar); ok {
+				x, y := target.center()
+				if _, err := s.adb("shell", fmt.Sprintf("input tap %d %d", x, y)); err != nil {
+					return shot, err
+				}
+				return shot, nil
+			}
+		}
+		if !s.now().Before(deadline) {
+			return last, fmt.Errorf("no %s above the bar of the tabs within %s: the screen has %s", what, timeout, labelsOf(last.elements))
+		}
+		if _, err := s.adb("shell", swipeUp); err != nil {
+			return last, err
+		}
+		s.sleep(pollInterval)
+	}
 }
 
 // closeDialog cancels the dialog that is open, and returns when it has gone: the page that it covers cannot show its

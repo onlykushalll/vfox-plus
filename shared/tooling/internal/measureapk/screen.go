@@ -57,8 +57,9 @@ type xmlNode struct {
 	Children  []xmlNode `xml:"node"`
 }
 
-// boundsPattern matches the bounds of a node: "[left,top][right,bottom]".
-var boundsPattern = regexp.MustCompile(`^\[(\d+),(\d+)\]\[(\d+),(\d+)\]$`)
+// boundsPattern matches the bounds of a node: "[left,top][right,bottom]". An element that is scrolled out of the screen
+// has bounds outside of it, which the app does not clip, and above the top of the screen they are negative.
+var boundsPattern = regexp.MustCompile(`^\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]$`)
 
 // parseScreen reads a dump of the accessibility tree. A dump without any element is an error: the
 // screen is not drawn yet, or the app is not in the foreground.
@@ -120,6 +121,22 @@ func lowestClickable(elements []element, pattern *regexp.Regexp) (element, bool)
 		}
 	}
 	return best, found
+}
+
+// aboveBar returns the lowest clickable element whose label matches pattern and which is on the screen above the bar of
+// the tabs, whose top is that of the lowest clickable element whose label matches bar, and whether there is one.
+func aboveBar(elements []element, pattern, bar *regexp.Regexp) (element, bool) {
+	tab, ok := lowestClickable(elements, bar)
+	if !ok {
+		return element{}, false
+	}
+	var shown []element
+	for _, e := range elements {
+		if _, y := e.center(); y > 0 && e.bottom <= tab.top && e.bottom > e.top {
+			shown = append(shown, e)
+		}
+	}
+	return lowestClickable(shown, pattern)
 }
 
 // lowestLabelled returns the element whose label matches pattern and which is lowest on the screen, clickable or not, and whether
