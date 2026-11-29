@@ -147,6 +147,21 @@ type InstalledSdk struct {
 	Versions   []string `json:"Versions"`
 	Current    string   `json:"Current"`
 	HasCurrent bool     `json:"HasCurrent"`
+	// Marks is what vfox says of the versions besides their names, by name; a
+	// version that vfox downloaded and that has no alias has none, and so has every
+	// version of a computer with an older vfox+.
+	Marks map[string]VersionMarks `json:"Marks,omitempty"`
+}
+
+// VersionMarks is what `vfox list` says about an installed version besides its
+// name.
+type VersionMarks struct {
+	// LinkedTo is the directory that a linked version points to (`vfox link`).
+	LinkedTo string `json:"LinkedTo,omitempty"`
+	// CopyOf is the version that a copy made under another name holds.
+	CopyOf string `json:"CopyOf,omitempty"`
+	// Aliases are the aliases that stand for the version (`vfox alias`).
+	Aliases []string `json:"Aliases,omitempty"`
 }
 
 // AvailablePlugin is a plugin of the registry.
@@ -406,6 +421,13 @@ const (
 	OperationDoctorAdopt      = "doctorAdopt"
 )
 
+// Scopes of a use, in TaskRequest.Scope. A use in the project scope names the
+// folder of a listed project in TaskRequest.Path.
+const (
+	ScopeGlobal  = "global"
+	ScopeProject = "project"
+)
+
 // TaskRequest starts a task. Only the fields that the operation uses are sent.
 type TaskRequest struct {
 	// Operation is one of the Request constants.
@@ -495,6 +517,10 @@ type configRequest struct {
 
 type hostRequest struct {
 	Host string `json:"host"`
+}
+
+type projectRequest struct {
+	Path string `json:"path"`
 }
 
 type pluginRequest struct {

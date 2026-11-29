@@ -226,7 +226,8 @@ func environmentPath(environment, path string) string {
 	case environment == "":
 		return path
 	case path == "/api/inventory", path == "/api/doctor", path == "/api/tasks", path == "/api/tasks/finished",
-		path == "/api/plugins", path == "/api/settings", path == "/api/config", strings.HasPrefix(path, "/api/sdks/"):
+		path == "/api/plugins", path == "/api/settings", path == "/api/config", path == "/api/projects",
+		path == "/api/projects/install", strings.HasPrefix(path, "/api/sdks/"):
 		return "/api/environments/" + environment + strings.TrimPrefix(path, "/api")
 	}
 	return path

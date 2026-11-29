@@ -87,8 +87,9 @@ type testServer struct {
 // own. The runner answers the calls that the contract tests make beyond the
 // fixtures, so that every kind of answer has content: a config change; an install
 // of a version that does not exist, which fails and so keeps its full log; two
-// installed Java versions, which the profile of Java takes apart; a finding of
-// the doctor; and an alias of nodejs.
+// installed Java versions, which the profile of Java takes apart, one of them a
+// copy and one linked, with an alias; a finding of the doctor; an alias of nodejs;
+// and what nodejs finds on the computer, where java cannot look.
 func startServer(t *testing.T, environments ...env.Environment) *testServer {
 	t.Helper()
 	certFile, keyFile, fingerprint, err := pair.EnsureServerCert(t.TempDir(), nil)
@@ -100,7 +101,7 @@ func startServer(t *testing.T, environments ...env.Environment) *testServer {
 		t.Fatal(err)
 	}
 	installed := testsupport.FixtureOutput("list", 0)
-	installed.Stdout += "\n├─┬java\n│ ├──17.0.9-tem\n│ └──21.0.5-tem\n"
+	installed.Stdout += "\n├─┬java\n│ ├──17.0.9-tem (17.0.8-tem)\n│ └──21.0.5-tem (linked → /usr/lib/jvm/21) [alias: j21, lts]\n"
 	doctor := testsupport.FixtureOutput("doctor-json", 0)
 	doctor.Stdout = `{"ok": false, "findings": [{"id": "sdk.missing", "severity": "warning", "sdk": "nodejs", ` +
 		`"version": "22.21.0", "message": "a version is missing", "hints": ["install it"], ` +
@@ -111,7 +112,11 @@ func startServer(t *testing.T, environments ...env.Environment) *testServer {
 		On("alias list nodejs", core.ProcessOutput{Stdout: "nodejs@lts -> nodejs@22.21.0\n"}).
 		On("config proxy.url http://proxy.example:8080", core.ProcessOutput{}).
 		On("config --unset proxy.url", core.ProcessOutput{}).
-		On("install --yes nodejs@99.0.0", core.ProcessOutput{ExitCode: 1, Stderr: "no such version"})
+		On("install --yes nodejs@99.0.0", core.ProcessOutput{ExitCode: 1, Stderr: "no such version"}).
+		On("link --detect nodejs", core.ProcessOutput{ExitCode: 1,
+			Stdout: "Found:\n  nodejs@system  /usr/local  (the Node.js of the system)\n  nodejs@18.19.0  /opt/node18\n",
+			Stderr: "Use the -y flag to link what was found in non-interactive environments\n"}).
+		On("link --detect java", core.ProcessOutput{ExitCode: 1, Stderr: "java: the plugin cannot detect SDKs installed elsewhere\n"})
 	model := newModel(t, runner, t.TempDir(), environments...)
 	control := &fakeControl{}
 	server, err := pair.NewServer(pair.Options{

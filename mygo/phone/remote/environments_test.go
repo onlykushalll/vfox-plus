@@ -73,6 +73,17 @@ func TestTheCallsOfAnEnvironmentReachIt(t *testing.T) {
 	if inventory.Vfox.Availability != AvailabilityReady || inventory.Vfox.Version != "1.1.0" {
 		t.Fatalf("the vfox of the container is %+v", inventory.Vfox)
 	}
+	// The projects of the container are its own: that of the folder it was made for.
+	projects, err := scoped.Projects(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(projects.Suggestions) != 0 {
+		t.Errorf("the projects of the container suggest %q, which is for the computer", projects.Suggestions)
+	}
+	if _, err := scoped.InstallProject(ctx, "/no/such/folder"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("installing a folder that is no project of the container: %v, want ErrNotFound", err)
+	}
 	task, err := scoped.StartTask(ctx, TaskRequest{Operation: RequestInstall, Sdk: "nodejs", Version: "20.19.0"})
 	if err != nil {
 		t.Fatal(err)

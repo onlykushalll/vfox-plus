@@ -33,6 +33,9 @@ const (
 	EventWeb       = "web"
 	// EventEnvironments says that the list of environments changed.
 	EventEnvironments = "environments"
+	// EventProjects says that the list of projects, or what vfox says of one,
+	// changed.
+	EventProjects = "projects"
 )
 
 // Events streams the server-sent events of the server (GET /api/events) and calls
