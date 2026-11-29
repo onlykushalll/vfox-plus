@@ -3,6 +3,9 @@ module github.com/version-fox/vfox-plus/mygo
 go 1.27.4
 
 require (
+	// Reads the .vfox.toml of a project as vfox does, which reads it with the
+	// same library (MIT; see docs/en/dev/architecture.md#dependencies).
+	github.com/BurntSushi/toml v1.6.0
 	github.com/ebitengine/purego v0.11.3
 	github.com/egoist/mygo v0.10.0
 	github.com/godbus/dbus/v5 v5.2.4

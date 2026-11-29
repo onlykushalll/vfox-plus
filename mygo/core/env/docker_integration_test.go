@@ -97,7 +97,8 @@ func TestDevelopmentContainersOfDocker(t *testing.T) {
 				t.Fatal(err)
 			}
 			if connection.Platform.OS != "linux" || connection.Executable != "/usr/local/bin/vfox" ||
-				connection.Directory != "/workspaces/my project" || connection.Environment["PROJECT"] != "/workspaces/my project" ||
+				connection.Directory != "/workspaces/my project" || connection.Workspace != connection.Directory ||
+				connection.Environment["PROJECT"] != "/workspaces/my project" ||
 				connection.Environment["HOME"] != "/home/vfox" {
 				t.Fatalf("connection %+v", connection)
 			}

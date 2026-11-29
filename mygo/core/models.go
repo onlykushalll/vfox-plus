@@ -32,6 +32,21 @@ type InstalledSdk struct {
 	Current string
 	// Whether a version is currently in effect.
 	HasCurrent bool
+	// What vfox says about the versions besides their names, by name; a version
+	// that vfox downloaded and that has no alias has no entry.
+	Marks map[string]VersionMarks `json:",omitempty"`
+}
+
+// VersionMarks is what `vfox list` says about an installed version besides its
+// name.
+type VersionMarks struct {
+	// The directory that a linked version points to (`vfox link`).
+	LinkedTo string `json:",omitempty"`
+	// The version that a copy made under another name holds (`vfox install --as`,
+	// of vfox after 1.1.0).
+	CopyOf string `json:",omitempty"`
+	// The aliases that stand for the version (`vfox alias`).
+	Aliases []string `json:",omitempty"`
 }
 
 // PluginInfo is metadata of an installed plugin, as reported by

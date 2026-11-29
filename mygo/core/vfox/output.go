@@ -102,10 +102,12 @@ type CurrentVersion struct {
 	HasVersion bool
 }
 
-// SdkVersions are the installed versions of one plugin, in output order.
+// SdkVersions are the installed versions of one plugin, in output order, with
+// what vfox says about them besides their names.
 type SdkVersions struct {
 	Name     string
 	Versions []string
+	Marks    map[string]core.VersionMarks
 }
 
 // ParseInstalledTree parses the tree printed by `vfox list` without arguments
@@ -113,7 +115,7 @@ type SdkVersions struct {
 // without installed versions is drawn as a leaf (`└──maven`).
 //
 // Since vfox 1.1.0 a version carries its link and alias annotations, which
-// are left out:
+// Marks holds:
 //
 // ```text
 // All installed sdk versions
@@ -147,8 +149,14 @@ func ParseInstalledTree(output string) []SdkVersions {
 			}
 			current = entry
 		} else if current != nil {
-			if version := cleanInstalledVersion(text); version != "" {
+			if version, marks := installedEntry(text); version != "" {
 				current.Versions = append(current.Versions, version)
+				if marks.LinkedTo != "" || marks.CopyOf != "" || len(marks.Aliases) > 0 {
+					if current.Marks == nil {
+						current.Marks = map[string]core.VersionMarks{}
+					}
+					current.Marks[version] = marks
+				}
 			}
 		}
 	}
@@ -170,20 +178,39 @@ func cleanInstalledName(text string) string {
 	return text
 }
 
-// cleanInstalledVersion takes the version name out of a level-1 tree item,
-// leaving out the annotations vfox 1.1.0 appends: ` (linked → <path>)`,
-// ` [alias: <alias>]`, and the `<— current` marker of `vfox list <sdk>`.
-func cleanInstalledVersion(text string) string {
-	trimmed := strings.TrimSpace(text)
-	trimmed = strings.TrimPrefix(trimmed, "-> ")
-	trimmed = strings.TrimSpace(trimmed)
-	if trimmed == "" {
-		return ""
+// The annotations of a version in a tree of vfox 1.1.0 and later.
+const (
+	currentMarker = "<— current"
+	aliasMarker   = "[alias: "
+	linkMarker    = "linked → "
+)
+
+// installedEntry reads a version out of a level-1 tree item: its name, and the
+// annotations vfox appends: ` (linked → <path>)`, ` (<version>)` of a copy,
+// ` [alias: <alias>, …]` and the `<— current` marker of `vfox list <sdk>`.
+func installedEntry(text string) (string, core.VersionMarks) {
+	trimmed := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(text), "-> "))
+	trimmed = strings.TrimSpace(strings.TrimSuffix(trimmed, currentMarker))
+	name, rest, _ := strings.Cut(trimmed, " ")
+	var marks core.VersionMarks
+	rest = strings.TrimSpace(rest)
+	if i := strings.LastIndex(rest, aliasMarker); i >= 0 && strings.HasSuffix(rest, "]") {
+		for _, alias := range strings.Split(rest[i+len(aliasMarker):len(rest)-1], ",") {
+			if alias = strings.TrimSpace(alias); alias != "" {
+				marks.Aliases = append(marks.Aliases, alias)
+			}
+		}
+		rest = strings.TrimSpace(rest[:i])
 	}
-	if cut, _, found := strings.Cut(trimmed, " "); found {
-		return cut
+	if len(rest) > 2 && rest[0] == '(' && rest[len(rest)-1] == ')' {
+		inner := rest[1 : len(rest)-1]
+		if target, linked := strings.CutPrefix(inner, linkMarker); linked {
+			marks.LinkedTo = target
+		} else {
+			marks.CopyOf = inner
+		}
 	}
-	return trimmed
+	return name, marks
 }
 
 func utf8Runes(s string) int {
@@ -201,10 +228,14 @@ func utf8Runes(s string) int {
 // the result degrades gracefully if one command fails.
 func MergeInstalledSdks(tree []SdkVersions, current []CurrentVersion) []core.InstalledSdk {
 	versionsByName := make(map[string][]string, len(tree))
+	marksByName := make(map[string]map[string]core.VersionMarks)
 	order := []string{}
 	seen := make(map[string]bool)
 	for _, item := range tree {
 		versionsByName[item.Name] = item.Versions
+		if item.Marks != nil {
+			marksByName[item.Name] = item.Marks
+		}
 		if !seen[item.Name] {
 			seen[item.Name] = true
 			order = append(order, item.Name)
@@ -220,7 +251,7 @@ func MergeInstalledSdks(tree []SdkVersions, current []CurrentVersion) []core.Ins
 	}
 	result := make([]core.InstalledSdk, 0, len(order))
 	for _, name := range order {
-		sdk := core.InstalledSdk{Name: name, Versions: versionsByName[name]}
+		sdk := core.InstalledSdk{Name: name, Versions: versionsByName[name], Marks: marksByName[name]}
 		if item, ok := currentByName[name]; ok && item.HasVersion {
 			sdk.Current = item.Version
 			sdk.HasCurrent = true

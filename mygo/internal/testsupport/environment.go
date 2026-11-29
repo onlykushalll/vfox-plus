@@ -35,6 +35,8 @@ type FakeEnvironment struct {
 	environment map[string]string
 	executable  string
 	targetPath  func(string) (string, bool)
+	// workspace is the folder of the project that a connection says it has.
+	workspace   string
 	failure     error
 	connections int
 	starts      int
@@ -78,6 +80,14 @@ func (f *FakeEnvironment) SetTargetPath(translate func(string) (string, bool)) {
 	f.targetPath = translate
 }
 
+// SetWorkspace makes the connections say that the environment has the folder of
+// a project mounted at path, as a development container does.
+func (f *FakeEnvironment) SetWorkspace(path string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.workspace = path
+}
+
 // SetFailure makes Connect and Start fail with err.
 func (f *FakeEnvironment) SetFailure(err error) {
 	f.mu.Lock()
@@ -99,6 +109,9 @@ func (f *FakeEnvironment) Connect(context.Context) (*env.Connection, error) {
 	connection := &env.Connection{
 		Platform: profile.Platform{OS: "linux", Arch: "arm64"}, Runner: f.runner, Files: core.LocalFiles{},
 		Environment: maps.Clone(f.environment), Executable: f.executable, Directory: f.environment["HOME"],
+	}
+	if f.workspace != "" {
+		connection.Directory, connection.Workspace = f.workspace, f.workspace
 	}
 	if translate := f.targetPath; translate != nil {
 		connection.TargetPath = func(_ context.Context, path string) (string, bool) { return translate(path) }

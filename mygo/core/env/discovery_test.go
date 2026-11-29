@@ -427,7 +427,7 @@ func TestContainerConnection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if connection.Directory != "/workspaces/project" || connection.Executable == "" {
+	if connection.Directory != "/workspaces/project" || connection.Workspace != connection.Directory || connection.Executable == "" {
 		t.Errorf("%+v", connection)
 	}
 	environment := connection.Environment
@@ -467,6 +467,9 @@ func TestContainersOfDistributions(t *testing.T) {
 	var details []string
 	for _, e := range found {
 		details = append(details, e.Info().Name+" "+e.Info().Detail)
+		if via := e.Info().Via; (e.Info().Name == "own") != (via == "Ubuntu") {
+			t.Errorf("%s: via %q", e.Info().Name, via)
+		}
 	}
 	want := []string{"Ubuntu ", "Stopped ", "shared vsc-aaaaaaaaaaaa1111", "own Ubuntu · vsc-bbbbbbbbbbbb2222"}
 	if !reflect.DeepEqual(details, want) {

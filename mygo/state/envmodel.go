@@ -55,6 +55,8 @@ type EnvModel struct {
 	Doctor *AsyncResource[vfox.DoctorReport]
 	// Tasks runs the state-changing operations of the environment.
 	Tasks *TaskView
+	// Projects are the projects of the environment, and what vfox says of them.
+	Projects *ProjectsController
 	// Profiles is what the application knows about particular plugins, for the
 	// platform of the environment.
 	Profiles *profile.Registry
@@ -127,6 +129,7 @@ func (m *EnvModel) wire() {
 	m.Registry = NewAsyncResource(m.Cli.AvailablePlugins)
 	m.VfoxConfig = NewVfoxConfigController(m.Cli)
 	m.Doctor = NewAsyncResource(func() (vfox.DoctorReport, error) { return m.Cli.DoctorReport("", "") })
+	m.Projects = newProjectsController(m)
 	m.stops = []Unsubscribe{
 		m.Tasks.OnFinished(m.onTaskFinished),
 		m.Vfox.AddListener(m.onVfoxChanged),
@@ -201,6 +204,7 @@ func (m *EnvModel) update(place env.Environment) {
 		m.Registry.Reset()
 		m.VfoxConfig.AsyncResource.Reset()
 		m.Doctor.Reset()
+		m.Projects.reset()
 		return
 	}
 	if availability := m.Vfox.Availability(); info.Running && (availability == VfoxNotFound || availability == VfoxBroken) {
@@ -250,6 +254,7 @@ func (m *EnvModel) UpdatePreference(change func(settings.EnvironmentSettings) se
 	m.Settings.Update(func(current settings.AppSettings) settings.AppSettings {
 		preference := current.Environment(m.id)
 		preference.ExtraEnvironment = maps.Clone(preference.ExtraEnvironment)
+		preference.Projects = slices.Clone(preference.Projects)
 		if preference.ExtraEnvironment == nil {
 			preference.ExtraEnvironment = map[string]string{}
 		}
@@ -395,6 +400,7 @@ func (m *EnvModel) onVfoxChanged() {
 	if m.VfoxConfig.HasValue() || m.VfoxConfig.Error() != nil {
 		m.VfoxConfig.Load()
 	}
+	m.Projects.reload()
 }
 
 func (m *EnvModel) onSettingsChanged() {
@@ -403,7 +409,7 @@ func (m *EnvModel) onSettingsChanged() {
 	previous := m.applied
 	m.mu.Unlock()
 	// Before the first apply, Start applies the settings itself.
-	if previous == nil || previous.Equal(current) {
+	if previous == nil || previous.SameLaunch(current) {
 		return
 	}
 	go m.applySettings()
@@ -442,6 +448,7 @@ func (m *EnvModel) onTaskFinished(task *VfoxTask) {
 	if m.Doctor.HasValue() || m.Doctor.Error() != nil {
 		m.Doctor.Load()
 	}
+	m.Projects.reload()
 }
 
 func (m *EnvModel) dispose() {
@@ -452,5 +459,6 @@ func (m *EnvModel) dispose() {
 	m.Registry.Dispose()
 	m.VfoxConfig.Dispose()
 	m.Doctor.Dispose()
+	m.Projects.dispose()
 	m.Vfox.Dispose()
 }

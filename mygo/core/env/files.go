@@ -27,6 +27,7 @@ import (
 	"io"
 	"io/fs"
 	"path"
+	"strconv"
 	"strings"
 
 	core "github.com/version-fox/vfox-plus/mygo/core"
@@ -50,6 +51,9 @@ const (
 	// and prints the directory.
 	copyScript   = `umask 077; mkdir -p -- "$1" && d=$(mktemp -d "$1/$3XXXXXX") && cat >"$d/$2" && printf '%s' "$d"`
 	removeScript = `rm -rf -- "$1"`
+	// readScript prints at most $2 bytes of the file $1, in base64 so that they
+	// pass as text.
+	readScript = `[ -f "$1" ] || exit 3; head -c "$2" -- "$1" | base64`
 )
 
 // The most that Tree reads, in base64 and unpacked: a plugin is code.
@@ -65,6 +69,29 @@ func (remoteFiles) Join(elements ...string) string { return path.Join(elements..
 func (f remoteFiles) IsDir(name string) bool {
 	output, err := f.run(isDirectoryScript, nil, name)
 	return err == nil && output.ExitCode == 0
+}
+
+// ReadFile implements core.Files.
+func (f remoteFiles) ReadFile(name string, limit int64) ([]byte, error) {
+	output, err := f.run(readScript, nil, name, strconv.FormatInt(limit+1, 10))
+	if err != nil {
+		return nil, err
+	}
+	switch output.ExitCode {
+	case 0:
+	case 3:
+		return nil, &fs.PathError{Op: "read", Path: name, Err: fs.ErrNotExist}
+	default:
+		return nil, scriptError("reading "+name, output)
+	}
+	content, err := base64.StdEncoding.DecodeString(strings.Join(strings.Fields(output.Stdout), ""))
+	if err != nil {
+		return nil, fmt.Errorf("reading %s: %w", name, err)
+	}
+	if int64(len(content)) > limit {
+		return nil, &fs.PathError{Op: "read", Path: name, Err: core.ErrTooLarge}
+	}
+	return content, nil
 }
 
 // Tree implements core.Files: the entries are read at once.

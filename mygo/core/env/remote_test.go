@@ -240,6 +240,18 @@ func TestTheFilesOfAnEnvironment(t *testing.T) {
 			if !files.IsDir(root) || files.IsDir(filepath.Join(root, "plugin", "README.md")) || files.IsDir(filepath.Join(root, "missing")) {
 				t.Error("IsDir")
 			}
+			readme := filepath.Join(root, "plugin", "hooks", "detect.lua")
+			if content, err := files.ReadFile(readme, 64); err != nil || string(content) != "-- \xff binary" {
+				t.Errorf("ReadFile: %q %v", content, err)
+			}
+			if _, err := files.ReadFile(readme, 4); !errors.Is(err, core.ErrTooLarge) {
+				t.Errorf("a large file: %v", err)
+			}
+			for _, missing := range []string{filepath.Join(root, "missing"), root} {
+				if _, err := files.ReadFile(missing, 4); !errors.Is(err, fs.ErrNotExist) {
+					t.Errorf("%s: %v", missing, err)
+				}
+			}
 			tree, err := files.Tree(files.Join(root, "linked"), "metadata.lua", "main.lua", "hooks", "lib")
 			if err != nil {
 				t.Fatal(err)

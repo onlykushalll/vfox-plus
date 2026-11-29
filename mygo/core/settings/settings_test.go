@@ -396,3 +396,39 @@ func TestSettingsOfEnvironments(t *testing.T) {
 		t.Errorf("forgotten: %+v", changed)
 	}
 }
+
+// The folders of the projects of each environment are kept with its settings, each
+// once.
+func TestTheProjectsOfEnvironments(t *testing.T) {
+	var decoded interface{}
+	if err := json.Unmarshal([]byte(`{"projects": ["/work/a", "/work/a", "", 3, "/work/b"],
+		"environments": {"wsl:Ubuntu": {"projects": ["/home/me/c"]}}}`), &decoded); err != nil {
+		t.Fatal(err)
+	}
+	s := settings.SettingsFromJSON(decoded)
+	if !reflect.DeepEqual(s.Projects, []string{"/work/a", "/work/b"}) ||
+		!reflect.DeepEqual(s.Environment("wsl:Ubuntu").Projects, []string{"/home/me/c"}) {
+		t.Fatalf("%+v %+v", s.Projects, s.Environments)
+	}
+	encoded, err := json.Marshal(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var again interface{}
+	if err := json.Unmarshal(encoded, &again); err != nil {
+		t.Fatal(err)
+	}
+	if !settings.SettingsFromJSON(again).Equal(s) {
+		t.Errorf("read back %s", encoded)
+	}
+	changed := s.Clone()
+	local := changed.Environment(settings.LocalEnvironment)
+	local.Projects = append(local.Projects[:1], "/work/c")
+	changed.SetEnvironment(settings.LocalEnvironment, local)
+	if changed.Equal(s) || s.Projects[1] != "/work/b" {
+		t.Errorf("a change of a clone: %+v", s.Projects)
+	}
+	if local.SameLaunch(s.Environment(settings.LocalEnvironment)) == false || local.Equal(s.Environment(settings.LocalEnvironment)) {
+		t.Error("projects change nothing about how vfox runs")
+	}
+}

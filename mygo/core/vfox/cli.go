@@ -739,13 +739,22 @@ func (c *Client) Start(command VfoxCommand, listener core.ProcessListener) (core
 	return process, nil
 }
 
+// query runs a command that reads, in the directory that no project is in.
 func (c *Client) query(args []string, allowFailure bool) (core.ProcessOutput, error) {
+	return c.queryIn("", args, allowFailure)
+}
+
+// queryIn is query in directory, the neutral one for an empty directory.
+func (c *Client) queryIn(directory string, args []string, allowFailure bool) (core.ProcessOutput, error) {
 	if err := c.ready(); err != nil {
 		return core.ProcessOutput{}, err
 	}
 	config := c.LaunchConfig()
+	if directory == "" {
+		directory = config.NeutralDirectory
+	}
 	output, err := c.runner.Run(config.Executable, args, core.ProcessOptions{
-		WorkingDirectory: config.NeutralDirectory,
+		WorkingDirectory: directory,
 		Environment:      VfoxEnvironment(config, false),
 	})
 	if err != nil {

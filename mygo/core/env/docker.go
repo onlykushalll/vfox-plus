@@ -228,7 +228,7 @@ func newContainer(engine dockerEngine, dockerContext string, c inspected) *conta
 	return &container{
 		engine: engine, context: dockerContext, id: c.ID, created: created,
 		info: Info{
-			ID: "container:" + hex.EncodeToString(sum[:6]), Kind: KindContainer, Name: name, Detail: detail,
+			ID: "container:" + hex.EncodeToString(sum[:6]), Kind: KindContainer, Name: name, Detail: detail, Via: engine.via,
 			Running: c.State.Running && !c.State.Paused, Project: folder, Instance: c.ID,
 		},
 	}
@@ -285,7 +285,7 @@ func (c *container) Connect(ctx context.Context) (*Connection, error) {
 		return nil, err
 	}
 	if workspace != "" {
-		connection.Directory = workspace
+		connection.Directory, connection.Workspace = workspace, workspace
 	}
 	mounts := current[0].Mounts
 	connection.TargetPath = func(_ context.Context, local string) (string, bool) {

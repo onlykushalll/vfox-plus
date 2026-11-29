@@ -15,6 +15,8 @@
 package core
 
 import (
+	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -29,6 +31,9 @@ type Files interface {
 	Join(elements ...string) string
 	// IsDir reports whether path is an existing directory.
 	IsDir(path string) bool
+	// ReadFile returns the content of the file at path, which fails with
+	// fs.ErrNotExist when there is none, and for a file larger than limit bytes.
+	ReadFile(path string, limit int64) ([]byte, error)
 	// Tree returns the files of directory, with at least those of entries, files
 	// and directories of it, that exist.
 	Tree(directory string, entries ...string) (fs.FS, error)
@@ -52,6 +57,31 @@ func (LocalFiles) IsDir(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && info.IsDir()
 }
+
+// ReadFile implements Files.
+func (LocalFiles) ReadFile(name string, limit int64) ([]byte, error) {
+	file, err := os.Open(name) //nolint:gosec // A file of a project or a plugin that the application reads.
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = file.Close() }()
+	if info, err := file.Stat(); err != nil {
+		return nil, err
+	} else if info.IsDir() {
+		return nil, &fs.PathError{Op: "read", Path: name, Err: fs.ErrNotExist}
+	}
+	content, err := io.ReadAll(io.LimitReader(file, limit+1))
+	if err == nil && int64(len(content)) > limit {
+		err = &fs.PathError{Op: "read", Path: name, Err: ErrTooLarge}
+	}
+	if err != nil {
+		return nil, err
+	}
+	return content, nil
+}
+
+// ErrTooLarge reports that a file is larger than what a read allows.
+var ErrTooLarge = errors.New("the file is too large")
 
 // Tree implements Files. The tree is the directory itself, read as it is walked.
 func (LocalFiles) Tree(directory string, _ ...string) (fs.FS, error) {

@@ -58,6 +58,9 @@ type Info struct {
 	// Detail says more about it: the image of a container, or the distribution
 	// whose Docker runs it.
 	Detail string
+	// Via is the distribution whose Docker runs a container, empty for the Docker
+	// of the machine of the application.
+	Via string
 	// Running reports whether commands can run in it.
 	Running bool
 	// Project is the folder of the project of a development container, on the
@@ -92,9 +95,12 @@ type Connection struct {
 	Environment map[string]string
 	// Executable is where vfox is, empty when none was found.
 	Executable string
-	// Directory is the folder of the project in the environment, of a container
-	// that has it mounted, or the home directory.
+	// Directory is where work starts in the environment: the folder of the project
+	// of a container that has it mounted, or the home directory.
 	Directory string
+	// Workspace is the folder of the project of a container that has it mounted,
+	// empty otherwise.
+	Workspace string
 	// TargetPath is the path in the environment of a path of the machine of the
 	// application, when it is visible there; nil translates nothing.
 	TargetPath func(ctx context.Context, path string) (string, bool)
