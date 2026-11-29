@@ -16,6 +16,7 @@ package screens
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/version-fox/vfox-plus/mygo/phone/i18n"
@@ -90,19 +91,34 @@ func TestTaskStatusTextShowsTheProgress(t *testing.T) {
 	}
 }
 
-func TestTheBadgeCountsTheTasksThatWaitOrRun(t *testing.T) {
+func TestTheOverviewListsTheActiveTasksAndTheLastThatEnded(t *testing.T) {
 	tasks := []remote.Task{
-		{ID: 1, Status: remote.TaskQueued},
+		{ID: 1, Status: remote.TaskSucceeded, FinishedAt: "2026-11-29T10:00:00Z"},
 		{ID: 2, Status: remote.TaskRunning},
-		{ID: 3, Status: remote.TaskSucceeded},
-		{ID: 4, Status: remote.TaskFailed},
-		{ID: 5, Status: remote.TaskCancelled},
+		{ID: 3, Status: remote.TaskFailed, FinishedAt: "2026-11-29T12:00:00Z"},
+		{ID: 4, Status: remote.TaskQueued},
+		{ID: 5, Status: remote.TaskCancelled, FinishedAt: "2026-11-29T11:00:00Z"},
+		{ID: 6, Status: remote.TaskSucceeded, FinishedAt: "2026-11-29T09:00:00Z"},
+		{ID: 7, Status: remote.TaskSucceeded, FinishedAt: "2026-11-29T09:00:00Z"},
 	}
-	if got := tasksBadge(tasks); got != 2 {
-		t.Errorf("tasksBadge = %d, want 2 (one queued, one running)", got)
+	ids := func(tasks []remote.Task) []int {
+		var out []int
+		for _, task := range tasks {
+			out = append(out, task.ID)
+		}
+		return out
 	}
-	if got := tasksBadge(nil); got != 0 {
-		t.Errorf("tasksBadge(nil) = %d, want 0", got)
+	if got := ids(activeTasks(tasks)); !slices.Equal(got, []int{4, 2}) {
+		t.Errorf("the active tasks are %v, want 4 and 2", got)
+	}
+	if got := ids(recentTasks(tasks)); !slices.Equal(got, []int{3, 5, 1}) {
+		t.Errorf("the recent tasks are %v, want 3, 5 and 1", got)
+	}
+	if got := ids(recentTasks(tasks[5:])); !slices.Equal(got, []int{7, 6}) {
+		t.Errorf("the tasks that ended at once are %v, want the newer first", got)
+	}
+	if tasks[0].ID != 1 || tasks[6].ID != 7 {
+		t.Error("the lists of the overview reordered the tasks that they were given")
 	}
 }
 

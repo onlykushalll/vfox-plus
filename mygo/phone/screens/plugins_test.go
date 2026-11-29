@@ -48,43 +48,59 @@ func pluginRegistry() remote.Inventory {
 	}
 }
 
-// pluginOpenTab shows the plugin tab, and waits until the registry has loaded.
-func pluginOpenTab(t *testing.T, root *Root, tt *ui.Tester) {
+// pluginOpenPage shows the page of the plugin registry, and waits until it has loaded.
+func pluginOpenPage(t *testing.T, root *Root, tt *ui.Tester) {
 	t.Helper()
-	root.App().SelectTab(app.TabPlugins)
+	root.App().SelectTab(app.TabToolchain)
+	if !root.App().Push(app.Page{Kind: app.PagePlugins}) {
+		t.Fatal("the page of the registry was refused")
+	}
 	settle(tt)
 	availWaitText(t, tt, "rust")
 }
 
-func TestThePluginTabListsTheRegistryWithItsSourcesAndMarks(t *testing.T) {
+// pluginStays checks that the window still shows the registry.
+func pluginStays(t *testing.T, tt *ui.Tester, root *Root) {
+	t.Helper()
+	for range 20 {
+		tt.Frame()
+	}
+	if pages := root.App().Pages(); len(pages) != 1 || pages[0] != (app.Page{Kind: app.PagePlugins}) {
+		t.Errorf("the pages are %v, want the registry", pages)
+	}
+}
+
+func TestTheRegistryListsItsPluginsWithTheirSourcesAndMarks(t *testing.T) {
 	f := availNewComputer(t)
 	f.inventory = pluginRegistry()
 	root := availRoot(t, f)
 	tt := ui.NewTester(root.View, 480, 900)
-	pluginOpenTab(t, root, tt)
-	for _, want := range []string{"Plugins", "Update all", "Add from source", "All", "Official", "Community", "version-fox/vfox-go", "example.com/rust", "zig", "Open", "Install"} {
+	pluginOpenPage(t, root, tt)
+	for _, want := range []string{"Plugins", "Add from source", "All", "Official", "Community", "version-fox/vfox-go", "example.com/rust", "zig", "Open", "Install"} {
 		if !hasText(tt, want) {
-			t.Errorf("the plugin tab has no %q; the frame shows %q", want, tt.Texts())
+			t.Errorf("the registry has no %q; the frame shows %q", want, tt.Texts())
 		}
+	}
+	if hasText(tt, "Update all") {
+		t.Error("the registry offers to update every plugin, which the toolchain does")
 	}
 	// Each plugin has the avatar of its initial, which the web draws for its name.
 	for _, initial := range []string{"G", "R", "Z"} {
 		if !hasText(tt, initial) {
-			t.Errorf("the plugin tab has no avatar %q; the frame shows %q", initial, tt.Texts())
+			t.Errorf("the registry has no avatar %q; the frame shows %q", initial, tt.Texts())
 		}
 	}
-	availShot(t, tt, "plugins-tab")
+	availShot(t, tt, "plugins-page")
 }
 
-// TestTheSystemsBackClosesTheDialogAndLeavesTheTab is what the key of Android sends, Escape and then Back, with a dialog open on a tab
-// that is not the home tab, where the back of the app goes to the home tab: the dialog closes, and the tab stays, as the dialog took
-// the back that was meant for it.
-func TestTheSystemsBackClosesTheDialogAndLeavesTheTab(t *testing.T) {
+// TestTheSystemsBackClosesTheDialogAndLeavesThePage is what the key of Android sends, Escape and then Back, with a dialog open on a
+// page: the dialog closes, and the page stays, as the dialog took the back that was meant for it. The next back leaves the page.
+func TestTheSystemsBackClosesTheDialogAndLeavesThePage(t *testing.T) {
 	f := availNewComputer(t)
 	f.inventory = pluginRegistry()
 	root := availRoot(t, f)
 	tt := ui.NewTester(root.View, 480, 900)
-	pluginOpenTab(t, root, tt)
+	pluginOpenPage(t, root, tt)
 	if err := tt.Click("Add from source"); err != nil {
 		t.Fatalf("Click(Add from source): %v", err)
 	}
@@ -98,14 +114,15 @@ func TestTheSystemsBackClosesTheDialogAndLeavesTheTab(t *testing.T) {
 	if hasText(tt, "Add a plugin") {
 		t.Errorf("the dialog is still open after the back; the frame shows %q", tt.Texts())
 	}
-	if tab := root.App().Tab(); tab != app.TabPlugins {
-		t.Errorf("tab %v after the back that closed the dialog, want the plugins tab", tab)
+	if pages := root.App().Pages(); len(pages) != 1 {
+		t.Errorf("the pages %v after the back that closed the dialog, want the registry", pages)
 	}
-	// The back that comes with no dialog open is the app's: it goes to the home tab.
-	tt.Key(0, ui.KeyBack)
+	// The back that comes with no dialog open leaves the page.
+	mods, key := backKey()
+	tt.Key(mods, key)
 	settle(tt)
-	if tab := root.App().Tab(); tab != app.TabHome {
-		t.Errorf("tab %v after the next back, want the home tab", tab)
+	if pages := root.App().Pages(); len(pages) != 0 || root.App().Tab() != app.TabToolchain {
+		t.Errorf("the pages %v on tab %v after the next back, want the toolchain", pages, root.App().Tab())
 	}
 }
 
@@ -114,7 +131,7 @@ func TestThePluginSearchMatchesNamesAndHomepages(t *testing.T) {
 	f.inventory = pluginRegistry()
 	root := availRoot(t, f)
 	tt := ui.NewTester(root.View, 480, 900)
-	pluginOpenTab(t, root, tt)
+	pluginOpenPage(t, root, tt)
 
 	if err := tt.Click("Search plugins…"); err != nil {
 		t.Fatalf("Click(search): %v", err)
@@ -140,7 +157,7 @@ func TestThePluginFilterKeepsTheOfficialOrTheCommunityPlugins(t *testing.T) {
 	f.inventory = pluginRegistry()
 	root := availRoot(t, f)
 	tt := ui.NewTester(root.View, 480, 900)
-	pluginOpenTab(t, root, tt)
+	pluginOpenPage(t, root, tt)
 
 	if err := tt.Click("Official"); err != nil {
 		t.Fatalf("Click(Official): %v", err)
@@ -159,12 +176,12 @@ func TestThePluginFilterKeepsTheOfficialOrTheCommunityPlugins(t *testing.T) {
 	}
 }
 
-func TestInstallingAPluginFromTheRegistryStartsAddAndShowsTheTasks(t *testing.T) {
+func TestInstallingAPluginFromTheRegistryStartsAddAndStays(t *testing.T) {
 	f := availNewComputer(t)
 	f.inventory = pluginRegistry()
 	root := availRoot(t, f)
 	tt := ui.NewTester(root.View, 480, 900)
-	pluginOpenTab(t, root, tt)
+	pluginOpenPage(t, root, tt)
 
 	if err := tt.Click("Install"); err != nil {
 		t.Fatalf("Click(Install): %v", err)
@@ -173,24 +190,7 @@ func TestInstallingAPluginFromTheRegistryStartsAddAndShowsTheTasks(t *testing.T)
 	if got := calls[0]; got.Method != "POST" || got.Path != "/api/tasks" || got.Body != `{"operation":"add","source":"rust"}` {
 		t.Errorf("the install sent %+v", got)
 	}
-	availWaitTab(t, tt, root)
-}
-
-func TestUpdateAllStartsAnUpdateOfEveryPlugin(t *testing.T) {
-	f := availNewComputer(t)
-	f.inventory = pluginRegistry()
-	root := availRoot(t, f)
-	tt := ui.NewTester(root.View, 480, 900)
-	pluginOpenTab(t, root, tt)
-
-	if err := tt.Click("Update all"); err != nil {
-		t.Fatalf("Click(Update all): %v", err)
-	}
-	calls := availWaitCalls(t, tt, f)
-	if got := calls[0].Body; got != `{"operation":"update"}` {
-		t.Errorf("update all sent %s", got)
-	}
-	availWaitTab(t, tt, root)
+	pluginStays(t, tt, root)
 }
 
 func TestAnInstalledPluginOpensItsSDK(t *testing.T) {
@@ -198,15 +198,15 @@ func TestAnInstalledPluginOpensItsSDK(t *testing.T) {
 	f.inventory = pluginRegistry()
 	root := availRoot(t, f)
 	tt := ui.NewTester(root.View, 480, 900)
-	pluginOpenTab(t, root, tt)
+	pluginOpenPage(t, root, tt)
 
 	if err := tt.Click("Open"); err != nil {
 		t.Fatalf("Click(Open): %v", err)
 	}
 	settle(tt)
 	pages := root.App().Pages()
-	if len(pages) != 1 || pages[0] != (app.Page{Kind: app.PageSDK, Name: "go"}) {
-		t.Errorf("pages after Open: %v, want the SDK go", pages)
+	if len(pages) != 2 || pages[1] != (app.Page{Kind: app.PageSDK, Name: "go"}) {
+		t.Errorf("pages after Open: %v, want the SDK go above the registry", pages)
 	}
 }
 
@@ -215,7 +215,7 @@ func TestAddFromSourceSendsTheAddressAndTheAlias(t *testing.T) {
 	f.inventory = pluginRegistry()
 	root := availRoot(t, f)
 	tt := ui.NewTester(root.View, 480, 900)
-	pluginOpenTab(t, root, tt)
+	pluginOpenPage(t, root, tt)
 
 	if err := tt.Click("Add from source"); err != nil {
 		t.Fatalf("Click(Add from source): %v", err)
@@ -238,7 +238,7 @@ func TestAddFromSourceSendsTheAddressAndTheAlias(t *testing.T) {
 	if got := calls[0]; got.Method != "POST" || got.Path != "/api/plugins" || got.Body != `{"source":"https://example.com/x.git","alias":"xx"}` {
 		t.Errorf("add from source sent %+v", got)
 	}
-	availWaitTab(t, tt, root)
+	pluginStays(t, tt, root)
 }
 
 // pluginFile writes a file with the name and the content in a new directory, and returns its path.
@@ -262,7 +262,7 @@ func pickerThatChooses(root *Root, path string, err error) <-chan struct{} {
 	return shown
 }
 
-// pluginOpenAddDialog opens the dialog of "Add from source" on the plugin tab.
+// pluginOpenAddDialog opens the dialog of "Add from source" on the registry.
 func pluginOpenAddDialog(t *testing.T, tt *ui.Tester) {
 	t.Helper()
 	if err := tt.Click("Add from source"); err != nil {
@@ -278,7 +278,7 @@ func TestChoosingAFileUploadsItWithTheAlias(t *testing.T) {
 	path := pluginFile(t, "demo.lua", "-- a plugin\n")
 	pickerThatChooses(root, path, nil)
 	tt := ui.NewTester(root.View, 480, 900)
-	pluginOpenTab(t, root, tt)
+	pluginOpenPage(t, root, tt)
 	pluginOpenAddDialog(t, tt)
 
 	if err := tt.Click("Alias (optional)"); err != nil {
@@ -299,8 +299,8 @@ func TestChoosingAFileUploadsItWithTheAlias(t *testing.T) {
 			t.Errorf("the form lacks %q:\n%s", want, got.Body)
 		}
 	}
-	// As in the web, the plugin is added and the tasks tab follows; the file of the user stays.
-	availWaitTab(t, tt, root)
+	// The plugin is added and the registry stays; the file of the user stays.
+	pluginStays(t, tt, root)
 	if _, err := os.Stat(path); err != nil {
 		t.Errorf("the file that the user chose is gone: %v", err)
 	}
@@ -312,7 +312,7 @@ func TestGoingBackFromThePickerAddsNothing(t *testing.T) {
 	root := availRoot(t, f)
 	shown := pickerThatChooses(root, "", nil)
 	tt := ui.NewTester(root.View, 480, 900)
-	pluginOpenTab(t, root, tt)
+	pluginOpenPage(t, root, tt)
 	pluginOpenAddDialog(t, tt)
 
 	if err := tt.Click("Choose a file"); err != nil {
@@ -323,7 +323,7 @@ func TestGoingBackFromThePickerAddsNothing(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("the picker was not shown")
 	}
-	// Nothing follows the picker: the frames that are drawn after it show the same tab.
+	// Nothing follows the picker: the frames that are drawn after it show the same page.
 	for range 20 {
 		tt.Frame()
 		time.Sleep(5 * time.Millisecond)
@@ -331,9 +331,7 @@ func TestGoingBackFromThePickerAddsNothing(t *testing.T) {
 	if calls := f.recorded(); len(calls) != 0 {
 		t.Errorf("a picker that chose nothing sent %+v", calls)
 	}
-	if root.App().Tab() != app.TabPlugins {
-		t.Errorf("the window shows tab %v after a picker that chose nothing, want the plugins", root.App().Tab())
-	}
+	pluginStays(t, tt, root)
 	// Going back is not a failure of any kind: no message of an error is shown.
 	for kind := app.KindNone + 1; kind <= app.KindOther; kind++ {
 		if text := noticeText(kind); text != "" && hasText(tt, text) {
@@ -348,7 +346,7 @@ func TestAFileThatIsNotAPluginIsRefusedAtOnce(t *testing.T) {
 	root := availRoot(t, f)
 	pickerThatChooses(root, pluginFile(t, "notes.txt", "not a plugin"), nil)
 	tt := ui.NewTester(root.View, 480, 900)
-	pluginOpenTab(t, root, tt)
+	pluginOpenPage(t, root, tt)
 	pluginOpenAddDialog(t, tt)
 
 	if err := tt.Click("Choose a file"); err != nil {
@@ -358,9 +356,7 @@ func TestAFileThatIsNotAPluginIsRefusedAtOnce(t *testing.T) {
 	if calls := f.recorded(); len(calls) != 0 {
 		t.Errorf("a file that is not a plugin was sent: %+v", calls)
 	}
-	if root.App().Tab() != app.TabPlugins {
-		t.Errorf("the window shows tab %v after a refused file, want the plugins", root.App().Tab())
-	}
+	pluginStays(t, tt, root)
 	availShot(t, tt, "add-plugin-refused")
 }
 
@@ -370,7 +366,7 @@ func TestAPickerThatFailsSaysSo(t *testing.T) {
 	root := availRoot(t, f)
 	pickerThatChooses(root, "", errors.New("the system picker failed"))
 	tt := ui.NewTester(root.View, 480, 900)
-	pluginOpenTab(t, root, tt)
+	pluginOpenPage(t, root, tt)
 	pluginOpenAddDialog(t, tt)
 
 	if err := tt.Click("Choose a file"); err != nil {
@@ -405,14 +401,13 @@ func TestThePickersCopyIsRemovedAfterTheUpload(t *testing.T) {
 	root := availRoot(t, f)
 	pickerThatChooses(root, path, nil)
 	tt := ui.NewTester(root.View, 480, 900)
-	pluginOpenTab(t, root, tt)
+	pluginOpenPage(t, root, tt)
 	pluginOpenAddDialog(t, tt)
 
 	if err := tt.Click("Choose a file"); err != nil {
 		t.Fatalf("Click(Choose a file): %v", err)
 	}
 	availWaitCalls(t, tt, f)
-	availWaitTab(t, tt, root)
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		if _, err := os.Stat(copyDir); errors.Is(err, os.ErrNotExist) {
@@ -476,7 +471,7 @@ func TestAddFromSourceNeedsASource(t *testing.T) {
 	f.inventory = pluginRegistry()
 	root := availRoot(t, f)
 	tt := ui.NewTester(root.View, 480, 900)
-	pluginOpenTab(t, root, tt)
+	pluginOpenPage(t, root, tt)
 
 	if err := tt.Click("Add from source"); err != nil {
 		t.Fatalf("Click(Add from source): %v", err)
@@ -494,7 +489,7 @@ func TestAHomepageThatIsNotAWebAddressIsNotOpened(t *testing.T) {
 	f.inventory = pluginRegistry()
 	root := availRoot(t, f)
 	tt := ui.NewTester(root.View, 480, 900)
-	pluginOpenTab(t, root, tt)
+	pluginOpenPage(t, root, tt)
 
 	if err := tt.Click("Search plugins…"); err != nil {
 		t.Fatalf("Click(search): %v", err)
@@ -515,7 +510,7 @@ func TestAWebHomepageIsOpenedInTheBrowser(t *testing.T) {
 	f.inventory = pluginRegistry()
 	root := availRoot(t, f)
 	tt := ui.NewTester(root.View, 480, 900)
-	pluginOpenTab(t, root, tt)
+	pluginOpenPage(t, root, tt)
 
 	if err := tt.Click("Search plugins…"); err != nil {
 		t.Fatalf("Click(search): %v", err)
@@ -532,16 +527,16 @@ func TestAWebHomepageIsOpenedInTheBrowser(t *testing.T) {
 	}
 }
 
-func TestThePluginTabShowsItsLoadingUntilTheRegistryAnswers(t *testing.T) {
+func TestTheRegistryShowsItsLoadingUntilTheComputerAnswers(t *testing.T) {
 	f := availNewComputer(t)
 	f.inventory = pluginRegistry()
 	release := f.holdReads(t)
 	root := availRoot(t, f)
 	tt := ui.NewTester(root.View, 480, 900)
-	root.App().SelectTab(app.TabPlugins)
+	root.App().Push(app.Page{Kind: app.PagePlugins})
 	settle(tt)
 	if !hasText(tt, "Loading…") {
-		t.Errorf("the plugin tab does not show its loading; the frame shows %q", tt.Texts())
+		t.Errorf("the registry does not show its loading; the frame shows %q", tt.Texts())
 	}
 	availShot(t, tt, "plugins-loading")
 	release()
@@ -555,7 +550,7 @@ func TestAFailedRegistryShowsItsErrorAndARetry(t *testing.T) {
 	}
 	root := availRoot(t, f)
 	tt := ui.NewTester(root.View, 480, 900)
-	root.App().SelectTab(app.TabPlugins)
+	root.App().Push(app.Page{Kind: app.PagePlugins})
 	settle(tt)
 	availWaitText(t, tt, "Request failed.")
 	if !hasText(tt, "the registry is offline") || !hasText(tt, "Retry") {
@@ -573,7 +568,7 @@ func TestTheRegistryShowsItsFirstPluginsAndAddsMore(t *testing.T) {
 	f.inventory = remote.Inventory{Registry: remote.Section[[]remote.AvailablePlugin]{Value: plugins}}
 	root := availRoot(t, f)
 	tt := ui.NewTester(root.View, 480, 900)
-	root.App().SelectTab(app.TabPlugins)
+	root.App().Push(app.Page{Kind: app.PagePlugins})
 	settle(tt)
 	availWaitText(t, tt, "plugin-000")
 	if !hasText(tt, "Show 50 more") || hasText(tt, "plugin-200") {
@@ -592,7 +587,7 @@ func TestAnEmptyRegistrySaysNoPluginMatches(t *testing.T) {
 	f.inventory = remote.Inventory{Registry: remote.Section[[]remote.AvailablePlugin]{Value: []remote.AvailablePlugin{}}}
 	root := availRoot(t, f)
 	tt := ui.NewTester(root.View, 480, 900)
-	root.App().SelectTab(app.TabPlugins)
+	root.App().Push(app.Page{Kind: app.PagePlugins})
 	settle(tt)
 	availWaitText(t, tt, "No plugins match.")
 	availShot(t, tt, "plugins-empty")

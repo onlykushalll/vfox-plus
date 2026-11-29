@@ -14,8 +14,9 @@
 
 package screens
 
-// The SDK tab: the plugins that are installed, with the version each has in use.
-// The page of a plugin is in page_sdk.go and its files.
+// The toolchain tab: the plugins that are installed, with the version each has in
+// use, and the way to the plugin registry, where plugins are added. The page of a
+// plugin is in page_sdk.go and its files.
 
 import (
 	"strconv"
@@ -29,20 +30,45 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
 )
 
-// sdksTab is the SDK tab, which lists the plugins that are installed, with a search
-// over their names. A tap opens the page of the plugin. The list reads the installed
-// plugins of the inventory; the registry is the plugins tab's.
-func (r *Root) sdksTab(k kit.Ctx) {
+// toolchainTab is the toolchain tab, which lists the plugins that are installed, with
+// a search over their names, under the actions that refresh them, update every
+// plugin and open the registry. A tap on a plugin opens its page. The list reads the
+// installed plugins of the inventory; the registry is the page of the plugins.
+func (r *Root) toolchainTab(k kit.Ctx) {
+	inventory, _ := r.service.Inventory().Value()
 	ui.Column(k.Context).Fill().Children(func() {
-		kit.PageHeader(k, tabTitle(app.TabSDKs), "", nil, func() {
-			kit.IconButton(k, kit.IconButtonSpec{
-				ID:      "sdkRefresh",
-				Icon:    "refresh",
-				Tooltip: i18n.Text("refresh"),
-				OnClick: r.service.Refresh,
-			})
-		})
+		kit.PageHeader(k, tabTitle(app.TabToolchain), "", nil,
+			func() {
+				kit.IconButton(k, kit.IconButtonSpec{
+					ID:      "sdkRefresh",
+					Icon:    "refresh",
+					Tooltip: i18n.Text("refresh"),
+					OnClick: r.service.Refresh,
+				})
+			},
+			func() {
+				kit.IconButton(k, kit.IconButtonSpec{
+					ID:       "updateAll",
+					Icon:     "update",
+					Tooltip:  i18n.Text("updateAll"),
+					Disabled: len(inventory.Installed.Value) == 0,
+					OnClick:  func() { r.runTask(remote.TaskRequest{Operation: remote.RequestUpdate}) },
+				})
+			},
+			func() { r.addPluginButton(k, "addPlugin") },
+		)
 		r.sdkListBody(k)
+	})
+}
+
+// addPluginButton opens the plugin registry, where a plugin is added.
+func (r *Root) addPluginButton(k kit.Ctx, id string) {
+	kit.Button(k, kit.ButtonSpec{
+		ID:      id,
+		Kind:    kit.TonalButton,
+		Icon:    "add",
+		Label:   i18n.Text("addPlugin"),
+		OnClick: func() { r.app.Push(app.Page{Kind: app.PagePlugins}) },
 	})
 }
 
@@ -80,21 +106,13 @@ func (r *Root) sdkListBody(k kit.Ctx) {
 	})
 }
 
-// sdkNoPlugins says that no plugin is installed, and offers the plugins tab, where
-// one is added.
+// sdkNoPlugins says that no plugin is installed, and offers the plugin registry,
+// where one is added.
 func (r *Root) sdkNoPlugins(k kit.Ctx) {
 	kit.StatusMessage(k, kit.StatusSpec{
-		Icon:  "sdks",
-		Title: i18n.Text("noSdks"),
-		Actions: []func(){func() {
-			kit.Button(k, kit.ButtonSpec{
-				ID:      "sdkAddPlugin",
-				Kind:    kit.TonalButton,
-				Icon:    "add",
-				Label:   i18n.Text("add"),
-				OnClick: func() { r.app.SelectTab(app.TabPlugins) },
-			})
-		}},
+		Icon:    "toolchain",
+		Title:   i18n.Text("noSdks"),
+		Actions: []func(){func() { r.addPluginButton(k, "sdkAddPlugin") }},
 	})
 }
 

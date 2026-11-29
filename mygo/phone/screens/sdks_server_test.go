@@ -26,7 +26,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -73,6 +76,22 @@ type sdkFake struct {
 	Infos map[string]remote.PluginInfo
 	// Fail answers the request "METHOD /path" with a failure instead of its answer.
 	Fail map[string]sdkFailure
+	// Tasks is the answer of GET /api/tasks; the computer adds the tasks that are
+	// started.
+	Tasks []remote.Task
+	// Projects is the answer of GET /api/projects; nil answers 404, as a computer
+	// with an older vfox+ does.
+	Projects *remote.Projects
+	// Found are the answers of GET /api/sdks/<name>/detect; a name without one gets
+	// 404, as a plugin that cannot look does.
+	Found map[string][]remote.Detected
+	// Versions are the answers of GET /api/sdks/<name>/versions.
+	Versions map[string][]remote.AvailableVersion
+	// Doctor is the answer of GET /api/doctor.
+	Doctor remote.DoctorReport
+	// Environments is the answer of GET /api/environments; nil answers 404, as a
+	// computer with an older vfox+ does.
+	Environments *remote.Environments
 
 	mu    sync.Mutex
 	gate  chan struct{}
@@ -87,6 +106,9 @@ func newSDKFake(t *testing.T) *sdkFake {
 		Aliases:  map[string][]remote.VersionAlias{},
 		Infos:    map[string]remote.PluginInfo{},
 		Fail:     map[string]sdkFailure{},
+		Found:    map[string][]remote.Detected{},
+		Versions: map[string][]remote.AvailableVersion{},
+		Doctor:   remote.DoctorReport{OK: true, Findings: []remote.DoctorFinding{}},
 	}
 	fake.server = newTLSServer(t, http.HandlerFunc(fake.serve))
 	return fake
@@ -119,12 +141,12 @@ func (f *sdkFake) Requests(method, prefix string) []sdkCall {
 // serve answers the requests of the remote API that the screens make.
 func (f *sdkFake) serve(w http.ResponseWriter, req *http.Request) {
 	body, _ := io.ReadAll(req.Body)
-	path := req.URL.Path
+	requested := req.URL.Path
 	if req.URL.RawQuery != "" {
-		path += "?" + req.URL.RawQuery
+		requested += "?" + req.URL.RawQuery
 	}
 	f.mu.Lock()
-	f.calls = append(f.calls, sdkCall{Method: req.Method, Path: path, Body: string(body)})
+	f.calls = append(f.calls, sdkCall{Method: req.Method, Path: requested, Body: string(body)})
 	gate := f.gate
 	failure, failing := f.Fail[req.Method+" "+req.URL.Path]
 	f.mu.Unlock()
@@ -140,7 +162,23 @@ func (f *sdkFake) serve(w http.ResponseWriter, req *http.Request) {
 	case req.Method == http.MethodGet && req.URL.Path == "/api/inventory":
 		f.reply(w, f.Inventory)
 	case req.Method == http.MethodGet && req.URL.Path == "/api/tasks":
-		f.reply(w, []remote.Task{})
+		f.mu.Lock()
+		tasks := append([]remote.Task{}, f.Tasks...)
+		f.mu.Unlock()
+		f.reply(w, tasks)
+	case req.Method == http.MethodGet && strings.HasPrefix(req.URL.Path, "/api/tasks/"):
+		f.serveTask(w, req)
+	case req.Method == http.MethodPost && strings.HasPrefix(req.URL.Path, "/api/tasks/") && strings.HasSuffix(req.URL.Path, "/cancel"):
+		f.cancelTask(w, req)
+	case req.URL.Path == "/api/projects" || req.URL.Path == "/api/projects/install":
+		f.serveProjects(w, req, body)
+	case req.Method == http.MethodGet && req.URL.Path == "/api/doctor":
+		f.mu.Lock()
+		report := f.Doctor
+		f.mu.Unlock()
+		f.reply(w, report)
+	case req.Method == http.MethodGet && req.URL.Path == "/api/environments" && f.Environments != nil:
+		f.reply(w, f.Environments)
 	case req.Method == http.MethodGet && req.URL.Path == "/api/settings":
 		f.reply(w, remote.AppSettings{Language: remote.LanguageSystem})
 	case req.Method == http.MethodGet && req.URL.Path == "/api/events":
@@ -152,11 +190,14 @@ func (f *sdkFake) serve(w http.ResponseWriter, req *http.Request) {
 		}
 		<-req.Context().Done()
 	case req.Method == http.MethodPost && req.URL.Path == "/api/tasks":
-		var task remote.TaskRequest
-		_ = json.Unmarshal(body, &task)
+		var request remote.TaskRequest
+		_ = json.Unmarshal(body, &request)
+		f.mu.Lock()
+		task := f.queueLocked(request.Operation, request.Sdk, request.Version)
+		f.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusCreated)
-		_ = json.NewEncoder(w).Encode(remote.Task{ID: 1, Operation: task.Operation, Sdk: task.Sdk, Status: remote.TaskQueued})
+		_ = json.NewEncoder(w).Encode(task)
 	case strings.HasPrefix(req.URL.Path, "/api/sdks/"):
 		f.serveSdk(w, req)
 	case req.URL.Path == "/api/config" || req.URL.Path == "/api/config/":
@@ -190,9 +231,99 @@ func (f *sdkFake) serveSdk(w http.ResponseWriter, req *http.Request) {
 		}
 		f.reply(w, info)
 	case req.Method == http.MethodGet && what == "versions":
-		f.reply(w, []remote.AvailableVersion{})
+		f.reply(w, append([]remote.AvailableVersion{}, f.Versions[name]...))
+	case req.Method == http.MethodGet && what == "detect":
+		found, ok := f.Found[name]
+		if !ok {
+			http.Error(w, "the plugin cannot detect SDKs installed elsewhere", http.StatusNotFound)
+			return
+		}
+		f.reply(w, found)
 	case req.Method == http.MethodPut && (what == "variables" || what == "search"):
 		w.WriteHeader(http.StatusNoContent)
+	default:
+		http.NotFound(w, req)
+	}
+}
+
+// queueLocked adds a task that waits, as the computer queues one. f.mu is held.
+func (f *sdkFake) queueLocked(operation, sdk, version string) remote.Task {
+	id := 1
+	for _, task := range f.Tasks {
+		id = max(id, task.ID+1)
+	}
+	task := remote.Task{
+		ID: id, Operation: operation, Sdk: sdk, Version: version, Status: remote.TaskQueued,
+		CommandLine: "vfox " + operation, CreatedAt: "2026-11-29T10:00:00Z", Log: []string{},
+	}
+	f.Tasks = append(f.Tasks, task)
+	return task
+}
+
+// serveTask answers GET /api/tasks/<id>.
+func (f *sdkFake) serveTask(w http.ResponseWriter, req *http.Request) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, task := range f.Tasks {
+		if "/api/tasks/"+strconv.Itoa(task.ID) == req.URL.Path {
+			f.reply(w, task)
+			return
+		}
+	}
+	http.NotFound(w, req)
+}
+
+// cancelTask cancels the task of POST /api/tasks/<id>/cancel.
+func (f *sdkFake) cancelTask(w http.ResponseWriter, req *http.Request) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i := range f.Tasks {
+		if "/api/tasks/"+strconv.Itoa(f.Tasks[i].ID)+"/cancel" == req.URL.Path {
+			f.Tasks[i].Status = remote.TaskCancelled
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+	}
+	http.NotFound(w, req)
+}
+
+// serveProjects answers the routes of the projects, which a computer without any
+// answers with 404.
+func (f *sdkFake) serveProjects(w http.ResponseWriter, req *http.Request, body []byte) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.Projects == nil {
+		http.NotFound(w, req)
+		return
+	}
+	var request struct {
+		Path string `json:"path"`
+	}
+	_ = json.Unmarshal(body, &request)
+	switch {
+	case req.Method == http.MethodGet && req.URL.Path == "/api/projects":
+		f.reply(w, f.Projects)
+	case req.Method == http.MethodPost && req.URL.Path == "/api/projects":
+		f.Projects.Suggestions = slices.DeleteFunc(f.Projects.Suggestions, func(s string) bool { return s == request.Path })
+		f.Projects.Projects = append(f.Projects.Projects, remote.Project{
+			Path: request.Path, Name: path.Base(request.Path), Source: remote.ProjectContainer,
+		})
+		f.reply(w, f.Projects)
+	case req.Method == http.MethodDelete && req.URL.Path == "/api/projects":
+		removed := req.URL.Query().Get("path")
+		f.Projects.Projects = slices.DeleteFunc(f.Projects.Projects, func(p remote.Project) bool { return p.Path == removed })
+		f.reply(w, f.Projects)
+	case req.Method == http.MethodPost && req.URL.Path == "/api/projects/install":
+		queued := []remote.Task{}
+		project, _ := f.Projects.Find(request.Path)
+		for _, tool := range project.Tools {
+			if tool.Installable() {
+				queued = append(queued, f.queueLocked(remote.OperationInstall, tool.Sdk, tool.Required))
+			}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(queued)
 	default:
 		http.NotFound(w, req)
 	}

@@ -14,14 +14,15 @@
 
 package screens
 
-// The helpers that the SDK tab and the SDK page share: the states of the
-// inventory, the requests that change the computer, and the texts of the plugins
-// and of their errors.
+// The helpers that the toolchain tab and the pages of the plugins share, and that
+// the other screens use as well: the states of the inventory, the requests that
+// change the computer, and the texts of the plugins and of their errors.
 
 import (
 	"context"
 	"errors"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -94,17 +95,17 @@ func sdkPartsLine(parts remote.VersionParts, chinese bool) string {
 	return sdkJoin(" · ", names...)
 }
 
-// sdkAliasesOf names the aliases of a version of the plugin name, as "@j17, @lts".
-// An alias names the version when its target is name@version, which vfox writes,
-// or the version itself.
-func sdkAliasesOf(aliases []remote.VersionAlias, name, version string) string {
-	var named []string
+// sdkAliasesOf names the aliases that stand for a version of the plugin name, each
+// once: those of the version's marks, and those of the plugin's aliases whose target
+// is name@version, which vfox writes, or the version itself.
+func sdkAliasesOf(marks remote.VersionMarks, aliases []remote.VersionAlias, name, version string) []string {
+	named := slices.Clone(marks.Aliases)
 	for _, alias := range aliases {
-		if alias.Sdk == name && (alias.Target == name+"@"+version || alias.Target == version) {
-			named = append(named, "@"+alias.Alias)
+		if alias.Sdk == name && (alias.Target == name+"@"+version || alias.Target == version) && !slices.Contains(named, alias.Alias) {
+			named = append(named, alias.Alias)
 		}
 	}
-	return strings.Join(named, ", ")
+	return named
 }
 
 // sdkWebAddress returns the address when it is an absolute http or https address,
@@ -193,14 +194,25 @@ func sdkShowMore(k kit.Ctx, id string, remaining int, limit *int) {
 	})
 }
 
-// sdkRun starts a task on the computer, which runs it in the background. Its
-// progress is on the tasks tab, so the snack bar says where it is, instead of the
-// tab opening as the web interface does.
-func (r *Root) sdkRun(request remote.TaskRequest) {
+// runTask queues a task on the computer, in the background. The dock at the bottom of
+// the page shows how it goes.
+func (r *Root) runTask(request remote.TaskRequest) {
+	r.startTask(request, "")
+}
+
+// queueTask is runTask for a page without the dock, which says that the task waits
+// for its turn.
+func (r *Root) queueTask(request remote.TaskRequest) {
+	r.startTask(request, "statusQueued")
+}
+
+// startTask queues a task on the computer, in the background, and says done when it
+// is queued, unless done is "".
+func (r *Root) startTask(request remote.TaskRequest, done string) {
 	r.Do(func(ctx context.Context) error {
 		_, err := r.service.StartTask(ctx, request)
 		return err
-	}, "sdkQueued")
+	}, done)
 }
 
 // sdkPutConfig sets a key of the vfox configuration. The inventory that shows the

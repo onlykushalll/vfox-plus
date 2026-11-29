@@ -25,17 +25,18 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
 )
 
-// tasksTab is the tasks tab: what vfox has done and is doing, the newest first. A
-// row opens its output under it, and the task page and the full log open from
-// there. The list is a virtual list, so that only the rows on the screen are built.
-func (r *Root) tasksTab(k kit.Ctx) {
+// tasksPage is the list of tasks: what vfox has done and is doing, in every
+// environment, the newest first. A row opens its output under it, and the task page
+// and the full log open from there. The list is a virtual list, so that only the rows
+// on the screen are built. The button that forgets the finished tasks is in the bar
+// of the page.
+func (r *Root) tasksPage(k kit.Ctx) {
 	column := ui.Column(k.Context).Fill()
 	list := ui.Local(column, "list", func() ui.ListState { return ui.ListState{} })
 	res := r.service.Tasks()
 	values, loaded := res.Value()
 	tasks, cut := newestTasks(values)
 	column.Children(func() {
-		kit.PageHeader(k, i18n.Text("tasksH"), "", nil, func() { r.taskClearButton(k) })
 		switch {
 		case !loaded && res.Phase() == app.Failed:
 			ui.Column(k.Context).Grow(1).Shrink(1).Children(func() {
@@ -73,20 +74,22 @@ func (r *Root) tasksTab(k kit.Ctx) {
 // announceTasks shows a snack bar for each task that succeeded, failed or was
 // cancelled since the last call with the same watch. The first call only records
 // the statuses. The window calls it on every frame with its one watch (see
-// Root.sync), so the message of a task that ends is shown once, on whatever tab is
-// shown. It reads the tasks of every environment of the computer, which loads them
-// when they are out of date, and it does nothing until they have loaded.
+// Root.sync), so the message of a task that ends is shown once, on whatever page is
+// shown. A page with the dock of the tasks says nothing: the dock is where the
+// message would be. It reads the tasks of every environment of the computer, which
+// loads them when they are out of date, and it does nothing until they have loaded.
 func (r *Root) announceTasks(k kit.Ctx, watch *taskWatch) {
 	values, loaded := r.service.Tasks().Value()
 	if !loaded {
 		return
 	}
 	watch.place = r.taskPlace
-	for _, message := range watch.observe(values) {
-		k.Env.ShowSnackbar(kit.Snack{
-			Text: message, Action: i18n.Text("view"),
-			OnAction: func() { r.app.SelectTab(app.TabTasks) },
-		})
+	messages := watch.observe(values)
+	if r.dockShown() {
+		return
+	}
+	for _, message := range messages {
+		k.Env.ShowSnackbar(kit.Snack{Text: message, Action: i18n.Text("view"), OnAction: r.openTasks})
 	}
 }
 

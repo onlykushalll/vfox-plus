@@ -12,28 +12,47 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// This file holds the messages of the home tab. Its screens' group owns it, and no
-// other group edits it. Add the messages in an init function, with Register:
-//
-//	func init() {
-//		Register(map[string][2]string{
-//			"someKey": {"English text.", "中文文本。"},
-//		})
-//	}
-//
-// Every key is checked by the tests: a key used in the code must be registered.
-
 package i18n
 
+// The messages of the destinations of the app, and of the dock of the tasks that
+// is at the bottom of its pages.
 func init() {
 	Register(map[string][2]string{
-		"homeVersion": {
-			"vfox {version}",
-			"vfox {version}",
+		"overview": {
+			"Overview",
+			"总览",
 		},
-		"copyCommand": {
-			"Copy",
-			"复制",
+		"projects": {
+			"Projects",
+			"项目",
+		},
+		"toolchain": {
+			"Toolchain",
+			"工具链",
+		},
+		"allTasks": {
+			"All tasks",
+			"全部任务",
+		},
+		"dockDownloading": {
+			"Downloading {n}%",
+			"下载中 {n}%",
+		},
+		"dockRunning": {
+			"Running",
+			"运行中",
+		},
+		"dockQueued": {
+			"{n} queued",
+			"还有 {n} 个排队",
+		},
+		"dockFailed": {
+			"{title} failed",
+			"{title} 失败",
+		},
+		"dockDismiss": {
+			"Dismiss",
+			"忽略",
 		},
 	})
 }

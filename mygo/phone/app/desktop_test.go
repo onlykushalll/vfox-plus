@@ -76,10 +76,12 @@ type desktop struct {
 	// those besides the computer.
 	environments []remote.Environment
 	inventories  map[string]remote.VfoxStatus
-	streams      int
-	opened       int
-	cut          chan struct{}
-	releases     []func()
+	// projects are the projects of the computer and of every environment.
+	projects remote.Projects
+	streams  int
+	opened   int
+	cut      chan struct{}
+	releases []func()
 }
 
 // newDesktop starts a computer with one failed task, and a configuration of one key.
@@ -108,6 +110,13 @@ func newDesktop(t *testing.T) *desktop {
 		cut:      make(chan struct{}),
 
 		inventories: map[string]remote.VfoxStatus{},
+		projects: remote.Projects{
+			Projects: []remote.Project{{
+				Path: "/work/app", Name: "app", Source: remote.ProjectAdded, File: true, Missing: 1,
+				Tools: []remote.ProjectTool{{Sdk: "golang", Required: "1.27.0"}},
+			}},
+			Suggestions: []string{"/work/web"},
+		},
 	}
 	// The server logs the handshakes that the tests refuse on purpose: that is noise.
 	d.server = httptest.NewUnstartedServer(d)
@@ -389,6 +398,16 @@ func (d *desktop) route(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	case "GET api/doctor":
 		writeJSON(w, http.StatusOK, remote.DoctorReport{OK: true, Findings: []remote.DoctorFinding{}})
+	case "GET api/projects":
+		d.listProjects(w)
+	case "POST api/projects":
+		d.addProject(w, r)
+	case "DELETE api/projects":
+		d.removeProject(w, r.URL.Query().Get("path"))
+	case "POST api/projects/install":
+		d.installProject(w, r)
+	case "GET api/sdks/:name/detect":
+		d.detect(w, name)
 	case "GET api/web":
 		d.mu.Lock()
 		defer d.mu.Unlock()
@@ -453,6 +472,8 @@ func (d *desktop) environmentRoute(w http.ResponseWriter, r *http.Request, parts
 		writeJSON(w, http.StatusOK, remote.AppSettings{VfoxExecutable: "/opt/" + parts[0], ExtraEnvironment: map[string]string{}})
 	case len(parts) == 2 && parts[1] == "tasks" && r.Method == http.MethodPost:
 		d.startTask(w, r)
+	case len(parts) == 2 && parts[1] == "projects" && r.Method == http.MethodGet:
+		writeJSON(w, http.StatusOK, remote.Projects{Projects: []remote.Project{{Path: "/in/" + parts[0], Name: parts[0]}}, Suggestions: []string{}})
 	default:
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "no such route " + r.URL.Path})
 	}
@@ -779,6 +800,90 @@ func (d *desktop) putVariable(w http.ResponseWriter, r *http.Request, name strin
 	d.variables[name+" "+request.Key] = request.Value
 	d.mu.Unlock()
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// listProjects answers the projects.
+func (d *desktop) listProjects(w http.ResponseWriter) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	writeJSON(w, http.StatusOK, d.projects)
+}
+
+// addProject adds a folder that the computer suggests, and answers the projects.
+func (d *desktop) addProject(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Path string `json:"path"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	index := slices.Index(d.projects.Suggestions, request.Path)
+	if index < 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Only suggested projects can be added."})
+		return
+	}
+	d.projects.Suggestions = slices.Delete(slices.Clone(d.projects.Suggestions), index, index+1)
+	d.projects.Projects = append(slices.Clone(d.projects.Projects),
+		remote.Project{Path: request.Path, Name: request.Path[strings.LastIndex(request.Path, "/")+1:], Source: remote.ProjectAdded})
+	writeJSON(w, http.StatusOK, d.projects)
+}
+
+// removeProject forgets a project, and answers the projects.
+func (d *desktop) removeProject(w http.ResponseWriter, folder string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	kept := slices.DeleteFunc(slices.Clone(d.projects.Projects), func(p remote.Project) bool { return p.Path == folder })
+	if len(kept) == len(d.projects.Projects) {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "No such project."})
+		return
+	}
+	d.projects.Projects = kept
+	writeJSON(w, http.StatusOK, d.projects)
+}
+
+// installProject queues a task for each tool of a project that only installing
+// puts right, and answers the tasks.
+func (d *desktop) installProject(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Path string `json:"path"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	project, ok := d.projects.Find(request.Path)
+	if !ok {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "No such project."})
+		return
+	}
+	queued := []remote.Task{}
+	for _, tool := range project.Tools {
+		if !tool.Installable() {
+			continue
+		}
+		task := remote.Task{
+			ID: d.nextID, Operation: remote.OperationInstall, Sdk: tool.Sdk, Version: tool.Required,
+			Status: remote.TaskQueued, CommandLine: "vfox install", Log: []string{},
+		}
+		d.nextID++
+		d.tasks = append(d.tasks, task)
+		queued = append(queued, task)
+	}
+	writeJSON(w, http.StatusCreated, queued)
+}
+
+// detect answers what a plugin finds; the plugin "none" cannot look.
+func (d *desktop) detect(w http.ResponseWriter, name string) {
+	if name == "none" {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "the plugin cannot detect SDKs installed elsewhere"})
+		return
+	}
+	writeJSON(w, http.StatusOK, []remote.Detected{{Version: "system", Path: "/usr/local"}})
 }
 
 // writeJSON answers v as JSON with status.

@@ -14,7 +14,7 @@
 
 package screens
 
-// The rules of the plugin tab, as pure functions: how the source of a plugin is
+// The rules of the plugin registry, as pure functions: how the source of a plugin is
 // shown, which of its addresses may be opened, and which plugins a search and a
 // filter keep, as the web's plugins.ts and links.ts decide them.
 

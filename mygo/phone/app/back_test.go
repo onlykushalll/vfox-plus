@@ -18,7 +18,7 @@ import "testing"
 
 func TestTheBackGestureClosesThePageFirst(t *testing.T) {
 	a, history := newPairedApp(t)
-	a.SelectTab(TabTasks)
+	a.SelectTab(TabProjects)
 	a.Push(Page{Kind: PageTask, Name: "7"})
 	if a.TakesBack() {
 		t.Fatal("the app takes the back gesture above a page; the router does")
@@ -26,32 +26,32 @@ func TestTheBackGestureClosesThePageFirst(t *testing.T) {
 	if !a.Back() {
 		t.Fatal("Back did not close the page")
 	}
-	if len(a.Pages()) != 0 || a.Tab() != TabTasks || history.Path() != RootPath {
+	if len(a.Pages()) != 0 || a.Tab() != TabProjects || history.Path() != RootPath {
 		t.Errorf("after closing the page: pages %v, tab %v, history %q", a.Pages(), a.Tab(), history.Path())
 	}
 }
 
-func TestTheBackGestureGoesFromAnotherTabToTheHomeTab(t *testing.T) {
+func TestTheBackGestureGoesFromAnotherTabToTheOverviewTab(t *testing.T) {
 	a, _ := newPairedApp(t)
 	a.SelectTab(TabSettings)
 	if !a.TakesBack() {
 		t.Fatal("the app does not take the back gesture on the settings tab")
 	}
-	if !a.Back() || a.Tab() != TabHome {
-		t.Errorf("Back on the settings tab: tab %v; want the home tab", a.Tab())
+	if !a.Back() || a.Tab() != TabOverview {
+		t.Errorf("Back on the settings tab: tab %v; want the overview tab", a.Tab())
 	}
 	if a.TakesBack() {
-		t.Error("the app takes the back gesture on the home tab, which leaves the app")
+		t.Error("the app takes the back gesture on the overview tab, which leaves the app")
 	}
 }
 
-func TestTheBackGestureLeavesTheAppFromTheHomeTab(t *testing.T) {
+func TestTheBackGestureLeavesTheAppFromTheOverviewTab(t *testing.T) {
 	a, history := newPairedApp(t)
 	if a.Back() {
-		t.Error("Back on the home tab reported that it went back; the system must leave the app")
+		t.Error("Back on the overview tab reported that it went back; the system must leave the app")
 	}
-	if a.Tab() != TabHome || history.Path() != RootPath {
-		t.Errorf("Back on the home tab changed tab %v or history %q", a.Tab(), history.Path())
+	if a.Tab() != TabOverview || history.Path() != RootPath {
+		t.Errorf("Back on the overview tab changed tab %v or history %q", a.Tab(), history.Path())
 	}
 }
 
@@ -98,10 +98,10 @@ func TestAnUnreachableComputerKeepsThePagesOpen(t *testing.T) {
 
 func TestLosingTheComputerClosesThePagesAndShowsThePairingPage(t *testing.T) {
 	a, history := newPairedApp(t)
-	a.SelectTab(TabSDKs)
+	a.SelectTab(TabToolchain)
 	a.Push(Page{Kind: PageSDK, Name: "go"})
 	a.SetSession(NeedsPairing)
-	if a.Screen() != ScreenPairing || a.Tab() != TabHome || len(a.Pages()) != 0 || history.Path() != RootPath {
+	if a.Screen() != ScreenPairing || a.Tab() != TabOverview || len(a.Pages()) != 0 || history.Path() != RootPath {
 		t.Errorf("after needing pairing: screen %v, tab %v, pages %v, history %q", a.Screen(), a.Tab(), a.Pages(), history.Path())
 	}
 	a.SetSession(Connecting)

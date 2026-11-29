@@ -16,7 +16,7 @@ package screens
 
 // The computer that the screen tests read: a TLS server that answers the remote API
 // with the data a test sets, and records the calls that change the computer. It is
-// shared by the tests of the installable versions and of the plugin tab.
+// shared by the tests of the versions to download and of the plugin registry.
 
 import (
 	"encoding/json"

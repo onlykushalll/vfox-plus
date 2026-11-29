@@ -36,6 +36,8 @@ package app
 //	StartEnvironment          the environments are set to the answer, and every
 //	                          resource is marked when it is the chosen one
 //	RefreshEnvironments       the environments are set to the answer
+//	AddProject, RemoveProject the projects are set to the answer
+//	InstallProject            the list of tasks (the new tasks are in it)
 //	WebPairing, Quit          nothing: they change no resource the phone keeps
 //
 // The changes that the computer makes on its own, such as a task that finishes,
@@ -272,6 +274,66 @@ func (s *Service) Quit(ctx context.Context) error {
 	return s.call(func(c *remote.Client) error {
 		return c.Quit(ctx)
 	})
+}
+
+// AddProject adds the project in folder, one of those that the computer suggests.
+// The list of the projects is the phone's own and changes nothing of vfox, so an
+// environment whose vfox is outdated takes it.
+func (s *Service) AddProject(ctx context.Context, folder string) error {
+	return s.projectList(func(c *remote.Client) (remote.Projects, error) {
+		return c.AddProject(ctx, folder)
+	})
+}
+
+// RemoveProject forgets a project that was added. Its files stay.
+func (s *Service) RemoveProject(ctx context.Context, folder string) error {
+	return s.projectList(func(c *remote.Client) (remote.Projects, error) {
+		return c.RemoveProject(ctx, folder)
+	})
+}
+
+// projectList runs a call that changes which projects the chosen environment has,
+// and sets the list to its answer, unless another environment was chosen while it
+// ran.
+func (s *Service) projectList(fn func(c *remote.Client) (remote.Projects, error)) error {
+	s.mu.Lock()
+	target := s.projects
+	s.mu.Unlock()
+	var listed remote.Projects
+	err := s.call(func(c *remote.Client) (err error) {
+		listed, err = fn(c)
+		return err
+	})
+	if err == nil {
+		s.touch(func() { set(target, listed) })
+	}
+	return err
+}
+
+// InstallProject queues the installation of the versions that the project in folder
+// misses, and returns the tasks.
+func (s *Service) InstallProject(ctx context.Context, folder string) ([]remote.Task, error) {
+	var tasks []remote.Task
+	err := s.change(func(c *remote.Client) (err error) {
+		tasks, err = c.InstallProject(ctx, folder)
+		return err
+	})
+	if err == nil {
+		s.touch(func() { s.markTasksLocked(none) })
+	}
+	return tasks, err
+}
+
+// RefreshProjects marks the projects out of date, so that the next read asks the
+// computer for them again.
+func (s *Service) RefreshProjects() {
+	s.touch(func() { s.projects.dirty = true })
+}
+
+// RefreshDoctor marks the health of vfox and of the installed SDKs out of date, so
+// that the next read has the computer check it again.
+func (s *Service) RefreshDoctor() {
+	s.touch(func() { s.doctors.mark(nil) })
 }
 
 // change runs a call that changes vfox of the chosen environment, which an

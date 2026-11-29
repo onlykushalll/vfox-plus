@@ -57,7 +57,7 @@ func (r *Root) sdkOpenAlias(name, version string) {
 				return
 			}
 			close()
-			r.sdkRun(remote.TaskRequest{Operation: remote.RequestAliasSet, Sdk: name, Alias: a, Version: v})
+			r.runTask(remote.TaskRequest{Operation: remote.RequestAliasSet, Sdk: name, Alias: a, Version: v})
 		}
 		return kit.DialogSpec{
 			Icon:  "alias",
@@ -232,7 +232,7 @@ func (r *Root) sdkConfirmUninstall(name, version string) {
 						Danger: true,
 						OnClick: func() {
 							close()
-							r.sdkRun(remote.TaskRequest{Operation: remote.RequestUninstall, Sdk: name, Version: version})
+							r.runTask(remote.TaskRequest{Operation: remote.RequestUninstall, Sdk: name, Version: version})
 						},
 					})
 				},
@@ -261,7 +261,7 @@ func (r *Root) sdkConfirmRemove(name string) {
 						Danger: true,
 						OnClick: func() {
 							close()
-							r.sdkRun(remote.TaskRequest{Operation: remote.RequestRemove, Sdk: name})
+							r.runTask(remote.TaskRequest{Operation: remote.RequestRemove, Sdk: name})
 							if top, ok := r.app.Top(); ok && top.Kind == app.PageSDK && top.Name == name {
 								r.app.Pop()
 							}

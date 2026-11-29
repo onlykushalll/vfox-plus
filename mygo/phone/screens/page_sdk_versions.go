@@ -14,53 +14,36 @@
 
 package screens
 
-// The installed tab of an SDK's page: one row for each version that is installed,
-// with the version in use, where the version comes from, and its aliases.
+// The versions of an SDK's page: one row for each version that is installed, with
+// where it comes from, and the tags of its use, of what it is and of its aliases.
 
 import (
+	"strings"
+
 	"github.com/egoist/mygo/ui"
 
+	"github.com/version-fox/vfox-plus/mygo/phone/app"
 	"github.com/version-fox/vfox-plus/mygo/phone/i18n"
 	"github.com/version-fox/vfox-plus/mygo/phone/remote"
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
 )
 
-// sdkInstalledTab is the installed tab: the versions of the plugin, a page at a time,
-// or what to do when there is none, which is to browse the versions that can be
-// installed. The versions are the plugin's in the inventory; where each comes from
-// and its aliases are read as well, and are added to the rows when they arrive.
-func (r *Root) sdkInstalledTab(k kit.Ctx, name string, tab *string) {
+// sdkVersionsTab lists the versions of the plugin that are installed, a page at a
+// time, or what to do when there is none (see sdkNoVersions). The versions are the
+// plugin's in the inventory; where each comes from, its aliases and the projects that
+// use it are read as well, and are added to the rows when they arrive.
+func (r *Root) sdkVersionsTab(k kit.Ctx, name string, profile app.Resource[*remote.Profile]) {
 	column := ui.Column(k.Context).Grow(1).Shrink(1)
 	limit := ui.Local(column, "sdkVersionsLimit", func() int { return sdkPageSize })
 	column.Children(func() {
 		r.sdkInventory(k, func(inv remote.Inventory) {
 			sdk, _ := sdkFindInstalled(inv.Installed.Value, name)
 			if len(sdk.Versions) == 0 {
-				r.sdkNoVersions(k, tab)
+				r.sdkNoVersions(k, name, profile)
 				return
 			}
 			r.sdkVersions(k, name, sdk, limit)
 		})
-	})
-}
-
-// sdkNoVersions says that no version of the plugin is installed, and switches to the
-// available tab, where a version is chosen.
-func (r *Root) sdkNoVersions(k kit.Ctx, tab *string) {
-	kit.StatusMessage(k, kit.StatusSpec{
-		Icon:  "install",
-		Title: i18n.Text("noVersions"),
-		Actions: []func(){func() {
-			kit.Button(k, kit.ButtonSpec{
-				ID:    "sdkBrowse",
-				Kind:  kit.TonalButton,
-				Icon:  "versions",
-				Label: i18n.Text("browse"),
-				OnClick: func() {
-					*tab = sdkAvailable
-				},
-			})
-		}},
 	})
 }
 
@@ -69,6 +52,7 @@ func (r *Root) sdkNoVersions(k kit.Ctx, tab *string) {
 func (r *Root) sdkVersions(k kit.Ctx, name string, sdk remote.InstalledSdk, limit *int) {
 	aliases, _ := r.service.Aliases(name).Value()
 	profile, _ := r.service.Profile(name).Value()
+	projects, _ := r.service.Projects().Value()
 	chinese := sdkChinese()
 	shown := min(*limit, len(sdk.Versions))
 	rows := make([]kit.ListItemSpec, 0, shown)
@@ -77,9 +61,10 @@ func (r *Root) sdkVersions(k kit.Ctx, name string, sdk remote.InstalledSdk, limi
 		if profile != nil {
 			parts = sdkPartsLine(profile.Installed[version], chinese)
 		}
-		detail := sdkJoin(" · ", parts, sdkAliasesOf(aliases, name, version))
+		marks := sdk.Marks[version]
 		current := sdk.HasCurrent && sdk.Current == version
-		rows = append(rows, r.sdkVersionRow(k, name, version, current, detail))
+		tags := sdkVersionTags(name, version, current, marks, aliases, projects.Projects)
+		rows = append(rows, r.sdkVersionRow(k, name, version, current, sdkJoin(" · ", parts, marks.LinkedTo), tags))
 	}
 	ui.Scroll(k.Context).Grow(1).Shrink(1).Children(func() {
 		ui.Column(k.Context).Padding(0, 16, 16, 16).Children(func() {
@@ -91,21 +76,51 @@ func (r *Root) sdkVersions(k kit.Ctx, name string, sdk remote.InstalledSdk, limi
 	})
 }
 
-// sdkVersionRow is the row of one installed version: the version, a tag when it is
-// the one in use, and a second line with its source, its flavours and its aliases.
-// Its actions are a button that sets the version as the one in use (not offered for
-// the version in use already), and a menu with reinstalling, naming an alias and
-// uninstalling.
-func (r *Root) sdkVersionRow(k kit.Ctx, name, version string, current bool, detail string) kit.ListItemSpec {
+// sdkVersionTags are the tags of an installed version of the plugin name: that it is
+// the global one, each project that uses it, that it is a link or a copy of another
+// version, and its aliases.
+func sdkVersionTags(name, version string, current bool, marks remote.VersionMarks, aliases []remote.VersionAlias,
+	projects []remote.Project,
+) []kit.TagSpec {
+	var tags []kit.TagSpec
+	if current {
+		tags = append(tags, kit.TagSpec{Label: i18n.Text("tagGlobal"), Emphasized: true})
+	}
+	for _, project := range projects {
+		for _, tool := range project.Tools {
+			if tool.Sdk == name && tool.Current == version {
+				tags = append(tags, kit.TagSpec{Label: strings.ReplaceAll(i18n.Text("tagInProject"), "{project}", project.Name)})
+				break
+			}
+		}
+	}
+	if marks.LinkedTo != "" {
+		tags = append(tags, kit.TagSpec{Label: i18n.Text("tagLinked"), Icon: "link"})
+	}
+	if marks.CopyOf != "" {
+		tags = append(tags, kit.TagSpec{Label: strings.ReplaceAll(i18n.Text("tagCopyOf"), "{version}", marks.CopyOf)})
+	}
+	for _, alias := range sdkAliasesOf(marks, aliases, name, version) {
+		tags = append(tags, kit.TagSpec{Label: "@" + alias})
+	}
+	return tags
+}
+
+// sdkVersionRow is the row of one installed version: the version with its tags, and a
+// second line with its source, its flavours and the directory that a linked version
+// points to. Its actions are a button that sets the version as the global one (not
+// offered for the global one already), and a menu with reinstalling, naming an alias
+// and uninstalling.
+func (r *Root) sdkVersionRow(k kit.Ctx, name, version string, current bool, detail string, tags []kit.TagSpec) kit.ListItemSpec {
 	return kit.ListItemSpec{
 		ID:       version,
 		Name:     version,
 		Subtitle: detail,
 		TitleWidget: func(foreground ui.Color) {
-			ui.Row(k.Context).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
+			ui.Row(k.Context).Gap(8).GapY(4).AlignItems(ui.Center).Wrap().Children(func() {
 				kit.Label(k, version, kit.Type(kit.BodyLarge), foreground, kit.Monospace(), kit.Breakable())
-				if current {
-					kit.Tag(k, kit.TagSpec{Label: i18n.Text("current"), Emphasized: true})
+				for _, tag := range tags {
+					kit.Tag(k, tag)
 				}
 			})
 		},
@@ -118,7 +133,7 @@ func (r *Root) sdkVersionRow(k kit.Ctx, name, version string, current bool, deta
 						Icon:  "globalScope",
 						Label: i18n.Text("use"),
 						OnClick: func() {
-							r.sdkRun(remote.TaskRequest{Operation: remote.RequestUse, Sdk: name, Version: version, Scope: "global"})
+							r.runTask(remote.TaskRequest{Operation: remote.RequestUse, Sdk: name, Version: version, Scope: remote.ScopeGlobal})
 						},
 					})
 				}
@@ -131,7 +146,7 @@ func (r *Root) sdkVersionRow(k kit.Ctx, name, version string, current bool, deta
 							Label: i18n.Text("versionReinstall"),
 							Icon:  "refresh",
 							OnClick: func() {
-								r.sdkRun(remote.TaskRequest{Operation: remote.RequestInstall, Sdk: name, Version: version, Reinstall: true})
+								r.runTask(remote.TaskRequest{Operation: remote.RequestInstall, Sdk: name, Version: version, Reinstall: true})
 							},
 						},
 						{

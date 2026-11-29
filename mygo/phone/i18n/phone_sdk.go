@@ -29,10 +29,6 @@ package i18n
 // are used as they are, and are not registered again.
 func init() {
 	Register(map[string][2]string{
-		"sdkQueued": {
-			"Queued. See the Tasks tab for its progress.",
-			"已加入任务队列，进度见任务页。",
-		},
 		"sdkClearSearch": {
 			"Clear search",
 			"清除搜索",

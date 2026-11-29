@@ -82,8 +82,12 @@ type pairDesktop struct {
 	inventoryStatus int
 	// doctor is the body of GET /api/doctor.
 	doctor string
-	// tasks are the requests of POST /api/tasks, in order.
-	tasks []remote.TaskRequest
+	// tasks are the requests of POST /api/tasks, in order, and taskList the body of
+	// GET /api/tasks.
+	tasks    []remote.TaskRequest
+	taskList string
+	// doctorReads counts the requests of GET /api/doctor.
+	doctorReads int
 	// environments are those of GET /api/environments, none for an older computer, and
 	// inventories their bodies of GET /api/environments/<id>/inventory.
 	environments []remote.Environment
@@ -95,7 +99,7 @@ type pairDesktop struct {
 // newPairDesktop starts a computer that answers on the loopback address.
 func newPairDesktop(t *testing.T) *pairDesktop {
 	t.Helper()
-	fd := &pairDesktop{inventory: pairTestInventory, doctor: `{"ok":true,"findings":[]}`}
+	fd := &pairDesktop{inventory: pairTestInventory, doctor: `{"ok":true,"findings":[]}`, taskList: `[]`}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/auth/connect/", fd.connect)
 	mux.HandleFunc("/api/settings", func(w http.ResponseWriter, r *http.Request) {
@@ -114,6 +118,7 @@ func newPairDesktop(t *testing.T) *pairDesktop {
 	mux.HandleFunc("/api/doctor", func(w http.ResponseWriter, r *http.Request) {
 		fd.mu.Lock()
 		body := fd.doctor
+		fd.doctorReads++
 		fd.mu.Unlock()
 		pairWriteJSON(w, body)
 	})
@@ -163,8 +168,16 @@ func (fd *pairDesktop) serveInventory(w http.ResponseWriter, r *http.Request) {
 	pairWriteJSON(w, body)
 }
 
-// createTask records the task the phone starts, and answers it as queued.
+// createTask records the task the phone starts, and answers it as queued; a read
+// lists the tasks.
 func (fd *pairDesktop) createTask(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodGet {
+		fd.mu.Lock()
+		body := fd.taskList
+		fd.mu.Unlock()
+		pairWriteJSON(w, body)
+		return
+	}
 	if r.Method != http.MethodPost {
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
@@ -364,7 +377,7 @@ func TestTheDeepLinkOpensTheFingerprintDialog(t *testing.T) {
 }
 
 // TestTrustAndPairPairsThePhoneAndPrintsTheLine checks the confirmation: the phone pairs
-// once the user taps Trust and pair, goes to the home tab, and the standard output has
+// once the user taps Trust and pair, goes to the overview, and the standard output has
 // the line of the pairing.
 func TestTrustAndPairPairsThePhoneAndPrintsTheLine(t *testing.T) {
 	fd := newPairDesktop(t)

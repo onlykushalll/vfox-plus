@@ -121,17 +121,6 @@ func taskRetryable(status string) bool {
 	return status == remote.TaskFailed || status == remote.TaskCancelled
 }
 
-// tasksBadge is the number on the tasks tab: the tasks that wait or run.
-func tasksBadge(tasks []remote.Task) int {
-	n := 0
-	for _, task := range tasks {
-		if taskActive(task.Status) {
-			n++
-		}
-	}
-	return n
-}
-
 // newestTasks returns the tasks that the list shows, the newest first: at most
 // taskListLimit of them, and the number of the older ones that were left out. It
 // returns a new slice, and does not change tasks.

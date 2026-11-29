@@ -14,14 +14,13 @@
 
 package screens
 
-// The installable versions of an SDK, the tab of the SDK page that the web calls
-// "Available". The rules of what the list keeps are in sdk_available_rules.go; the
-// choice of the search source is in sdk_available_choice.go; the other ways to add a
-// version and their dialogs are in sdk_available_install.go.
+// The versions of an SDK that can be downloaded, which the page that the "Add
+// version" button of the SDK opens lists. The rules of what the list keeps are in
+// sdk_available_rules.go; the choice of the search source is in
+// sdk_available_choice.go.
 
 import (
 	"strings"
-	"sync/atomic"
 
 	"github.com/egoist/mygo/ui"
 
@@ -31,34 +30,30 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
 )
 
-// availState is what the installable versions keep from frame to frame: the search,
-// the filters that are on, how many versions the list shows, and the flag that a call
-// which landed sets (see availThen).
+// availState is what the list of the versions to download keeps from frame to frame:
+// the search, the filters that are on and how many versions the list shows.
 type availState struct {
 	query  string
 	limit  int
 	chosen availChosen
 	// search is the choice of search that the filters and the limit were set for.
 	search string
-	landed *atomic.Bool
 }
 
-// availableTab is the tab of the versions that an SDK can install, which the SDK page
-// shows as its second tab. The name is the plugin's.
-func (r *Root) availableTab(k kit.Ctx, name string) {
+// downloadPage is the page of the versions of a plugin that can be downloaded.
+func (r *Root) downloadPage(k kit.Ctx, page app.Page) {
 	column := ui.Column(k.Context).Fill()
 	st := ui.Local(column, "availState", func() availState {
-		return availState{limit: availPageSize, chosen: availChosen{}, landed: new(atomic.Bool)}
+		return availState{limit: availPageSize, chosen: availChosen{}}
 	})
 	column.Children(func() {
-		r.availFollowTasks(k, st.landed)
-		r.availBody(k, name, st)
+		r.availBody(k, page.Name, st)
 	})
 }
 
-// availBody builds the tab: the choice of the search and the other ways to add a
-// version, above, and the versions below. The versions wait while the plugin's profile
-// and the versions load, and show their failure, with a retry, when they fail.
+// availBody builds the page: the plugin, with the choice of its search, above, and the
+// versions below. The versions wait while the plugin's profile and the versions load,
+// and show their failure, with a retry, when they fail.
 func (r *Root) availBody(k kit.Ctx, name string, st *availState) {
 	svc := r.Service()
 	profile := svc.Profile(name)
@@ -70,12 +65,12 @@ func (r *Root) availBody(k kit.Ctx, name string, st *availState) {
 		search = prof.Search
 	}
 
-	ui.Row(k.Context).Padding(8, 16, 0, 16).Gap(8).AlignItems(ui.Center).Children(func() {
+	ui.Row(k.Context).Padding(8, 16, 8, 16).Gap(12).GapY(8).Wrap().AlignItems(ui.Center).Children(func() {
+		sdkAvatar(k, name, 32)
+		kit.Label(k, name, kit.Type(kit.TitleMedium), k.Colors().OnSurface, kit.Monospace(), kit.Breakable()).Grow(1).Shrink(1)
 		if search != nil {
 			r.availChoiceButton(k, name, prof)
 		}
-		kit.Spacer(k)
-		r.availMoreButton(k, name, prof, st.landed)
 	})
 	if loaded {
 		// A new choice of search lists other versions, which the filters of the last
@@ -179,7 +174,7 @@ func (r *Root) availList(k kit.Ctx, name string, st *availState, search *remote.
 		ui.Column(k.Context).Padding(0, 16, 16, 16).Gap(12).Children(func() {
 			items := make([]kit.ListItemSpec, 0, len(shown))
 			for _, version := range shown {
-				items = append(items, r.availRowItem(k, name, version, showSource, installed[version.Version], st.landed))
+				items = append(items, r.availRowItem(k, name, version, showSource, installed[version.Version]))
 			}
 			kit.ListGroup(k, items...)
 			if rest := len(rows) - len(shown); rest > 0 {
@@ -197,7 +192,7 @@ func (r *Root) availList(k kit.Ctx, name string, st *availState, search *remote.
 // availRowItem is the row of one version: the version, with the tags of its source,
 // its note and its installation, and its additions below. A version that is not
 // installed has the install button, and the menu of installing and using it.
-func (r *Root) availRowItem(k kit.Ctx, name string, version remote.AvailableVersion, showSource, installed bool, landed *atomic.Bool) kit.ListItemSpec {
+func (r *Root) availRowItem(k kit.Ctx, name string, version remote.AvailableVersion, showSource, installed bool) kit.ListItemSpec {
 	item := kit.ListItemSpec{
 		ID: version.Version,
 		TitleWidget: func(foreground ui.Color) {
@@ -225,14 +220,14 @@ func (r *Root) availRowItem(k kit.Ctx, name string, version remote.AvailableVers
 			Label: i18n.Text("install"),
 			Icon:  "install",
 			OnClick: func() {
-				r.availStart(landed, remote.TaskRequest{Operation: remote.RequestInstall, Sdk: name, Version: version.Version})
+				r.runTask(remote.TaskRequest{Operation: remote.RequestInstall, Sdk: name, Version: version.Version})
 			},
 			MenuTooltip: i18n.Text("actions"),
 			Items: []kit.MenuItem{{
 				Label: i18n.Text("installUse"),
 				Icon:  "check",
 				OnClick: func() {
-					r.availStart(landed, remote.TaskRequest{Operation: remote.RequestInstall, Sdk: name, Version: version.Version, Use: true})
+					r.runTask(remote.TaskRequest{Operation: remote.RequestInstall, Sdk: name, Version: version.Version, Use: true})
 				},
 			}},
 		})

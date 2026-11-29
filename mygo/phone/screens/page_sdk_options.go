@@ -263,7 +263,7 @@ func (r *Root) sdkAliasRow(k kit.Ctx, name string, alias remote.VersionAlias) ki
 				Kind:  kit.TextButton,
 				Label: i18n.Text("aliasUnset"),
 				OnClick: func() {
-					r.sdkRun(remote.TaskRequest{Operation: remote.RequestAliasUnset, Sdk: name, Alias: alias.Alias})
+					r.runTask(remote.TaskRequest{Operation: remote.RequestAliasUnset, Sdk: name, Alias: alias.Alias})
 				},
 			})
 		},

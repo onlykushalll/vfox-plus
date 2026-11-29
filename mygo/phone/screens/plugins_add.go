@@ -19,7 +19,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync/atomic"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -40,7 +39,7 @@ type pluginsAddForm struct {
 // the picker of the system (a .zip archive or a .lua script), under "Upload & add", with the
 // alias that was typed. The address is checked for being empty only, as the web checks it;
 // the computer checks the rest.
-func (r *Root) pluginsOpenAdd(env *kit.Env, landed *atomic.Bool) {
+func (r *Root) pluginsOpenAdd(env *kit.Env) {
 	form := &pluginsAddForm{}
 	env.ShowDialog("pluginAdd", func(c kit.Ctx, close func()) kit.DialogSpec {
 		submit := func() {
@@ -50,15 +49,15 @@ func (r *Root) pluginsOpenAdd(env *kit.Env, landed *atomic.Bool) {
 			}
 			alias := strings.TrimSpace(form.alias)
 			close()
-			r.availThen(landed, func(ctx context.Context) error {
+			r.Do(func(ctx context.Context) error {
 				_, err := r.Service().AddPlugin(ctx, source, alias)
 				return err
-			})
+			}, "")
 		}
 		choose := func() {
 			alias := strings.TrimSpace(form.alias)
 			close()
-			r.pluginsUploadFile(landed, alias)
+			r.pluginsUploadFile(alias)
 		}
 		return kit.DialogSpec{
 			Icon:  "add",
@@ -111,23 +110,19 @@ func (r *Root) pluginsOpenAdd(env *kit.Env, landed *atomic.Bool) {
 }
 
 // pluginsUploadFile has the user choose a plugin file, in the background, and adds the
-// plugin from it, as the web does when a file is chosen: the dialog is closed, and the tasks
-// tab follows when the computer has the file. A user who goes back from the picker chooses
-// nothing, and nothing happens. The copy that the picker made is removed when the upload
-// ends, whatever its outcome.
-func (r *Root) pluginsUploadFile(landed *atomic.Bool, alias string) {
+// plugin from it, as the web does when a file is chosen: the dialog is closed, and the dock
+// shows the task once the computer has the file. A user who goes back from the picker
+// chooses nothing, and nothing happens. The copy that the picker made is removed when the
+// upload ends, whatever its outcome.
+func (r *Root) pluginsUploadFile(alias string) {
 	r.Do(func(ctx context.Context) error {
 		path, err := r.pickFile(ctx)
 		if err != nil || path == "" {
 			return err
 		}
 		defer forgetPicked(path)
-		if _, err := r.Service().UploadPlugin(ctx, path, alias); err != nil {
-			return err
-		}
-		landed.Store(true)
-		r.invalidate()
-		return nil
+		_, err = r.Service().UploadPlugin(ctx, path, alias)
+		return err
 	}, "")
 }
 

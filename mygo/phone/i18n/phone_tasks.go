@@ -14,7 +14,7 @@
 
 package i18n
 
-// The messages that only the tasks tab, the task page and the full log of a task
+// The messages that only the list of tasks, the page of a task and its full log
 // show. The screens use the web's keys as they are; the keys here are the ones the
 // phone adds, and they start with "task".
 func init() {

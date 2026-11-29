@@ -24,9 +24,9 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/phone/remote"
 )
 
-// homePaired returns the frame tester of the window of a phone that is paired with the
-// computer fd, with its connection running and the home tab on the screen.
-func homePaired(t *testing.T, fd *pairDesktop) *ui.Tester {
+// overviewPaired returns the frame tester of the window of a phone that is paired with
+// the computer fd, with its connection running and the overview on the screen.
+func overviewPaired(t *testing.T, fd *pairDesktop) *ui.Tester {
 	t.Helper()
 	root := pairSavedRoot(t, fd.server.URL, fd.certificate, true)
 	pairStartService(t, root)
@@ -35,53 +35,53 @@ func homePaired(t *testing.T, fd *pairDesktop) *ui.Tester {
 	return tt
 }
 
-// TestTheHomeTabShowsTheSDKsInUse checks the title, the version of vfox and the SDKs in
-// use: their current version, and not the SDKs that are not in use.
-func TestTheHomeTabShowsTheSDKsInUse(t *testing.T) {
+// TestTheOverviewShowsTheSDKsInUse checks the title, the version of vfox and the SDKs
+// in use: their current version, and not the SDKs that are not in use.
+func TestTheOverviewShowsTheSDKsInUse(t *testing.T) {
 	fd := newPairDesktop(t)
-	tt := homePaired(t, fd)
+	tt := overviewPaired(t, fd)
 	pairWaitFor(t, tt, "vfox 0.6.0")
-	for _, text := range []string{"vfox+", "In use", "go", "1.22.0"} {
+	for _, text := range []string{"Overview", "In use", "go", "1.22.0"} {
 		if !hasText(tt, text) {
-			t.Errorf("the home tab has no %q; the frame shows %q", text, tt.Texts())
+			t.Errorf("the overview has no %q; the frame shows %q", text, tt.Texts())
 		}
 	}
 	if hasText(tt, "node") {
-		t.Error("the home tab lists an SDK that is not in use")
+		t.Error("the overview lists an SDK that is not in use")
 	}
-	pairSavePicture(t, tt, "home-paired")
+	pairSavePicture(t, tt, "overview-paired")
 }
 
-// TestTheHomeTabSaysWhenNoSDKIsInUse checks the empty state of the list.
-func TestTheHomeTabSaysWhenNoSDKIsInUse(t *testing.T) {
+// TestTheOverviewSaysWhenNoSDKIsInUse checks the empty state of the list.
+func TestTheOverviewSaysWhenNoSDKIsInUse(t *testing.T) {
 	fd := newPairDesktop(t)
 	fd.inventory = `{"vfox":{"availability":"ready","version":"0.6.0"},` +
 		`"installed":{"loading":false,"value":[{"Name":"node","Versions":["20.1.0"],"Current":"","HasCurrent":false}]},` +
 		`"registry":{"loading":false,"value":[]},"config":{"loading":false,"value":[]},"complete":true}`
-	tt := homePaired(t, fd)
+	tt := overviewPaired(t, fd)
 	pairWaitFor(t, tt, i18n.TextIn(i18n.English, "activeEmpty"))
-	pairSavePicture(t, tt, "home-empty")
+	pairSavePicture(t, tt, "overview-empty")
 }
 
-// TestTheHomeTabSaysWhenVfoxIsMissing checks the subtitle of a computer whose vfox has
-// no version.
-func TestTheHomeTabSaysWhenVfoxIsMissing(t *testing.T) {
+// TestTheOverviewSaysWhenVfoxIsMissing checks the subtitle of a computer whose vfox
+// has no version.
+func TestTheOverviewSaysWhenVfoxIsMissing(t *testing.T) {
 	fd := newPairDesktop(t)
 	fd.inventory = `{"vfox":{"availability":"notFound"},` +
 		`"installed":{"loading":false,"value":[]},"registry":{"loading":false,"value":[]},` +
 		`"config":{"loading":false,"value":[]},"complete":true}`
-	tt := homePaired(t, fd)
+	tt := overviewPaired(t, fd)
 	pairWaitFor(t, tt, i18n.TextIn(i18n.English, "vfoxMissing"))
 }
 
-// TestTheHomeTabShowsAFailedInventoryInRed checks that a computer that does not answer
-// the inventory says so, in place of the list.
-func TestTheHomeTabShowsAFailedInventoryInRed(t *testing.T) {
+// TestTheOverviewShowsAFailedInventoryInRed checks that a computer that does not
+// answer the inventory says so, in place of the list.
+func TestTheOverviewShowsAFailedInventoryInRed(t *testing.T) {
 	fd := newPairDesktop(t)
 	fd.inventoryStatus = 502
-	tt := homePaired(t, fd)
+	tt := overviewPaired(t, fd)
 	pairWaitFor(t, tt, noticeText(app.KindUnavailable))
-	pairSavePicture(t, tt, "home-error")
+	pairSavePicture(t, tt, "overview-error")
 }
 
 // TestTheHealthOfTheSDKsOffersItsActions checks the findings of the health check: an
@@ -94,7 +94,7 @@ func TestTheHealthOfTheSDKsOffersItsActions(t *testing.T) {
 		`{"id":"sdk.drift","severity":"warning","sdk":"node","version":"20.1.0","message":"node 20.1.0 differs from its receipt"},` +
 		`{"id":"vfox.path","severity":"info","sdk":"","version":"","message":"vfox is not first on the path"}` +
 		`]}`
-	tt := homePaired(t, fd)
+	tt := overviewPaired(t, fd)
 	pairWaitFor(t, tt, "Adopt")
 	for _, text := range []string{"Reinstall", "go 1.21.0 has no receipt", "vfox is not first on the path"} {
 		if !hasText(tt, text) {
@@ -115,14 +115,25 @@ func TestTheHealthOfTheSDKsOffersItsActions(t *testing.T) {
 	if got := fd.tasksStarted()[1]; got.Operation != remote.RequestInstall || !got.Reinstall || got.Sdk != "node" {
 		t.Errorf("the reinstall started %+v, want install with reinstall of node", got)
 	}
-	pairSavePicture(t, tt, "home-health")
+	// The overview has no dock, so it says that the task waits.
+	pairWaitFor(t, tt, "Queued")
+	pairSavePicture(t, tt, "overview-health")
 }
 
-// TestAHealthyVfoxSaysSo checks the report without findings.
+// TestAHealthyVfoxSaysSo checks the report without findings, which its button asks
+// for again.
 func TestAHealthyVfoxSaysSo(t *testing.T) {
 	fd := newPairDesktop(t)
-	tt := homePaired(t, fd)
+	tt := overviewPaired(t, fd)
 	pairWaitFor(t, tt, i18n.TextIn(i18n.English, "doctorNoProblems"))
+	reads := func() int {
+		fd.mu.Lock()
+		defer fd.mu.Unlock()
+		return fd.doctorReads
+	}
+	before := reads()
+	envClick(t, tt, "Check health")
+	pairWaitUntil(t, tt, "another health check", func() bool { return reads() > before })
 }
 
 // TestTheShellCardSaysHowToActivateTheChosenShell checks how a terminal of the computer
@@ -130,24 +141,26 @@ func TestAHealthyVfoxSaysSo(t *testing.T) {
 // is chosen, whose command the copy puts on the clipboard.
 func TestTheShellCardSaysHowToActivateTheChosenShell(t *testing.T) {
 	fd := newPairDesktop(t)
-	tt := homePaired(t, fd)
+	tt := overviewPaired(t, fd)
 	const bash = `eval "$(vfox activate bash)"`
 	pairWaitFor(t, tt, bash)
+	// The card moves down when the health check answers, above it.
+	pairWaitFor(t, tt, i18n.TextIn(i18n.English, "doctorNoProblems"))
 	if want := "Add this line to ~/.bashrc so that new shells use the versions chosen here."; !hasText(tt, want) {
 		t.Errorf("the card has no %q; the frame shows %q", want, tt.Texts())
 	}
-	homeCopy(t, tt, bash)
+	shellCopy(t, tt, bash)
 
-	homeChooseShell(t, tt, "Bash", "Nushell")
+	shellChoose(t, tt, "Bash", "Nushell")
 	pairWaitFor(t, tt, "Run this once in Nushell so that new shells use the versions chosen here.")
 	if hasText(tt, bash) {
 		t.Error("the card shows the activation of one shell only")
 	}
-	homeCopy(t, tt, "vfox activate nushell")
+	shellCopy(t, tt, "vfox activate nushell")
 
-	homeChooseShell(t, tt, "Nushell", "Clink")
+	shellChoose(t, tt, "Nushell", "Clink")
 	pairWaitFor(t, tt, i18n.TextIn(i18n.English, "shellScript"))
-	pairSavePicture(t, tt, "home-shell")
+	pairSavePicture(t, tt, "overview-shell")
 	if err := tt.Click("Get clink_vfox.lua"); err != nil {
 		t.Fatalf("Click(Get clink_vfox.lua): %v", err)
 	}
@@ -157,8 +170,8 @@ func TestTheShellCardSaysHowToActivateTheChosenShell(t *testing.T) {
 	}
 }
 
-// homeCopy copies the command that the shell card shows, which must be command.
-func homeCopy(t *testing.T, tt *ui.Tester, command string) {
+// shellCopy copies the command that the shell card shows, which must be command.
+func shellCopy(t *testing.T, tt *ui.Tester, command string) {
 	t.Helper()
 	if err := tt.Click("Copy"); err != nil {
 		t.Fatalf("Click(Copy): %v", err)
@@ -169,8 +182,9 @@ func homeCopy(t *testing.T, tt *ui.Tester, command string) {
 	}
 }
 
-// homeChooseShell chooses another shell in the dropdown, which shows the one that is chosen.
-func homeChooseShell(t *testing.T, tt *ui.Tester, from, to string) {
+// shellChoose chooses another shell in the dropdown, which shows the one that is
+// chosen.
+func shellChoose(t *testing.T, tt *ui.Tester, from, to string) {
 	t.Helper()
 	if err := tt.Click(from); err != nil {
 		t.Fatalf("Click(%s): %v", from, err)
@@ -189,9 +203,9 @@ func TestAComputerThatSaysNothingOfItsShellsHasNoShellCard(t *testing.T) {
 	fd.inventory = `{"vfox":{"availability":"ready","version":"0.6.0"},` +
 		`"installed":{"loading":false,"value":[]},"registry":{"loading":false,"value":[]},` +
 		`"config":{"loading":false,"value":[]},"complete":true}`
-	tt := homePaired(t, fd)
+	tt := overviewPaired(t, fd)
 	pairWaitFor(t, tt, i18n.TextIn(i18n.English, "activeEmpty"))
 	if title := i18n.TextIn(i18n.English, "shellTitle"); hasText(tt, title) {
-		t.Errorf("the home tab has the card %q without any shell", title)
+		t.Errorf("the overview has the card %q without any shell", title)
 	}
 }

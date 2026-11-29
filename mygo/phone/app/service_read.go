@@ -21,11 +21,12 @@ package app
 //
 // Cache keys. A resource with no arguments is one value. The others are kept by
 // their arguments: a task and its log by the task's ID; a doctor report by the SDK
-// and the version it checks; a profile, the aliases and the plugin's information by
-// the plugin's name; the versions by the name and the search. Each cache keeps a
-// few entries and forgets the least recently read. The resources are those of the
-// chosen environment (see SelectEnvironment), but for the computer's own: the
-// environments, the web, and the tasks, of every environment.
+// and the version it checks; a profile, the aliases, the plugin's information and
+// what it detects by the plugin's name; the versions by the name and the search.
+// Each cache keeps a few entries and forgets the least recently read. The
+// resources are those of the chosen environment (see SelectEnvironment), but for
+// the computer's own: the environments, the web, and the tasks, of every
+// environment.
 
 import (
 	"context"
@@ -228,6 +229,35 @@ func (s *Service) ForgetProbe() {
 	s.mu.Lock()
 	s.probe, s.probeKey = nil, ""
 	s.mu.Unlock()
+}
+
+// Projects returns the projects of the chosen environment, with the folders that
+// the computer suggests to add. An event of the projects, or of vfox, marks it out
+// of date.
+func (s *Service) Projects() Resource[remote.Projects] {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if c := s.client; c != nil {
+		load(s, c, s.projects, s.scopedLocked().Projects)
+	}
+	return s.projects.res
+}
+
+// Detection returns the SDKs on the computer that the plugin name finds and that
+// vfox does not know yet. A change of the installed SDKs, and an event of vfox,
+// mark it out of date. The computer runs the plugin to look, so a page asks only
+// while it shows what the plugin finds.
+func (s *Service) Detection(name string) Resource[remote.Detection] {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	e := s.detections.at(name)
+	if c := s.client; c != nil {
+		scoped := s.scopedLocked()
+		load(s, c, e, func(ctx context.Context) (remote.Detection, error) {
+			return scoped.Detect(ctx, name)
+		})
+	}
+	return e.res
 }
 
 // Info returns the metadata of the installed plugin name.

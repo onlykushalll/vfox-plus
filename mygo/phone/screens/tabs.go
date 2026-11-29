@@ -24,14 +24,12 @@ import (
 // group (see the comment at the top of each file).
 func (r *Root) tabPage(k kit.Ctx, tab app.Tab) {
 	switch tab {
-	case app.TabHome:
-		r.homeTab(k)
-	case app.TabSDKs:
-		r.sdksTab(k)
-	case app.TabPlugins:
-		r.pluginsTab(k)
-	case app.TabTasks:
-		r.tasksTab(k)
+	case app.TabOverview:
+		r.overviewTab(k)
+	case app.TabProjects:
+		r.projectsTab(k)
+	case app.TabToolchain:
+		r.toolchainTab(k)
 	case app.TabSettings:
 		r.settingsTab(k)
 	}
@@ -42,27 +40,13 @@ func tabTitle(tab app.Tab) string {
 	return i18n.Text(tab.String())
 }
 
-// destinations returns the destinations of the bar of the tabs, in their order.
+// destinations returns the destinations of the bar of the tabs, in their order. The
+// name of a tab is the name of its icon.
 func destinations() []kit.NavDestination {
 	tabs := app.Tabs()
 	out := make([]kit.NavDestination, 0, len(tabs))
 	for _, tab := range tabs {
 		out = append(out, kit.NavDestination{Icon: tab.String(), Label: tabTitle(tab)})
-	}
-	return out
-}
-
-// tabDestinations returns the destinations of the bar, with the badge of the tasks
-// tab: the tasks that wait or run on the computer, as the web's badge counts them.
-// The window reads the tasks on every frame (see Root.sync), so the badge is current
-// on any tab, and the bar reads them as well.
-func (r *Root) tabDestinations() []kit.NavDestination {
-	out := destinations()
-	for i, tab := range app.Tabs() {
-		if tab == app.TabTasks {
-			tasks, _ := r.service.Tasks().Value()
-			out[i].Badge = tasksBadge(tasks)
-		}
 	}
 	return out
 }

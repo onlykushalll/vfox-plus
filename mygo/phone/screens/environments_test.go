@@ -118,7 +118,7 @@ func envClick(t *testing.T, tt *ui.Tester, name string) {
 func TestAComputerWithOnlyItselfHasNoStrip(t *testing.T) {
 	fd := newPairDesktop(t)
 	fd.environments = []remote.Environment{{ID: remote.LocalEnvironment, Kind: remote.EnvironmentLocal, Running: true}}
-	tt := homePaired(t, fd)
+	tt := overviewPaired(t, fd)
 	pairWaitFor(t, tt, "vfox 0.6.0")
 	settle(tt)
 	if this := i18n.TextIn(i18n.English, "envThisComputer"); hasText(tt, this) {
@@ -130,7 +130,7 @@ func TestAComputerWithOnlyItselfHasNoStrip(t *testing.T) {
 // vfox the tabs then show: a distribution with a vfox that is too old is read only.
 func TestTheStripSwitchesTheEnvironment(t *testing.T) {
 	fd := newPairDesktop(t).withEnvironments()
-	tt := homePaired(t, fd)
+	tt := overviewPaired(t, fd)
 	pairWaitFor(t, tt, "This computer")
 	pairWaitFor(t, tt, "go")
 	pairSavePicture(t, tt, "environment-strip")
@@ -154,7 +154,7 @@ func TestTheStripSwitchesTheEnvironment(t *testing.T) {
 // starts it.
 func TestAStoppedEnvironmentOffersItsStart(t *testing.T) {
 	fd := newPairDesktop(t).withEnvironments()
-	tt := homePaired(t, fd)
+	tt := overviewPaired(t, fd)
 	pairWaitFor(t, tt, "go")
 	envClick(t, tt, i18n.TextIn(i18n.English, "envSwitch"))
 	envClick(t, tt, "web")
@@ -185,7 +185,7 @@ func TestTasksNameTheirEnvironment(t *testing.T) {
 	root := tsRoot(t, f)
 	pairStartService(t, root)
 	tt := ui.NewTester(root.View, 480, 900)
-	envClick(t, tt, "Tasks")
+	envClick(t, tt, "All tasks")
 	pairWaitFor(t, tt, "Ubuntu · Running")
 	f.tsSetStatus(1, remote.TaskSucceeded)
 	root.Service().Refresh()

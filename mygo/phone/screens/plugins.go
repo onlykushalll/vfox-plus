@@ -14,71 +14,49 @@
 
 package screens
 
-// The plugin tab: the registry of the plugins that vfox can add, with the search and
-// the filter over it, the actions that add or update them, and the dialog that adds a
-// plugin from its source. The registry's list is in plugins_list.go; the dialog is in
-// plugins_add.go; the rules are in plugins_rules.go.
+// The plugin registry, a page above the tabs that the toolchain tab opens: the
+// plugins that vfox can add, with the search and the filter over them, the actions
+// that add them, and the dialog that adds a plugin from its source. The registry's
+// list is in plugins_list.go; the dialog is in plugins_add.go; the rules are in
+// plugins_rules.go.
 
 import (
-	"sync/atomic"
-
 	"github.com/egoist/mygo/ui"
 
-	"github.com/version-fox/vfox-plus/mygo/phone/app"
 	"github.com/version-fox/vfox-plus/mygo/phone/i18n"
-	"github.com/version-fox/vfox-plus/mygo/phone/remote"
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
 )
 
-// pluginsState is what the plugin tab keeps from frame to frame: the search, the
-// filter that is on, how many plugins the list shows, and the flag that a call which
-// landed sets (see availThen).
+// pluginsState is what the registry keeps from frame to frame: the search, the filter
+// that is on and how many plugins the list shows.
 type pluginsState struct {
 	query  string
 	filter string
 	limit  int
-	landed *atomic.Bool
 }
 
-// pluginsTab is the plugin tab: its title and its actions in the header, and the
-// registry under them.
-func (r *Root) pluginsTab(k kit.Ctx) {
+// pluginsPage is the page of the plugin registry.
+func (r *Root) pluginsPage(k kit.Ctx) {
 	column := ui.Column(k.Context).Fill()
 	st := ui.Local(column, "pluginsState", func() pluginsState {
-		return pluginsState{filter: pluginFilterAll, limit: availPageSize, landed: new(atomic.Bool)}
+		return pluginsState{filter: pluginFilterAll, limit: availPageSize}
 	})
 	column.Children(func() {
-		r.availFollowTasks(k, st.landed)
-		kit.PageHeader(k, tabTitle(app.TabPlugins), "", nil, r.pluginsActions(k, st)...)
-		ui.Column(k.Context).Grow(1).Shrink(1).Children(func() {
-			r.pluginsBody(k, st)
-		})
+		r.pluginsBody(k, st)
 	})
 }
 
-// pluginsActions returns the actions of the tab: updating every plugin, refreshing
-// the registry, and adding a plugin from its source.
-func (r *Root) pluginsActions(k kit.Ctx, st *pluginsState) []func() {
+// pluginsActions returns the actions of the bar of the registry: refreshing it, and
+// adding a plugin from its source.
+func (r *Root) pluginsActions(k kit.Ctx) []func() {
 	env := k.Env
-	svc := r.Service()
 	return []func(){
-		func() {
-			kit.Button(k, kit.ButtonSpec{
-				ID:    "updateAll",
-				Kind:  kit.TextButton,
-				Label: i18n.Text("updateAll"),
-				Icon:  "update",
-				OnClick: func() {
-					r.availStart(st.landed, remote.TaskRequest{Operation: remote.RequestUpdate})
-				},
-			})
-		},
 		func() {
 			kit.IconButton(k, kit.IconButtonSpec{
 				ID:      "refresh",
 				Icon:    "refresh",
 				Tooltip: i18n.Text("refresh"),
-				OnClick: svc.Refresh,
+				OnClick: r.service.Refresh,
 			})
 		},
 		func() {
@@ -88,7 +66,7 @@ func (r *Root) pluginsActions(k kit.Ctx, st *pluginsState) []func() {
 				Label: i18n.Text("addFromSource"),
 				Icon:  "add",
 				OnClick: func() {
-					r.pluginsOpenAdd(env, st.landed)
+					r.pluginsOpenAdd(env)
 				},
 			})
 		},

@@ -18,9 +18,13 @@ package screens
 // offers: installing by a name that the person types, detecting an installation and
 // linking it, and linking an SDK that is on the computer already.
 
+// The ways to add a version of an SDK besides downloading it, which the menu of the
+// "Add version" button of its page offers: installing it by a name that the person
+// types, and linking an SDK that is on the computer already (see
+// page_sdk_detect.go).
+
 import (
 	"strings"
-	"sync/atomic"
 
 	"github.com/egoist/mygo/ui"
 
@@ -28,37 +32,6 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/phone/remote"
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
 )
-
-// availMoreButton is the button of the other ways to add a version: its menu installs
-// by name, detects and links, or links an SDK that is on the computer.
-func (r *Root) availMoreButton(k kit.Ctx, name string, profile *remote.Profile, landed *atomic.Bool) {
-	env := k.Env
-	menu := []kit.MenuItem{{
-		Label: i18n.Text("installByName"),
-		Icon:  "terminal",
-		OnClick: func() {
-			r.availOpenInstallName(env, name, profile, landed, "")
-		},
-	}}
-	// A plugin without the Detect hook cannot find what is installed already.
-	if profile.CanDetect() {
-		menu = append(menu, kit.MenuItem{
-			Label: i18n.Text("linkDetect"),
-			Icon:  "link",
-			OnClick: func() {
-				r.availStart(landed, remote.TaskRequest{Operation: remote.RequestLinkDetect, Sdk: name, Yes: true})
-			},
-		})
-	}
-	menu = append(menu, kit.MenuItem{
-		Label: i18n.Text("linkManual"),
-		Icon:  "folder",
-		OnClick: func() {
-			r.availOpenLink(env, name, landed)
-		},
-	})
-	kit.IconButton(k, kit.IconButtonSpec{ID: "moreWays", Icon: "add", Tooltip: i18n.Text("moreWays"), Menu: menu})
-}
 
 // availNameForm is what the install-by-name dialog keeps while it is open: the name
 // that is typed, the message of the check that refused it, and whether to use the
@@ -72,7 +45,7 @@ type availNameForm struct {
 // availOpenInstallName opens the dialog that installs a version of the plugin name by
 // the name that the person types. The plugin's profile suggests names, and its guide
 // explains them. The name is checked as the web checks it, before it is sent.
-func (r *Root) availOpenInstallName(env *kit.Env, name string, profile *remote.Profile, landed *atomic.Bool, initial string) {
+func (r *Root) availOpenInstallName(env *kit.Env, name string, profile *remote.Profile, initial string) {
 	form := &availNameForm{text: initial}
 	env.ShowDialog("availInstallName", func(c kit.Ctx, close func()) kit.DialogSpec {
 		submit := func() {
@@ -84,7 +57,7 @@ func (r *Root) availOpenInstallName(env *kit.Env, name string, profile *remote.P
 				form.err = i18n.Text("nameInvalid")
 			default:
 				close()
-				r.availStart(landed, remote.TaskRequest{Operation: remote.RequestInstall, Sdk: name, Version: version, Use: form.use})
+				r.runTask(remote.TaskRequest{Operation: remote.RequestInstall, Sdk: name, Version: version, Use: form.use})
 			}
 		}
 		guide := ""
@@ -169,7 +142,7 @@ type availLinkForm struct {
 // availOpenLink opens the dialog that links an SDK which is on the computer already: the
 // name of its version, the folder of the SDK, which is on the computer and not on this
 // phone, and whether a version that is linked already is pointed at the folder again.
-func (r *Root) availOpenLink(env *kit.Env, name string, landed *atomic.Bool) {
+func (r *Root) availOpenLink(env *kit.Env, name string) {
 	form := &availLinkForm{}
 	env.ShowDialog("availLink", func(c kit.Ctx, close func()) kit.DialogSpec {
 		ready := func() bool {
@@ -180,7 +153,7 @@ func (r *Root) availOpenLink(env *kit.Env, name string, landed *atomic.Bool) {
 				return
 			}
 			close()
-			r.availStart(landed, remote.TaskRequest{
+			r.runTask(remote.TaskRequest{
 				Operation: remote.RequestLink,
 				Sdk:       name,
 				Version:   availTrim(form.version),

@@ -80,16 +80,38 @@ func availGoInventory() remote.Inventory {
 	}
 }
 
-// availOpenAvailable opens the SDK page of the plugin go and chooses its tab of the
-// versions that can be installed, as a person does.
+// availOpenAvailable opens the SDK page of the plugin go and then the versions to
+// download, as a person does with the button that adds a version.
 func availOpenAvailable(t *testing.T, root *Root, tt *ui.Tester) {
+	t.Helper()
+	availOpenSDK(t, root, tt)
+	if err := tt.Click("Add version"); err != nil {
+		t.Fatalf("Click(Add version): %v; the frame shows %q", err, tt.Texts())
+	}
+	settle(tt)
+}
+
+// availOpenSDK opens the SDK page of the plugin go.
+func availOpenSDK(t *testing.T, root *Root, tt *ui.Tester) {
 	t.Helper()
 	if !root.App().Push(app.Page{Kind: app.PageSDK, Name: "go"}) {
 		t.Fatal("the page of go was refused")
 	}
 	settle(tt)
-	if err := tt.Click("Available"); err != nil {
-		t.Fatalf("Click(Available): %v", err)
+}
+
+// availOpenWay opens the SDK page of the plugin go, and chooses a way to add a
+// version in the menu of its button.
+func availOpenWay(t *testing.T, root *Root, tt *ui.Tester, way string) {
+	t.Helper()
+	availOpenSDK(t, root, tt)
+	availWaitText(t, tt, "Add version")
+	if err := tt.Click("More ways to add"); err != nil {
+		t.Fatalf("Click(More ways to add): %v; the frame shows %q", err, tt.Texts())
+	}
+	settle(tt)
+	if err := tt.Click(way); err != nil {
+		t.Fatalf("Click(%s): %v; the frame shows %q", way, err, tt.Texts())
 	}
 	settle(tt)
 }
@@ -102,19 +124,18 @@ func availOpenVersions(t *testing.T, root *Root, tt *ui.Tester, count string) {
 	availWaitText(t, tt, count)
 }
 
-// availWaitTab draws frames until the window shows the tasks tab, with no page above it.
-func availWaitTab(t *testing.T, tt *ui.Tester, root *Root) {
+// availStays checks that the window still shows the versions to download of go.
+func availStays(t *testing.T, tt *ui.Tester, root *Root) {
 	t.Helper()
-	tab := app.TabTasks
-	for i := 0; i < 500 && (root.App().Tab() != tab || len(root.App().Pages()) != 0); i++ {
+	for range 20 {
 		tt.Frame()
 	}
-	if root.App().Tab() != tab || len(root.App().Pages()) != 0 {
-		t.Fatalf("the window shows tab %v with pages %v; want tab %v with none", root.App().Tab(), root.App().Pages(), tab)
+	if top, ok := root.App().Top(); !ok || top != (app.Page{Kind: app.PageDownload, Name: "go"}) {
+		t.Errorf("the page %v (%v), want the versions to download", top, ok)
 	}
 }
 
-func TestTheAvailableTabListsTheVersionsAndMarksTheInstalled(t *testing.T) {
+func TestTheDownloadPageListsTheVersionsAndMarksTheInstalled(t *testing.T) {
 	f := availNewComputer(t)
 	f.profiles["go"] = availGoProfile()
 	f.versions["go"] = availGoVersions()
@@ -130,7 +151,7 @@ func TestTheAvailableTabListsTheVersionsAndMarksTheInstalled(t *testing.T) {
 	if !hasText(tt, "All distributions") {
 		t.Errorf("the page does not show the choice in use; the frame shows %q", tt.Texts())
 	}
-	availShot(t, tt, "available-tab")
+	availShot(t, tt, "download-page")
 }
 
 func TestTheVersionsPageShowsItsLoadingUntilTheComputerAnswers(t *testing.T) {
@@ -245,7 +266,7 @@ func TestAChangedChoiceClearsTheFiltersOfTheOldOne(t *testing.T) {
 	}
 }
 
-func TestInstallingAVersionStartsATaskAndShowsTheTasks(t *testing.T) {
+func TestInstallingAVersionStartsATaskAndStays(t *testing.T) {
 	f := availNewComputer(t)
 	f.profiles["go"] = availGoProfile()
 	f.versions["go"] = availGoVersions()
@@ -261,13 +282,13 @@ func TestInstallingAVersionStartsATaskAndShowsTheTasks(t *testing.T) {
 	if got := calls[0]; got.Method != "POST" || got.Path != "/api/tasks" || got.Body != `{"operation":"install","sdk":"go","version":"1.22.0"}` {
 		t.Errorf("the install sent %+v", got)
 	}
-	availWaitTab(t, tt, root)
+	availStays(t, tt, root)
 }
 
 // availOpenInstallMenu opens the menu of the install button of the first version that
-// can be installed. The menu button is labelled "Actions", as the SDK's own menu is, and
-// the SDK's comes first, so the version's button is found from the label of its lead:
-// the menu button follows the lead's right padding and a gap, and is 44 dp wide.
+// can be installed. The menu button is labelled "Actions", as those of the other
+// versions are, so it is found from the label of its lead: the menu button follows the
+// lead's right padding and a gap, and is 44 dp wide.
 func availOpenInstallMenu(t *testing.T, tt *ui.Tester) {
 	t.Helper()
 	label, ok := tt.Find("Install")
@@ -279,7 +300,7 @@ func availOpenInstallMenu(t *testing.T, tt *ui.Tester) {
 	tt.Frame()
 }
 
-func TestInstallAndUseSendsUseAndShowsTheTasks(t *testing.T) {
+func TestInstallAndUseSendsUseAndStays(t *testing.T) {
 	f := availNewComputer(t)
 	f.profiles["go"] = availGoProfile()
 	f.versions["go"] = availGoVersions()
@@ -296,7 +317,7 @@ func TestInstallAndUseSendsUseAndShowsTheTasks(t *testing.T) {
 	if got := calls[0].Body; got != `{"operation":"install","sdk":"go","version":"1.22.0","use":true}` {
 		t.Errorf("install and use sent %s", got)
 	}
-	availWaitTab(t, tt, root)
+	availStays(t, tt, root)
 }
 
 func TestInstallByNameChecksTheNameBeforeItIsSent(t *testing.T) {
@@ -306,16 +327,7 @@ func TestInstallByNameChecksTheNameBeforeItIsSent(t *testing.T) {
 	f.inventory = availGoInventory()
 	root := availRoot(t, f)
 	tt := ui.NewTester(root.View, 480, 900)
-	availOpenVersions(t, root, tt, "3 versions")
-
-	if err := tt.Click("More ways to add"); err != nil {
-		t.Fatalf("Click(More ways to add): %v", err)
-	}
-	tt.Frame()
-	availShot(t, tt, "more-ways-menu")
-	if err := tt.Click("Install by name…"); err != nil {
-		t.Fatalf("Click(Install by name…): %v", err)
-	}
+	availOpenWay(t, root, tt, "Install by name…")
 	availWaitText(t, tt, "Install go by name")
 	if !hasText(tt, "Type a full version.") {
 		t.Errorf("the dialog does not show the guide of the plugin: %q", tt.Texts())
@@ -346,15 +358,7 @@ func TestTheNamesToTryFillTheFieldAndSayWhatTheyMean(t *testing.T) {
 	f.inventory = availGoInventory()
 	root := availRoot(t, f)
 	tt := ui.NewTester(root.View, 480, 900)
-	availOpenVersions(t, root, tt, "3 versions")
-
-	if err := tt.Click("More ways to add"); err != nil {
-		t.Fatalf("Click(More ways to add): %v", err)
-	}
-	tt.Frame()
-	if err := tt.Click("Install by name…"); err != nil {
-		t.Fatalf("Click(%s): %v", "Install by name…", err)
-	}
+	availOpenWay(t, root, tt, "Install by name…")
 	availWaitText(t, tt, "Names to try")
 	if err := tt.Click("1.22"); err != nil {
 		t.Fatalf("Click(the names to try, 1.22): %v", err)
@@ -365,20 +369,15 @@ func TestTheNamesToTryFillTheFieldAndSayWhatTheyMean(t *testing.T) {
 
 func TestLinkingAnExistingSDKSendsItsFolder(t *testing.T) {
 	f := availNewComputer(t)
-	f.profiles["go"] = availGoProfile()
+	profile := availGoProfile()
+	profile.Capabilities = &remote.Capabilities{Detect: false}
+	f.profiles["go"] = profile
 	f.versions["go"] = availGoVersions()
 	f.inventory = availGoInventory()
 	root := availRoot(t, f)
 	tt := ui.NewTester(root.View, 480, 900)
-	availOpenVersions(t, root, tt, "3 versions")
-
-	if err := tt.Click("More ways to add"); err != nil {
-		t.Fatalf("Click(More ways to add): %v", err)
-	}
-	tt.Frame()
-	if err := tt.Click("Link existing…"); err != nil {
-		t.Fatalf("Click(%s): %v", "Link existing…", err)
-	}
+	// A plugin that cannot find what is installed goes to the folder at once.
+	availOpenWay(t, root, tt, "Link one on this computer…")
 	availWaitText(t, tt, "Link existing SDK")
 	availShot(t, tt, "link-dialog")
 	if !hasText(tt, "The folder is on the computer, not on this phone.") {
@@ -393,28 +392,6 @@ func TestLinkingAnExistingSDKSendsItsFolder(t *testing.T) {
 	calls := availWaitCalls(t, tt, f)
 	if got := calls[0].Body; got != `{"operation":"link","sdk":"go","version":"17-system","path":"/opt/go"}` {
 		t.Errorf("the link sent %s", got)
-	}
-}
-
-func TestDetectingAndLinkingIsOneCall(t *testing.T) {
-	f := availNewComputer(t)
-	f.profiles["go"] = availGoProfile()
-	f.versions["go"] = availGoVersions()
-	f.inventory = availGoInventory()
-	root := availRoot(t, f)
-	tt := ui.NewTester(root.View, 480, 900)
-	availOpenVersions(t, root, tt, "3 versions")
-
-	if err := tt.Click("More ways to add"); err != nil {
-		t.Fatalf("Click(More ways to add): %v", err)
-	}
-	tt.Frame()
-	if err := tt.Click("Detect and link"); err != nil {
-		t.Fatalf("Click(%s): %v", "Detect and link", err)
-	}
-	calls := availWaitCalls(t, tt, f)
-	if got := calls[0].Body; got != `{"operation":"linkDetect","sdk":"go","yes":true}` {
-		t.Errorf("detect and link sent %s", got)
 	}
 }
 
@@ -503,24 +480,5 @@ func TestAPluginWithoutAProfileHasNoChoiceAndNoFilters(t *testing.T) {
 	}
 	if strings.Contains(strings.Join(tt.Texts(), "\n"), "Distribution") {
 		t.Error("a plugin with no profile shows a search choice")
-	}
-}
-
-func TestAPluginThatCannotDetectOffersNoDetection(t *testing.T) {
-	f := availNewComputer(t)
-	profile := availGoProfile()
-	profile.Capabilities = &remote.Capabilities{Detect: false}
-	f.profiles["go"] = profile
-	f.versions["go"] = availGoVersions()
-	f.inventory = availGoInventory()
-	root := availRoot(t, f)
-	tt := ui.NewTester(root.View, 480, 900)
-	availOpenVersions(t, root, tt, "3 versions")
-	if err := tt.Click("More ways to add"); err != nil {
-		t.Fatalf("Click(More ways to add): %v", err)
-	}
-	tt.Frame()
-	if err := tt.Click("Detect and link"); err == nil {
-		t.Error("a plugin without the Detect hook cannot find installs")
 	}
 }

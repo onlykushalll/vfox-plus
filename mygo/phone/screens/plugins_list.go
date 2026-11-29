@@ -14,9 +14,9 @@
 
 package screens
 
-// The registry of the plugin tab under its header: the search and the filter, and the
-// cards of the plugins that match them, or what the registry shows while it loads,
-// when it fails, or when no plugin matches.
+// The registry of the plugins under the bar of its page: the search and the filter,
+// and the cards of the plugins that match them, or what the registry shows while it
+// loads, when it fails, or when no plugin matches.
 
 import (
 	"strings"
@@ -96,7 +96,7 @@ func (r *Root) pluginsBody(k kit.Ctx, st *pluginsState) {
 	ui.Scroll(k.Context).Grow(1).Shrink(1).Children(func() {
 		ui.Column(k.Context).Padding(0, 16, 16, 16).Gap(12).Children(func() {
 			for _, plugin := range visible {
-				r.pluginCard(k, st, plugin, installed[plugin.Name])
+				r.pluginCard(k, plugin, installed[plugin.Name])
 			}
 			if rest := len(shown) - len(visible); rest > 0 {
 				kit.Button(k, kit.ButtonSpec{
@@ -113,7 +113,7 @@ func (r *Root) pluginsBody(k kit.Ctx, st *pluginsState) {
 // pluginCard is the card of a plugin of the registry: its avatar, its name with the
 // mark of the official plugins, its source, and its homepage. Its action opens the
 // plugin when it is installed, and installs it from the registry when it is not.
-func (r *Root) pluginCard(k kit.Ctx, st *pluginsState, plugin remote.AvailablePlugin, installed bool) {
+func (r *Root) pluginCard(k kit.Ctx, plugin remote.AvailablePlugin, installed bool) {
 	cs := k.Colors()
 	name := plugin.Name
 	kit.Card(k, kit.CardSpec{
@@ -143,7 +143,7 @@ func (r *Root) pluginCard(k kit.Ctx, st *pluginsState, plugin remote.AvailablePl
 						pluginHomepage(k, plugin)
 					}
 					kit.Spacer(k)
-					r.pluginAction(k, st, name, installed)
+					r.pluginAction(k, name, installed)
 				})
 			})
 		},
@@ -172,7 +172,7 @@ func pluginHomepage(k kit.Ctx, plugin remote.AvailablePlugin) {
 
 // pluginAction is the action of a card: the plugin's SDK is opened when the plugin is
 // installed, and the plugin is installed from the registry, by its name, when it is not.
-func (r *Root) pluginAction(k kit.Ctx, st *pluginsState, name string, installed bool) {
+func (r *Root) pluginAction(k kit.Ctx, name string, installed bool) {
 	if installed {
 		kit.Button(k, kit.ButtonSpec{
 			ID:    "open",
@@ -190,7 +190,7 @@ func (r *Root) pluginAction(k kit.Ctx, st *pluginsState, name string, installed 
 		Label: i18n.Text("install"),
 		Icon:  "install",
 		OnClick: func() {
-			r.availStart(st.landed, remote.TaskRequest{Operation: remote.RequestAdd, Source: name})
+			r.runTask(remote.TaskRequest{Operation: remote.RequestAdd, Source: name})
 		},
 	})
 }

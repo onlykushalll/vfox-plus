@@ -22,6 +22,10 @@ func TestPagePaths(t *testing.T) {
 		path string
 	}{
 		{Page{Kind: PageSDK, Name: "go"}, "/sdk/go"},
+		{Page{Kind: PageDownload, Name: "go"}, "/sdk/go/download"},
+		{Page{Kind: PagePlugins}, "/plugins"},
+		{Page{Kind: PageProject, Name: "/work/app"}, "/project/L3dvcmsvYXBw"},
+		{Page{Kind: PageTasks}, "/tasks"},
 		{Page{Kind: PageTask, Name: "42"}, "/tasks/42"},
 		{Page{Kind: PageLog, Name: "42"}, "/tasks/42/log"},
 		{Page{Kind: PagePair}, "/pair"},
@@ -39,6 +43,12 @@ func TestParsePageReadsWhatPathWrites(t *testing.T) {
 		{Kind: PageSDK, Name: "go"},
 		{Kind: PageSDK, Name: "a b/c"},
 		{Kind: PageSDK, Name: "100%"},
+		{Kind: PageDownload, Name: "go"},
+		{Kind: PagePlugins},
+		{Kind: PageProject, Name: "/home/me/my app"},
+		{Kind: PageProject, Name: `C:\work\app`},
+		{Kind: PageProject, Name: "/srv/项目/./.."},
+		{Kind: PageTasks},
 		{Kind: PageTask, Name: "task-7"},
 		{Kind: PageLog, Name: "task-7"},
 		{Kind: PagePair},
@@ -54,7 +64,8 @@ func TestParsePageReadsWhatPathWrites(t *testing.T) {
 func TestParsePageRejectsWhatIsNoPage(t *testing.T) {
 	for _, path := range []string{
 		"", RootPath, "sdk/go", "/sdk", "/sdk/", "/sdk/go/other", "/sdk/go/versions", "/sdk/go/versions/x",
-		"/tasks", "/tasks/", "/tasks/42/logs", "/pair/x", "/nope", "/sdk/%zz",
+		"/sdk/go/download/x", "/plugins/x", "/project", "/project/", "/project/***", "/project/L3dvcmsvYXBw/x",
+		"/tasks/", "/tasks/42/logs", "/pair/x", "/nope", "/sdk/%zz",
 	} {
 		if page, ok := ParsePage(path); ok {
 			t.Errorf("ParsePage(%q) = %+v, want no page", path, page)

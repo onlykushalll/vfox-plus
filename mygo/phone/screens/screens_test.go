@@ -107,26 +107,31 @@ func TestAnUnpairedPhoneShowsOnlyThePairingPage(t *testing.T) {
 			t.Errorf("the pairing page has no %q; the frame shows %q", text, tt.Texts())
 		}
 	}
-	for _, tab := range []string{"Home", "SDKs", "Plugins", "Tasks", "Settings"} {
+	for _, tab := range []string{"Overview", "Projects", "Toolchain", "Settings"} {
 		if hasText(tt, tab) {
 			t.Errorf("an unpaired phone shows the tab %q", tab)
 		}
 	}
 }
 
-func TestAPairedPhoneShowsTheFiveTabs(t *testing.T) {
+func TestAPairedPhoneShowsTheFourTabs(t *testing.T) {
 	root := newRoot(t)
 	root.App().SetSession(app.Paired)
 	tt := ui.NewTester(root.View, 480, 900)
-	for _, tab := range []string{"Home", "SDKs", "Plugins", "Tasks", "Settings"} {
+	for _, tab := range []string{"Overview", "Projects", "Toolchain", "Settings"} {
 		if !hasText(tt, tab) {
 			t.Errorf("the bar of the tabs has no %q; the frame shows %q", tab, tt.Texts())
 		}
 	}
-	// The home tab shows its own sections, which the answers of the computer fill in.
-	for _, section := range []string{"In use", "Health"} {
-		if !hasText(tt, section) {
-			t.Errorf("the home tab has no %q section; the frame shows %q", section, tt.Texts())
+	for _, gone := range []string{"Home", "SDKs", "Plugins", "Tasks"} {
+		if hasText(tt, gone) {
+			t.Errorf("the bar of the tabs still has %q", gone)
+		}
+	}
+	// The overview shows its own groups, which the answers of the computer fill in.
+	for _, group := range []string{"Needs attention", "In use"} {
+		if !hasText(tt, group) {
+			t.Errorf("the overview has no %q group; the frame shows %q", group, tt.Texts())
 		}
 	}
 }
@@ -135,12 +140,16 @@ func TestTheBarOfTabsSelectsTheTab(t *testing.T) {
 	root := newRoot(t)
 	root.App().SetSession(app.Paired)
 	tt := ui.NewTester(root.View, 480, 900)
-	if err := tt.Click("Tasks"); err != nil {
-		t.Fatalf("Click(Tasks): %v", err)
-	}
-	tt.Frame()
-	if root.App().Tab() != app.TabTasks {
-		t.Errorf("tab %v after a click on Tasks, want %v", root.App().Tab(), app.TabTasks)
+	for name, tab := range map[string]app.Tab{
+		"Projects": app.TabProjects, "Toolchain": app.TabToolchain, "Settings": app.TabSettings, "Overview": app.TabOverview,
+	} {
+		if err := tt.Click(name); err != nil {
+			t.Fatalf("Click(%s): %v", name, err)
+		}
+		tt.Frame()
+		if root.App().Tab() != tab {
+			t.Errorf("tab %v after a click on %s, want %v", root.App().Tab(), name, tab)
+		}
 	}
 }
 
@@ -199,29 +208,29 @@ func TestTheSystemsBackGoesBackOnePage(t *testing.T) {
 	}
 }
 
-func TestTheSystemsBackGoesFromAnotherTabToTheHomeTab(t *testing.T) {
+func TestTheSystemsBackGoesFromAnotherTabToTheOverviewTab(t *testing.T) {
 	root := newRoot(t)
 	root.App().SetSession(app.Paired)
 	tt := ui.NewTester(root.View, 480, 900)
-	root.App().SelectTab(app.TabTasks)
+	root.App().SelectTab(app.TabProjects)
 	tt.Frame() // the frame takes the back key for the tabs
 
 	tt.Key(0, ui.KeyBack)
 	settle(tt)
-	if root.App().Tab() != app.TabHome {
-		t.Errorf("tab %v after the system's back on the tasks tab, want the home tab", root.App().Tab())
+	if root.App().Tab() != app.TabOverview {
+		t.Errorf("tab %v after the system's back on the projects tab, want the overview tab", root.App().Tab())
 	}
 }
 
-func TestTheSystemsBackLeavesTheHomeTabAlone(t *testing.T) {
+func TestTheSystemsBackLeavesTheOverviewTabAlone(t *testing.T) {
 	root := newRoot(t)
 	root.App().SetSession(app.Paired)
 	tt := ui.NewTester(root.View, 480, 900)
 	tt.Frame()
 	tt.Key(0, ui.KeyBack)
 	settle(tt)
-	if root.App().Tab() != app.TabHome || root.App().Screen() != app.ScreenTabs {
-		t.Errorf("the home tab changed on the back key: tab %v, screen %v", root.App().Tab(), root.App().Screen())
+	if root.App().Tab() != app.TabOverview || root.App().Screen() != app.ScreenTabs {
+		t.Errorf("the overview tab changed on the back key: tab %v, screen %v", root.App().Tab(), root.App().Screen())
 	}
 }
 
@@ -238,7 +247,7 @@ func TestUnpairingReturnsToThePairingPage(t *testing.T) {
 
 	root.App().SetSession(app.Paired)
 	tt.Frame()
-	if !hasText(tt, "Home") || !hasText(tt, "Settings") {
+	if !hasText(tt, "Overview") || !hasText(tt, "Settings") {
 		t.Errorf("the tabs after pairing again show %q", tt.Texts())
 	}
 }
@@ -246,6 +255,10 @@ func TestUnpairingReturnsToThePairingPage(t *testing.T) {
 func TestEveryKindOfPageHasItsBody(t *testing.T) {
 	pages := []app.Page{
 		{Kind: app.PageSDK, Name: "go"},
+		{Kind: app.PageDownload, Name: "go"},
+		{Kind: app.PagePlugins},
+		{Kind: app.PageProject, Name: "/work/app"},
+		{Kind: app.PageTasks},
 		{Kind: app.PageTask, Name: "7"},
 		{Kind: app.PageLog, Name: "7"},
 		{Kind: app.PagePair},

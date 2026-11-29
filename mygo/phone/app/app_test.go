@@ -55,13 +55,13 @@ func newPairedApp(t *testing.T) (*App, *fakeHistory) {
 	return a, history
 }
 
-func TestANewAppIsUnpairedOnTheHomeTab(t *testing.T) {
+func TestANewAppIsUnpairedOnTheOverviewTab(t *testing.T) {
 	a := New(newFakeHistory())
 	if a.Session() != Unpaired || a.Screen() != ScreenPairing {
 		t.Errorf("session %v, screen %v; want the pairing page of an unpaired phone", a.Session(), a.Screen())
 	}
-	if a.Tab() != TabHome {
-		t.Errorf("tab %v, want the home tab", a.Tab())
+	if a.Tab() != TabOverview {
+		t.Errorf("tab %v, want the overview tab", a.Tab())
 	}
 	if pages := a.Pages(); len(pages) != 0 {
 		t.Errorf("pages %v, want none", pages)
@@ -107,6 +107,10 @@ func TestPushRefusesWhatIsNotAPageOrIsShownAlready(t *testing.T) {
 	for _, page := range []Page{
 		{},
 		{Kind: PageSDK},
+		{Kind: PageDownload},
+		{Kind: PageProject},
+		{Kind: PagePlugins, Name: "x"},
+		{Kind: PageTasks, Name: "x"},
 		{Kind: PagePair, Name: "x"},
 		{Kind: PageKind(99), Name: "go"},
 	} {
@@ -144,12 +148,12 @@ func TestSelectTabClosesThePages(t *testing.T) {
 	a, history := newPairedApp(t)
 	a.Push(Page{Kind: PageSDK, Name: "go"})
 	a.Push(Page{Kind: PageTask, Name: "7"})
-	a.SelectTab(TabTasks)
-	if a.Tab() != TabTasks || len(a.Pages()) != 0 || history.Path() != RootPath {
-		t.Errorf("tab %v, pages %v, history at %q; want the tasks tab with no pages", a.Tab(), a.Pages(), history.Path())
+	a.SelectTab(TabProjects)
+	if a.Tab() != TabProjects || len(a.Pages()) != 0 || history.Path() != RootPath {
+		t.Errorf("tab %v, pages %v, history at %q; want the projects tab with no pages", a.Tab(), a.Pages(), history.Path())
 	}
 	a.SelectTab(Tab(99))
-	if a.Tab() != TabTasks {
+	if a.Tab() != TabProjects {
 		t.Errorf("a value that is not a tab changed the tab to %v", a.Tab())
 	}
 }
@@ -190,22 +194,22 @@ func TestAPushAfterABackReplacesThePagesAfterIt(t *testing.T) {
 	}
 }
 
-func TestUnpairingClosesThePagesAndSelectsTheHomeTab(t *testing.T) {
+func TestUnpairingClosesThePagesAndSelectsTheOverviewTab(t *testing.T) {
 	a, history := newPairedApp(t)
-	a.SelectTab(TabSDKs)
+	a.SelectTab(TabToolchain)
 	a.Push(Page{Kind: PageSDK, Name: "go"})
 	a.SetSession(Unpaired)
-	if a.Screen() != ScreenPairing || a.Tab() != TabHome || len(a.Pages()) != 0 || history.Path() != RootPath {
+	if a.Screen() != ScreenPairing || a.Tab() != TabOverview || len(a.Pages()) != 0 || history.Path() != RootPath {
 		t.Errorf("after unpairing: screen %v, tab %v, pages %v, history %q", a.Screen(), a.Tab(), a.Pages(), history.Path())
 	}
 	a.SetSession(Paired)
-	if a.Screen() != ScreenTabs || a.Tab() != TabHome {
+	if a.Screen() != ScreenTabs || a.Tab() != TabOverview {
 		t.Errorf("after pairing again: screen %v, tab %v", a.Screen(), a.Tab())
 	}
 }
 
-func TestTheTabsAreFiveInTheOrderOfTheBar(t *testing.T) {
-	want := []string{"home", "sdks", "plugins", "tasks", "settings"}
+func TestTheTabsAreFourInTheOrderOfTheBar(t *testing.T) {
+	want := []string{"overview", "projects", "toolchain", "settings"}
 	var got []string
 	for _, tab := range Tabs() {
 		got = append(got, tab.String())

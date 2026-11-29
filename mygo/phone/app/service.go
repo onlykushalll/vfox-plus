@@ -91,6 +91,10 @@ type Service struct {
 	versions     cache[versionsKey, []remote.AvailableVersion]
 	aliases      cache[string, []remote.VersionAlias]
 	infos        cache[string, remote.PluginInfo]
+	projects     *entry[remote.Projects]
+	detections   cache[string, remote.Detection]
+	// seen are the failed tasks that the person has seen (see Unseen).
+	seen map[taskIdentity]bool
 }
 
 // DefaultRetryDelay is the pause between two tries to reach the computer, after
@@ -110,6 +114,7 @@ const (
 	versionsLimit = 16
 	aliasLimit    = 32
 	infoLimit     = 32
+	detectLimit   = 16
 )
 
 // doctorKey and versionsKey are the keys of the caches that depend on more than
@@ -499,6 +504,7 @@ func (s *Service) resetCachesLocked() {
 	s.tasks = &entry[[]remote.Task]{}
 	s.task = newCache[int, remote.Task](taskLimit)
 	s.logs = newCache[int, string](logLimit)
+	s.seen = map[taskIdentity]bool{}
 	s.resetEnvironmentLocked()
 }
 
@@ -512,6 +518,8 @@ func (s *Service) resetEnvironmentLocked() {
 	s.versions = newCache[versionsKey, []remote.AvailableVersion](versionsLimit)
 	s.aliases = newCache[string, []remote.VersionAlias](aliasLimit)
 	s.infos = newCache[string, remote.PluginInfo](infoLimit)
+	s.projects = &entry[remote.Projects]{}
+	s.detections = newCache[string, remote.Detection](detectLimit)
 }
 
 // markAllLocked marks every resource out of date. The caller holds s.mu.
@@ -528,4 +536,6 @@ func (s *Service) markAllLocked() {
 	s.versions.mark(nil)
 	s.aliases.mark(nil)
 	s.infos.mark(nil)
+	s.projects.dirty = true
+	s.detections.mark(nil)
 }

@@ -23,10 +23,11 @@ import "github.com/version-fox/vfox-plus/mygo/phone/remote"
 //
 //	task          the tasks, every task and every log
 //	inventory     of the chosen environment: the inventory, the doctor, the
-//	              versions, the profiles, the aliases and the plugins'
-//	              information (installed SDKs change them all)
-//	vfox          the environments, and of the chosen one the inventory and the
-//	              doctor
+//	              versions, the profiles, the aliases, the plugins' information
+//	              and what the plugins detect (installed SDKs change them all)
+//	vfox          the environments, and of the chosen one the inventory, the
+//	              doctor, the projects and what the plugins detect
+//	projects      of the chosen environment: the projects
 //	environments  the environments
 //	web           the web state
 //	hello         everything (the stream has just opened, after a break or a
@@ -59,11 +60,19 @@ func (s *Service) onEvent(client *remote.Client, kind, environment string) {
 		s.profiles.mark(nil)
 		s.aliases.mark(nil)
 		s.infos.mark(nil)
+		s.detections.mark(nil)
 	case remote.EventVfox:
 		s.environments.dirty = true
 		if chosen {
 			s.inventory.dirty = true
 			s.doctors.mark(nil)
+			// The computer says nothing of a project while it checks vfox.
+			s.projects.dirty = true
+			s.detections.mark(nil)
+		}
+	case remote.EventProjects:
+		if chosen {
+			s.projects.dirty = true
 		}
 	case remote.EventWeb:
 		s.web.dirty = true

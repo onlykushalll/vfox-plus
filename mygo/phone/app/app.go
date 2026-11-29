@@ -111,18 +111,18 @@ type App struct {
 	pages   []Page
 }
 
-// New returns an unpaired app on the home tab, with no pages above it. Its
+// New returns an unpaired app on the overview tab, with no pages above it. Its
 // pages are shown in history, which must not be nil.
 func New(history History) *App {
-	return &App{history: history, session: Unpaired, tab: TabHome}
+	return &App{history: history, session: Unpaired, tab: TabOverview}
 }
 
 // Session returns the session of the phone.
 func (a *App) Session() Session { return a.session }
 
 // SetSession changes the session of the phone. A session that shows the pairing
-// page closes the pages and selects the home tab, where a phone that is paired
-// again starts.
+// page closes the pages and selects the overview tab, where a phone that is
+// paired again starts.
 func (a *App) SetSession(session Session) {
 	if session == a.session {
 		return
@@ -130,7 +130,7 @@ func (a *App) SetSession(session Session) {
 	a.session = session
 	if a.Screen() == ScreenPairing {
 		a.closePages()
-		a.tab = TabHome
+		a.tab = TabOverview
 	}
 }
 
@@ -197,28 +197,28 @@ func (a *App) Pop() bool {
 }
 
 // Back is the system's back gesture, in two steps: it closes the page shown, and
-// on a tab other than the home tab it goes to the home tab. On the home tab it
-// changes nothing and reports false, and the system then leaves the app. The
-// window takes the gesture itself only where TakesBack says so.
+// on a tab other than the overview tab it goes to the overview tab. On the
+// overview tab it changes nothing and reports false, and the system then leaves
+// the app. The window takes the gesture itself only where TakesBack says so.
 func (a *App) Back() bool {
 	a.Reconcile()
 	switch {
 	case len(a.pages) > 0:
 		return a.Pop()
-	case a.Screen() == ScreenTabs && a.tab != TabHome:
-		a.SelectTab(TabHome)
+	case a.Screen() == ScreenTabs && a.tab != TabOverview:
+		a.SelectTab(TabOverview)
 		return true
 	}
 	return false
 }
 
 // TakesBack reports whether the app takes the back gesture now, which is the case
-// when the tabs show a tab other than the home tab, with no page above them. A
-// page is taken by the router, which goes back by itself; the home tab is left to
-// the system, which leaves the app.
+// when the tabs show a tab other than the overview tab, with no page above them. A
+// page is taken by the router, which goes back by itself; the overview tab is left
+// to the system, which leaves the app.
 func (a *App) TakesBack() bool {
 	a.Reconcile()
-	return len(a.pages) == 0 && a.Screen() == ScreenTabs && a.tab != TabHome
+	return len(a.pages) == 0 && a.Screen() == ScreenTabs && a.tab != TabOverview
 }
 
 // Reconcile closes the pages that the history no longer shows. The history goes

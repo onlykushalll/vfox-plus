@@ -101,8 +101,8 @@ func (r *Root) pairConfirmSpec(c kit.Ctx, close func(), flow *pairFlow) kit.Dial
 	busy, paired, failure := flow.state()
 	switch {
 	case paired:
-		// The phone is paired: the home tab shows the computer, above any page.
-		r.app.SelectTab(app.TabHome)
+		// The phone is paired: the overview shows the computer, above any page.
+		r.app.SelectTab(app.TabOverview)
 		close()
 		return spec
 	case failure == app.KindCanceled:

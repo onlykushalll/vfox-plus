@@ -15,6 +15,7 @@
 package app
 
 import (
+	"encoding/base64"
 	"net/url"
 	"strings"
 )
@@ -25,11 +26,19 @@ const RootPath = "/"
 // PageKind tells the pages above the tabs apart.
 type PageKind int
 
-// The kinds of pages. The installable versions of an SDK are a tab of its page,
-// not a page of their own.
+// The kinds of pages.
 const (
 	// PageSDK is the detail of an SDK, which is named by its plugin.
 	PageSDK PageKind = iota + 1
+	// PageDownload is the versions of an SDK that can be downloaded, which is named
+	// by its plugin.
+	PageDownload
+	// PagePlugins is the plugin registry.
+	PagePlugins
+	// PageProject is a project, which is named by its folder.
+	PageProject
+	// PageTasks is the list of tasks.
+	PageTasks
 	// PageTask is a task and its output.
 	PageTask
 	// PageLog is the full log of a task.
@@ -42,29 +51,43 @@ const (
 type Page struct {
 	// Kind is the kind of the page.
 	Kind PageKind
-	// Name is the SDK of PageSDK, and the ID of the task of PageTask and PageLog.
-	// It is empty for PagePair.
+	// Name is the SDK of PageSDK and PageDownload, the folder of PageProject, and
+	// the ID of the task of PageTask and PageLog. It is empty for the other kinds.
 	Name string
 }
 
 // valid reports whether p has a kind, and the name that the kind needs.
 func (p Page) valid() bool {
 	switch p.Kind {
-	case PageSDK, PageTask, PageLog:
+	case PageSDK, PageDownload, PageProject, PageTask, PageLog:
 		return p.Name != ""
-	case PagePair:
+	case PagePlugins, PageTasks, PagePair:
 		return p.Name == ""
 	}
 	return false
 }
 
+// folderEncoding writes the folder of a project as one segment of a path. A folder
+// holds slashes, and the router of the window reads an escaped slash as a slash and
+// cleans the path that has it, so the segment must have neither.
+var folderEncoding = base64.RawURLEncoding
+
 // Path returns the path of the page, which the history of the window shows:
-// /sdk/<name>, /tasks/<id>, /tasks/<id>/log or /pair. The name is escaped as one
-// segment of the path.
+// /sdk/<name>, /sdk/<name>/download, /plugins, /project/<folder>, /tasks,
+// /tasks/<id>, /tasks/<id>/log or /pair. A name is escaped as one segment of the
+// path, and the folder of a project is encoded (see folderEncoding).
 func (p Page) Path() string {
 	switch p.Kind {
 	case PageSDK:
 		return "/sdk/" + url.PathEscape(p.Name)
+	case PageDownload:
+		return "/sdk/" + url.PathEscape(p.Name) + "/download"
+	case PagePlugins:
+		return "/plugins"
+	case PageProject:
+		return "/project/" + folderEncoding.EncodeToString([]byte(p.Name))
+	case PageTasks:
+		return "/tasks"
 	case PageTask:
 		return "/tasks/" + url.PathEscape(p.Name)
 	case PageLog:
@@ -81,13 +104,20 @@ func ParsePage(path string) (Page, bool) {
 	if !strings.HasPrefix(path, "/") {
 		return Page{}, false
 	}
-	if path == "/pair" {
-		return Page{Kind: PagePair}, true
-	}
 	segments := strings.Split(path[1:], "/")
 	switch {
+	case len(segments) == 1 && segments[0] == "plugins":
+		return Page{Kind: PagePlugins}, true
+	case len(segments) == 1 && segments[0] == "tasks":
+		return Page{Kind: PageTasks}, true
+	case len(segments) == 1 && segments[0] == "pair":
+		return Page{Kind: PagePair}, true
 	case len(segments) == 2 && segments[0] == "sdk":
 		return named(PageSDK, segments[1])
+	case len(segments) == 3 && segments[0] == "sdk" && segments[2] == "download":
+		return named(PageDownload, segments[1])
+	case len(segments) == 2 && segments[0] == "project":
+		return folderPage(segments[1])
 	case len(segments) == 2 && segments[0] == "tasks":
 		return named(PageTask, segments[1])
 	case len(segments) == 3 && segments[0] == "tasks" && segments[2] == "log":
@@ -103,4 +133,13 @@ func named(kind PageKind, escaped string) (Page, bool) {
 		return Page{}, false
 	}
 	return Page{Kind: kind, Name: name}, true
+}
+
+// folderPage returns the page of the project whose folder a segment encodes.
+func folderPage(segment string) (Page, bool) {
+	folder, err := folderEncoding.DecodeString(segment)
+	if err != nil || len(folder) == 0 {
+		return Page{}, false
+	}
+	return Page{Kind: PageProject, Name: string(folder)}, true
 }

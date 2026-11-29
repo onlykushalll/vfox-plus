@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// This file holds the messages that only the phone shows of the plugins tab and its add
+// This file holds the messages that only the phone shows of the plugin registry and its add
 // dialog. Its screens' group owns it, and no other group edits it. Add the messages in an init
 // function, with Register:
 //

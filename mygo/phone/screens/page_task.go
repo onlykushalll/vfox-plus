@@ -25,7 +25,7 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
 )
 
-// taskPage is the page of a task, opened from the tasks tab: its title and status,
+// taskPage is the page of a task, opened from the list of tasks: its title and status,
 // and the detail that a row shows under it, with more of its output. The page's
 // name is the ID of the task.
 func (r *Root) taskPage(k kit.Ctx, page app.Page) {

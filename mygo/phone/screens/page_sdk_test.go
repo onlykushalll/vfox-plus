@@ -100,9 +100,10 @@ func TestSDKPageShowsTheInstalledVersionsWithTheirOrigin(t *testing.T) {
 	tt := sdkWindow(root)
 	root.App().Push(app.Page{Kind: app.PageSDK, Name: "go"})
 	sdkSettle(tt)
-	sdkWaitText(t, tt, "Installed (2)")
-	sdkWaitText(t, tt, "Official · amd64 · @latest")
-	for _, text := range []string{"Available", "Options", "In use", "1.21.0", "1.22.0", "current", "Use globally"} {
+	sdkWaitText(t, tt, "Versions (2)")
+	sdkWaitText(t, tt, "Official · amd64")
+	sdkWaitText(t, tt, "@latest")
+	for _, text := range []string{"Add version", "Options", "In use", "1.21.0", "1.22.0", "Global", "Use globally"} {
 		if !sdkHasText(tt, text) {
 			t.Errorf("the page has no %q; the frame shows %q", text, tt.Texts())
 		}
@@ -127,7 +128,8 @@ func TestSDKPageSetsAVersionAsGlobal(t *testing.T) {
 	if got := sdkTaskRequests(t, fake)[0]; got != want {
 		t.Errorf("the task is %+v, want %+v", got, want)
 	}
-	sdkWaitText(t, tt, "Queued. See the Tasks tab for its progress.")
+	// The dock says that the task waits.
+	sdkWaitText(t, tt, "Use globally go@1.21.0")
 }
 
 func TestSDKPageReinstallsAVersionFromItsMenu(t *testing.T) {
@@ -234,7 +236,7 @@ func TestSDKPageNamesAnAliasForTheVersionInUseFromTheOptions(t *testing.T) {
 	tt := sdkWindow(root)
 	root.App().Push(app.Page{Kind: app.PageSDK, Name: "go"})
 	sdkSettle(tt)
-	sdkWaitText(t, tt, "Installed (2)")
+	sdkWaitText(t, tt, "Versions (2)")
 	if err := tt.Click("Options"); err != nil {
 		t.Fatalf("Click(Options): %v", err)
 	}
@@ -285,7 +287,7 @@ func TestSDKPageRemovesThePluginAfterItAsks(t *testing.T) {
 	tt := sdkWindow(root)
 	root.App().Push(app.Page{Kind: app.PageSDK, Name: "go"})
 	sdkSettle(tt)
-	sdkWaitText(t, tt, "Installed (2)")
+	sdkWaitText(t, tt, "Versions (2)")
 	if err := tt.Click("Actions"); err != nil {
 		t.Fatalf("the page has no menu: %v", err)
 	}
@@ -339,23 +341,24 @@ func TestSDKPageOpensItsHomepageAsALinkOnly(t *testing.T) {
 	}
 }
 
-func TestSDKPageWithNoVersionsOffersTheAvailableTab(t *testing.T) {
+func TestSDKPageWithNoVersionsOffersTheVersionsToDownload(t *testing.T) {
 	fake := sdkDetailFake(t)
 	root := sdkRoot(t, fake)
 	tt := sdkWindow(root)
 	root.App().Push(app.Page{Kind: app.PageSDK, Name: "java"})
 	sdkSettle(tt)
 	sdkWaitText(t, tt, "No versions installed yet.")
+	sdkWaitText(t, tt, "Download a version")
 	sdkShot(t, tt, "page-no-versions")
-	if err := tt.Click("Browse versions"); err != nil {
-		t.Fatalf("Click(Browse versions): %v", err)
-	}
-	sdkSettle(tt)
-	if sdkHasText(tt, "No versions installed yet.") {
-		t.Errorf("the installed tab is still shown; the frame shows %q", tt.Texts())
-	}
 	if sdkHasText(tt, "Options") {
 		t.Error("a plugin with no profile has an options tab")
+	}
+	if err := tt.Click("Download a version"); err != nil {
+		t.Fatalf("Click(Download a version): %v", err)
+	}
+	sdkSettle(tt)
+	if top, ok := root.App().Top(); !ok || top != (app.Page{Kind: app.PageDownload, Name: "java"}) {
+		t.Errorf("the page %v (%v), want the versions of java to download", top, ok)
 	}
 }
 
@@ -369,7 +372,7 @@ func TestSDKPageWaitsForTheInventory(t *testing.T) {
 	sdkWaitText(t, tt, "Loading…")
 	sdkShot(t, tt, "page-loading")
 	open()
-	sdkWaitText(t, tt, "Installed (2)")
+	sdkWaitText(t, tt, "Versions (2)")
 }
 
 func TestSDKPageOptionsShowTheVariablesTheFilesAndTheAliases(t *testing.T) {
@@ -378,7 +381,7 @@ func TestSDKPageOptionsShowTheVariablesTheFilesAndTheAliases(t *testing.T) {
 	tt := sdkWindow(root)
 	root.App().Push(app.Page{Kind: app.PageSDK, Name: "go"})
 	sdkSettle(tt)
-	sdkWaitText(t, tt, "Installed (2)")
+	sdkWaitText(t, tt, "Versions (2)")
 	if err := tt.Click("Options"); err != nil {
 		t.Fatalf("Click(Options): %v", err)
 	}
@@ -398,7 +401,7 @@ func TestSDKPageChangesAVariableWithItsAddress(t *testing.T) {
 	tt := sdkWindow(root)
 	root.App().Push(app.Page{Kind: app.PageSDK, Name: "go"})
 	sdkSettle(tt)
-	sdkWaitText(t, tt, "Installed (2)")
+	sdkWaitText(t, tt, "Versions (2)")
 	if err := tt.Click("Options"); err != nil {
 		t.Fatalf("Click(Options): %v", err)
 	}
@@ -438,7 +441,7 @@ func TestSDKPageSavesAPresetAndSaysWhyAVariableWasNotSaved(t *testing.T) {
 	tt := sdkWindow(root)
 	root.App().Push(app.Page{Kind: app.PageSDK, Name: "go"})
 	sdkSettle(tt)
-	sdkWaitText(t, tt, "Installed (2)")
+	sdkWaitText(t, tt, "Versions (2)")
 	if err := tt.Click("Options"); err != nil {
 		t.Fatalf("Click(Options): %v", err)
 	}
@@ -472,7 +475,7 @@ func TestSDKPageTurnsTheLegacyFilesOn(t *testing.T) {
 	tt := sdkWindow(root)
 	root.App().Push(app.Page{Kind: app.PageSDK, Name: "go"})
 	sdkSettle(tt)
-	sdkWaitText(t, tt, "Installed (2)")
+	sdkWaitText(t, tt, "Versions (2)")
 	if err := tt.Click("Options"); err != nil {
 		t.Fatalf("Click(Options): %v", err)
 	}
@@ -497,7 +500,7 @@ func TestSDKPageSwitchesTheLegacyFilesAndTheirStrategy(t *testing.T) {
 	tt := sdkWindow(root)
 	root.App().Push(app.Page{Kind: app.PageSDK, Name: "go"})
 	sdkSettle(tt)
-	sdkWaitText(t, tt, "Installed (2)")
+	sdkWaitText(t, tt, "Versions (2)")
 	if err := tt.Click("Options"); err != nil {
 		t.Fatalf("Click(Options): %v", err)
 	}
@@ -524,7 +527,7 @@ func TestSDKPageRemovesAnAlias(t *testing.T) {
 	tt := sdkWindow(root)
 	root.App().Push(app.Page{Kind: app.PageSDK, Name: "go"})
 	sdkSettle(tt)
-	sdkWaitText(t, tt, "Installed (2)")
+	sdkWaitText(t, tt, "Versions (2)")
 	if err := tt.Click("Options"); err != nil {
 		t.Fatalf("Click(Options): %v", err)
 	}
@@ -548,7 +551,7 @@ func TestSDKPageOpensADocumentInTheBrowser(t *testing.T) {
 	tt := sdkWindow(root)
 	root.App().Push(app.Page{Kind: app.PageSDK, Name: "go"})
 	sdkSettle(tt)
-	sdkWaitText(t, tt, "Installed (2)")
+	sdkWaitText(t, tt, "Versions (2)")
 	if err := tt.Click("Options"); err != nil {
 		t.Fatalf("Click(Options): %v", err)
 	}
@@ -568,7 +571,7 @@ func TestSDKPageHasNoOptionsTabWithoutAProfile(t *testing.T) {
 	tt := sdkWindow(root)
 	root.App().Push(app.Page{Kind: app.PageSDK, Name: "go"})
 	sdkSettle(tt)
-	sdkWaitText(t, tt, "Installed (2)")
+	sdkWaitText(t, tt, "Versions (2)")
 	if sdkHasText(tt, "Options") {
 		t.Error("a plugin with no profile shows the options tab")
 	}
@@ -608,7 +611,7 @@ func TestSDKPageAsksBeforeItSetsAValueTheApplicationDidNotShip(t *testing.T) {
 	tt := sdkWindow(root)
 	root.App().Push(app.Page{Kind: app.PageSDK, Name: "go"})
 	sdkSettle(tt)
-	sdkWaitText(t, tt, "Installed (2)")
+	sdkWaitText(t, tt, "Versions (2)")
 	if err := tt.Click("Options"); err != nil {
 		t.Fatalf("Click(Options): %v", err)
 	}

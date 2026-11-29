@@ -14,42 +14,39 @@
 
 package app
 
-// Tab is one of the five destinations of the bottom bar, which are the pages of
-// the web interface.
+// Tab is one of the four destinations of the bottom bar, which are those of the
+// desktop and of the web interface.
 type Tab int
 
 // The tabs, in the order of the bottom bar.
 const (
-	TabHome Tab = iota
-	TabSDKs
-	TabPlugins
-	TabTasks
+	TabOverview Tab = iota
+	TabProjects
+	TabToolchain
 	TabSettings
 )
 
 // Tabs returns the tabs in the order of the bottom bar.
 func Tabs() []Tab {
-	return []Tab{TabHome, TabSDKs, TabPlugins, TabTasks, TabSettings}
+	return []Tab{TabOverview, TabProjects, TabToolchain, TabSettings}
 }
 
 // valid reports whether t is one of the tabs.
 func (t Tab) valid() bool {
-	return t >= TabHome && t <= TabSettings
+	return t >= TabOverview && t <= TabSettings
 }
 
-// String names the tab: home, sdks, plugins, tasks or settings. The name is also
-// the key of the tab's message and the meaning of its icon, as in the web
-// interface, and it is "" for a value that is not a tab.
+// String names the tab: overview, projects, toolchain or settings. The name is
+// also the key of the tab's message and the meaning of its icon, as in the other
+// interfaces, and it is "" for a value that is not a tab.
 func (t Tab) String() string {
 	switch t {
-	case TabHome:
-		return "home"
-	case TabSDKs:
-		return "sdks"
-	case TabPlugins:
-		return "plugins"
-	case TabTasks:
-		return "tasks"
+	case TabOverview:
+		return "overview"
+	case TabProjects:
+		return "projects"
+	case TabToolchain:
+		return "toolchain"
 	case TabSettings:
 		return "settings"
 	}
