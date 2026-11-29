@@ -86,6 +86,27 @@ more if they were drawn the obvious way:
 - **The map** lays its planes as rounded rectangles on them rather than as paths: the
   masks of paths that large grew the glyph atlas of the toolkit from 1 MB to 4 MB, which
   it keeps, and the overview and the list of versions then took 6 MB of PSS more.
+- **The links of the map** are strands of short bars rather than paths, whose masks cover
+  the whole box of each curve. With paths the atlas of a window that showed the map and
+  the conveyor grew to 2048 × 2048 at 1x and 4096 × 4096 at 2x (900 to 1000 dp wide,
+  drawn in memory), and with bars to 1024 × 1024 and 2048 × 2048; a frame of a map that
+  turns also takes 28 ms instead of 35 ms at 1x, and 41 ms instead of 79 ms at 2x.
+- **On phones and on a GPU** the atlas is held by the application and again as a
+  texture (on an emulator too, which draws the phone app on the processor through the
+  same renderer). There the conveyor draws its solids, the liquid of the parcel and the
+  ring of the download as turned and sheared rectangles and bars, which take no mask. As
+  paths, the faces of the conveyor grew the atlas of a window of a phone to 4096 × 4096,
+  16 MB in each, and the links of the map alone to 2048 × 2048; the atlas stays at
+  1024 × 1024 with either picture now. On the processor of a computer the conveyor stays
+  paths, whose masks it keeps between frames: as turned rectangles, a frame of the
+  conveyor took four times as long (16 ms instead of 4 ms at 1x). A test holds the
+  pictures drawn without masks to those drawn with paths, and the heap of a window of a
+  phone to what an atlas of 1024 × 1024 allows. On the emulator that CI uses (on the host
+  above, 2026-11-30), paired with the computer of the pictures of the documentation and
+  without an installation, the phone app held 58 MB of PSS, as much as before it had
+  the pictures (58 MB), where with paths it held 65 MB (the medians of three runs each,
+  alternating in one session of the emulator). While the overview showed the conveyor,
+  it held 63 MB, where it held 78 MB with paths (one run each, in one session).
 
 Measured on 2026-11-29 on the same host and display, alternating between a build with
 the map and one without it, five runs each, the medians: the overview took 54 MB of PSS
