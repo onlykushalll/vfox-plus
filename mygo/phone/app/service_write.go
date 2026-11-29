@@ -384,10 +384,12 @@ func (s *Service) touch(mark func()) {
 	s.notify()
 }
 
-// markTasksLocked marks the list of tasks, and the tasks and logs whose ID match
-// out of date. A nil match marks every one. The caller holds s.mu.
+// markTasksLocked marks the list of tasks, the pictures of the overview, and the
+// tasks and logs whose ID match out of date. A nil match marks every one. The caller holds s.mu.
 func (s *Service) markTasksLocked(match func(id int) bool) {
 	s.tasks.dirty = true
+	// The conveyor carries the installations, and the map shows what installs.
+	s.pictures.dirty = true
 	s.task.mark(match)
 	s.logs.mark(match)
 }

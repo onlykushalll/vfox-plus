@@ -21,21 +21,22 @@
 import { html, nothing } from "lit-html";
 import { live } from "lit-html/directives/live.js";
 import { repeat } from "lit-html/directives/repeat.js";
-import { api, confirmDlg, messageOf, showError, snack, type Detected, type Variable } from "./api";
+import { api, confirmDlg, messageOf, showError, snack, type Detected, type RunRequest, type Variable } from "./api";
 import { txt } from "./dom";
 import { getLang, t, tf } from "./i18n";
 import { openSheet } from "./overlay";
 import { needsConfirmation } from "./plugin-profile";
 import { update } from "./render";
+import { navigate } from "./router";
 import { detect, installedSdk, readVersions, type DetailState } from "./sdk-data";
 import { state } from "./state";
 import { runTask } from "./tasks";
 import { chip, icon, spinner, stateBlock, tag } from "./ui";
 import { versionTask } from "./version-model";
 
-/** A name that vfox takes as a version: no spaces, and no dash or @ in front. */
+/** A name that vfox takes as a version, or as the alias of one: no spaces and no @, and no dash in front. */
 export function validSpec(value: string): boolean {
-  return !!value && !/^[-\s@]/.test(value);
+  return !!value && !value.startsWith("-") && !/[\s@]/.test(value);
 }
 
 // A switch in a sheet, like the ones of the options: its label, and a button that has the role of a switch.
@@ -73,7 +74,7 @@ export function openInstallByName(detail: DetailState, initial = ""): void {
           return;
         }
         close();
-        void runTask({ operation: "install", sdk: detail.name, version: name, use });
+        void queueAndShow({ operation: "install", sdk: detail.name, version: name, use });
       };
       return html`<form @submit=${submit} novalidate>
         <div class="field">
@@ -104,32 +105,59 @@ export function openInstallByName(detail: DetailState, initial = ""): void {
   });
 }
 
+// Queues the task of a dialog and shows the list of the tasks, once the application took it.
+async function queueAndShow(request: RunRequest): Promise<void> {
+  if (await runTask(request)) navigate({ page: "tasks" });
+}
+
+// Why a name of a version, or of its alias, is refused; nothing for one that vfox takes.
+const nameProblem = (value: string) => (!value ? t("nameRequired") : !validSpec(value) ? t("nameInvalid") : "");
+
+// What says under a field why it is refused.
+const refusal = (id: string, problem: string) => (problem ? html`<div class="t-label bad" id=${id}>${problem}</div>` : nothing);
+
 /** The dialog that links a directory of the computer as a version of the plugin. */
 export function openLinkManual(detail: DetailState): void {
   let version = "";
   let folder = "";
   let force = false;
+  let versionProblem = "";
+  let folderProblem = "";
   openSheet({
     title: () => t("linkPathTitle"),
     icon: "link",
     body: (close) => {
       const submit = (event: Event) => {
         event.preventDefault();
-        if (!version.trim() || !folder.trim()) return;
+        versionProblem = nameProblem(version.trim());
+        folderProblem = folder.trim() ? "" : t("nameRequired");
+        if (versionProblem || folderProblem) {
+          update();
+          return;
+        }
         close();
-        void runTask({ operation: "link", sdk: detail.name, version: version.trim(), path: folder.trim(), force });
+        void queueAndShow({ operation: "link", sdk: detail.name, version: version.trim(), path: folder.trim(), force });
       };
-      return html`<form @submit=${submit}>
+      return html`<form @submit=${submit} novalidate>
         <div class="field">
           <label for="linkVer">${t("linkVersionField")}</label>
-          <input id="linkVer" class="mono" data-autofocus autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="17-system"
-            .value=${live(version)} @input=${(event: Event) => (version = input(event))}>
+          <input id="linkVer" class="mono" data-autofocus autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="system"
+            aria-describedby="linkVerProblem" .value=${live(version)} @input=${(event: Event) => {
+              version = input(event);
+              versionProblem = "";
+              update();
+            }}>
+          ${refusal("linkVerProblem", versionProblem)}
         </div>
         <div class="field">
           <label for="linkPath">${t("linkPathField")}</label>
           <input id="linkPath" class="mono" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="linkPathHelp"
-            .value=${live(folder)} @input=${(event: Event) => (folder = input(event))}>
-          <div class="muted t-label" id="linkPathHelp">${t("linkPathHelp")}</div>
+            .value=${live(folder)} @input=${(event: Event) => {
+              folder = input(event);
+              folderProblem = "";
+              update();
+            }}>
+          <div class=${folderProblem ? "t-label bad" : "muted t-label"} id="linkPathHelp">${folderProblem || t("linkPathHelp")}</div>
         </div>
         ${switchRow("linkForce", t("linkForce"), force, () => {
           force = !force;
@@ -183,9 +211,11 @@ export const chooseFolderButton = (detail: DetailState, id: string) =>
 
 /** The dialog that links an install of the computer: what detection finds, or a folder that is chosen. */
 export function openLinkDetected(detail: DetailState): void {
+  detail.linking = true;
   openSheet({
     title: () => t("linkLocalTitle"),
     icon: "travel-explore",
+    onClose: () => (detail.linking = false),
     body: (close) => html`${detectedList(detail, "linkList", close)}
       <div class="actions">
         ${chooseFolderButton(detail, "linkChoose")}
@@ -200,26 +230,43 @@ export function openAliasSet(detail: DetailState, initialVersion = ""): void {
   const sdk = installedSdk(detail.name);
   let alias = "";
   let version = initialVersion || (sdk?.HasCurrent ? sdk.Current : (sdk?.Versions?.[0] ?? ""));
+  let aliasProblem = "";
+  let versionProblem = "";
   openSheet({
     title: () => t("aliasSet"),
     icon: "label",
     body: (close) => {
       const submit = (event: Event) => {
         event.preventDefault();
-        if (!alias.trim() || !version.trim()) return;
+        aliasProblem = nameProblem(alias.trim());
+        versionProblem = nameProblem(version.trim());
+        if (aliasProblem || versionProblem) {
+          update();
+          return;
+        }
         close();
         void runTask({ operation: "aliasSet", sdk: detail.name, alias: alias.trim(), version: version.trim() });
       };
-      return html`<form @submit=${submit}>
+      return html`<form @submit=${submit} novalidate>
         <div class="field">
           <label for="aliasIn">${t("aliasField")}</label>
-          <input id="aliasIn" class="mono" data-autofocus autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="j17"
-            .value=${live(alias)} @input=${(event: Event) => (alias = input(event))}>
+          <input id="aliasIn" class="mono" data-autofocus autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="lts"
+            aria-describedby="aliasInProblem" .value=${live(alias)} @input=${(event: Event) => {
+              alias = input(event);
+              aliasProblem = "";
+              update();
+            }}>
+          ${refusal("aliasInProblem", aliasProblem)}
         </div>
         <div class="field">
           <label for="aliasVer">${t("linkVersionField")}</label>
-          <input id="aliasVer" class="mono" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="17-system"
-            .value=${live(version)} @input=${(event: Event) => (version = input(event))}>
+          <input id="aliasVer" class="mono" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="system"
+            aria-describedby="aliasVerProblem" .value=${live(version)} @input=${(event: Event) => {
+              version = input(event);
+              versionProblem = "";
+              update();
+            }}>
+          ${refusal("aliasVerProblem", versionProblem)}
         </div>
         <div class="actions">
           <button type="button" class="btn text" id="aliasCancel" @click=${close}>${t("cancel")}</button>

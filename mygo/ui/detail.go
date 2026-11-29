@@ -574,7 +574,9 @@ func (a *App) installedVersionRow(k kit.Ctx, d *detailState, sdk core.InstalledS
 		name += ", " + tag.Label
 	}
 	return kit.ListItem(k, kit.ListItemSpec{
-		ID: "iv:" + version, Title: version, Name: name, Subtitle: subtitle, Position: position, Wrap: a.itemWraps(), Trailing: trailing,
+		ID: "iv:" + version, Title: version, Name: name, Subtitle: subtitle, Position: position, Trailing: trailing,
+		// The menu alone stays beside the version; the buttons that use it go under it where there is no room beside.
+		Wrap:    a.itemWraps() && !current && task == nil,
 		Leading: func(mui.Color) { kit.Icon(k, leadingIcon, 24, leadingColor, leadingFill) },
 		TitleWidget: func(foreground mui.Color) {
 			mui.Row(k.Context).Wrap().Gap(gapS).GapY(gapXS).AlignItems(mui.Center).Children(func() {

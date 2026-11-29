@@ -155,11 +155,17 @@ type taskWatch struct {
 	place func(remote.Task) string
 }
 
-// observe takes the tasks of a look, and returns the messages of the tasks that
-// succeeded, failed or were cancelled since the last look. It keeps the statuses
-// of tasks; a task that the computer no longer lists is forgotten.
-func (w *taskWatch) observe(tasks []remote.Task) []string {
-	var messages []string
+// taskEnd is a task that ended, with the message that says how.
+type taskEnd struct {
+	task remote.Task
+	text string
+}
+
+// observe takes the tasks of a look, and returns the tasks that succeeded, failed or
+// were cancelled since the last look, with their messages. It keeps the statuses of
+// tasks; a task that the computer no longer lists is forgotten.
+func (w *taskWatch) observe(tasks []remote.Task) []taskEnd {
+	var ends []taskEnd
 	next := make(map[int]string, len(tasks))
 	for _, task := range tasks {
 		next[task.ID] = task.Status
@@ -185,8 +191,8 @@ func (w *taskWatch) observe(tasks []remote.Task) []string {
 				message = place + ": " + message
 			}
 		}
-		messages = append(messages, message)
+		ends = append(ends, taskEnd{task: task, text: message})
 	}
 	w.seen, w.looked = next, true
-	return messages
+	return ends
 }

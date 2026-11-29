@@ -202,14 +202,16 @@ func installingTask(tasks []remote.Task, environment, sdk, version string) (remo
 }
 
 // usingTask returns the task that has the project in path use a version of the
-// plugin sdk in the environment, and false when none waits or runs.
+// plugin sdk, or stop using it, in the environment, and false when none waits or
+// runs.
 func usingTask(tasks []remote.Task, environment, path, sdk string) (remote.Task, bool) {
 	for _, task := range tasks {
 		where := task.Environment
 		if where == "" {
 			where = remote.LocalEnvironment
 		}
-		if taskActive(task.Status) && where == environment && task.Operation == remote.OperationUse && task.Path == path && task.Sdk == sdk {
+		if taskActive(task.Status) && where == environment && task.Path == path && task.Sdk == sdk &&
+			(task.Operation == remote.OperationUse || task.Operation == remote.OperationUnuse) {
 			return task, true
 		}
 	}

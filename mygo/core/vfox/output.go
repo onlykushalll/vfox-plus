@@ -69,9 +69,11 @@ func ParseVfoxVersion(output string) string {
 // current version; an empty version means no version is in effect.
 //
 // Each line has the form `<name> -> <version>`, or `<name> -> N/A` when no
-// version is in effect. vfox 1.0.x prefixes the version with a `v`, which is
-// removed again; vfox 1.1.0 prints the stored name verbatim. The result
-// preserves the order of the output.
+// version is in effect. A vfox after 1.1.0 adds why where a version is asked for
+// and not installed: `N/A (1.11.1 in project scope, not installed)`
+// (https://github.com/version-fox/vfox/pull/850). vfox 1.0.x prefixes the
+// version with a `v`, which is removed again; vfox 1.1.0 prints the stored name
+// verbatim. The result preserves the order of the output.
 func ParseCurrent(output string) []CurrentVersion {
 	var result []CurrentVersion
 	for _, line := range lines(output) {
@@ -85,7 +87,7 @@ func ParseCurrent(output string) []CurrentVersion {
 			continue
 		}
 		current := CurrentVersion{Name: name}
-		if value != "" && value != "N/A" {
+		if value != "" && value != "N/A" && !strings.HasPrefix(value, "N/A (") {
 			current.Version = stripVPrefix(value)
 			current.HasVersion = true
 		}

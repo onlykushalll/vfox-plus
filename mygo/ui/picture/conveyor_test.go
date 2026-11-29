@@ -19,8 +19,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/version-fox/vfox-plus/mygo/core/scene"
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
-	"github.com/version-fox/vfox-plus/mygo/state/scene"
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
 	"github.com/version-fox/vfox-plus/mygo/ui/picture"
 )
@@ -35,7 +35,7 @@ func conveyorSpec(pipeline scene.Pipeline) picture.ConveyorSpec {
 }
 
 func parcel(status string, stage vfox.InstallStage, progress float64) scene.Parcel {
-	p := scene.Parcel{Task: 2, Sdk: "java", Version: "21-tem", Status: status, Stage: stage}
+	p := scene.Parcel{Task: 2, Sdk: "java", Version: "21-tem", Status: status, Stage: string(stage)}
 	if progress >= 0 {
 		p.Progress = &progress
 	}

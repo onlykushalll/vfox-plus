@@ -149,6 +149,53 @@ func TestAStoppedEnvironmentStartsOnRequestOnly(t *testing.T) {
 	}
 }
 
+// An old vfox that nothing checked yet changes nothing, such as one that a
+// request of another device asks to.
+func TestAnOldVfoxThatNothingCheckedChangesNothing(t *testing.T) {
+	inside := testsupport.FixtureRunner().On("--version", core.ProcessOutput{Stdout: "vfox version 1.0.13\n"})
+	container := testsupport.NewFakeEnvironment(box("container:b", true), inside, "/root")
+	workspace := containerWorkspace(t, testsupport.FixtureRunner(), nil, container)
+	m := model(t, workspace, "container:b")
+	command, err := m.Cli.Install("nodejs", "24.11.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	task := m.Run(command)
+	waitFor(t, "the task to fail", func() bool { return task.Status() == state.TaskFailed })
+	var outdated *vfox.OutdatedError
+	if err := m.Cli.SetConfig("proxy.enable", "true"); !errors.As(err, &outdated) {
+		t.Errorf("a setting: %v", err)
+	}
+	if changes := append(inside.Calls("install"), inside.Calls("config proxy.enable")...); len(changes) != 0 {
+		t.Errorf("the old vfox ran %+v", changes)
+	}
+	if m.Vfox.Availability() != state.VfoxOutdated {
+		t.Errorf("got %v", m.Vfox.Availability())
+	}
+}
+
+// A command that finds its environment stopped since vfox was checked there
+// says so at once, as the pages do.
+func TestACommandThatFindsItsEnvironmentStoppedChecksVfoxAgain(t *testing.T) {
+	inside := testsupport.FixtureRunner()
+	container := testsupport.NewFakeEnvironment(box("container:b", true), inside, "/root")
+	workspace := containerWorkspace(t, testsupport.FixtureRunner(), nil, container)
+	m := model(t, workspace, "container:b")
+	m.Vfox.EnsureChecked()
+	if m.Vfox.Availability() != state.VfoxReady {
+		t.Fatalf("%v %v", m.Vfox.Availability(), m.Vfox.Error())
+	}
+	container.Change(func(info *env.Info) { info.Running = false })
+	inside.SetFailure(env.ErrNotRunning)
+	if _, err := m.Cli.InstalledSdks(); !errors.Is(err, env.ErrNotRunning) {
+		t.Fatalf("got %v", err)
+	}
+	waitFor(t, "the stop to be seen", func() bool { return m.Vfox.Availability() == state.VfoxStopped })
+	if container.Starts() != 0 {
+		t.Error("it was started")
+	}
+}
+
 func TestAnEnvironmentThatCannotRunVfox(t *testing.T) {
 	inside := testsupport.FixtureRunner()
 	container := testsupport.NewFakeEnvironment(box("container:c", true), inside, "/root")

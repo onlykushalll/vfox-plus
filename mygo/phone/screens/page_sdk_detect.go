@@ -53,7 +53,12 @@ func (r *Root) sdkNoVersions(k kit.Ctx, name string, profile app.Resource[*remot
 	}
 	ui.Scroll(k.Context).Grow(1).Shrink(1).Children(func() {
 		ui.Column(k.Context).Padding(0, 16, 16, 16).Gap(8).Children(func() {
-			kit.GroupHeader(k, i18n.Text("foundHere"), nil)
+			kit.GroupHeader(k, i18n.Text("foundHere"), func() {
+				kit.IconButton(k, kit.IconButtonSpec{
+					ID: "detectAgain", Icon: "refresh", Tooltip: i18n.Text("refresh"), Disabled: detection.Loading(),
+					OnClick: func() { r.service.RefreshDetection(name) },
+				})
+			})
 			r.detected(k, name, detection, true, func() {})
 		})
 	})

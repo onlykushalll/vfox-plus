@@ -76,6 +76,19 @@ func TestAPluginWithoutAVersionShowsWhatItFinds(t *testing.T) {
 	}
 }
 
+// The refresh button of what the plugin finds has it look again.
+func TestWhatThePluginFindsCanBeLookedForAgain(t *testing.T) {
+	fake := detectFake(t)
+	fake.Found["java"] = []remote.Detected{}
+	_, tt := javaPage(t, fake)
+	sdkWaitText(t, tt, "Nothing found")
+	asked := len(fake.Requests("GET", "/api/sdks/java/detect"))
+	if err := tt.Click("Refresh"); err != nil {
+		t.Fatalf("Click(Refresh): %v; the frame shows %q", err, tt.Texts())
+	}
+	sdkWait(t, tt, "the plugin does not look again", func() bool { return len(fake.Requests("GET", "/api/sdks/java/detect")) > asked })
+}
+
 func TestAPluginThatFindsNothingOffersToChooseAFolder(t *testing.T) {
 	fake := detectFake(t)
 	fake.Found["java"] = []remote.Detected{}

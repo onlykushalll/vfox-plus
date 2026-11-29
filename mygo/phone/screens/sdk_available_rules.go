@@ -20,7 +20,6 @@ package screens
 import (
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/version-fox/vfox-plus/mygo/phone/i18n"
 	"github.com/version-fox/vfox-plus/mygo/phone/remote"
@@ -67,17 +66,11 @@ func availTrim(s string) string {
 	return strings.TrimFunc(s, availSpace)
 }
 
-// availValidSpec reports whether v can name a version to install. It follows the
-// message that the web shows for a name it refuses: the name has no spaces and does
-// not start with a dash. So v is not empty, it has no white space anywhere, and it
-// does not start with a dash or an @. The web's own check (validSpec) looks at the
-// start only; the phone follows the message, on purpose. v is the trimmed text.
+// availValidSpec reports whether v can name a version to install, or the alias of
+// one, as vfox and the web take it (validSpec): v is not empty, has no white space and
+// no @, and does not start with a dash. v is the trimmed text.
 func availValidSpec(v string) bool {
-	if v == "" {
-		return false
-	}
-	first, _ := utf8.DecodeRuneInString(v)
-	return first != '-' && first != '@' && !strings.ContainsFunc(v, availSpace)
+	return v != "" && !strings.HasPrefix(v, "-") && !strings.Contains(v, "@") && !strings.ContainsFunc(v, availSpace)
 }
 
 // availShorthand returns the shorthand of a profile that is named name, the name

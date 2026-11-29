@@ -489,6 +489,11 @@ func TestTheLabelsOfTheNavigationBarShrinkToTheirSlotsAndNotBelowTheSizeOfText(t
 		if (cut == 0) != c.fits {
 			t.Errorf("%s: %d labels are cut, and the labels fit is %v", c.name, cut, c.fits)
 		}
+		for _, n := range h.env.Reg.Nodes() {
+			if n.Role == RoleText && n.Visible() && n.Rect.Y+n.Rect.H > 200-barPadding+0.5 {
+				t.Errorf("%s: the label %q ends %.1f dp above the foot of the bar, where it has %d dp", c.name, n.Text, 200-n.Rect.Y-n.Rect.H, barPadding)
+			}
+		}
 		// The bar is as high as the labels need, and they are in it, in the window too: at 130 % a label ended 5 dp below the bar, which is
 		// the foot of the window.
 		census := TakeCensus(h.env.Reg.Nodes(), ui.Rect{W: 360, H: 200}, nil)

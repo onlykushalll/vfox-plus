@@ -181,8 +181,17 @@ func (s *Server) serveInventory(writer http.ResponseWriter, request *http.Reques
 			return
 		}
 	}
-	installedDone := model.Installed.EnsureLoadedUnlessFailed(retryAfter)
-	registryDone := model.Registry.EnsureLoadedUnlessFailed(retryAfter)
+	// A refresh asks vfox again, which does not tell of what changed outside of
+	// the application.
+	anew := request.URL.Query()["refresh"]
+	load := func(refresh bool, again func() <-chan struct{}, cached func(time.Duration) <-chan struct{}) <-chan struct{} {
+		if refresh {
+			return again()
+		}
+		return cached(retryAfter)
+	}
+	installedDone := load(slices.Contains(anew, "installed"), model.Installed.Load, model.Installed.EnsureLoadedUnlessFailed)
+	registryDone := load(slices.Contains(anew, "registry"), model.Registry.Load, model.Registry.EnsureLoadedUnlessFailed)
 	configDone := model.VfoxConfig.EnsureLoadedUnlessFailed(retryAfter)
 	// The model starts without probing vfox; the first inventory fetch
 	// triggers the probe. It takes about as long as a read-only query.
@@ -493,7 +502,15 @@ func startTask(model *state.EnvModel, req taskRequest) (*state.VfoxTask, error) 
 		if req.Sdk == "" {
 			return nil, &userError{"An SDK is required."}
 		}
-		return must(cli.Unuse(req.Sdk, core.UseScopeGlobal, ""))
+		switch req.Scope {
+		case "", "global":
+			return must(cli.Unuse(req.Sdk, core.UseScopeGlobal, ""))
+		case "project":
+			if folder, ok := listed(model, req.Path); ok {
+				return must(cli.Unuse(req.Sdk, core.UseScopeProject, folder))
+			}
+		}
+		return nil, &userError{"The browser offers the global scope and the listed projects only."}
 	case "add":
 		if req.Source == "" {
 			return nil, &userError{"A plugin source is required."}

@@ -36,6 +36,10 @@ func init() {
 			"Official",
 			"官方",
 		},
+		"registryAdd": {
+			"Add",
+			"添加",
+		},
 		"pluginSourceHint": {
 			"https://…",
 			"https://…",

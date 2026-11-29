@@ -232,6 +232,7 @@ func (w *Workspace) Discover() <-chan struct{} {
 		w.mu.Lock()
 		for i, e := range environments {
 			if w.started[e.Info().ID] {
+				env.Keep(e)
 				environments[i] = startedDistribution{e}
 			}
 		}
@@ -269,6 +270,7 @@ func (w *Workspace) StartEnvironment(id string) <-chan error {
 		err := place.Start(w.context)
 		if err == nil {
 			if info := place.Info(); info.Kind == env.KindWSL {
+				env.Keep(place)
 				w.mu.Lock()
 				w.started[info.ID] = true
 				w.mu.Unlock()
@@ -302,6 +304,7 @@ func (s startedDistribution) Info() env.Info {
 
 // Connect implements env.Environment.
 func (s startedDistribution) Connect(ctx context.Context) (*env.Connection, error) {
+	env.Keep(s.Environment)
 	connection, err := s.Environment.Connect(ctx)
 	if !errors.Is(err, env.ErrNotRunning) {
 		return connection, err

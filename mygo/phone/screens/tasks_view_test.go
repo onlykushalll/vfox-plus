@@ -168,8 +168,9 @@ func TestAFinishedTaskIsAnnouncedOnAnyTab(t *testing.T) {
 func TestAFinishedTaskIsAnnouncedOnce(t *testing.T) {
 	f := tsNewFake(t)
 	f.tsSetTasks(tsTask(9, "install", "node", "20", remote.TaskRunning))
-	root, tt := tasksWindow(t, f)
-	tsWaitText(t, tt, "Running")
+	root := tsRoot(t, f)
+	tt := ui.NewTester(root.View, 480, 900)
+	tsWaitUntil(t, tt, "the window to record the running task", func() bool { return root.tasks.looked })
 	f.tsSetStatus(9, remote.TaskSucceeded)
 	root.Service().Refresh()
 	tsWaitText(t, tt, "Task succeeded.")

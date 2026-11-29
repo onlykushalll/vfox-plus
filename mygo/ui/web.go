@@ -106,7 +106,7 @@ func (a *App) switchItem(k kit.Ctx, id, title, subtitle, iconName string, on, en
 func (a *App) lightweightItem(k kit.Ctx, current settings.AppSettings) kit.ListItemSpec {
 	subtitle := a.T("settingsLightweightHelp")
 	if !current.WebRemote {
-		subtitle += " " + a.T("settingsNeedsOtherDevices")
+		subtitle = a.T("settingsHelpAndReason", "help", subtitle, "reason", a.T("settingsNeedsOtherDevices"))
 	}
 	return a.switchItem(k, "lightweight", a.T("settingsLightweight"), subtitle, "lightweight", current.Lightweight, current.WebRemote,
 		func(on bool) { a.updateSettings(func(s *settings.AppSettings) { s.Lightweight = on }) })

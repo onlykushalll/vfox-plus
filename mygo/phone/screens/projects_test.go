@@ -326,6 +326,73 @@ func TestUsingACandidateInTheProject(t *testing.T) {
 	}
 }
 
+// TestAnOlderCandidateIsUsedFromTheMenu checks that every installed version that
+// the version of a tool stands for can be used, the older ones from the menu.
+func TestAnOlderCandidateIsUsedFromTheMenu(t *testing.T) {
+	fake := projectFake(t)
+	root, tt := projectWindow(t, fake)
+	projectOpen(t, root, tt, "/home/me/app")
+	sdkWaitText(t, tt, "Use 21.0.8-tem")
+	if err := tt.Click("More versions: java"); err != nil {
+		t.Fatalf("Click(More versions: java): %v", err)
+	}
+	sdkSettle(tt)
+	if err := tt.Click("Use 21.0.7-tem"); err != nil {
+		t.Fatalf("Click(Use 21.0.7-tem): %v", err)
+	}
+	sdkWait(t, tt, "the use is not queued", func() bool { return len(sdkTaskRequests(t, fake)) == 1 })
+	want := remote.TaskRequest{
+		Operation: remote.RequestUse, Sdk: "java", Version: "21.0.7-tem", Scope: remote.ScopeProject, Path: "/home/me/app",
+	}
+	if got := sdkTaskRequests(t, fake)[0]; got != want {
+		t.Errorf("the task is %+v, want %+v", got, want)
+	}
+}
+
+func TestAToolIsRemovedFromTheProject(t *testing.T) {
+	fake := projectFake(t)
+	root, tt := projectWindow(t, fake)
+	projectOpen(t, root, tt, "/home/me/app")
+	sdkWaitText(t, tt, "nodejs 22")
+	if err := tt.Click("Actions: nodejs"); err != nil {
+		t.Fatalf("Click(Actions: nodejs): %v", err)
+	}
+	sdkSettle(tt)
+	sdkShot(t, tt, "project-tool-menu")
+	if err := tt.Click("Remove from project"); err != nil {
+		t.Fatalf("Click(Remove from project): %v", err)
+	}
+	sdkWait(t, tt, "the removal is not queued", func() bool { return len(sdkTaskRequests(t, fake)) == 1 })
+	want := remote.TaskRequest{Operation: remote.RequestUnuse, Sdk: "nodejs", Scope: remote.ScopeProject, Path: "/home/me/app"}
+	if got := sdkTaskRequests(t, fake)[0]; got != want {
+		t.Errorf("the task is %+v, want %+v", got, want)
+	}
+}
+
+// TestTheToolsOfAProjectStayInANarrowWindowWithLargeText checks that what a tool
+// offers, and its menu, stay in a narrow window with text twice as large.
+func TestTheToolsOfAProjectStayInANarrowWindowWithLargeText(t *testing.T) {
+	const width = 360
+	fake := projectFake(t)
+	root := sdkRoot(t, fake)
+	root.App().SelectTab(app.TabProjects)
+	tt := ui.NewTesterWith(root.View, width, 2000, ui.TesterOptions{Preferences: ui.Preferences{TextScale: 2}})
+	projectOpen(t, root, tt, "/home/me/app")
+	sdkWaitText(t, tt, "Use 21.0.8-tem")
+	sdkSettle(tt)
+	sdkShot(t, tt, "project-page-narrow-200")
+	for _, name := range []string{"Actions: nodejs", "Actions: golang", "Actions: java", "More versions: java", "Use 21.0.8-tem", "Install", "Add tool"} {
+		r, ok := tt.Find(name)
+		if !ok {
+			t.Errorf("there is no %q; the frame shows %q", name, tt.Texts())
+			continue
+		}
+		if r.X < 0 || r.X+r.W > width {
+			t.Errorf("%q is drawn from %v to %v, outside of the window of %d", name, r.X, r.X+r.W, width)
+		}
+	}
+}
+
 func TestTheOtherStatesOfAProject(t *testing.T) {
 	fake := projectFake(t)
 	root, tt := projectWindow(t, fake)

@@ -66,6 +66,18 @@ type transport struct {
 	// docker.
 	program string
 	prefix  []string
+	// before, when set, is asked before each command whether it may run.
+	before func(ctx context.Context) error
+}
+
+// allowed asks before whether a command may run.
+func (t transport) allowed(ctx context.Context) error {
+	if t.before == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, connectTimeout)
+	defer cancel()
+	return t.before(ctx)
 }
 
 // arguments are the arguments of the program that run argv inside.
@@ -189,6 +201,9 @@ func (r *remoteRunner) result(executable string, output core.ProcessOutput) (cor
 
 // Run implements core.ProcessRunner.
 func (r *remoteRunner) Run(executable string, args []string, options core.ProcessOptions) (core.ProcessOutput, error) {
+	if err := r.transport.allowed(context.Background()); err != nil {
+		return core.ProcessOutput{}, err
+	}
 	arguments, input := r.command(executable, args, options)
 	output, err := r.transport.runner.Run(r.transport.program, arguments, r.transport.options(input))
 	if err != nil {
@@ -199,6 +214,9 @@ func (r *remoteRunner) Run(executable string, args []string, options core.Proces
 
 // runContext is Run, which ends the command when ctx is done.
 func (r *remoteRunner) runContext(ctx context.Context, executable string, args []string, options core.ProcessOptions) (core.ProcessOutput, error) {
+	if err := r.transport.allowed(ctx); err != nil {
+		return core.ProcessOutput{}, err
+	}
 	arguments, input := r.command(executable, args, options)
 	output, err := collect(ctx, r.transport.runner, r.transport.program, arguments, r.transport.options(input))
 	if err != nil {
@@ -214,6 +232,9 @@ func (r *remoteRunner) runContext(ctx context.Context, executable string, args [
 // Start implements core.ProcessRunner. The output of the command is what follows
 // the line of the wrapper on standard error, and all of standard output.
 func (r *remoteRunner) Start(executable string, args []string, options core.ProcessOptions, listener core.ProcessListener) (core.RunningProcess, error) {
+	if err := r.transport.allowed(context.Background()); err != nil {
+		return nil, err
+	}
 	arguments, input := r.command(executable, args, options)
 	grace := r.grace
 	if grace <= 0 {

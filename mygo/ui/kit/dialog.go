@@ -53,6 +53,10 @@ type DialogSpec struct {
 	// Tall makes the dialog as high as the window allows, with the content taking
 	// the space between the title and the actions: for content that scrolls.
 	Tall bool
+	// OnClose runs once the dialog begins to close, however it is closed: by one
+	// of its buttons, Escape, the key back or a press beside it. What the dialog
+	// waits for then comes too late.
+	OnClose func()
 }
 
 // dialogEntry is a dialog that is open.
@@ -61,6 +65,18 @@ type dialogEntry struct {
 	build   func(c Ctx, close func()) DialogSpec
 	closing bool
 	shown   bool
+	onClose func()
+}
+
+// dismiss begins to close the dialog, unless it is closing.
+func (d *dialogEntry) dismiss() {
+	if d.closing {
+		return
+	}
+	d.closing = true
+	if d.onClose != nil {
+		d.onClose()
+	}
 }
 
 // ShowDialog opens a dialog. id identifies it: a dialog with the id that is
@@ -114,10 +130,11 @@ func (e *Env) LayoutDialogs(c Ctx) {
 func (d *dialogEntry) layout(c Ctx) bool {
 	cs := c.Colors()
 	closeDialog := func() {
-		d.closing = true
+		d.dismiss()
 		c.Invalidate()
 	}
 	spec := d.build(c, closeDialog)
+	d.onClose = spec.OnClose
 	motion := c.Env.Theme.Motion
 	reg := c.Env.Reg
 	open, arrived := true, false
@@ -201,7 +218,7 @@ func (d *dialogEntry) layout(c Ctx) bool {
 	// Escape and a press on the scrim close the dialog, after the spring has
 	// taken it out.
 	if !open || dialog.Dismissed() {
-		d.closing = true
+		d.dismiss()
 		c.Invalidate()
 	}
 	if !d.shown {

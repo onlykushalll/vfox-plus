@@ -105,6 +105,8 @@ type Client struct {
 	mu      sync.RWMutex
 	config  VfoxLaunchConfig
 	prepare func() error
+	// check, when set, finds the version of vfox while it is not known.
+	check func()
 	// version is the checked version of vfox, empty until it is checked.
 	version string
 }
@@ -122,6 +124,15 @@ func (c *Client) LaunchConfig() VfoxLaunchConfig {
 	return c.config
 }
 
+// SetCheck makes the client call check before a command that an old vfox must
+// not run while it does not know the version of vfox: check looks for it and
+// tells the client with SetVersion, running no command but `vfox --version`.
+func (c *Client) SetCheck(check func()) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.check = check
+}
+
 // SetVersion tells the client the checked version of vfox, empty before it is
 // checked: with a version older than MinimumVfoxVersion, the client runs no
 // command that changes anything, and none that such a vfox does not know, and
@@ -133,12 +144,20 @@ func (c *Client) SetVersion(version string) {
 }
 
 // supported fails with an *OutdatedError for a vfox that is too old for what
-// changes things and for what it does not know.
+// changes things and for what it does not know. It has the version checked first
+// where it is not known yet (see SetCheck).
 func (c *Client) supported() error {
 	c.mu.RLock()
-	defer c.mu.RUnlock()
-	if c.version != "" && !IsSupportedVersion(c.version) {
-		return &OutdatedError{Version: c.version}
+	version, check := c.version, c.check
+	c.mu.RUnlock()
+	if version == "" && check != nil {
+		check()
+		c.mu.RLock()
+		version = c.version
+		c.mu.RUnlock()
+	}
+	if version != "" && !IsSupportedVersion(version) {
+		return &OutdatedError{Version: version}
 	}
 	return nil
 }

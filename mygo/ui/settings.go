@@ -250,7 +250,7 @@ func (a *App) vfoxSection(k kit.Ctx) {
 			Leading: icon(k, "terminal"),
 			Trailing: func() {
 				mui.Row(k.Context).Gap(gapXS).Children(func() {
-					if controller.Availability() == state.VfoxChecking {
+					if controller.Checking() {
 						kit.LoadingIndicator(k, kit.LoadingSpec{ID: "checking", Size: 36})
 					} else if controller.IsCustomExecutable() {
 						kit.IconButton(k, kit.IconButtonSpec{
@@ -564,7 +564,8 @@ func (a *App) configFor(key string) *configField {
 // configText is a text field for a value of the vfox configuration, saved when the
 // user presses Enter or leaves the field; an empty field resets the key.
 func (a *App) configText(k kit.Ctx, key, title, iconName, help, hint string, pickDirectory bool) kit.ListItemSpec {
-	config := a.model().VfoxConfig
+	model := a.model()
+	config := model.VfoxConfig
 	memory := a.configFor(key)
 	stored, _ := config.ValueFor(key)
 	if !memory.known || stored != memory.stored {
@@ -600,12 +601,12 @@ func (a *App) configText(k kit.Ctx, key, title, iconName, help, hint string, pic
 				OnSubmit: save, OnBlur: save,
 				Trailing: func() {
 					switch {
-					case pickDirectory:
+					case pickDirectory && canBrowse(model):
 						kit.IconButton(k, kit.IconButtonSpec{ID: key + ".browse", Icon: "folder", Tooltip: a.T("actionBrowse"), Size: 32, OnClick: func() {
-							a.choose(chooseOptions{Title: title, Initial: stored, Directory: true}, func(path string) {
+							a.choosePath(model, chooseOptions{Title: title, Initial: stored, Directory: true}, func(path string) {
 								memory.text = path
 								save(path)
-							})
+							}, func() { a.notify(a.T("environmentPathHidden", "name", a.environmentName(a.environmentInfo(model)))) })
 						}})
 					case stored != "":
 						kit.IconButton(k, kit.IconButtonSpec{ID: key + ".reset", Icon: "close", Tooltip: a.T("actionReset"), Size: 32, OnClick: func() {

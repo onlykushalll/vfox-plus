@@ -103,6 +103,17 @@ func TestWebProjects(t *testing.T) {
 	if status, text = webPost(t, server, session, "/api/tasks", `{"operation":"use","sdk":"nodejs","version":"20.19.0","scope":"project","path":"/etc"}`, ""); status != http.StatusBadRequest {
 		t.Errorf("use elsewhere: %d %s", status, text)
 	}
+	unuse, err := json.Marshal(map[string]string{"operation": "unuse", "sdk": "nodejs", "scope": "project", "path": folder})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status, text = webPost(t, server, session, "/api/tasks", string(unuse), ""); status != http.StatusCreated ||
+		!strings.Contains(text, `"commandLine":"vfox unuse --project nodejs"`) || !strings.Contains(text, `"path":`+string(quoted)) {
+		t.Errorf("leave the project: %d %s", status, text)
+	}
+	if status, text = webPost(t, server, session, "/api/tasks", `{"operation":"unuse","sdk":"nodejs","scope":"project","path":"/etc"}`, ""); status != http.StatusBadRequest {
+		t.Errorf("leave another folder: %d %s", status, text)
+	}
 	status, text = webGet(t, server.BaseURL()+"/api/sdks/nodejs/detect", session)
 	if status != http.StatusOK || !strings.Contains(text, `{"version":"system","path":"/usr/local"}`) {
 		t.Errorf("detect: %d %s", status, text)
@@ -138,6 +149,8 @@ func TestWebProjectsAreBeingReadWhileVfoxIsProbed(t *testing.T) {
 	server := webServer(t, model)
 	session := webSession(t, server)
 	runner.SlowDown("--version", time.Second)
+	// A first probe, of an environment that changed.
+	model.Vfox.Reset()
 	done := make(chan struct{})
 	go func() {
 		model.Vfox.Check()

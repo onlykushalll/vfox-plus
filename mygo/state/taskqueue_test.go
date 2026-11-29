@@ -19,6 +19,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -169,6 +170,52 @@ func TestTurnsProgressBarsIntoProgressAndKeepsABoundedLog(t *testing.T) {
 	defer mu.Unlock()
 	if notified == 0 {
 		t.Error("expected notifications")
+	}
+}
+
+// The stage of an installation follows what vfox says, and its progress bar on standard error and its words on
+// standard output, which can come out of order, do not take it back. Each further package of an installation begins
+// with a look-up.
+func TestTheStageOfAnInstallationDoesNotGoBack(t *testing.T) {
+	runner := testsupport.NewFakeProcessRunner()
+	cli := testClient(runner)
+	queue := state.NewTaskQueue(cli, 0, 0)
+	defer queue.Dispose()
+	process := testsupport.NewFakeRunningProcess()
+	runner.OnStart("install --yes java@21", func() *testsupport.FakeRunningProcess { return process })
+	task := queue.Enqueue(mustCommand(cli.Install("java", "21")))
+	// bar and says hand the task a line of the progress bar, or lines of words, and check its stage once it took them.
+	bar := func(line string, progress float64, want vfox.InstallStage) {
+		t.Helper()
+		process.WriteStderr("\r" + line + "\r")
+		waitFor(t, line, func() bool { got, _ := task.Progress(); return got == progress })
+		if got := task.Stage(); got != want {
+			t.Errorf("after %q: stage %q, want %q", line, got, want)
+		}
+	}
+	says := func(want vfox.InstallStage, lines ...string) {
+		t.Helper()
+		process.WriteStdout(strings.Join(lines, "\n") + "\n")
+		last := lines[len(lines)-1]
+		waitFor(t, last, func() bool { got, _ := task.LastLine(); return got == last })
+		if got := task.Stage(); got != want {
+			t.Errorf("after %q: stage %q, want %q", last, got, want)
+		}
+	}
+	bar("Downloading...   1% [      ]", 0.01, vfox.StageDownloading)
+	says(vfox.StageDownloading, "Preinstalling java@21...")
+	bar("Downloading...  42% [===>  ]", 0.42, vfox.StageDownloading)
+	says(vfox.StageVerifying, "Verifying checksum 00aa...")
+	bar("Downloading... 100% [======]", 1, vfox.StageVerifying)
+	says(vfox.StageUnpacking, "Unpacking /tmp/jdk.tar.gz...")
+	says(vfox.StageResolving, "Preinstalling fx@21...")
+	bar("Downloading...   7% [      ]", 0.07, vfox.StageDownloading)
+	says(vfox.StageInstalled, "Verifying checksum 11bb...", "Unpacking /tmp/fx.zip...", "Install java@21 success!")
+	bar("Downloading... 100% [======]", 1, vfox.StageInstalled)
+	process.Exit(0)
+	waitFor(t, "the end", func() bool { return task.Status() == state.TaskSucceeded })
+	if task.Stage() != vfox.StageInstalled {
+		t.Errorf("stage %q", task.Stage())
 	}
 }
 
@@ -505,6 +552,43 @@ func TestFinalizerRunsForQueuedTasksOnDispose(t *testing.T) {
 	defer mu.Unlock()
 	if calls != 1 {
 		t.Errorf("the queued finalizer ran %d times, want once", calls)
+	}
+}
+
+// Cancelling a task that waits does not wait for its finalizer, which may take a
+// while in another environment; disposing of the queue does.
+func TestCancellingDoesNotWaitForTheFinalizer(t *testing.T) {
+	runner := testsupport.NewFakeProcessRunner()
+	cli := testClient(runner)
+	runner.OnStart("update --all", testsupport.NewFakeRunningProcess)
+	queue := state.NewTaskQueue(cli, 3, 2)
+	queue.Enqueue(cli.UpdateAllPlugins())
+	release := make(chan struct{})
+	var ran atomic.Bool
+	queued := queue.EnqueueWithFinalizer(mustCommand(cli.Install("go", "1")), func() {
+		<-release
+		ran.Store(true)
+	})
+	cancelled := make(chan struct{})
+	go func() {
+		queue.Cancel(queued)
+		close(cancelled)
+	}()
+	select {
+	case <-cancelled:
+	case <-time.After(5 * time.Second):
+		t.Fatal("cancelling waits for the finalizer")
+	}
+	if queued.Status() != state.TaskCancelled || ran.Load() {
+		t.Fatalf("%v %v", queued.Status(), ran.Load())
+	}
+	go func() {
+		time.Sleep(50 * time.Millisecond)
+		close(release)
+	}()
+	queue.Dispose()
+	if !ran.Load() {
+		t.Error("disposing of the queue did not wait for the finalizer")
 	}
 }
 

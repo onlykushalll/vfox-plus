@@ -32,6 +32,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/version-fox/vfox-plus/mygo/core/scene"
 	"github.com/version-fox/vfox-plus/mygo/phone/pairing"
 	"github.com/version-fox/vfox-plus/mygo/phone/remote"
 )
@@ -43,7 +44,14 @@ func (s *Service) Inventory() Resource[remote.Inventory] {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if c := s.client; c != nil {
-		load(s, c, s.inventory, s.scopedLocked().Inventory)
+		scoped := s.scopedLocked()
+		load(s, c, s.inventory, func(ctx context.Context) (remote.Inventory, error) {
+			s.mu.Lock()
+			anew := s.inventoryAnew
+			s.inventoryAnew = nil
+			s.mu.Unlock()
+			return scoped.Inventory(ctx, anew...)
+		})
 	}
 	return s.inventory.res
 }
@@ -251,6 +259,19 @@ func (s *Service) Projects() Resource[remote.Projects] {
 		})
 	}
 	return s.projects.res
+}
+
+// Scene returns what the pictures of the overview show of the chosen environment,
+// with the conveyor of the installations of every environment. A computer with an
+// older vfox+ has none, which is a failed resource. A task, and a change of the
+// installed SDKs, of vfox or of the projects, marks it out of date.
+func (s *Service) Scene() Resource[scene.Scene] {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if c := s.client; c != nil {
+		load(s, c, s.pictures, s.scopedLocked().Scene)
+	}
+	return s.pictures.res
 }
 
 // Detection returns the SDKs on the computer that the plugin name finds and that

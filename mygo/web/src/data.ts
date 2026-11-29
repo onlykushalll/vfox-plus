@@ -26,30 +26,37 @@ import { state } from "./state";
 import { applyTheme, type Theme } from "./theme";
 
 /**
- * Runs `load` once at a time: a call while it runs makes it run once more when it
- * is done, for what changed meanwhile.
+ * Runs `load` once at a time for what `key` names, such as the environment that is shown: a call while it runs makes it
+ * run once more when it is done, for what changed meanwhile, and a call for another key runs at once, without waiting
+ * for a slow answer about the last one.
  */
-export function coalesced(load: () => Promise<void>): () => Promise<void> {
-  let running: Promise<void> | null = null;
-  let again = false;
+export function coalesced(load: () => Promise<void>, key: () => string = () => ""): () => Promise<void> {
+  const runs = new Map<string, { again: boolean; done: Promise<void> }>();
   return () => {
+    const name = key();
+    const running = runs.get(name);
     if (running) {
-      again = true;
-      return running;
+      running.again = true;
+      return running.done;
     }
-    running = (async () => {
+    const run = { again: false, done: Promise.resolve() };
+    runs.set(name, run);
+    run.done = (async () => {
       try {
         do {
-          again = false;
+          run.again = false;
           await load();
-        } while (again);
+        } while (run.again && key() === name);
       } finally {
-        running = null;
+        runs.delete(name);
       }
     })();
-    return running;
+    return run.done;
   };
 }
+
+// What the loads of the environment that is shown are named by.
+const shownEnvironment = () => state.environment;
 
 /** The inventory with an empty list in the place of the versions that a plugin without any has none of (null). */
 export function normalizeInventory(inventory: Inventory): Inventory {
@@ -72,11 +79,11 @@ export function onTasks(listener: (tasks: Task[]) => void): void {
   taskListeners.push(listener);
 }
 
-export const loadInventory = coalesced(async () => {
+async function readInventory(query = ""): Promise<void> {
   // An answer about another environment than the one that is shown by then is dropped.
   const environment = state.environment;
   try {
-    const inventory = normalizeInventory((await api("/api/inventory")) as Inventory);
+    const inventory = normalizeInventory((await api(`/api/inventory${query}`)) as Inventory);
     if (environment !== state.environment) return;
     state.inventory = inventory;
     inventoryListeners.forEach((listener) => listener());
@@ -84,7 +91,13 @@ export const loadInventory = coalesced(async () => {
   } catch (error) {
     if (environment === state.environment) showError(messageOf(error));
   }
-});
+}
+
+export const loadInventory = coalesced(() => readInventory(), shownEnvironment);
+/** Reads the installed plugins anew, as the application asks vfox again, such as after a change that it did not make. */
+export const reloadInstalled = coalesced(() => readInventory("?refresh=installed"), shownEnvironment);
+/** Reads the plugin registry anew, and the installed plugins with it. */
+export const reloadRegistry = coalesced(() => readInventory("?refresh=registry"), shownEnvironment);
 
 export const loadTasks = coalesced(async () => {
   try {
@@ -112,9 +125,9 @@ async function readProjects(query = ""): Promise<void> {
   update();
 }
 
-export const loadProjects = coalesced(() => readProjects());
+export const loadProjects = coalesced(() => readProjects(), shownEnvironment);
 /** Reads the projects anew, with what their .vfox.toml files say now: they change by hand, too. */
-export const reloadProjects = coalesced(() => readProjects("?refresh=true"));
+export const reloadProjects = coalesced(() => readProjects("?refresh=true"), shownEnvironment);
 
 export const loadDoctor = coalesced(async () => {
   const environment = state.environment;
@@ -134,7 +147,7 @@ export const loadDoctor = coalesced(async () => {
   }
   doctor.loading = false;
   update();
-});
+}, shownEnvironment);
 
 /** Reads what the pictures of the overview show of the environment; the one that was read stays where that fails. */
 export const loadScene = coalesced(async () => {
@@ -150,7 +163,7 @@ export const loadScene = coalesced(async () => {
     state.sceneFailed = true;
   }
   update();
-});
+}, shownEnvironment);
 
 /** Has the overview read the scene again, as soon as it shows it. */
 export function sceneChanged(): void {
@@ -167,10 +180,10 @@ export const loadTheme = coalesced(async () => {
   }
 });
 
-/** Reads everything that the pages show again. */
-export function refreshAll(): Promise<unknown> {
+/** Reads everything that the pages show again; anew has the application read the projects again, too. */
+export function refreshAll(anew = false): Promise<unknown> {
   state.doctor.stale = true;
   state.sceneStale = true;
   update();
-  return Promise.all([loadInventory(), loadTasks(), loadProjects()]);
+  return Promise.all([anew ? reloadInstalled() : loadInventory(), loadTasks(), anew ? reloadProjects() : loadProjects()]);
 }

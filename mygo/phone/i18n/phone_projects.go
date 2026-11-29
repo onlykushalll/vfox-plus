@@ -78,6 +78,14 @@ func init() {
 			"Remove from list",
 			"从列表移除",
 		},
+		"moreVersions": {
+			"More versions",
+			"更多版本",
+		},
+		"removeTool": {
+			"Remove from project",
+			"从项目中移除",
+		},
 		"filesStay": {
 			"The files stay.",
 			"文件会保留。",

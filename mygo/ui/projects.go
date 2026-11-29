@@ -230,18 +230,23 @@ func (a *App) suggestionGroup(k kit.Ctx, model *state.EnvModel, suggestions []st
 
 // addProject adds the project in folder, off the main thread for another
 // environment, and shows it; done, when set, hears the error instead of a message.
-func (a *App) addProject(model *state.EnvModel, folder string, done func(error)) {
+// addProject adds folder to the projects of the environment of model, once it is
+// found there, and shows it. done, when it is not nil, takes the outcome, and
+// reports whether the person still waits for it: a dialog that closed meanwhile
+// adds nothing. Without done, a failure is said in a snack bar.
+func (a *App) addProject(model *state.EnvModel, folder string, done func(error) bool) {
 	go func() {
-		added, err := model.Projects.Add(folder)
+		found, err := model.Projects.Find(folder)
 		a.post(func() {
-			if done != nil {
-				done(err)
+			if done != nil && !done(err) {
+				return
 			}
 			switch {
 			case err != nil && done == nil:
 				a.notify(a.describeProjectError(err))
 			case err == nil:
-				a.showProject(added)
+				model.Projects.Keep(found)
+				a.showProject(found)
 			}
 		})
 	}()
@@ -250,34 +255,61 @@ func (a *App) addProject(model *state.EnvModel, folder string, done func(error))
 // projectDetail shows what the project asks for, with what puts it right.
 // onBack, when it is not nil, adds a button that leaves it.
 func (a *App) projectDetail(k kit.Ctx, model *state.EnvModel, view projectView, onBack func()) {
-	cs := k.Colors()
 	mui.Scroll(k.Key("detail:" + view.ref.Path)).Grow(1).Children(func() {
-		mui.Row(k.Context).Padding(gapXL, gapL, gapL, gapL).Gap(gapM).AlignItems(mui.Start).Children(func() {
-			if onBack != nil {
-				kit.IconButton(k, kit.IconButtonSpec{ID: "back", Icon: "back", Tooltip: a.T("actionBack"), OnClick: onBack})
-			}
-			mui.Box(k.Context).Size(56, 56).Shrink(0).Radius(20).Background(cs.PrimaryContainer).Center().Children(func() {
-				kit.Icon(k, "projects", 28, cs.OnPrimaryContainer, 0)
-			})
-			mui.Column(k.Context).Grow(1).Shrink(1).MinWidth(0).AlignItems(mui.Start).Gap(gapXS).Children(func() {
-				kit.Label(k, view.ref.Name(), kit.Emph(kit.HeadlineMedium), cs.OnSurface, kit.Breakable())
-				kit.Label(k, view.ref.Path, kit.Type(kit.BodySmall), cs.OnSurfaceVariant, kit.Monospace(), kit.Selectable(), kit.Breakable())
-				if view.ref.Source == state.ProjectContainer {
-					kit.Tag(k, kit.TagSpec{Label: a.T("projectsContainerTag"), Icon: "envContainer"})
-				}
-			})
-			a.refreshButton(k, "refresh-project", view.loading, func() { model.Projects.Status(view.ref.Path).Load() })
-			if view.ref.Source == state.ProjectAdded {
-				kit.IconButton(k, kit.IconButtonSpec{
-					ID: "more", Icon: "more", Tooltip: a.T("sdkMoreActions"), MenuAlignEnd: true,
-					Menu: []kit.MenuItem{{Label: a.T("projectsRemove"), Icon: "cancel", OnClick: func() {
-						model.Projects.Remove(view.ref.Path)
-						a.showProject("")
-					}}},
-				})
+		a.projectHeader(k, model, view, onBack)
+		mui.Column(k.Context).Padding(0, gapXL, gapXL, gapXL).Children(func() { a.projectTools(k, model, view) })
+	})
+}
+
+// projectHeader is the name and the folder of a project, with the buttons that
+// read it again and forget it, on a row of their own in a narrow pane, as the
+// header of an SDK has them.
+func (a *App) projectHeader(k kit.Ctx, model *state.EnvModel, view projectView, onBack func()) {
+	cs := k.Colors()
+	back := func() {
+		if onBack != nil {
+			kit.IconButton(k, kit.IconButtonSpec{ID: "back", Icon: "back", Tooltip: a.T("actionBack"), OnClick: onBack})
+		}
+	}
+	name := func() {
+		mui.Box(k.Context).Size(56, 56).Shrink(0).Radius(20).Background(cs.PrimaryContainer).Center().Children(func() {
+			kit.Icon(k, "projects", 28, cs.OnPrimaryContainer, 0)
+		})
+		mui.Column(k.Context).Grow(1).Shrink(1).MinWidth(0).AlignItems(mui.Start).Gap(gapXS).Children(func() {
+			kit.Label(k, view.ref.Name(), kit.Emph(kit.HeadlineMedium), cs.OnSurface, kit.Breakable())
+			kit.Label(k, view.ref.Path, kit.Type(kit.BodySmall), cs.OnSurfaceVariant, kit.Monospace(), kit.Selectable(), kit.Breakable())
+			if view.ref.Source == state.ProjectContainer {
+				kit.Tag(k, kit.TagSpec{Label: a.T("projectsContainerTag"), Icon: "envContainer"})
 			}
 		})
-		mui.Column(k.Context).Padding(0, gapXL, gapXL, gapXL).Children(func() { a.projectTools(k, model, view) })
+	}
+	actions := func() {
+		a.refreshButton(k, "refresh-project", view.loading, func() { model.Projects.Status(view.ref.Path).Load() })
+		if view.ref.Source == state.ProjectAdded {
+			kit.IconButton(k, kit.IconButtonSpec{
+				ID: "more", Icon: "more", Tooltip: a.T("sdkMoreActions"), MenuAlignEnd: true,
+				Menu: []kit.MenuItem{{Label: a.T("projectsRemove"), Icon: "cancel", OnClick: func() {
+					model.Projects.Remove(view.ref.Path)
+					a.showProject("")
+				}}},
+			})
+		}
+	}
+	if a.pages.detailWidth < a.narrowHeaderWidth() {
+		mui.Column(k.Context).Padding(gapXL, gapL, gapL, gapL).Gap(gapS).Children(func() {
+			mui.Row(k.Context).Children(func() {
+				back()
+				mui.Spacer(k.Context)
+				actions()
+			})
+			mui.Row(k.Context).Gap(gapM).AlignItems(mui.Start).Children(name)
+		})
+		return
+	}
+	mui.Row(k.Context).Padding(gapXL, gapL, gapL, gapL).Gap(gapM).AlignItems(mui.Start).Children(func() {
+		back()
+		name()
+		actions()
 	})
 }
 
@@ -350,34 +382,49 @@ func (a *App) projectToolItem(k kit.Ctx, model *state.EnvModel, ref state.Projec
 		Wrap:    a.itemWraps() && (task != nil || tool.Missing()),
 		Leading: func(mui.Color) { avatar(k, tool.Sdk, 40) },
 		Trailing: func() {
-			switch {
-			case task != nil:
-				a.installProgress(k, task)
-			case !tool.Missing():
-				kit.Icon(k, "succeeded", 24, cs.Primary, 1)
-			case len(tool.Candidates) > 1:
-				items := make([]kit.MenuItem, len(tool.Candidates))
-				for i, candidate := range tool.Candidates {
-					items[i] = kit.MenuItem{Label: a.T("projectsUse", "version", candidate), Icon: "check", OnClick: func() { use(candidate) }}
+			// The menu goes under the button that puts the tool right where they do not fit side by side, as with large text
+			// in a narrow window.
+			mui.Row(k.Context).Wrap().Gap(gapXS).GapY(gapXS).AlignItems(mui.Center).Children(func() {
+				switch {
+				case task != nil:
+					a.installProgress(k, task)
+					return
+				case !tool.Missing():
+					kit.Icon(k, "succeeded", 24, cs.Primary, 1)
+				case len(tool.Candidates) > 1:
+					items := make([]kit.MenuItem, len(tool.Candidates))
+					for i, candidate := range tool.Candidates {
+						items[i] = kit.MenuItem{Label: a.T("projectsUse", "version", candidate), Icon: "check", OnClick: func() { use(candidate) }}
+					}
+					kit.SplitButton(k, kit.SplitButtonSpec{
+						ID: "use", Label: a.T("projectsUse", "version", tool.Candidates[0]), Icon: "check", MenuTooltip: a.T("projectsMoreVersions"),
+						OnClick: func() { use(tool.Candidates[0]) }, Items: items, Wrap: true,
+					})
+				case len(tool.Candidates) == 1:
+					kit.Button(k, kit.ButtonSpec{
+						ID: "use", Kind: kit.TonalButton, Icon: "check", Label: a.T("projectsUse", "version", tool.Candidates[0]),
+						OnClick: func() { use(tool.Candidates[0]) },
+					})
+				default:
+					kit.Button(k, kit.ButtonSpec{
+						ID: "install", Kind: kit.TonalButton, Icon: "install", Label: a.T("projectsInstall"),
+						OnClick: func() {
+							command, err := model.Cli.Install(tool.Sdk, tool.Required)
+							a.runIn(model, command, err)
+						},
+					})
 				}
-				kit.SplitButton(k, kit.SplitButtonSpec{
-					ID: "use", Label: a.T("projectsUse", "version", tool.Candidates[0]), Icon: "check", MenuTooltip: a.T("versionUseOptions"),
-					OnClick: func() { use(tool.Candidates[0]) }, Items: items,
-				})
-			case len(tool.Candidates) == 1:
-				kit.Button(k, kit.ButtonSpec{
-					ID: "use", Kind: kit.TonalButton, Icon: "check", Label: a.T("projectsUse", "version", tool.Candidates[0]),
-					OnClick: func() { use(tool.Candidates[0]) },
-				})
-			default:
-				kit.Button(k, kit.ButtonSpec{
-					ID: "install", Kind: kit.TonalButton, Icon: "install", Label: a.T("projectsInstall"),
-					OnClick: func() {
-						command, err := model.Cli.Install(tool.Sdk, tool.Required)
-						a.runIn(model, command, err)
-					},
-				})
-			}
+				// vfox takes a tool of an added plugin out of the .vfox.toml.
+				if tool.Plugin {
+					kit.IconButton(k, kit.IconButtonSpec{
+						ID: "tool-more", Icon: "more", Tooltip: a.T("sdkMoreActions"), MenuAlignEnd: true,
+						Menu: []kit.MenuItem{{Label: a.T("projectsRemoveTool"), Icon: "cancel", OnClick: func() {
+							command, err := model.Cli.Unuse(tool.Sdk, core.UseScopeProject, ref.Path)
+							a.runIn(model, command, err)
+						}}},
+					})
+				}
+			})
 		},
 	}
 	if tool.Plugin {
@@ -393,7 +440,9 @@ func (a *App) askProject(model *state.EnvModel) {
 	if !model.Local() {
 		helper = a.T("environmentPathInside", "name", a.environmentName(a.environmentInfo(model)))
 	}
-	checking := false
+	// checking says that the folder is looked for, and closed that the dialog
+	// is gone, so that what is found comes too late.
+	checking, closed := false, false
 	a.env.ShowDialog("add-project", func(k kit.Ctx, closeDialog func()) kit.DialogSpec {
 		submit := func() {
 			value := strings.TrimSpace(folder)
@@ -405,13 +454,17 @@ func (a *App) askProject(model *state.EnvModel) {
 				return
 			}
 			checking = true
-			a.addProject(model, value, func(err error) {
+			a.addProject(model, value, func(err error) bool {
 				checking = false
-				if err != nil {
+				switch {
+				case closed:
+					return false
+				case err != nil:
 					problem = a.describeProjectError(err)
-					return
+					return false
 				}
 				closeDialog()
+				return true
 			})
 		}
 		browse := func() {
@@ -421,7 +474,7 @@ func (a *App) askProject(model *state.EnvModel) {
 		}
 		suggestions := model.Projects.Suggestions()
 		return kit.DialogSpec{
-			Icon: "addProject", Title: a.T("projectsAddTitle"), MaxWidth: 560,
+			Icon: "addProject", Title: a.T("projectsAddTitle"), MaxWidth: 560, OnClose: func() { closed = true },
 			Content: func() {
 				mui.Row(k.Context).Wrap().Gap(gapS).AlignItems(mui.Start).Children(func() {
 					kit.TextField(k, kit.TextFieldSpec{

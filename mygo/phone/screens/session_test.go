@@ -63,6 +63,56 @@ func TestAnUnreachableComputerShowsRetry(t *testing.T) {
 	pairSavePicture(t, tt, "session-unreachable")
 }
 
+// TestABriefBreakOfTheConnectionIsNotSaid checks that the strip says nothing of a
+// connection that broke while the phone was paired and came back with the next try, so
+// that the pages stay where they are, and says it once it stayed broken.
+func TestABriefBreakOfTheConnectionIsNotSaid(t *testing.T) {
+	fd := newPairDesktop(t)
+	fd.greets = true
+	root := pairSavedRoot(t, fd.server.URL, fd.certificate, true)
+	pairStartService(t, root)
+	// The strip alone: the pages say what their own reads met.
+	tt := ui.NewTester(func(c *ui.Context) {
+		root.applyTheme(c)
+		k := root.env.Begin(c)
+		root.sync(k)
+		root.sessionStrip(k)
+	}, 480, 900)
+	paired := func() bool { return root.Service().Status().Session == app.Paired }
+	streaming := func(streams int) func() bool { return func() bool { return paired() && fd.openStreams() == streams } }
+	pairWaitUntil(t, tt, "the connection", streaming(1))
+	tt.Frame()
+	said := func() bool { return hasText(tt, noticeText(app.KindUnreachable)) }
+
+	fd.server.CloseClientConnections()
+	pairWaitUntil(t, tt, "the break", func() bool { return !paired() })
+	tt.Frame()
+	pairWaitUntil(t, tt, "the connection again", func() bool {
+		if said() {
+			t.Fatalf("a break of a moment is said: %q", tt.Texts())
+		}
+		return streaming(2)()
+	})
+	tt.Frame()
+
+	// A computer that stays away is said once the moment has passed.
+	if err := fd.server.Listener.Close(); err != nil {
+		t.Fatal(err)
+	}
+	fd.server.CloseClientConnections()
+	pairWaitUntil(t, tt, "the break", func() bool { return !paired() })
+	tt.Frame()
+	if said() {
+		t.Error("said at once")
+	}
+	tt.Advance(unreachableGrace)
+	tt.Frame()
+	if !said() {
+		t.Errorf("not said after %v: %q", unreachableGrace, tt.Texts())
+	}
+	pairSavePicture(t, tt, "session-broke")
+}
+
 // TestANeedsPairingComputerShowsTheExplanation checks the pairing page of a phone whose
 // computer no longer accepts it: the explanation, and the computer it had.
 func TestANeedsPairingComputerShowsTheExplanation(t *testing.T) {

@@ -42,6 +42,10 @@ func init() {
 			"Running",
 			"运行中",
 		},
+		"dockOthers": {
+			"{n} more running",
+			"另有 {n} 个运行中",
+		},
 		"dockQueued": {
 			"{n} queued",
 			"还有 {n} 个排队",

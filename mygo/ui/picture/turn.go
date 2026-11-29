@@ -16,6 +16,7 @@ package picture
 
 import (
 	"math"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -33,6 +34,12 @@ const (
 	// clickSlop is how far in dp the pointer may move in a press that is still a
 	// click.
 	clickSlop = 4
+	// swipeSlop is how far sideways in dp a finger moves before it turns a picture
+	// that turns sideways only: as far as mygo lets a finger move before it takes
+	// the swipe as one that scrolls, up or down, or one for the picture.
+	swipeSlop = 8
+	// restBeforeLift is how long a finger rests before it lifts to throw nothing.
+	restBeforeLift = 100 * time.Millisecond
 )
 
 // turn is how a picture is turned by dragging it.
@@ -42,6 +49,13 @@ type turn struct {
 	// whether it goes on, wherever the pointer went.
 	moved    float32
 	dragging bool
+	// A finger on a picture that turns sideways only: whether it is down, where it
+	// went down and where it was last, whether it turns the picture, how fast it
+	// went and when it last moved.
+	down, swiping bool
+	from, x       float32
+	speed         float32
+	movedAt       time.Time
 }
 
 // turnLimits are how far a picture turns: yaw each way from where it starts,
@@ -55,11 +69,18 @@ func (l turnLimits) clamp(t *turn) {
 	t.pitch = min(max(t.pitch, l.low), l.high)
 }
 
-// follow turns the picture as the pointer drags el, and returns the angles to
-// draw: those under the pointer while it drags, and once it lets go, on a spring
-// that goes on the way it went.
-func (t *turn) follow(k kit.Ctx, el ui.Element, limits turnLimits) (yaw, pitch float32) {
-	dx, dy, dragging := el.Dragged()
+// follow turns the picture as the pointer drags el, sideways only where sideways
+// is set, and returns the angles to draw: those under the pointer while it drags,
+// and once it lets go, on a spring that goes on the way it went.
+func (t *turn) follow(k kit.Ctx, el ui.Element, limits turnLimits, sideways bool) (yaw, pitch float32) {
+	var dx, dy, vx, vy float32
+	var dragging, ended bool
+	if sideways {
+		dx, vx, dragging, ended = t.swipe(k.Now(), el)
+	} else {
+		dx, dy, dragging = el.Dragged()
+		vx, vy, ended = el.DragEnded()
+	}
 	t.dragging = dragging
 	if dragging {
 		t.moved += float32(math.Abs(float64(dx)) + math.Abs(float64(dy)))
@@ -67,7 +88,6 @@ func (t *turn) follow(k kit.Ctx, el ui.Element, limits turnLimits) (yaw, pitch f
 		t.pitch += dy * tiltPerDip
 		limits.clamp(t)
 	}
-	vx, vy, ended := el.DragEnded()
 	if ended && t.moved > clickSlop {
 		t.yaw += vx * turnPerDip * flingSeconds
 		t.pitch += vy * tiltPerDip * flingSeconds
@@ -79,6 +99,46 @@ func (t *turn) follow(k kit.Ctx, el ui.Element, limits turnLimits) (yaw, pitch f
 	}
 	spring := k.Theme().Motion.DefaultSpatial.Anim()
 	return el.AnimateTo("yaw", t.yaw, spring), el.AnimateTo("pitch", t.pitch, spring)
+}
+
+// swipe is what Dragged and DragEnded say, for a picture that turns sideways
+// only: how far sideways the finger that presses it has moved since the last
+// build, once it has gone swipeSlop, and, as it lifts, how fast it went. It asks
+// where the finger is rather than what it drags: an element that asks what drags
+// it keeps a swipe up or down for itself, where it should scroll the page.
+func (t *turn) swipe(now time.Time, el ui.Element) (dx, speed float32, dragging, ended bool) {
+	x, _, _ := el.PointerPosition()
+	switch {
+	case !el.Pressed():
+		swiped, down := t.swiping, t.down
+		t.down, t.swiping = false, false
+		if gone := float32(math.Abs(float64(x - t.from))); down && !swiped && gone >= swipeSlop {
+			// A swipe quicker than the frames is no tap.
+			t.moved += gone
+		}
+		if !swiped {
+			return 0, 0, false, false
+		}
+		if now.Sub(t.movedAt) > restBeforeLift {
+			return 0, 0, false, true
+		}
+		return 0, t.speed, false, true
+	case !t.down:
+		t.down, t.from, t.speed = true, x, 0
+	case !t.swiping:
+		if gone := float32(math.Abs(float64(x - t.from))); gone >= swipeSlop {
+			// It turns from where the finger is, without a jump to where it went.
+			t.swiping, t.x, t.movedAt = true, x, now
+			t.moved += gone
+		}
+	case x != t.x:
+		dx = x - t.x
+		if elapsed := now.Sub(t.movedAt).Seconds(); elapsed > 0 {
+			t.speed = dx / float32(elapsed)
+		}
+		t.x, t.movedAt = x, now
+	}
+	return dx, 0, t.swiping, false
 }
 
 // clicked reports whether el was clicked, by the keyboard or by a press that did

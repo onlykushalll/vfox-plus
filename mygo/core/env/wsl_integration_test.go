@@ -20,7 +20,9 @@ package env_test
 // VFOX_PLUS_TEST_WSL_DISTRIBUTION set to one that has vfox at
 // /usr/local/bin/vfox, as CI imports for it (.github/workflows/mygo.yml). The
 // test terminates the distribution, and adds a plugin and installs a version in
-// the home of its user, so it is for a distribution made for it.
+// the home of its user, so it is for a distribution made for it. CI runs it in
+// the installed package of the release too, as the application runs there, and
+// says its family in VFOX_PLUS_TEST_PACKAGE.
 
 import (
 	"context"
@@ -31,8 +33,10 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
+	"unsafe"
 
 	core "github.com/version-fox/vfox-plus/mygo/core"
 	"github.com/version-fox/vfox-plus/mygo/core/env"
@@ -67,10 +71,28 @@ func terminate(t *testing.T, name string) {
 	}
 }
 
+// packageFamily is the family of the package that the process runs in, empty
+// outside of one.
+func packageFamily() string {
+	var length uint32 = 256
+	name := make([]uint16, length)
+	status, _, _ := syscall.NewLazyDLL("kernel32.dll").NewProc("GetCurrentPackageFamilyName").Call(
+		uintptr(unsafe.Pointer(&length)), uintptr(unsafe.Pointer(&name[0]))) //nolint:gosec // G103: the call writes into them.
+	if status != 0 {
+		return ""
+	}
+	return syscall.UTF16ToString(name)
+}
+
 func TestDistributionsOfWSL(t *testing.T) {
 	name := os.Getenv("VFOX_PLUS_TEST_WSL_DISTRIBUTION")
 	if name == "" {
 		t.Skip("set VFOX_PLUS_TEST_WSL_DISTRIBUTION to a distribution of WSL that has vfox at /usr/local/bin/vfox")
+	}
+	if want := os.Getenv("VFOX_PLUS_TEST_PACKAGE"); want != "" {
+		if got := packageFamily(); got != want {
+			t.Fatalf("the test runs in the package %q, want %q", got, want)
+		}
 	}
 	host := env.Host{Runner: core.OsProcessRunner{}, Environment: hostEnvironment(), OS: "windows"}
 	ctx := context.Background()

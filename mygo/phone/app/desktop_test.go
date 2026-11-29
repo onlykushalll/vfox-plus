@@ -35,6 +35,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/version-fox/vfox-plus/mygo/core/scene"
 	"github.com/version-fox/vfox-plus/mygo/phone/pairing"
 	"github.com/version-fox/vfox-plus/mygo/phone/remote"
 	"github.com/version-fox/vfox-plus/mygo/phone/store"
@@ -409,6 +410,8 @@ func (d *desktop) route(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	case "GET api/doctor":
 		writeJSON(w, http.StatusOK, remote.DoctorReport{OK: true, Findings: []remote.DoctorFinding{}})
+	case "GET api/scene":
+		writeJSON(w, http.StatusOK, scene.Scene{Map: scene.Map{Nodes: []scene.Node{{ID: "global", Kind: scene.KindGlobal}}}})
 	case "GET api/projects":
 		d.listProjects(w)
 	case "POST api/projects":

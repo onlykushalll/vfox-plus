@@ -21,13 +21,15 @@ import "github.com/version-fox/vfox-plus/mygo/phone/remote"
 // and each is loaded again when it is read next. client is the connection of the
 // stream; the events of a connection that was replaced are ignored.
 //
-//	task          the tasks, every task and every log
+//	task          the tasks, every task and every log, and the pictures of the
+//	              overview
 //	inventory     of the chosen environment: the inventory, the doctor, the
-//	              versions, the profiles, the aliases, the plugins' information
-//	              and what the plugins detect (installed SDKs change them all)
+//	              versions, the profiles, the aliases, the plugins' information,
+//	              what the plugins detect (installed SDKs change them all) and
+//	              the pictures
 //	vfox          the environments, and of the chosen one the inventory, the
-//	              doctor, the projects and what the plugins detect
-//	projects      of the chosen environment: the projects
+//	              doctor, the projects, what the plugins detect and the pictures
+//	projects      of the chosen environment: the projects and the pictures
 //	environments  the environments
 //	web           the web state
 //	hello         everything (the stream has just opened, after a break or a
@@ -55,6 +57,7 @@ func (s *Service) onEvent(client *remote.Client, kind, environment string) {
 			break
 		}
 		s.inventory.dirty = true
+		s.pictures.dirty = true
 		s.doctors.mark(nil)
 		s.versions.mark(nil)
 		s.profiles.mark(nil)
@@ -65,6 +68,7 @@ func (s *Service) onEvent(client *remote.Client, kind, environment string) {
 		s.environments.dirty = true
 		if chosen {
 			s.inventory.dirty = true
+			s.pictures.dirty = true
 			s.doctors.mark(nil)
 			// The computer says nothing of a project while it checks vfox.
 			s.projects.dirty = true
@@ -73,6 +77,7 @@ func (s *Service) onEvent(client *remote.Client, kind, environment string) {
 	case remote.EventProjects:
 		if chosen {
 			s.projects.dirty = true
+			s.pictures.dirty = true
 		}
 	case remote.EventWeb:
 		s.web.dirty = true

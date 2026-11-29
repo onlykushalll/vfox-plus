@@ -26,6 +26,9 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
 	"unicode/utf16"
 
 	core "github.com/version-fox/vfox-plus/mygo/core"
@@ -35,10 +38,49 @@ import (
 // which nobody develops in.
 var utilityDistributions = []string{"docker-desktop", "docker-desktop-data", "rancher-desktop", "rancher-desktop-data"}
 
+// trustRunning is how long a distribution that was seen to run is taken to run,
+// so that commands that follow each other ask wsl.exe about it once. WSL stops a
+// distribution after 15 seconds without work by default.
+var trustRunning = 5 * time.Second
+
 // distribution is a distribution of WSL.
 type distribution struct {
 	info Info
 	wsl  wsl
+	// kept is set once the user started the distribution in the application,
+	// which starts it again after WSL stops it.
+	kept atomic.Bool
+
+	mu sync.Mutex
+	// seen is when it was last seen to run.
+	seen time.Time
+}
+
+// keep makes the commands that follow start the distribution again after it
+// stopped (see Keep).
+func (d *distribution) keep() { d.kept.Store(true) }
+
+// stillRuns refuses, with ErrNotRunning, a command in a distribution that WSL
+// stopped since the application connected to it, which the command would start,
+// unless the user started it in the application.
+func (d *distribution) stillRuns(ctx context.Context) error {
+	if d.kept.Load() {
+		return nil
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if time.Since(d.seen) < trustRunning {
+		return nil
+	}
+	running, err := d.wsl.running(ctx)
+	if err != nil {
+		return err
+	}
+	if !running[d.info.Name] {
+		return ErrNotRunning
+	}
+	d.seen = time.Now()
+	return nil
 }
 
 // wsl is how wsl.exe is run on the machine of the application.
@@ -173,7 +215,12 @@ func (d *distribution) Connect(ctx context.Context) (*Connection, error) {
 	if !running[d.info.Name] {
 		return nil, ErrNotRunning
 	}
-	runner := &remoteRunner{transport: d.wsl.transport(d.info.Name)}
+	d.mu.Lock()
+	d.seen = time.Now()
+	d.mu.Unlock()
+	transport := d.wsl.transport(d.info.Name)
+	transport.before = d.stillRuns
+	runner := &remoteRunner{transport: transport}
 	found, err := probe(ctx, runner)
 	if err != nil {
 		return nil, err

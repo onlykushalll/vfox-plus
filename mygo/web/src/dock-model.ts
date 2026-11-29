@@ -14,18 +14,18 @@
  * limitations under the License.
  */
 
-// What the task dock shows (docs/en/dev/design-system.md#task-dock): the task
-// that runs while tasks are queued or running, and else the newest failure that
-// the person has not seen.
+// What the task dock shows (docs/en/dev/ui-spec.md#task-dock): the newest task
+// that runs while tasks run, else the next that waits, and else the newest
+// failure that the person has not seen.
 
 import type { Task } from "./api";
 import type { Page } from "./route";
-import { LOCAL } from "./scope";
 
 export interface DockModel {
   kind: "active" | "failed";
   task: Task;
-  /** How many more tasks wait. */
+  /** How many more tasks run, and how many wait. */
+  running: number;
   queued: number;
 }
 
@@ -35,20 +35,19 @@ export function dockPage(page: Page): boolean {
 }
 
 /**
- * What the dock shows, or nothing. The tasks are newest first. While tasks go
- * on, it shows the one that runs in the environment of the page, else the one
- * that has run longest, else the next that waits.
+ * What the dock shows, or nothing. The tasks are newest first. While tasks go on,
+ * it shows the newest one that runs, else the next that waits, which is the oldest.
  */
-export function dockModel(tasks: Task[], environment: string, seen: (task: Task) => boolean): DockModel | null {
+export function dockModel(tasks: Task[], seen: (task: Task) => boolean): DockModel | null {
   const running = tasks.filter((task) => task.status === "running");
   const waiting = tasks.filter((task) => task.status === "queued");
   if (running.length || waiting.length) {
-    const here = running.find((task) => (task.environment || LOCAL) === environment);
-    const task = here ?? running[running.length - 1] ?? waiting[waiting.length - 1];
-    return { kind: "active", task, queued: waiting.filter((other) => other !== task).length };
+    const task = running[0] ?? waiting[waiting.length - 1];
+    const others = (list: Task[]) => list.filter((other) => other !== task).length;
+    return { kind: "active", task, running: others(running), queued: others(waiting) };
   }
   const failure = tasks.find((task) => task.status === "failed" && !seen(task));
-  return failure ? { kind: "failed", task: failure, queued: 0 } : null;
+  return failure ? { kind: "failed", task: failure, running: 0, queued: 0 } : null;
 }
 
 /** A task as the memory of the seen failures names it: its ID, which the application counts anew when it starts, and when it was made. */

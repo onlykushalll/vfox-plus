@@ -106,6 +106,16 @@ type Connection struct {
 	TargetPath func(ctx context.Context, path string) (string, bool)
 }
 
+// Keep marks an environment that the user started in the application, so that
+// the commands that follow start it again after it stopped on its own, as a
+// distribution of WSL does when nothing runs in it. It does nothing for one that
+// stays running.
+func Keep(e Environment) {
+	if kept, ok := e.(interface{ keep() }); ok {
+		kept.keep()
+	}
+}
+
 // ErrNotRunning reports that an environment does not run, which only Start
 // changes.
 var ErrNotRunning = errors.New("the environment is not running")
@@ -187,7 +197,7 @@ func Discover(ctx context.Context, host Host) ([]Environment, []error) {
 		}
 		add(dockerEngine{
 			runner: connection.Runner, environment: connection.Environment, directory: "/",
-			os: connection.Platform.OS, via: d.info.Name,
+			os: connection.Platform.OS, via: d.info.Name, translate: connection.TargetPath,
 		})
 	}
 	return found, failures

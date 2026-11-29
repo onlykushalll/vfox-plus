@@ -819,6 +819,7 @@ func dirtyNames(svc *Service) []string {
 		add("info:"+name, e.dirty)
 	}
 	add("projects", svc.projects.dirty)
+	add("pictures", svc.pictures.dirty)
 	for name, e := range svc.detections.entries {
 		add("detection:"+name, e.dirty)
 	}
@@ -847,21 +848,24 @@ func TestEventsMarkOnlyWhatTheyName(t *testing.T) {
 		loaded(t, func() Resource[[]remote.VersionAlias] { return svc.Aliases("nodejs") })
 		loaded(t, func() Resource[remote.PluginInfo] { return svc.Info("nodejs") })
 		loaded(t, svc.Projects)
+		loaded(t, svc.Scene)
 		loaded(t, func() Resource[remote.Detection] { return svc.Detection("nodejs") })
 	}
 	reloadAll()
 	all := []string{
 		"aliases:nodejs", "detection:nodejs", "doctor:|", "info:nodejs", "inventory", "log:1",
-		"profile:nodejs", "projects", "settings", "task:1", "tasks", "versions:nodejs|", "web",
+		"pictures", "profile:nodejs", "projects", "settings", "task:1", "tasks", "versions:nodejs|", "web",
 	}
 	for _, tt := range []struct {
 		kind string
 		want []string
 	}{
-		{remote.EventTask, []string{"log:1", "task:1", "tasks"}},
-		{remote.EventInventory, []string{"aliases:nodejs", "detection:nodejs", "doctor:|", "info:nodejs", "inventory", "profile:nodejs", "versions:nodejs|"}},
-		{remote.EventVfox, []string{"detection:nodejs", "doctor:|", "inventory", "projects"}},
-		{remote.EventProjects, []string{"projects"}},
+		{remote.EventTask, []string{"log:1", "pictures", "task:1", "tasks"}},
+		{remote.EventInventory, []string{
+			"aliases:nodejs", "detection:nodejs", "doctor:|", "info:nodejs", "inventory", "pictures", "profile:nodejs", "versions:nodejs|",
+		}},
+		{remote.EventVfox, []string{"detection:nodejs", "doctor:|", "inventory", "pictures", "projects"}},
+		{remote.EventProjects, []string{"pictures", "projects"}},
 		{remote.EventWeb, []string{"web"}},
 		{remote.EventHello, all},
 	} {

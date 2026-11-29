@@ -19,6 +19,7 @@ package ui
 
 import (
 	"math"
+	"slices"
 	"strings"
 
 	mui "github.com/egoist/mygo/ui"
@@ -51,7 +52,7 @@ func (a *App) news() *dockNews {
 		case state.TaskQueued:
 			news.queued++
 		case state.TaskFailed:
-			if failure == nil && task.ID > a.shell.seenTask {
+			if failure == nil && !a.shell.seenFailures[task.ID] {
 				failure = task
 			}
 		}
@@ -60,8 +61,8 @@ func (a *App) news() *dockNews {
 	case news.task != nil:
 		return &news
 	case news.queued > 0:
-		// A task that waits for its turn is about to run.
-		for _, task := range a.workspace.Tasks.Tasks() {
+		// The oldest task that waits for its turn is about to run.
+		for _, task := range slices.Backward(a.workspace.Tasks.Tasks()) {
 			if task.Status() == state.TaskQueued {
 				news.task = task
 				news.queued--
@@ -75,13 +76,15 @@ func (a *App) news() *dockNews {
 	return &dockNews{task: failure, failed: true}
 }
 
-// seeTasks takes every task there is as seen.
+// seeTasks takes every failure there is as seen.
 func (a *App) seeTasks() {
+	seen := map[int]bool{}
 	for _, task := range a.workspace.Tasks.Tasks() {
 		if task.Status() == state.TaskFailed {
-			a.shell.seenTask = max(a.shell.seenTask, task.ID)
+			seen[task.ID] = true
 		}
 	}
+	a.shell.seenFailures = seen
 }
 
 // docked reports whether the page that shows has the dock: the overview and the

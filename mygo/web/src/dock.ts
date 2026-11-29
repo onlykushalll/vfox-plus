@@ -19,6 +19,7 @@
 // nothing to say.
 
 import { html, nothing, render } from "lit-html";
+import type { Task } from "./api";
 import { dockModel, dockPage, SeenFailures, type DockModel, type Memory } from "./dock-model";
 import { taskPlace } from "./environment-text";
 import { t, tf } from "./i18n";
@@ -66,7 +67,9 @@ function view(model: DockModel) {
         : task.progress != null
           ? tf("downloading", { percent: Math.round(task.progress * 100) })
           : t("running");
-    detail = [status, model.queued ? tf("nQueued", { n: model.queued }) : ""].filter(Boolean).join(" · ");
+    detail = [status, model.running ? tf("nRunning", { n: model.running }) : "", model.queued ? tf("nQueued", { n: model.queued }) : ""]
+      .filter(Boolean)
+      .join(" · ");
   }
   const open = () => navigate({ page: "tasks" });
   return html`<div class=${"dock " + model.kind} role="region" aria-label=${t("tasks")}>
@@ -89,6 +92,13 @@ function view(model: DockModel) {
   </div>`;
 }
 
+/** Whether the dock of the page says that the task failed, among `tasks`: a snack bar would only say it again. */
+export function dockSays(tasks: Task[], task: Task): boolean {
+  if (!dockPage(state.route.page)) return false;
+  const model = dockModel(tasks, seenFailures().has);
+  return model?.kind === "failed" && model.task.id === task.id;
+}
+
 // What the dock showed last, which it keeps while it collapses.
 let last: DockModel | null = null;
 
@@ -96,7 +106,7 @@ export function renderDock(): void {
   const dock = document.getElementById("dock");
   const content = document.getElementById("dockContent");
   if (!dock || !content) return;
-  const model = dockPage(state.route.page) ? dockModel(state.tasks, state.environment, seenFailures().has) : null;
+  const model = dockPage(state.route.page) ? dockModel(state.tasks, seenFailures().has) : null;
   if (model) last = model;
   dock.classList.toggle("open", !!model);
   dock.inert = !model;

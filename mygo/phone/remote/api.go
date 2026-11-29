@@ -27,6 +27,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+
+	"github.com/version-fox/vfox-plus/mygo/core/scene"
 )
 
 // MaxPluginFile is the largest plugin file that the phone sends: 32 MiB. The server
@@ -58,8 +60,19 @@ func (c *Client) StartEnvironment(ctx context.Context, id string) (Environments,
 
 // Inventory returns the installed SDKs, the plugin registry and the vfox
 // configuration (GET /api/inventory).
-func (c *Client) Inventory(ctx context.Context) (Inventory, error) {
-	return result[Inventory](ctx, c, http.MethodGet, "/api/inventory", nil, nil)
+func (c *Client) Inventory(ctx context.Context, anew ...string) (Inventory, error) {
+	var query url.Values
+	if len(anew) > 0 {
+		query = url.Values{"refresh": anew}
+	}
+	return result[Inventory](ctx, c, http.MethodGet, "/api/inventory", query, nil)
+}
+
+// Scene returns what the pictures of the overview show: the conveyor of the
+// installations of every environment and the map of the environment (GET
+// /api/scene). A computer with an older vfox+ has none, which is ErrNotFound.
+func (c *Client) Scene(ctx context.Context) (scene.Scene, error) {
+	return result[scene.Scene](ctx, c, http.MethodGet, "/api/scene", nil, nil)
 }
 
 // SdkInfo returns the metadata of the plugin name (GET /api/sdks/<name>/info).

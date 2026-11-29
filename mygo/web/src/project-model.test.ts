@@ -169,6 +169,11 @@ describe("toolTask", () => {
     expect(toolTask([use], LOCAL, other, "/work/web")).toBeUndefined();
     expect(toolTask([task({ operation: "use", sdk: "nodejs", version: "20.0.0", path: "/work/app" })], LOCAL, other, "/work/app")).toBeUndefined();
   });
+  it("is the task that removes the tool from the project", () => {
+    const unuse = task({ operation: "unuse", sdk: "nodejs", version: "", path: "/work/app" });
+    expect(toolTask([unuse], LOCAL, other, "/work/app")).toBe(unuse);
+    expect(toolTask([unuse], LOCAL, other, "/work/web")).toBeUndefined();
+  });
   it("is of the environment, goes on and is of the tool", () => {
     expect(toolTask([task({ environment: "container:abc" })], LOCAL, absent, "/work/app")).toBeUndefined();
     expect(toolTask([task({ environment: "container:abc" })], "container:abc", absent, "/work/app")).toBeDefined();

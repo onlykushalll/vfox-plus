@@ -104,8 +104,9 @@ func (a *App) askProjectDirectory(name, version string) {
 			path = connection.Directory
 		}
 	}
-	// checking says that the directory of another environment is looked for.
-	checking := false
+	// checking says that the directory of another environment is looked for, and
+	// closed that the dialog is gone, so that what is found comes too late.
+	checking, closed := false, false
 	a.env.ShowDialog("project-directory", func(k kit.Ctx, closeDialog func()) kit.DialogSpec {
 		use := func(directory string) {
 			closeDialog()
@@ -131,6 +132,7 @@ func (a *App) askProjectDirectory(name, version string) {
 				a.post(func() {
 					checking = false
 					switch {
+					case closed:
 					case err != nil:
 						problem = describeError(err)
 					case !found:
@@ -148,6 +150,7 @@ func (a *App) askProjectDirectory(name, version string) {
 		}
 		return kit.DialogSpec{
 			Icon: "projectScope", Title: a.T("useProjectTitle", "name", name, "version", version), MaxWidth: 560,
+			OnClose: func() { closed = true },
 			Content: func() {
 				kit.Label(k, a.T("useProjectBody"), kit.Type(kit.BodyMedium), k.Colors().OnSurfaceVariant)
 				mui.Row(k.Context).Wrap().Gap(gapS).AlignItems(mui.Start).Margin(gapL, 0, 0, 0).Children(func() {

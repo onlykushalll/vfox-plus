@@ -21,7 +21,7 @@ import { html } from "lit-html";
 import { live } from "lit-html/directives/live.js";
 import { repeat } from "lit-html/directives/repeat.js";
 import { api, messageOf, openExternal, showError, type RegistryEntry } from "./api";
-import { loadInventory, loadTasks, refreshAll } from "./data";
+import { loadInventory, loadTasks, reloadRegistry } from "./data";
 import { t } from "./i18n";
 import { openSheet } from "./overlay";
 import { update } from "./render";
@@ -82,7 +82,7 @@ function card(plugin: RegistryEntry) {
         : adding(plugin.Name)
           ? spinner(plugin.Name, true)
           : html`<button type="button" class="btn tonal" data-addname=${plugin.Name} @click=${() => runTask({ operation: "add", source: plugin.Name })}>
-              ${icon("add", "sm")}<span>${t("install")}</span></button>`}
+              ${icon("add", "sm")}<span>${t("registryAdd")}</span></button>`}
     </div>
   </div>`;
 }
@@ -148,7 +148,7 @@ function openAddFromSource(): void {
 
 function cards() {
   const section = state.inventory?.registry;
-  const status = sectionStatus(section, () => void loadInventory());
+  const status = sectionStatus(section, () => void reloadRegistry());
   if (status) return status;
   const list = matchingPlugins(section!.value ?? [], query, filter);
   if (!list.length) return stateBlock({ icon: "search-off", title: t("noPlugins") });
@@ -165,7 +165,7 @@ export function registryPage() {
     title: t("plugins"),
     back: () => goUp({ page: "toolchain", sdk: null, download: false }),
     backId: "registryBack",
-    actions: html`<button type="button" class="iconbtn" id="regRefresh" aria-label=${t("refresh")} title=${t("refresh")} @click=${() => void refreshAll()}>
+    actions: html`<button type="button" class="iconbtn" id="regRefresh" aria-label=${t("refresh")} title=${t("refresh")} @click=${() => void Promise.all([reloadRegistry(), loadTasks()])}>
         ${icon("refresh")}</button>
       <button type="button" class="btn tonal" id="addPluginBtn" @click=${openAddFromSource}>${icon("add", "sm")}<span>${t("addFromSource")}</span></button>`,
   })}

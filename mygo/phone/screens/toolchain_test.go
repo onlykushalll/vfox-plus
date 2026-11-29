@@ -63,7 +63,7 @@ func TestSDKListSearchMatchesNamesWithoutRegardToCase(t *testing.T) {
 	root.App().SelectTab(app.TabToolchain)
 	tt := sdkWindow(root)
 	sdkWaitText(t, tt, "2 Versions")
-	if err := tt.Click("Search SDKs…"); err != nil {
+	if err := tt.Click("Search installed plugins…"); err != nil {
 		t.Fatalf("the search field is not there: %v; the frame shows %q", err, tt.Texts())
 	}
 	tt.Type("JA")
@@ -80,7 +80,7 @@ func TestSDKListSaysWhenNothingMatches(t *testing.T) {
 	root.App().SelectTab(app.TabToolchain)
 	tt := sdkWindow(root)
 	sdkWaitText(t, tt, "2 Versions")
-	if err := tt.Click("Search SDKs…"); err != nil {
+	if err := tt.Click("Search installed plugins…"); err != nil {
 		t.Fatalf("the search field is not there: %v", err)
 	}
 	tt.Type("zzz")

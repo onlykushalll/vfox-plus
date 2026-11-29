@@ -72,7 +72,8 @@ func TestTheFingerprintOfACertificateNobodyVouchesForIsComparedBeforeItIsTrusted
 		t.Errorf("the interface through HTTPS and the pinned certificate: %d %.200s", status, inventory)
 	}
 	_, page := b.get("/")
-	if !strings.Contains(page, instance.fingerprint) {
+	// The page breaks the fingerprint between its bytes only.
+	if !strings.Contains(page, strings.ReplaceAll(instance.fingerprint, ":", ":<wbr>")) {
 		t.Errorf("the page of the gateway does not say which certificate it trusts: %.600s", page)
 	}
 }

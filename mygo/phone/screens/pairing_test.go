@@ -94,6 +94,20 @@ type pairDesktop struct {
 	inventories  map[string]string
 	// starts are the environments that the phone started, in order.
 	starts []string
+	// scene is the body of GET /api/scene; a computer with an older vfox+ answers
+	// nothing of it.
+	scene string
+	// greets has the event stream say hello as it opens, as the computer does, and
+	// streams counts the event streams that opened.
+	greets  bool
+	streams int
+}
+
+// openStreams is how many event streams opened.
+func (fd *pairDesktop) openStreams() int {
+	fd.mu.Lock()
+	defer fd.mu.Unlock()
+	return fd.streams
 }
 
 // newPairDesktop starts a computer that answers on the loopback address.
@@ -109,9 +123,18 @@ func newPairDesktop(t *testing.T) *pairDesktop {
 		// A stream that stays open, as the computer keeps it.
 		w.Header().Set("Content-Type", "text/event-stream")
 		w.WriteHeader(http.StatusOK)
+		fd.mu.Lock()
+		greets := fd.greets
+		fd.mu.Unlock()
+		if greets {
+			_, _ = fmt.Fprint(w, "event: hello\ndata: {}\n\n")
+		}
 		if flusher, ok := w.(http.Flusher); ok {
 			flusher.Flush()
 		}
+		fd.mu.Lock()
+		fd.streams++
+		fd.mu.Unlock()
 		<-r.Context().Done()
 	})
 	mux.HandleFunc("/api/inventory", fd.serveInventory)
@@ -123,6 +146,16 @@ func newPairDesktop(t *testing.T) *pairDesktop {
 		pairWriteJSON(w, body)
 	})
 	mux.HandleFunc("/api/tasks", fd.createTask)
+	mux.HandleFunc("/api/scene", func(w http.ResponseWriter, r *http.Request) {
+		fd.mu.Lock()
+		body := fd.scene
+		fd.mu.Unlock()
+		if body == "" {
+			http.NotFound(w, r)
+			return
+		}
+		pairWriteJSON(w, body)
+	})
 	mux.HandleFunc("/api/environments", fd.serveEnvironments)
 	mux.HandleFunc("/api/environments/", fd.serveEnvironment)
 	fd.server = newTLSServer(t, mux)
@@ -726,4 +759,51 @@ func TestARefusedLinkSaysSoInTheDialog(t *testing.T) {
 		t.Errorf("a refused link paired the phone: %v", root.Service().Status().Session)
 	}
 	pairSavePicture(t, tt, "pair-refused")
+}
+
+// TestTheWaysToGetALinkNeverBreakTheirLabels checks that the three buttons that get a
+// pairing link are side by side where their labels have the room, and one above the
+// other otherwise, as on a phone of 360 dp, and that no label is broken.
+func TestTheWaysToGetALinkNeverBreakTheirLabels(t *testing.T) {
+	for _, c := range []struct {
+		name     string
+		language i18n.Language
+		width    int
+		scale    float32
+		stacked  bool
+	}{
+		{"wide", i18n.English, 480, 1, false},
+		{"narrow", i18n.English, 360, 1, true},
+		{"narrow, Chinese", i18n.Chinese, 360, 1, false},
+		{"narrow, Chinese, large text", i18n.Chinese, 360, 2, true},
+		{"wide, large text", i18n.English, 480, 1.3, false},
+		{"wide, larger text", i18n.English, 480, 2, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			root := newRoot(t)
+			i18n.SetLanguage(c.language)
+			tt := ui.NewTesterWith(root.View, c.width, 900, ui.TesterOptions{Preferences: ui.Preferences{TextScale: c.scale}})
+			settle(tt)
+			var buttons []ui.AccessInfo
+			for _, key := range []string{"pairPaste", "pairPhoto", "pairPicture"} {
+				button, ok := tt.AccessByRole(ui.RoleButton, i18n.Text(key))
+				if !ok {
+					t.Fatalf("no button %q; the frame shows %q", i18n.Text(key), tt.Texts())
+				}
+				buttons = append(buttons, button)
+			}
+			for _, b := range buttons {
+				// One line of text, with its padding, is 40 dp high at the default size.
+				if limit := 40*c.scale + 8; b.Bounds.H > limit {
+					t.Errorf("%q is %v dp high: its label is broken", b.Name, b.Bounds.H)
+				}
+				if b.Bounds.X < 0 || b.Bounds.X+b.Bounds.W > float32(c.width) {
+					t.Errorf("%q spans %v to %v of a window of %d", b.Name, b.Bounds.X, b.Bounds.X+b.Bounds.W, c.width)
+				}
+			}
+			if stacked := buttons[0].Bounds.Y < buttons[1].Bounds.Y; stacked != c.stacked {
+				t.Errorf("stacked %v, want %v: %v %v %v", stacked, c.stacked, buttons[0].Bounds, buttons[1].Bounds, buttons[2].Bounds)
+			}
+		})
+	}
 }

@@ -374,6 +374,69 @@ func TestVfoxReportsUnexpectedFailuresAsBroken(t *testing.T) {
 	}
 }
 
+// A vfox that works stays usable while it is probed again, as after a setting
+// that changes how it runs, so that the pages stay. A first probe, and one after
+// a failure, say that vfox is being checked.
+func TestVfoxStaysUsableWhileItIsProbedAgain(t *testing.T) {
+	runner := testsupport.FixtureRunner()
+	controller, _ := vfoxController(runner, "/usr/bin/vfox")
+	runner.SlowDown("--version", 200*time.Millisecond)
+	probe := func(during state.VfoxAvailability) {
+		t.Helper()
+		done := make(chan struct{})
+		go func() {
+			controller.Check()
+			close(done)
+		}()
+		waitFor(t, "the probe", controller.Checking)
+		if got := controller.Availability(); got != during {
+			t.Errorf("while vfox is probed: %v, want %v", got, during)
+		}
+		<-done
+		if controller.Checking() {
+			t.Error("still checking")
+		}
+	}
+	probe(state.VfoxChecking)
+	probe(state.VfoxReady)
+	runner.On("--version", core.ProcessOutput{Stdout: "hello"})
+	probe(state.VfoxReady)
+	if controller.Availability() != state.VfoxBroken {
+		t.Fatalf("got %v", controller.Availability())
+	}
+	runner.On("--version", core.ProcessOutput{Stdout: "vfox version 1.1.0"})
+	probe(state.VfoxChecking)
+	if controller.Availability() != state.VfoxReady {
+		t.Fatalf("got %v", controller.Availability())
+	}
+}
+
+// What a probe that began before a reset found is not kept: it is of the
+// environment as it was.
+func TestVfoxForgetsAProbeThatAResetOvertakes(t *testing.T) {
+	runner := testsupport.FixtureRunner()
+	controller, _ := vfoxController(runner, "/usr/bin/vfox")
+	runner.SlowDown("--version", 200*time.Millisecond)
+	done := make(chan struct{})
+	go func() {
+		controller.Check()
+		close(done)
+	}()
+	waitFor(t, "the probe", func() bool { return len(runner.Calls("--version")) == 1 })
+	controller.Reset()
+	<-done
+	if controller.Availability() != state.VfoxUnknown {
+		t.Errorf("got %v", controller.Availability())
+	}
+	if _, ok := controller.Version(); ok {
+		t.Error("a version of the environment as it was")
+	}
+	controller.EnsureChecked()
+	if controller.Availability() != state.VfoxReady {
+		t.Errorf("checked again: %v", controller.Availability())
+	}
+}
+
 func TestSdkDetailFiltersTheAvailableVersionsByTextNoteAndInstallation(t *testing.T) {
 	controller := state.NewSdkDetailController(testClient(testsupport.FixtureRunner()), "nodejs", nil, nil)
 	defer controller.Dispose()

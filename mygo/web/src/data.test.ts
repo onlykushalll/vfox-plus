@@ -54,16 +54,31 @@ describe("reading the scene", () => {
     expect([state.scene, state.pipeline?.ended[0].task]).toEqual([null, 1]);
   });
 
-  it("drops an answer about another environment than the one that is shown by then, and reads that one", async () => {
+  it("reads another environment at once, and drops the answer about the one that is shown no longer", async () => {
     const asked = answers();
-    const loading = loadScene();
+    const slow = loadScene();
     state.environment = "container:abc";
-    void loadScene();
-    asked[0](sceneOf(1));
-    await vi.waitFor(() => expect(asked).toHaveLength(2));
-    expect(state.scene).toBeNull();
+    const loading = loadScene();
+    // The answer about the last environment, which may take minutes, is not waited for.
+    expect(asked).toHaveLength(2);
     asked[1](sceneOf(2));
     await loading;
+    expect(state.scene?.pipeline.ended[0].task).toBe(2);
+    asked[0](sceneOf(1));
+    await slow;
+    expect(state.scene?.pipeline.ended[0].task).toBe(2);
+    expect(asked).toHaveLength(2);
+  });
+
+  it("reads again what changed while it read", async () => {
+    const asked = answers();
+    const first = loadScene();
+    const second = loadScene();
+    expect(asked).toHaveLength(1);
+    asked[0](sceneOf(1));
+    await vi.waitFor(() => expect(asked).toHaveLength(2));
+    asked[1](sceneOf(2));
+    await Promise.all([first, second]);
     expect(state.scene?.pipeline.ended[0].task).toBe(2);
   });
 

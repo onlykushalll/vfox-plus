@@ -317,6 +317,8 @@ body:has(.dockwrap.open) #error{bottom:calc(136px + var(--sai-bottom))}
 .snack{display:flex;align-items:center;gap:12px;background:var(--m3-inverse-surface);color:var(--m3-inverse-on-surface);border-radius:12px;padding:12px 16px;box-shadow:0 4px 16px rgba(0,0,0,.35);animation:riseIn var(--sp-default-spatial-t) var(--sp-default-spatial),fadeIn var(--sp-default-effects-t) var(--sp-default-effects)}
 @keyframes riseIn{from{transform:translateY(16px)}to{transform:none}}
 .snack button{color:var(--m3-inverse-primary);font-weight:500}
+.snack>span{white-space:pre-line;overflow-wrap:anywhere}
+.snack button.snackclose{color:inherit}
 /* stat tiles: container colour + decorative shape */
 /* switch */
 .switch{position:relative;width:52px;height:32px;flex:none;border-radius:16px;background:var(--m3-outline-variant);transition:background-color var(--sp-fast-effects-t) var(--sp-fast-effects)}
@@ -520,6 +522,12 @@ code.key{font-size:12px;overflow-wrap:anywhere}
 .list .item .rowopen:focus-visible{outline:none}
 .list .item .rowopen:focus-visible::after{outline:2px solid var(--m3-primary);outline-offset:-2px}
 .linkrow>.btn,.linkrow>.busy{position:relative;z-index:1;margin-left:auto}
+/* what a tool of a project offers, and its menu, which goes under it where there is no room beside */
+.linkrow>.trail{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:4px;margin-left:auto;position:relative;z-index:1}
+.trail>.fine{margin-left:0}
+/* a long version name goes on two lines rather than out of a narrow page */
+.trail>.split{flex:0 1 auto;min-width:0}
+.trail>.split>.btn:first-child{min-width:0;white-space:normal;overflow-wrap:anywhere}
 .list .item.linkrow.selected{background:var(--m3-secondary-container);color:var(--m3-on-secondary-container)}
 .list .item.linkrow.selected .muted{color:var(--m3-on-secondary-container)}
 .list .item.linkrow:has(.rowopen:hover){border-radius:12px}
@@ -710,6 +718,8 @@ vfox-conveyor~.tasklist{margin-top:12px}
   .rowitem{flex-wrap:wrap;padding:12px 0}
   .searchrow{flex-direction:column;align-items:stretch;gap:8px}
   .searchrow .seg{align-self:flex-start}
+  /* the shells of the system on one line, where a phone has the room for them */
+  .shellcard .seg button{padding:0 10px}
   /* the label of a row starts where the control of the row starts; the margin of .t-title-m on a phone is for a heading */
   .rowitem .t-title-m{margin:0}
 }

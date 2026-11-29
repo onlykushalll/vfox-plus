@@ -402,6 +402,10 @@ func (m *EnvModel) temporaryDirectory() (core.Files, string, error) {
 }
 
 func (m *EnvModel) onVfoxChanged() {
+	// A probe that runs says when it ends what the data is to be read from.
+	if m.Vfox.Checking() {
+		return
+	}
 	availability := m.Vfox.Availability()
 	m.mu.Lock()
 	changed := availability != m.lastAvailability

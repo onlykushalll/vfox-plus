@@ -76,7 +76,7 @@ func TestTheRegistryListsItsPluginsWithTheirSourcesAndMarks(t *testing.T) {
 	root := availRoot(t, f)
 	tt := ui.NewTester(root.View, 480, 900)
 	pluginOpenPage(t, root, tt)
-	for _, want := range []string{"Plugins", "Add from source", "All", "Official", "Community", "version-fox/vfox-go", "example.com/rust", "zig", "Open", "Install"} {
+	for _, want := range []string{"Plugins", "Add from source", "All", "Official", "Community", "version-fox/vfox-go", "example.com/rust", "zig", "Open", "Add"} {
 		if !hasText(tt, want) {
 			t.Errorf("the registry has no %q; the frame shows %q", want, tt.Texts())
 		}
@@ -176,19 +176,19 @@ func TestThePluginFilterKeepsTheOfficialOrTheCommunityPlugins(t *testing.T) {
 	}
 }
 
-func TestInstallingAPluginFromTheRegistryStartsAddAndStays(t *testing.T) {
+func TestAddingAPluginFromTheRegistryStartsAddAndStays(t *testing.T) {
 	f := availNewComputer(t)
 	f.inventory = pluginRegistry()
 	root := availRoot(t, f)
 	tt := ui.NewTester(root.View, 480, 900)
 	pluginOpenPage(t, root, tt)
 
-	if err := tt.Click("Install"); err != nil {
-		t.Fatalf("Click(Install): %v", err)
+	if err := tt.Click("Add"); err != nil {
+		t.Fatalf("Click(Add): %v", err)
 	}
 	calls := availWaitCalls(t, tt, f)
 	if got := calls[0]; got.Method != "POST" || got.Path != "/api/tasks" || got.Body != `{"operation":"add","source":"rust"}` {
-		t.Errorf("the install sent %+v", got)
+		t.Errorf("the add sent %+v", got)
 	}
 	pluginStays(t, tt, root)
 }
@@ -303,6 +303,29 @@ func TestChoosingAFileUploadsItWithTheAlias(t *testing.T) {
 	pluginStays(t, tt, root)
 	if _, err := os.Stat(path); err != nil {
 		t.Errorf("the file that the user chose is gone: %v", err)
+	}
+}
+
+// The picker of the system is another activity, which suspends the app: the file that
+// it gives is uploaded all the same.
+func TestAFileChosenWhileTheAppWasAwayIsUploaded(t *testing.T) {
+	f := availNewComputer(t)
+	f.inventory = pluginRegistry()
+	root := availRoot(t, f)
+	path := pluginFile(t, "demo.lua", "-- a plugin\n")
+	root.pickFile = func(context.Context) (string, error) {
+		root.Service().Suspend()
+		root.Service().Resume()
+		return path, nil
+	}
+	tt := ui.NewTester(root.View, 480, 900)
+	pluginOpenPage(t, root, tt)
+	pluginOpenAddDialog(t, tt)
+	if err := tt.Click("Choose a file"); err != nil {
+		t.Fatalf("Click(Choose a file): %v", err)
+	}
+	if got := availWaitCalls(t, tt, f)[0]; got.Method != "POST" || got.Path != "/api/plugins" {
+		t.Fatalf("choosing a file sent %+v, want a POST to /api/plugins", got)
 	}
 }
 

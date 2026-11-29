@@ -12,11 +12,10 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package scene is what the pictures of the overview show: the conveyor of the
-// installations, whose stages vfox says as it works, and the map of an
-// environment, with its projects over the versions that they use over its
-// plugins. Both are laid out here, so that the desktop and the web interface draw
-// the same (docs/en/dev/ui-spec.md#overview).
+// Package scene lays out what the pictures of the overview show (see core/scene)
+// from the state of the application: the conveyor of the installations from its
+// tasks, and the map of an environment from what vfox said of it
+// (docs/en/dev/ui-spec.md#overview).
 package scene
 
 import (
@@ -26,94 +25,19 @@ import (
 	"time"
 
 	core "github.com/version-fox/vfox-plus/mygo/core"
+	pictures "github.com/version-fox/vfox-plus/mygo/core/scene"
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
 	"github.com/version-fox/vfox-plus/mygo/state"
 )
 
-// Scene is what the pictures of one environment show.
-type Scene struct {
-	Pipeline Pipeline `json:"pipeline"`
-	Map      Map      `json:"map"`
-}
-
-// Parcel is an installation on the conveyor.
-type Parcel struct {
-	Task        int    `json:"task"`
-	Environment string `json:"environment"`
-	Sdk         string `json:"sdk"`
-	Version     string `json:"version"`
-	// Status is that of the task.
-	Status string `json:"status"`
-	// Stage is the stage that vfox said it reached, empty before it said any.
-	Stage vfox.InstallStage `json:"stage,omitempty"`
-	// Progress is how far the download has come, from 0 to 1.
-	Progress *float64 `json:"progress,omitempty"`
-	// Line is the last line that vfox printed.
-	Line string `json:"line,omitempty"`
-	// Error is what vfox said of a failure.
-	Error string `json:"error,omitempty"`
-}
-
-// The stations of the conveyor, which a parcel goes through in this order.
-const (
-	StationResolve = iota
-	StationDownload
-	StationVerify
-	StationUnpack
-	// StationDone is where an installed parcel ends: on the shelf.
-	StationDone
-)
-
-// Station is where the parcel is on the conveyor: at the stage that vfox said it
-// reached, at the first before it said any, and at the end once installed.
-func (p Parcel) Station() int {
-	if p.Status == string(state.TaskSucceeded) {
-		return StationDone
-	}
-	switch p.Stage {
-	case vfox.StageDownloading:
-		return StationDownload
-	case vfox.StageVerifying:
-		return StationVerify
-	case vfox.StageUnpacking:
-		return StationUnpack
-	case vfox.StageInstalled:
-		return StationDone
-	}
-	return StationResolve
-}
-
-// Pipeline is the conveyor: the installation on it, those that wait for their
-// turn, the oldest first, and the latest that ended, the newest first.
-type Pipeline struct {
-	Current *Parcel  `json:"current,omitempty"`
-	Queue   []Parcel `json:"queue"`
-	Ended   []Parcel `json:"ended"`
-}
-
 // endedShown is how many installations that ended the conveyor keeps.
 const endedShown = 3
 
-// Shown is the parcel that the conveyor shows: the one that runs, or else the one
-// that ended last.
-func (p Pipeline) Shown() (Parcel, bool) {
-	if p.Current != nil {
-		return *p.Current, true
-	}
-	if len(p.Ended) > 0 {
-		return p.Ended[0], true
-	}
-	return Parcel{}, false
-}
-
-// IsEmpty reports whether nothing was installed, waits or installs.
-func (p Pipeline) IsEmpty() bool { return p.Current == nil && len(p.Queue) == 0 && len(p.Ended) == 0 }
-
 // NewPipeline is the conveyor of tasks, which are listed the newest first.
-func NewPipeline(tasks []*state.VfoxTask) Pipeline {
-	pipeline := Pipeline{Queue: []Parcel{}, Ended: []Parcel{}}
+func NewPipeline(tasks []*state.VfoxTask) pictures.Pipeline {
+	pipeline := pictures.Pipeline{Queue: []pictures.Parcel{}, Ended: []pictures.Parcel{}}
 	type end struct {
-		parcel Parcel
+		parcel pictures.Parcel
 		at     time.Time
 		// ending is whether the task was cancelled and its process has not exited
 		// yet, which ends later than those that have.
@@ -162,10 +86,10 @@ func NewPipeline(tasks []*state.VfoxTask) Pipeline {
 	return pipeline
 }
 
-func parcelOf(task *state.VfoxTask) Parcel {
-	parcel := Parcel{
+func parcelOf(task *state.VfoxTask) pictures.Parcel {
+	parcel := pictures.Parcel{
 		Task: task.ID, Environment: task.Environment, Sdk: task.Command.Sdk, Version: task.Command.Version,
-		Status: string(task.Status()), Stage: task.Stage(),
+		Status: string(task.Status()), Stage: string(task.Stage()),
 	}
 	if progress, ok := task.Progress(); ok {
 		parcel.Progress = &progress
@@ -177,71 +101,6 @@ func parcelOf(task *state.VfoxTask) Parcel {
 		parcel.Error = message
 	}
 	return parcel
-}
-
-// Layer is a plane of the map, counted from the top.
-type Layer int
-
-// The planes of the map.
-const (
-	LayerProjects Layer = iota
-	LayerVersions
-	LayerPlugins
-)
-
-// NodeKind is what a node of the map stands for.
-type NodeKind string
-
-// The kinds of nodes.
-const (
-	// KindGlobal stands for the versions that new shells use, which an
-	// interface names.
-	KindGlobal  NodeKind = "global"
-	KindProject NodeKind = "project"
-	KindVersion NodeKind = "version"
-	KindPlugin  NodeKind = "plugin"
-)
-
-// NodeState says whether what a node stands for is there.
-type NodeState string
-
-// The states of nodes and links.
-const (
-	StateReady      NodeState = "ready"
-	StateMissing    NodeState = "missing"
-	StateInstalling NodeState = "installing"
-)
-
-// Node is a thing of the map.
-type Node struct {
-	ID    string   `json:"id"`
-	Layer Layer    `json:"layer"`
-	Kind  NodeKind `json:"kind"`
-	// Label is the name of a project, of a version or of a plugin.
-	Label string `json:"label,omitempty"`
-	// Sdk is the plugin of a version or of a plugin, Path the folder of a
-	// project, and Versions how many versions a plugin has installed.
-	Sdk      string    `json:"sdk,omitempty"`
-	Path     string    `json:"path,omitempty"`
-	Versions int       `json:"versions,omitempty"`
-	State    NodeState `json:"state"`
-	// X and Z place the node on its plane, from -1 to 1.
-	X float64 `json:"x"`
-	Z float64 `json:"z"`
-}
-
-// Link joins a node to one of the plane under it that it uses.
-type Link struct {
-	From  string    `json:"from"`
-	To    string    `json:"to"`
-	State NodeState `json:"state"`
-}
-
-// Map is the map of an environment: the nodes of a plane in the order that they
-// are placed in, and the links between them.
-type Map struct {
-	Nodes []Node `json:"nodes"`
-	Links []Link `json:"links"`
 }
 
 // Project is what the map shows of a project.
@@ -259,13 +118,13 @@ const globalID = "global"
 
 // builder collects the nodes and links of a map.
 type builder struct {
-	nodes map[string]*Node
+	nodes map[string]*pictures.Node
 	order []string
-	links []Link
+	links []pictures.Link
 }
 
 // node is the node with id, which is made from n the first time.
-func (b *builder) node(id string, n Node) *Node {
+func (b *builder) node(id string, n pictures.Node) *pictures.Node {
 	if existing, ok := b.nodes[id]; ok {
 		return existing
 	}
@@ -276,47 +135,50 @@ func (b *builder) node(id string, n Node) *Node {
 }
 
 // version is the node of a version of sdk, linked to its plugin.
-func (b *builder) version(sdk, version string, state NodeState) *Node {
-	plugin := b.node(pluginID(sdk), Node{Layer: LayerPlugins, Kind: KindPlugin, Label: sdk, Sdk: sdk, State: StateMissing})
+func (b *builder) version(sdk, version string, state pictures.NodeState) *pictures.Node {
+	plugin := b.node(pluginID(sdk), pictures.Node{
+		Layer: pictures.LayerPlugins, Kind: pictures.KindPlugin, Label: sdk, Sdk: sdk, State: pictures.StateMissing,
+	})
 	id := versionID(sdk, version)
 	if existing, ok := b.nodes[id]; ok {
 		return existing
 	}
-	n := b.node(id, Node{Layer: LayerVersions, Kind: KindVersion, Label: version, Sdk: sdk, State: state})
-	b.links = append(b.links, Link{From: id, To: plugin.ID, State: state})
+	n := b.node(id, pictures.Node{Layer: pictures.LayerVersions, Kind: pictures.KindVersion, Label: version, Sdk: sdk, State: state})
+	b.links = append(b.links, pictures.Link{From: id, To: plugin.ID, State: state})
 	return n
 }
 
 // NewMap is the map of an environment that has the installed SDKs, the projects
 // and the installations that run or wait: the versions in use, those that the
 // projects miss and those that are installed now, over their plugins.
-func NewMap(installed []core.InstalledSdk, projects []Project, installs []Parcel) Map {
-	b := &builder{nodes: map[string]*Node{}}
+func NewMap(installed []core.InstalledSdk, projects []Project, installs []pictures.Parcel) pictures.Map {
+	b := &builder{nodes: map[string]*pictures.Node{}}
 	for _, sdk := range installed {
-		b.node(pluginID(sdk.Name), Node{
-			Layer: LayerPlugins, Kind: KindPlugin, Label: sdk.Name, Sdk: sdk.Name, Versions: len(sdk.Versions), State: StateReady,
+		b.node(pluginID(sdk.Name), pictures.Node{
+			Layer: pictures.LayerPlugins, Kind: pictures.KindPlugin, Label: sdk.Name, Sdk: sdk.Name, Versions: len(sdk.Versions),
+			State: pictures.StateReady,
 		})
 	}
 	for _, sdk := range installed {
 		if !sdk.HasCurrent {
 			continue
 		}
-		global := b.node(globalID, Node{Layer: LayerProjects, Kind: KindGlobal, State: StateReady})
-		version := b.version(sdk.Name, sdk.Current, StateReady)
-		b.links = append(b.links, Link{From: global.ID, To: version.ID, State: StateReady})
+		global := b.node(globalID, pictures.Node{Layer: pictures.LayerProjects, Kind: pictures.KindGlobal, State: pictures.StateReady})
+		version := b.version(sdk.Name, sdk.Current, pictures.StateReady)
+		b.links = append(b.links, pictures.Link{From: global.ID, To: version.ID, State: pictures.StateReady})
 	}
 	for _, project := range projects {
-		node := b.node(projectID(project.Path), Node{
-			Layer: LayerProjects, Kind: KindProject, Label: project.Name, Path: project.Path, State: StateReady,
+		node := b.node(projectID(project.Path), pictures.Node{
+			Layer: pictures.LayerProjects, Kind: pictures.KindProject, Label: project.Name, Path: project.Path, State: pictures.StateReady,
 		})
 		for _, tool := range project.Tools {
-			name, state := tool.Current, StateReady
+			name, state := tool.Current, pictures.StateReady
 			if tool.Missing() {
-				name, state = tool.Required, StateMissing
-				node.State = StateMissing
+				name, state = tool.Required, pictures.StateMissing
+				node.State = pictures.StateMissing
 			}
 			version := b.version(tool.Sdk, name, state)
-			b.links = append(b.links, Link{From: node.ID, To: version.ID, State: state})
+			b.links = append(b.links, pictures.Link{From: node.ID, To: version.ID, State: state})
 		}
 	}
 	for _, parcel := range installs {
@@ -324,11 +186,11 @@ func NewMap(installed []core.InstalledSdk, projects []Project, installs []Parcel
 			continue
 		}
 		id := versionID(parcel.Sdk, parcel.Version)
-		node := b.version(parcel.Sdk, parcel.Version, StateInstalling)
-		node.State = StateInstalling
+		node := b.version(parcel.Sdk, parcel.Version, pictures.StateInstalling)
+		node.State = pictures.StateInstalling
 		for i, link := range b.links {
 			if link.From == id || link.To == id {
-				b.links[i].State = StateInstalling
+				b.links[i].State = pictures.StateInstalling
 			}
 		}
 	}
@@ -352,21 +214,21 @@ const (
 // layout places the nodes of each plane, in an order that crosses few links: the
 // plugins by name, the versions under them, the newest first, and the top plane
 // over the middle of what each of its nodes uses.
-func (b *builder) layout() Map {
-	planes := map[Layer][]*Node{}
+func (b *builder) layout() pictures.Map {
+	planes := map[pictures.Layer][]*pictures.Node{}
 	for _, id := range b.order {
 		n := b.nodes[id]
 		planes[n.Layer] = append(planes[n.Layer], n)
 	}
-	plugins := planes[LayerPlugins]
-	slices.SortStableFunc(plugins, func(x, y *Node) int { return cmp.Compare(x.Sdk, y.Sdk) })
+	plugins := planes[pictures.LayerPlugins]
+	slices.SortStableFunc(plugins, func(x, y *pictures.Node) int { return cmp.Compare(x.Sdk, y.Sdk) })
 	place(plugins)
 	rank := map[string]int{}
 	for i, n := range plugins {
 		rank[n.Sdk] = i
 	}
-	versions := planes[LayerVersions]
-	slices.SortStableFunc(versions, func(x, y *Node) int {
+	versions := planes[pictures.LayerVersions]
+	slices.SortStableFunc(versions, func(x, y *pictures.Node) int {
 		return cmp.Or(cmp.Compare(rank[x.Sdk], rank[y.Sdk]), vfox.CompareVersions(y.Label, x.Label))
 	})
 	place(versions)
@@ -374,12 +236,12 @@ func (b *builder) layout() Map {
 	// first among those over the same place.
 	used := map[string][]float64{}
 	for _, link := range b.links {
-		if from, to := b.nodes[link.From], b.nodes[link.To]; from.Layer == LayerProjects {
+		if from, to := b.nodes[link.From], b.nodes[link.To]; from.Layer == pictures.LayerProjects {
 			used[from.ID] = append(used[from.ID], to.X)
 		}
 	}
 	// A node that uses nothing goes after the others.
-	centre := func(n *Node) float64 {
+	centre := func(n *pictures.Node) float64 {
 		if len(used[n.ID]) == 0 {
 			return 2
 		}
@@ -389,16 +251,16 @@ func (b *builder) layout() Map {
 		}
 		return total / float64(len(used[n.ID]))
 	}
-	tops := planes[LayerProjects]
-	slices.SortStableFunc(tops, func(x, y *Node) int {
+	tops := planes[pictures.LayerProjects]
+	slices.SortStableFunc(tops, func(x, y *pictures.Node) int {
 		return cmp.Or(cmp.Compare(centre(x), centre(y)), cmp.Compare(strings.ToLower(x.Label), strings.ToLower(y.Label)))
 	})
 	place(tops)
-	result := Map{Nodes: []Node{}, Links: b.links}
+	result := pictures.Map{Nodes: []pictures.Node{}, Links: b.links}
 	if result.Links == nil {
-		result.Links = []Link{}
+		result.Links = []pictures.Link{}
 	}
-	for _, plane := range [][]*Node{tops, versions, plugins} {
+	for _, plane := range [][]*pictures.Node{tops, versions, plugins} {
 		for _, n := range plane {
 			result.Nodes = append(result.Nodes, *n)
 		}
@@ -412,7 +274,7 @@ func (b *builder) layout() Map {
 // several rows in a zigzag, each node as it shows a little to the right of the one
 // before, so that none stands behind another and the order from the left stays
 // that of the links.
-func place(nodes []*Node) {
+func place(nodes []*pictures.Node) {
 	rows := (len(nodes) + perRow - 1) / perRow
 	if len(nodes) < 2 {
 		return
@@ -436,8 +298,8 @@ func place(nodes []*Node) {
 // Of is the scene of model, from what is known now: the conveyor of the
 // installations of every environment, and the map of model. What the map shows of
 // the projects is what vfox said of them; asking again is for the caller.
-func Of(model *state.EnvModel, tasks []*state.VfoxTask) Scene {
-	scene := Scene{Pipeline: NewPipeline(tasks)}
+func Of(model *state.EnvModel, tasks []*state.VfoxTask) pictures.Scene {
+	scene := pictures.Scene{Pipeline: NewPipeline(tasks)}
 	installed, _ := model.Installed.Value()
 	var projects []Project
 	for _, ref := range model.Projects.List() {
@@ -447,7 +309,7 @@ func Of(model *state.EnvModel, tasks []*state.VfoxTask) Scene {
 		}
 		projects = append(projects, Project{Name: ref.Name(), Path: ref.Path, Tools: status.Tools})
 	}
-	var installs []Parcel
+	var installs []pictures.Parcel
 	for _, task := range tasks {
 		if task.Environment == model.ID() && task.Command.IsInstall() && task.Status().IsActive() {
 			installs = append(installs, parcelOf(task))

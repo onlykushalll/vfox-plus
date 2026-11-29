@@ -23,6 +23,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/version-fox/vfox-plus/mygo/phone/app"
 	"github.com/version-fox/vfox-plus/mygo/phone/i18n"
 	"github.com/version-fox/vfox-plus/mygo/phone/remote"
 )
@@ -150,6 +151,34 @@ func TestTheStripSwitchesTheEnvironment(t *testing.T) {
 	pairSavePicture(t, tt, "environment-outdated")
 }
 
+// A chosen environment that the computer finds no longer gives way to the computer,
+// and a message says so.
+func TestAChosenEnvironmentThatIsGoneGivesWayToTheComputer(t *testing.T) {
+	fd := newPairDesktop(t).withEnvironments()
+	root := pairSavedRoot(t, fd.server.URL, fd.certificate, true)
+	pairStartService(t, root)
+	tt := ui.NewTester(root.View, 480, 900)
+	pairWaitFor(t, tt, "go")
+	envClick(t, tt, i18n.TextIn(i18n.English, "envSwitch"))
+	envClick(t, tt, "Ubuntu")
+	pairWaitFor(t, tt, "rust")
+	root.App().SelectTab(app.TabToolchain)
+	root.App().Push(app.Page{Kind: app.PageSDK, Name: "rust"})
+	settle(tt)
+	fd.mu.Lock()
+	fd.environments = []remote.Environment{{ID: remote.LocalEnvironment, Kind: remote.EnvironmentLocal, Running: true}}
+	fd.mu.Unlock()
+	root.Service().Refresh()
+	pairWaitFor(t, tt, i18n.TextIn(i18n.English, "envGone"))
+	if selected := root.Service().Selected(); selected != remote.LocalEnvironment {
+		t.Errorf("the phone shows %q", selected)
+	}
+	if pages := root.App().Pages(); len(pages) != 0 || root.App().Tab() != app.TabToolchain {
+		t.Errorf("the pages of the environment that is gone stay: %v on %v", pages, root.App().Tab())
+	}
+	pairWaitFor(t, tt, "go")
+}
+
 // A stopped environment says so in place of the tab, and only the user's button
 // starts it.
 func TestAStoppedEnvironmentOffersItsStart(t *testing.T) {
@@ -187,8 +216,11 @@ func TestTasksNameTheirEnvironment(t *testing.T) {
 	tt := ui.NewTester(root.View, 480, 900)
 	envClick(t, tt, "All tasks")
 	pairWaitFor(t, tt, "Ubuntu · Running")
+	tsShot(t, tt, "tasks-environments")
+	// The list says a success itself, so the message shows on another page.
+	root.App().Pop()
+	tsSettle(tt)
 	f.tsSetStatus(1, remote.TaskSucceeded)
 	root.Service().Refresh()
 	pairWaitFor(t, tt, "Ubuntu: "+i18n.TextIn(i18n.English, "taskSucceeded"))
-	tsShot(t, tt, "tasks-environments")
 }

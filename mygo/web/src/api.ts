@@ -284,6 +284,17 @@ export class ApiError extends Error {
   }
 }
 
+/** The message of the body of an answer that is an error: its field "error", as the application writes them, else all of it. */
+export function errorText(body: string): string {
+  try {
+    const answer = JSON.parse(body) as { error?: unknown } | null;
+    if (typeof answer?.error === "string") return answer.error;
+  } catch {
+    /* plain text */
+  }
+  return body.trim();
+}
+
 /** What went wrong, as the page says it. */
 export function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -301,8 +312,7 @@ export async function api(path: string, opts?: RequestInit): Promise<any> {
     throw new ApiError(t("needSession"), r.status);
   }
   if (!r.ok) {
-    const text = await r.text();
-    throw new ApiError(text || t("failed"), r.status);
+    throw new ApiError(errorText(await r.text()) || t("failed"), r.status);
   }
   if (r.status === 204) return null;
   return r.json();
@@ -347,8 +357,12 @@ export async function copyText(s: string): Promise<void> {
   }
 }
 
-// The snackbar of the page.
-export function snack(msg: string, action?: string, onclick?: () => void): void {
+// The most snack bars that stay until they are dismissed; the oldest of more go.
+const KEPT_SNACKS = 3;
+
+// The snackbar of the page. One that stays does so until the person dismisses it, with a button of its own, or takes its
+// action; the others go by themselves.
+export function snack(msg: string, action?: string, onclick?: () => void, stays = false): void {
   const box = document.getElementById("snacks");
   if (!box) return;
   const d = document.createElement("div");
@@ -367,7 +381,6 @@ export function snack(msg: string, action?: string, onclick?: () => void): void 
     };
     d.appendChild(b);
   }
-  box.appendChild(d);
   let gone = false;
   const dismiss = () => {
     if (!gone) {
@@ -375,32 +388,74 @@ export function snack(msg: string, action?: string, onclick?: () => void): void 
       d.remove();
     }
   };
-  window.setTimeout(dismiss, action ? 8000 : 4000);
+  if (stays) {
+    d.dataset.stays = "";
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "snackclose";
+    close.setAttribute("aria-label", t("dismiss"));
+    close.textContent = "\u2715";
+    close.onclick = dismiss;
+    d.appendChild(close);
+  }
+  box.appendChild(d);
+  if (stays) {
+    const kept = box.querySelectorAll(".snack[data-stays]");
+    for (let i = 0; i < kept.length - KEPT_SNACKS; i++) kept[i].remove();
+  } else {
+    window.setTimeout(dismiss, action ? 8000 : 4000);
+  }
 }
 
-// A confirm dialog; resolves false when it is dismissed.
+// Dismisses the confirm dialog that is open.
+let dismissDialog: (() => void) | null = null;
+
+/** Closes the confirm dialog, if one is open, as if it was dismissed. */
+export function dismissConfirm(): void {
+  dismissDialog?.();
+}
+
+// A confirm dialog; resolves false when it is dismissed. It takes the focus, on the button that changes nothing, and gives
+// it back when it closes.
 export function confirmDlg(title: string, body: string, okLabel: string, danger: boolean): Promise<boolean> {
   return new Promise((resolve) => {
     const scrim = document.getElementById("scrim");
     if (!scrim) return resolve(false);
+    dismissConfirm();
+    const before = document.activeElement as HTMLElement | null;
     (document.getElementById("dlgTitle") as HTMLElement).textContent = title;
     (document.getElementById("dlgBody") as HTMLElement).textContent = body;
     const ok = document.getElementById("dlgOk") as HTMLButtonElement;
     ok.textContent = okLabel;
     ok.className = "btn " + (danger ? "danger" : "primary");
     scrim.classList.add("open");
+    const cancel = document.getElementById("dlgCancel") as HTMLButtonElement;
+    const keys = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      done(false);
+    };
     const done = (v: boolean) => {
+      dismissDialog = null;
+      document.removeEventListener("keydown", keys);
       scrim.classList.remove("open");
       ok.onclick = null;
-      (document.getElementById("dlgCancel") as HTMLButtonElement).onclick = null;
+      cancel.onclick = null;
       scrim.onclick = null;
+      if (before?.isConnected) before.focus({ preventScroll: true });
       resolve(v);
     };
+    dismissDialog = () => done(false);
+    document.addEventListener("keydown", keys);
     ok.onclick = () => done(true);
-    (document.getElementById("dlgCancel") as HTMLButtonElement).textContent = t("cancel");
-    (document.getElementById("dlgCancel") as HTMLButtonElement).onclick = () => done(false);
+    cancel.textContent = t("cancel");
+    cancel.onclick = () => done(false);
     scrim.onclick = (ev) => {
       if (ev.target === scrim) done(false);
     };
+    // Once the dialog is shown, which takes a moment.
+    window.setTimeout(() => {
+      if (dismissDialog && scrim.classList.contains("open")) cancel.focus({ preventScroll: true });
+    }, 50);
   });
 }

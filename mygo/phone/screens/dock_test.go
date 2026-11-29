@@ -16,6 +16,7 @@ package screens
 
 import (
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -30,20 +31,20 @@ func TestTheDockShowsTheRunningTaskOrTheFirstThatWaitsOrTheNewestFailure(t *test
 	all := func(remote.Task) bool { return true }
 	none := func(remote.Task) bool { return false }
 	cases := []struct {
-		name   string
-		tasks  []remote.Task
-		unseen func(remote.Task) bool
-		want   int
-		failed bool
-		queued int
-		shown  bool
+		name            string
+		tasks           []remote.Task
+		unseen          func(remote.Task) bool
+		want            int
+		failed          bool
+		running, queued int
+		shown           bool
 	}{
 		{name: "nothing", unseen: all},
 		{name: "what ended well", tasks: []remote.Task{task(1, remote.TaskSucceeded), task(2, remote.TaskCancelled)}, unseen: all},
 		{
-			name:  "the running task before those that wait and a failure",
+			name:  "the newest running task before those that wait and a failure",
 			tasks: []remote.Task{task(4, remote.TaskQueued), task(3, remote.TaskRunning), task(2, remote.TaskFailed), task(5, remote.TaskQueued), task(6, remote.TaskRunning)}, unseen: all,
-			want: 3, queued: 2, shown: true,
+			want: 6, running: 1, queued: 2, shown: true,
 		},
 		{
 			name:  "the first that waits, which is not among those behind it",
@@ -64,9 +65,9 @@ func TestTheDockShowsTheRunningTaskOrTheFirstThatWaitsOrTheNewestFailure(t *test
 	}
 	for _, tc := range cases {
 		got, shown := dockOf(tc.tasks, tc.unseen)
-		if shown != tc.shown || got.task.ID != tc.want || got.failed != tc.failed || got.queued != tc.queued {
-			t.Errorf("%s: the dock shows task %d (failed %v, %d queued, shown %v), want %d (failed %v, %d queued, shown %v)",
-				tc.name, got.task.ID, got.failed, got.queued, shown, tc.want, tc.failed, tc.queued, tc.shown)
+		if shown != tc.shown || got.task.ID != tc.want || got.failed != tc.failed || got.running != tc.running || got.queued != tc.queued {
+			t.Errorf("%s: the dock shows task %d (failed %v, %d running, %d queued, shown %v), want %d (failed %v, %d running, %d queued, shown %v)",
+				tc.name, got.task.ID, got.failed, got.running, got.queued, shown, tc.want, tc.failed, tc.running, tc.queued, tc.shown)
 		}
 	}
 }
@@ -84,6 +85,7 @@ func TestTheDockSaysHowItsTaskStands(t *testing.T) {
 	}{
 		{dockContent{task: running}, "Running", -1},
 		{dockContent{task: downloading, queued: 2}, "Downloading 62% · 2 queued", 0.619},
+		{dockContent{task: downloading, running: 1, queued: 2}, "Downloading 62% · 1 more running · 2 queued", 0.619},
 		{dockContent{task: queued}, "Queued", -1},
 		{dockContent{task: queued, queued: 1}, "Queued · 1 queued", -1},
 	} {
@@ -170,6 +172,42 @@ func TestTheDockCancelsItsTaskAndOpensTheList(t *testing.T) {
 			t.Fatalf("after a click on %s the page is %v (%v), want the list of tasks", click, top, ok)
 		}
 		root.App().Pop()
+	}
+}
+
+// A failure that the dock does not say, such as while another task runs, is said in a
+// message, which stays until it is dismissed; a success is not said on the list of the
+// tasks.
+func TestWhatTheDockDoesNotSayIsSaidInAMessage(t *testing.T) {
+	f := tsNewFake(t)
+	first := tsTask(4, remote.OperationInstall, "go", "1.24", remote.TaskRunning)
+	second := tsTask(5, remote.OperationInstall, "nodejs", "24", remote.TaskRunning)
+	second.ErrorMessage = "disk full"
+	third := tsTask(6, remote.OperationInstall, "deno", "2", remote.TaskRunning)
+	f.tsSetTasks(first, second, third)
+	root := tsRoot(t, f)
+	tt := ui.NewTester(root.View, 480, 900)
+	root.App().SetSession(root.seen)
+	root.App().SelectTab(app.TabToolchain)
+	tsWaitUntil(t, tt, "the window to record the running tasks", func() bool { return root.tasks.looked })
+	f.tsSetStatus(5, remote.TaskFailed)
+	root.Service().Refresh()
+	tsWaitText(t, tt, "disk full")
+	tt.Advance(time.Minute)
+	tsSettle(tt)
+	if !tsHas(tt, "disk full") {
+		t.Errorf("the message of the failure went by itself; the frame shows %q", tt.Texts())
+	}
+	if err := tt.Click("Close"); err != nil {
+		t.Fatalf("Click(Close): %v; the frame shows %q", err, tt.Texts())
+	}
+	root.App().Push(app.Page{Kind: app.PageTasks})
+	tsSettle(tt)
+	f.tsSetStatus(6, remote.TaskSucceeded)
+	root.Service().Refresh()
+	tsWaitText(t, tt, "Done")
+	if tsHas(tt, "Task succeeded.") {
+		t.Errorf("a success is said on the list of the tasks; the frame shows %q", tt.Texts())
 	}
 }
 

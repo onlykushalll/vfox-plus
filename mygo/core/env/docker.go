@@ -51,7 +51,14 @@ type dockerEngine struct {
 	// via is the distribution that has this docker, empty for the one of the
 	// machine of the application.
 	via string
+	// translate is the path in the distribution of a path of the machine of the
+	// application, where via names one; nil otherwise.
+	translate func(ctx context.Context, path string) (string, bool)
 }
+
+// foldsCase reports whether the paths of the machine of the engine are the same
+// in every case, as those of Windows are.
+func (e dockerEngine) foldsCase() bool { return e.os == "windows" }
 
 // run runs docker with args, and returns what it printed, or an error with what
 // it said.
@@ -273,7 +280,7 @@ func (c *container) Connect(ctx context.Context) (*Connection, error) {
 	folder := c.info.Project
 	workspace := ""
 	for _, mount := range current[0].Mounts {
-		if samePath(mount.Source, folder) {
+		if samePath(mount.Source, folder, c.engine.foldsCase()) {
 			workspace = mount.Destination
 		}
 	}
@@ -288,10 +295,18 @@ func (c *container) Connect(ctx context.Context) (*Connection, error) {
 		connection.Directory, connection.Workspace = workspace, workspace
 	}
 	mounts := current[0].Mounts
-	connection.TargetPath = func(_ context.Context, local string) (string, bool) {
+	connection.TargetPath = func(ctx context.Context, local string) (string, bool) {
+		// The mounts of the containers of a distribution name its paths.
+		if c.engine.translate != nil {
+			translated, ok := c.engine.translate(ctx, local)
+			if !ok {
+				return "", false
+			}
+			local = translated
+		}
 		best, source := "", ""
 		for _, mount := range mounts {
-			if rest, ok := below(local, mount.Source); ok && len(mount.Source) > len(source) {
+			if rest, ok := below(local, mount.Source, c.engine.foldsCase()); ok && len(mount.Source) > len(source) {
 				best, source = strings.TrimSuffix(mount.Destination, "/")+rest, mount.Source
 			}
 		}
@@ -307,22 +322,30 @@ func (c *container) Connect(ctx context.Context) (*Connection, error) {
 }
 
 // below reports whether path is source or below it, and returns the rest of it
-// with slashes, empty or starting with one.
-func below(path, source string) (string, bool) {
+// with slashes, empty or starting with one. fold takes the letters of both case
+// for the same.
+func below(path, source string, fold bool) (string, bool) {
 	path = strings.ReplaceAll(path, `\`, "/")
 	source = strings.TrimRight(strings.ReplaceAll(source, `\`, "/"), "/")
-	if path == source || path == source+"/" {
-		return "", true
+	if len(path) < len(source) {
+		return "", false
 	}
-	if rest, ok := strings.CutPrefix(path, source+"/"); ok {
-		return "/" + strings.TrimRight(rest, "/"), true
+	prefix, rest := path[:len(source)], path[len(source):]
+	if same := prefix == source || fold && strings.EqualFold(prefix, source); !same {
+		return "", false
+	}
+	switch {
+	case rest == "" || rest == "/":
+		return "", true
+	case strings.HasPrefix(rest, "/"):
+		return strings.TrimRight(rest, "/"), true
 	}
 	return "", false
 }
 
 // samePath reports whether two paths of the machine of an engine are one.
-func samePath(a, b string) bool {
-	rest, ok := below(a, b)
+func samePath(a, b string, fold bool) bool {
+	rest, ok := below(a, b, fold)
 	return ok && rest == ""
 }
 

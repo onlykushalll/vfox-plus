@@ -162,6 +162,34 @@ func TestWebInventoryKeepsAFailureForAWhile(t *testing.T) {
 	}
 }
 
+// What the inventory has is kept; a refresh of a section reads it from vfox again.
+func TestWebInventoryReadsASectionAnewOnARefresh(t *testing.T) {
+	runner := testsupport.FixtureRunner()
+	model := testModel(t, runner)
+	server := webServer(t, model)
+	session := webSession(t, server)
+	runs := func(query string) (int, int) {
+		status, body := webGet(t, server.BaseURL()+"/api/inventory"+query, session)
+		if status != http.StatusOK || !strings.Contains(body, `"complete":true`) {
+			t.Fatalf("got %d: %s", status, body)
+		}
+		return len(runner.Calls("list")), len(runner.Calls("available"))
+	}
+	listed, available := runs("")
+	if l, a := runs(""); l != listed || a != available {
+		t.Errorf("read again without a refresh: %d, %d", l, a)
+	}
+	if l, a := runs("?refresh=installed"); l != listed+1 || a != available {
+		t.Errorf("installed: %d list, %d available", l, a)
+	}
+	if l, a := runs("?refresh=registry"); l != listed+1 || a != available+1 {
+		t.Errorf("registry: %d list, %d available", l, a)
+	}
+	if l, a := runs("?refresh=installed&refresh=registry"); l != listed+2 || a != available+2 {
+		t.Errorf("both: %d list, %d available", l, a)
+	}
+}
+
 func TestWebSdkDetail(t *testing.T) {
 	model := testModel(t, testsupport.FixtureRunner())
 	server := webServer(t, model)

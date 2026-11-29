@@ -23,8 +23,9 @@ import (
 	mui "github.com/egoist/mygo/ui"
 
 	core "github.com/version-fox/vfox-plus/mygo/core"
+	"github.com/version-fox/vfox-plus/mygo/core/scene"
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
-	"github.com/version-fox/vfox-plus/mygo/state/scene"
+	layout "github.com/version-fox/vfox-plus/mygo/state/scene"
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
 	"github.com/version-fox/vfox-plus/mygo/ui/picture"
 )
@@ -37,7 +38,7 @@ func TestTheArrowsReachEveryNode(t *testing.T) {
 			name := fmt.Sprintf("sdk%02d", i)
 			installed = append(installed, core.InstalledSdk{Name: name, Versions: []string{"1.0.0"}, Current: "1.0.0", HasCurrent: true})
 		}
-		m := scene.NewMap(installed, nil, nil)
+		m := layout.NewMap(installed, nil, nil)
 		h := drawAtlas(t, 900, 400, false, true, m)
 		h.tester.Key(0, mui.KeyTab)
 		h.advance(100 * time.Millisecond)

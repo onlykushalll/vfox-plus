@@ -34,27 +34,27 @@ import (
 
 // dockContent is what the dock shows.
 type dockContent struct {
-	// task is the task that runs, the first that waits, or the newest failure that
-	// the person has not seen.
+	// task is the newest task that runs, the first that waits, or the newest failure
+	// that the person has not seen.
 	task remote.Task
 	// failed says that task is that failure.
 	failed bool
-	// queued counts the tasks that wait besides task.
-	queued int
+	// running counts the tasks that run besides task, and queued those that wait.
+	running, queued int
 }
 
-// dockOf picks what the dock shows of tasks: the running task with the lowest ID,
-// which is the one that vfox runs first, or the first task that waits, or else the
-// newest failure that unseen says the person has not seen. It reports false when
-// there is nothing to show.
+// dockOf picks what the dock shows of tasks: the newest task that runs, or the first
+// task that waits, or else the newest failure that unseen says the person has not
+// seen. It reports false when there is nothing to show.
 func dockOf(tasks []remote.Task, unseen func(remote.Task) bool) (dockContent, bool) {
 	var running, waiting, failed *remote.Task
-	queued := 0
+	runs, queued := 0, 0
 	for i := range tasks {
 		task := &tasks[i]
 		switch task.Status {
 		case remote.TaskRunning:
-			if running == nil || task.ID < running.ID {
+			runs++
+			if running == nil || task.ID > running.ID {
 				running = task
 			}
 		case remote.TaskQueued:
@@ -70,7 +70,7 @@ func dockOf(tasks []remote.Task, unseen func(remote.Task) bool) (dockContent, bo
 	}
 	switch {
 	case running != nil:
-		return dockContent{task: *running, queued: queued}, true
+		return dockContent{task: *running, running: runs - 1, queued: queued}, true
 	case waiting != nil:
 		return dockContent{task: *waiting, queued: queued - 1}, true
 	case failed != nil:
@@ -80,9 +80,9 @@ func dockOf(tasks []remote.Task, unseen func(remote.Task) bool) (dockContent, bo
 }
 
 // dockDetail says how the task that the dock shows stands: how far it has come, and
-// how many tasks wait besides it.
+// how many tasks run and wait besides it.
 func dockDetail(content dockContent) string {
-	var state, waiting string
+	var state, running, waiting string
 	switch {
 	case content.task.Status == remote.TaskQueued:
 		state = i18n.Text("statusQueued")
@@ -92,10 +92,13 @@ func dockDetail(content dockContent) string {
 	default:
 		state = i18n.Text("dockRunning")
 	}
+	if content.running > 0 {
+		running = strings.ReplaceAll(i18n.Text("dockOthers"), "{n}", strconv.Itoa(content.running))
+	}
 	if content.queued > 0 {
 		waiting = strings.ReplaceAll(i18n.Text("dockQueued"), "{n}", strconv.Itoa(content.queued))
 	}
-	return sdkJoin(" · ", state, waiting)
+	return sdkJoin(" · ", state, running, waiting)
 }
 
 // dockProgress is how far the task of the dock has come, from 0 to 1, and negative
@@ -113,10 +116,9 @@ func (r *Root) dockNow() (dockContent, bool) {
 	return dockOf(tasks, r.service.Unseen)
 }
 
-// dockShown reports whether the page shown has a dock with something in it. The
-// messages of the tasks that end are not said then, because the dock says how the
-// tasks stand where they would lie.
-func (r *Root) dockShown() bool {
+// dockSays reports whether the page shown has a dock that says the failure of task,
+// which a message would only say again.
+func (r *Root) dockSays(task remote.Task) bool {
 	if r.app.Screen() != app.ScreenTabs {
 		return false
 	}
@@ -127,8 +129,8 @@ func (r *Root) dockShown() bool {
 	if !here {
 		return false
 	}
-	_, shown := r.dockNow()
-	return shown
+	content, shown := r.dockNow()
+	return shown && content.failed && content.task.ID == task.ID && content.task.CreatedAt == task.CreatedAt
 }
 
 // taskDock draws the dock at the bottom of a page that has it, which opens when there

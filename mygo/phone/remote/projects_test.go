@@ -25,6 +25,7 @@ import (
 
 	core "github.com/version-fox/vfox-plus/mygo/core"
 	"github.com/version-fox/vfox-plus/mygo/core/env"
+	"github.com/version-fox/vfox-plus/mygo/core/scene"
 	"github.com/version-fox/vfox-plus/mygo/internal/testsupport"
 )
 
@@ -125,6 +126,40 @@ func TestProjectCallsDecodeAsTheClientTypes(t *testing.T) {
 	}
 	if _, err := client.InstallProject(ctx, folder); !errors.Is(err, ErrNotFound) {
 		t.Errorf("installing a project that is not listed = %v, want ErrNotFound", err)
+	}
+}
+
+func TestThePicturesDecodeAsTheModel(t *testing.T) {
+	folder := projectFolder(t)
+	const id = "container:aaaaaaaaaaaa"
+	container := testsupport.NewFakeEnvironment(
+		env.Info{ID: id, Kind: env.KindContainer, Name: "app", Project: folder, Running: true},
+		testsupport.FixtureRunner(), t.TempDir())
+	s := startServer(t, container)
+	client, rec := s.paired(t)
+	ctx := t.Context()
+	if _, err := client.AddProject(ctx, folder); err != nil {
+		t.Fatal(err)
+	}
+
+	pictured, err := client.Scene(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	strictly[scene.Scene](t, rec)
+	// The project misses versions, and the map says so.
+	if !slices.ContainsFunc(pictured.Map.Nodes, func(n scene.Node) bool {
+		return n.Kind == scene.KindProject && n.Path == folder && n.State == scene.StateMissing
+	}) {
+		t.Errorf("the map of the computer is %+v", pictured.Map)
+	}
+	// The container has a map of its own.
+	if of, err := client.In(id).Scene(ctx); err != nil || len(of.Map.Nodes) == 0 {
+		t.Errorf("the map of the container: %+v, %v", of, err)
+	}
+	strictly[scene.Scene](t, rec)
+	if _, err := client.In("container:none").Scene(ctx); !errors.Is(err, ErrNotFound) {
+		t.Errorf("the pictures of an environment that is not listed: %v, want ErrNotFound", err)
 	}
 }
 

@@ -170,6 +170,18 @@ func (c *ProjectsController) Suggestions() []string {
 // list holds it. For another environment than the machine of the application, it
 // blocks while the folder is looked at.
 func (c *ProjectsController) Add(folder string) (string, error) {
+	found, err := c.Find(folder)
+	if err != nil {
+		return "", err
+	}
+	c.Keep(found)
+	return found, nil
+}
+
+// Find returns folder as the projects keep it, once it is a directory of the
+// environment. It reaches into the environment, which takes a while in another
+// one than the computer.
+func (c *ProjectsController) Find(folder string) (string, error) {
 	files, goos, err := c.model.Vfox.Machine()
 	if err != nil {
 		return "", err
@@ -181,8 +193,14 @@ func (c *ProjectsController) Add(folder string) (string, error) {
 	if !files.IsDir(folder) {
 		return "", fmt.Errorf("%s: %w", folder, ErrNoDirectory)
 	}
+	return folder, nil
+}
+
+// Keep adds the folder that Find returned to the projects, unless it is one of
+// them.
+func (c *ProjectsController) Keep(folder string) {
 	if slices.ContainsFunc(c.List(), func(ref ProjectRef) bool { return ref.Path == folder }) {
-		return folder, nil
+		return
 	}
 	c.model.UpdatePreference(func(current settings.EnvironmentSettings) settings.EnvironmentSettings {
 		if !slices.Contains(current.Projects, folder) {
@@ -191,7 +209,6 @@ func (c *ProjectsController) Add(folder string) (string, error) {
 		return current
 	})
 	c.NotifyListeners()
-	return folder, nil
 }
 
 // cleanFolder is folder, an absolute path of a machine of goos, without what

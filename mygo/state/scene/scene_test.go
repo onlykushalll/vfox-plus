@@ -26,6 +26,7 @@ import (
 	"time"
 
 	core "github.com/version-fox/vfox-plus/mygo/core"
+	pictures "github.com/version-fox/vfox-plus/mygo/core/scene"
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
 	"github.com/version-fox/vfox-plus/mygo/internal/testsupport"
@@ -79,7 +80,7 @@ func TestTheConveyorCarriesTheInstallationThatRuns(t *testing.T) {
 
 	pipeline := scene.NewPipeline(workspace.Tasks.Tasks())
 	current := pipeline.Current
-	if current == nil || current.Task != running.ID || current.Stage != vfox.StageDownloading || current.Progress == nil ||
+	if current == nil || current.Task != running.ID || current.Stage != pictures.StageDownloading || current.Progress == nil ||
 		*current.Progress != 0.42 || current.Line != "Preinstalling java@21..." {
 		t.Fatalf("current %+v", current)
 	}
@@ -116,9 +117,9 @@ func TestTheMapOfAnEnvironment(t *testing.T) {
 		}},
 		{Name: "empty", Path: "/work/empty"},
 	}
-	installs := []scene.Parcel{{Sdk: "golang", Version: "1.27.0"}, {Sdk: "maven", Version: "3.10.0"}}
+	installs := []pictures.Parcel{{Sdk: "golang", Version: "1.27.0"}, {Sdk: "maven", Version: "3.10.0"}}
 	m := scene.NewMap(installed, projects, installs)
-	ids := func(layer scene.Layer) []string {
+	ids := func(layer pictures.Layer) []string {
 		var out []string
 		for _, n := range m.Nodes {
 			if n.Layer == layer {
@@ -128,32 +129,32 @@ func TestTheMapOfAnEnvironment(t *testing.T) {
 		return out
 	}
 	// The plugins by name, with those that a project asks for and that are not added.
-	if got, want := ids(scene.LayerPlugins), []string{"plugin:golang missing", "plugin:maven ready", "plugin:nodejs ready"}; !reflect.DeepEqual(got, want) {
+	if got, want := ids(pictures.LayerPlugins), []string{"plugin:golang missing", "plugin:maven ready", "plugin:nodejs ready"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("plugins %q", got)
 	}
 	// The versions under their plugins, the newest first.
-	if got, want := ids(scene.LayerVersions), []string{
+	if got, want := ids(pictures.LayerVersions), []string{
 		"version:golang@1.27.0 installing", "version:maven@3.10.0 installing", "version:maven@3.9.16 ready",
 		"version:nodejs@24.11.1 ready", "version:nodejs@22.21.0 ready",
 	}; !reflect.DeepEqual(got, want) {
 		t.Errorf("versions %q", got)
 	}
 	// The top plane over what it uses.
-	if got, want := ids(scene.LayerProjects), []string{
+	if got, want := ids(pictures.LayerProjects), []string{
 		"project:/work/api missing", "global ready", "project:/work/web ready", "project:/work/empty ready",
 	}; !reflect.DeepEqual(got, want) {
 		t.Errorf("projects %q", got)
 	}
-	want := []scene.Link{
-		{From: "version:nodejs@24.11.1", To: "plugin:nodejs", State: scene.StateReady},
-		{From: "global", To: "version:nodejs@24.11.1", State: scene.StateReady},
-		{From: "version:nodejs@22.21.0", To: "plugin:nodejs", State: scene.StateReady},
-		{From: "project:/work/web", To: "version:nodejs@22.21.0", State: scene.StateReady},
-		{From: "version:golang@1.27.0", To: "plugin:golang", State: scene.StateInstalling},
-		{From: "project:/work/api", To: "version:golang@1.27.0", State: scene.StateInstalling},
-		{From: "version:maven@3.9.16", To: "plugin:maven", State: scene.StateReady},
-		{From: "project:/work/api", To: "version:maven@3.9.16", State: scene.StateReady},
-		{From: "version:maven@3.10.0", To: "plugin:maven", State: scene.StateInstalling},
+	want := []pictures.Link{
+		{From: "version:nodejs@24.11.1", To: "plugin:nodejs", State: pictures.StateReady},
+		{From: "global", To: "version:nodejs@24.11.1", State: pictures.StateReady},
+		{From: "version:nodejs@22.21.0", To: "plugin:nodejs", State: pictures.StateReady},
+		{From: "project:/work/web", To: "version:nodejs@22.21.0", State: pictures.StateReady},
+		{From: "version:golang@1.27.0", To: "plugin:golang", State: pictures.StateInstalling},
+		{From: "project:/work/api", To: "version:golang@1.27.0", State: pictures.StateInstalling},
+		{From: "version:maven@3.9.16", To: "plugin:maven", State: pictures.StateReady},
+		{From: "project:/work/api", To: "version:maven@3.9.16", State: pictures.StateReady},
+		{From: "version:maven@3.10.0", To: "plugin:maven", State: pictures.StateInstalling},
 	}
 	if !reflect.DeepEqual(m.Links, want) {
 		t.Errorf("links %+v", m.Links)
@@ -175,7 +176,7 @@ func TestTheNodesOfASingleRowStandApart(t *testing.T) {
 		}
 		var got []float64
 		for _, n := range scene.NewMap(installed, nil, nil).Nodes {
-			if n.Kind == scene.KindPlugin {
+			if n.Kind == pictures.KindPlugin {
 				got = append(got, n.X)
 			}
 		}
@@ -290,48 +291,9 @@ func TestTheSceneOfAnEnvironmentShowsItsProjects(t *testing.T) {
 		t.Fatal(status.Error())
 	}
 	got := scene.Of(model, workspace.Tasks.Tasks())
-	if !slices.ContainsFunc(got.Map.Links, func(link scene.Link) bool {
+	if !slices.ContainsFunc(got.Map.Links, func(link pictures.Link) bool {
 		return link.From == "project:"+folder && strings.HasPrefix(link.To, "version:maven@")
 	}) {
 		t.Errorf("links %+v", got.Map.Links)
-	}
-}
-
-func TestAParcelIsAtTheStationOfItsStage(t *testing.T) {
-	for _, tt := range []struct {
-		status string
-		stage  vfox.InstallStage
-		want   int
-	}{
-		{"running", "", scene.StationResolve},
-		{"running", vfox.StageResolving, scene.StationResolve},
-		{"running", vfox.StageDownloading, scene.StationDownload},
-		{"failed", vfox.StageVerifying, scene.StationVerify},
-		{"cancelled", vfox.StageUnpacking, scene.StationUnpack},
-		{"running", vfox.StageInstalled, scene.StationDone},
-		{"succeeded", "", scene.StationDone},
-	} {
-		if got := (scene.Parcel{Status: tt.status, Stage: tt.stage}).Station(); got != tt.want {
-			t.Errorf("%s at %q is at %d, want %d", tt.status, tt.stage, got, tt.want)
-		}
-	}
-}
-
-func TestTheConveyorShowsWhatRunsOrElseWhatEndedLast(t *testing.T) {
-	var pipeline scene.Pipeline
-	if _, ok := pipeline.Shown(); ok || !pipeline.IsEmpty() {
-		t.Error("an empty conveyor shows a parcel")
-	}
-	pipeline.Queue = []scene.Parcel{{Task: 3}}
-	if _, ok := pipeline.Shown(); ok || pipeline.IsEmpty() {
-		t.Error("what waits is on the conveyor, but not shown")
-	}
-	pipeline.Ended = []scene.Parcel{{Task: 2}, {Task: 1}}
-	if p, _ := pipeline.Shown(); p.Task != 2 {
-		t.Errorf("shown %d, want the last that ended", p.Task)
-	}
-	pipeline.Current = &scene.Parcel{Task: 4}
-	if p, _ := pipeline.Shown(); p.Task != 4 {
-		t.Errorf("shown %d, want the one that runs", p.Task)
 	}
 }

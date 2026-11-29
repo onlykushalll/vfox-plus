@@ -18,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	core "github.com/version-fox/vfox-plus/mygo/core"
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
@@ -76,15 +77,24 @@ func TestAPluginThatDescribesItself(t *testing.T) {
 		t.Fatalf("a question that is refused sets nothing: %q", got)
 	}
 	ta.click(kit.RoleSwitch, "Quiet builds")
-	// A variable that changes has vfox checked again, which shows another page
-	// meanwhile.
+	// A variable that changes has vfox checked again, and the page stays while it
+	// is probed.
+	runner.SlowDown("--version", 300*time.Millisecond)
 	changed := func(change func()) {
 		t.Helper()
-		checks := len(runner.Calls("--version"))
+		checks, probed := len(runner.Calls("--version")), false
 		change()
 		ta.until("vfox checked again", func() bool {
-			return len(runner.Calls("--version")) > checks && ta.app.model().Vfox.Availability() == state.VfoxReady
+			controller := ta.app.model().Vfox
+			if controller.Checking() {
+				probed = true
+				ta.mustText("VFOX_RUBY_QUIET")
+			}
+			return len(runner.Calls("--version")) > checks && !controller.Checking() && controller.Availability() == state.VfoxReady
 		})
+		if !probed {
+			t.Error("no frame was drawn while vfox was probed")
+		}
 		ta.settle()
 	}
 	changed(func() { ta.button("Use value") })

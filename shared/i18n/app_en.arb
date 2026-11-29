@@ -514,6 +514,14 @@
   "@projectsRemove": {
     "description": "Forgets a project."
   },
+  "projectsMoreVersions": "More versions",
+  "@projectsMoreVersions": {
+    "description": "Names the button of a split button that lists the other installed versions a tool of a project can use."
+  },
+  "projectsRemoveTool": "Remove from project",
+  "@projectsRemoveTool": {
+    "description": "Takes a tool out of the .vfox.toml of a project (vfox unuse --project)."
+  },
   "projectsSuggestions": "Found in development containers",
   "@projectsSuggestions": {
     "description": "Header of suggested projects."
@@ -1453,6 +1461,14 @@
   "@settingsLightweightHelp": { "description": "Explains what the lightweight mode does." },
   "settingsNeedsOtherDevices": "Turn on other devices first.",
   "@settingsNeedsOtherDevices": { "description": "Says why a switch cannot be flipped: it depends on other devices being allowed." },
+  "settingsHelpAndReason": "{help} {reason}",
+  "@settingsHelpAndReason": {
+    "description": "What a switch does, followed by why it cannot be flipped: two sentences.",
+    "placeholders": {
+      "help": { "type": "String", "example": "Keeps running in the background when closed." },
+      "reason": { "type": "String", "example": "Turn on other devices first." }
+    }
+  },
   "settingsRemote": "Other devices",
   "@settingsRemote": { "description": "Title of the switch that lets phones and other computers connect to the web interface." },
   "webRemoteListening": "Listening on port {port}",
@@ -1943,7 +1959,7 @@
   "@linkVersionField": {
     "description": "Label of the field of the name of a version, in the dialogs that link an SDK and that name an alias."
   },
-  "linkVersionHint": "17-system",
+  "linkVersionHint": "system",
   "@linkVersionHint": { "description": "Example of the name that a linked version is listed under, shown in the empty field." },
   "linkForce": "Repoint an already linked version",
   "@linkForce": {
@@ -1983,7 +1999,7 @@
   "@aliasField": {
     "description": "Label of the field of an alias, in the dialog that names it."
   },
-  "aliasHint": "j17",
+  "aliasHint": "lts",
   "@aliasHint": { "description": "Example of an alias, shown in the empty field." },
   "doctorCheck": "Check health",
   "@doctorCheck": {

@@ -44,6 +44,11 @@ func TestParseCurrent(t *testing.T) {
 	if len(got) != 2 || got[0] != (vfox.CurrentVersion{Name: "java", Version: "21", HasVersion: true}) || got[1].Name != "maven" || got[1].HasVersion {
 		t.Errorf("got %#v", got)
 	}
+	// A vfox after 1.1.0 says why where the version that a file asks for is not installed.
+	got = vfox.ParseCurrent("ninja -> N/A (1.11.1 in project scope, not installed)\n")
+	if len(got) != 1 || got[0] != (vfox.CurrentVersion{Name: "ninja"}) {
+		t.Errorf("got %#v", got)
+	}
 }
 
 func TestParseInstalledTree(t *testing.T) {

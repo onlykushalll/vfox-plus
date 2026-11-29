@@ -17,6 +17,7 @@ package screens
 import (
 	"context"
 	"strconv"
+	"strings"
 
 	"github.com/egoist/mygo/ui"
 
@@ -123,7 +124,7 @@ func (r *Root) settingsPortItem(k kit.Ctx, web remote.WebState, port *settingsDr
 
 // settingsErrorItem says why other devices cannot connect, in the colour of errors.
 func settingsErrorItem(k kit.Ctx, message string) kit.ListItemSpec {
-	text := i18n.Text("webError") + " " + message
+	text := strings.Replace(i18n.Text("webError"), "{error}", message, 1)
 	return kit.ListItemSpec{
 		ID: "error", Name: text, Leading: settingsLeading(k, "error"),
 		TitleWidget: func(ui.Color) {

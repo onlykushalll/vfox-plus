@@ -251,7 +251,9 @@ func (r *Root) pairPickPicture(p *pairReading) {
 		return
 	}
 	r.Do(func(ctx context.Context) error {
-		paths, err := imagepicker.Pick(ctx, imagepicker.Options{Kind: imagepicker.Images, Limit: 1})
+		// The picker may be another activity, which suspends the app and ends the calls:
+		// the choice is waited for all the same.
+		paths, err := imagepicker.Pick(context.WithoutCancel(ctx), imagepicker.Options{Kind: imagepicker.Images, Limit: 1})
 		var link, note string
 		switch {
 		case err != nil:

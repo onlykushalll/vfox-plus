@@ -121,9 +121,9 @@ type VfoxTask struct {
 	hasError     bool
 	// finalizer releases a resource the task owns, such as the private copy
 	// of a local plugin file. It runs exactly once, when the task is
-	// announced as finished or when the queue is disposed. It is set when
-	// the task is enqueued, so that a task which finishes immediately
-	// cannot outrun the registration of the resource.
+	// announced as finished, cancelled before it ran or when the queue is
+	// disposed. It is set when the task is enqueued, so that a task which
+	// finishes immediately cannot outrun the registration of the resource.
 	finalizer func()
 }
 
@@ -222,7 +222,7 @@ func (t *VfoxTask) LastLine() (string, bool) {
 func (t *VfoxTask) append(line string, isError bool) {
 	t.mu.Lock()
 	if t.Command.IsInstall() {
-		if stage := vfox.ParseInstallStage(line); stage != "" {
+		if stage := vfox.ParseInstallStage(line); stage != "" && followsStage(t.stage, stage) {
 			t.stage = stage
 		}
 	}
@@ -242,6 +242,22 @@ func (t *VfoxTask) append(line string, isError bool) {
 	}
 	t.mu.Unlock()
 	t.NotifyListeners()
+}
+
+// followsStage reports whether an installation at stage from can go on to
+// stage to. vfox writes its progress bar to standard error and its words to
+// standard output, which are read apart, so that the bar and the words can come
+// out of order: the download follows the look-up only, and no look-up follows
+// a download, which a checksum follows. A package of an installation after the
+// first begins with a look-up of its own.
+func followsStage(from, to vfox.InstallStage) bool {
+	switch to {
+	case vfox.StageDownloading:
+		return from == "" || from == vfox.StageResolving || from == vfox.StageDownloading
+	case vfox.StageResolving:
+		return from != vfox.StageDownloading
+	}
+	return true
 }
 
 // appendTail appends line to lines and drops the oldest ones beyond limit.
@@ -450,13 +466,18 @@ func (t *VfoxTask) fail(message string) {
 // runFinalizer releases the resource the task owns, if any. It runs at most
 // once, even when the queue is disposed while the task is running.
 func (t *VfoxTask) runFinalizer() {
-	t.mu.Lock()
-	finalizer := t.finalizer
-	t.finalizer = nil
-	t.mu.Unlock()
-	if finalizer != nil {
+	if finalizer := t.takeFinalizer(); finalizer != nil {
 		finalizer()
 	}
+}
+
+// takeFinalizer is the finalizer of the task, which it gives out once.
+func (t *VfoxTask) takeFinalizer() func() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	finalizer := t.finalizer
+	t.finalizer = nil
+	return finalizer
 }
 
 // taskOutput feeds the output of a process into a task, line by line.
@@ -538,6 +559,8 @@ type TaskQueue struct {
 	nextID   int
 	local    *lane
 	lanes    map[string]*lane
+	// finalizing are closed once the finalizers that run apart have ended.
+	finalizing []chan struct{}
 }
 
 // lane is the tasks of one environment, which run one at a time.
@@ -677,6 +700,7 @@ func (q *TaskQueue) Cancel(task *VfoxTask) {
 	previous, process := task.cancel()
 	switch previous {
 	case TaskQueued:
+		q.finalizeApart(task)
 		q.announce(task)
 	case TaskRunning:
 		if process != nil {
@@ -830,6 +854,28 @@ func (q *TaskQueue) trimFinishedLocked() {
 	}
 }
 
+// finalizeApart runs the finalizer of task without the caller waiting for it,
+// such as a window that cancels a task: it may reach into another environment,
+// which takes a while.
+func (q *TaskQueue) finalizeApart(task *VfoxTask) {
+	finalizer := task.takeFinalizer()
+	if finalizer == nil {
+		return
+	}
+	done := make(chan struct{})
+	q.mu.Lock()
+	q.finalizing = append(q.finalizing, done)
+	q.mu.Unlock()
+	go func() {
+		defer close(done)
+		finalizer()
+	}()
+}
+
+// disposeWait is the longest that Dispose waits for the finalizers, so that an
+// environment that does not answer does not keep the application from quitting.
+const disposeWait = 10 * time.Second
+
 // Dispose kills running processes and releases every resource.
 func (q *TaskQueue) Dispose() {
 	// The queue is marked first: a process that starts from now on is killed
@@ -843,10 +889,22 @@ func (q *TaskQueue) Dispose() {
 		}
 	}
 	// A queued task never reaches execute, so its finalizer would never run.
-	// runFinalizer runs at most once per task, even for a task that is
-	// finishing concurrently.
+	// A finalizer runs at most once, even for a task that is finishing
+	// concurrently.
 	for _, task := range tasks {
-		task.runFinalizer()
+		q.finalizeApart(task)
+	}
+	q.mu.Lock()
+	finalizing := q.finalizing
+	q.finalizing = nil
+	q.mu.Unlock()
+	late := time.After(disposeWait)
+	for _, done := range finalizing {
+		select {
+		case <-done:
+		case <-late:
+			return
+		}
 	}
 }
 

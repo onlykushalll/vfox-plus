@@ -21,8 +21,9 @@ import (
 	mui "github.com/egoist/mygo/ui"
 
 	core "github.com/version-fox/vfox-plus/mygo/core"
+	"github.com/version-fox/vfox-plus/mygo/core/scene"
 	"github.com/version-fox/vfox-plus/mygo/state"
-	"github.com/version-fox/vfox-plus/mygo/state/scene"
+	layout "github.com/version-fox/vfox-plus/mygo/state/scene"
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
 	"github.com/version-fox/vfox-plus/mygo/ui/picture"
 )
@@ -35,7 +36,7 @@ func exampleMap() scene.Map {
 		{Name: "nodejs", Versions: []string{"24.11.1", "22.21.1"}, Current: "24.11.1", HasCurrent: true},
 		{Name: "python", Versions: []string{"3.13.9"}},
 	}
-	projects := []scene.Project{
+	projects := []layout.Project{
 		{Name: "storefront", Path: "/home/me/storefront", Tools: []state.ProjectTool{
 			{Sdk: "nodejs", Required: "22.21.1", Current: "22.21.1", Plugin: true},
 			{Sdk: "python", Required: "3.13.9", Current: "3.13.9", Plugin: true},
@@ -47,7 +48,7 @@ func exampleMap() scene.Map {
 		}},
 	}
 	installs := []scene.Parcel{{Task: 4, Sdk: "java", Version: "25.0.1", Status: "running"}}
-	return scene.NewMap(installed, projects, installs)
+	return layout.NewMap(installed, projects, installs)
 }
 
 // atlasHarness is a map in a window, with the nodes that it opened.

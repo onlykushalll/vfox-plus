@@ -26,8 +26,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/version-fox/vfox-plus/mygo/state"
-	"github.com/version-fox/vfox-plus/mygo/state/scene"
+	"github.com/version-fox/vfox-plus/mygo/core/scene"
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
 	"github.com/version-fox/vfox-plus/mygo/ui/shapes"
 )
@@ -102,6 +101,9 @@ type ConveyorSpec struct {
 	// Height is the height of the picture in dp; 300 by default, and 260 where it
 	// is narrow.
 	Height float32
+	// Sideways turns the picture sideways only, as a finger drags it, so that a
+	// swipe up or down on it scrolls what holds it.
+	Sideways bool
 }
 
 // conveyorState is what a conveyor remembers between frames.
@@ -162,7 +164,7 @@ func Conveyor(k kit.Ctx, s ConveyorSpec) ui.Element {
 	}
 	if parcel.Status != memory.status {
 		memory.status = parcel.Status
-		if !state.TaskStatus(parcel.Status).IsActive() {
+		if !parcel.Active() {
 			memory.ended = now
 		}
 	}
@@ -172,9 +174,9 @@ func Conveyor(k kit.Ctx, s ConveyorSpec) ui.Element {
 	spatial, effects := theme.Motion.SlowSpatial.Anim(), theme.Motion.DefaultEffects.Anim()
 	f := frame{
 		spec: s, parcel: parcel, has: has, station: station, since: memory.since, ended: memory.ended, still: still, text: textScale(k),
-		failed:  has && parcel.Status == string(state.TaskFailed),
-		done:    has && parcel.Status == string(state.TaskSucceeded),
-		running: has && parcel.Status == string(state.TaskRunning),
+		failed:  has && parcel.Status == scene.StatusFailed,
+		done:    has && parcel.Status == scene.StatusSucceeded,
+		running: has && parcel.Status == scene.StatusRunning,
 	}
 	target := queueX
 	switch {
@@ -205,7 +207,7 @@ func Conveyor(k kit.Ctx, s ConveyorSpec) ui.Element {
 	f.gone = el.AnimateTo("gone", kit.Flag(f.done), theme.Motion.DefaultSpatial.Anim())
 	f.errored = el.AnimateTo("errored", kit.Flag(f.failed), effects)
 	f.tile = el.AnimateTo("tile", kit.Flag(f.done), theme.Motion.FastSpatial.Anim())
-	f.yaw, _ = memory.turn.follow(k, el, turnLimits{yaw: yawRange})
+	f.yaw, _ = memory.turn.follow(k, el, turnLimits{yaw: yawRange}, s.Sideways)
 	if memory.turn.clicked(el) && s.OnClick != nil {
 		s.OnClick()
 	}
@@ -450,7 +452,7 @@ func (s *scenePainter) shelf() {
 	// lands.
 	var before []scene.Parcel
 	for _, parcel := range f.spec.Pipeline.Ended {
-		if parcel.Status == string(state.TaskSucceeded) && (!f.done || parcel.Task != f.parcel.Task) {
+		if parcel.Status == scene.StatusSucceeded && (!f.done || parcel.Task != f.parcel.Task) {
 			before = append(before, parcel)
 		}
 	}

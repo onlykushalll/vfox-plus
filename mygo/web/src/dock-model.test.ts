@@ -17,7 +17,6 @@
 import { describe, expect, it } from "vitest";
 import type { Task, TaskStatus } from "./api";
 import { dockModel, dockPage, SeenFailures, taskKey, type Memory } from "./dock-model";
-import { LOCAL } from "./scope";
 
 let next = 0;
 const task = (status: TaskStatus, more: Partial<Task> = {}): Task => ({
@@ -52,44 +51,35 @@ describe("dockPage", () => {
 
 describe("dockModel", () => {
   // The tasks are newest first, as the application lists them.
-  it("shows the task that runs in the environment of the page", () => {
-    const box = task("running", { environment: "container:abc" });
-    const own = task("running");
-    const tasks = [box, own];
-    expect(dockModel(tasks, LOCAL, none)?.task).toBe(own);
-    expect(dockModel(tasks, "container:abc", none)?.task).toBe(box);
-  });
-
-  it("shows the task that has run longest when none runs there, and counts the ones that wait", () => {
+  it("shows the newest task that runs, and counts the others that run and those that wait", () => {
     const waiting = task("queued");
     const newer = task("running", { environment: "wsl:Ubuntu" });
     const older = task("running", { environment: "container:abc" });
-    const model = dockModel([waiting, newer, older], LOCAL, none);
-    expect(model).toEqual({ kind: "active", task: older, queued: 1 });
+    expect(dockModel([waiting, newer, older], none)).toEqual({ kind: "active", task: newer, running: 1, queued: 1 });
   });
 
   it("shows the next task that waits when none runs, and does not count it twice", () => {
     const second = task("queued");
     const first = task("queued");
-    expect(dockModel([second, first], LOCAL, none)).toEqual({ kind: "active", task: first, queued: 1 });
+    expect(dockModel([second, first], none)).toEqual({ kind: "active", task: first, running: 0, queued: 1 });
   });
 
   it("shows the newest failure that the person has not seen", () => {
     const newest = task("failed", { errorMessage: "no network" });
     const older = task("failed");
-    expect(dockModel([task("succeeded"), newest, older], LOCAL, none)).toEqual({ kind: "failed", task: newest, queued: 0 });
-    expect(dockModel([newest, older], LOCAL, (t) => t === newest)?.task).toBe(older);
-    expect(dockModel([newest, older], LOCAL, () => true)).toBeNull();
+    expect(dockModel([task("succeeded"), newest, older], none)).toEqual({ kind: "failed", task: newest, running: 0, queued: 0 });
+    expect(dockModel([newest, older], (t) => t === newest)?.task).toBe(older);
+    expect(dockModel([newest, older], () => true)).toBeNull();
   });
 
   it("shows tasks that go on rather than failures", () => {
     const running = task("running");
-    expect(dockModel([task("failed"), running], LOCAL, none)?.task).toBe(running);
+    expect(dockModel([task("failed"), running], none)?.task).toBe(running);
   });
 
   it("is away when there is nothing to say", () => {
-    expect(dockModel([], LOCAL, none)).toBeNull();
-    expect(dockModel([task("succeeded"), task("cancelled")], LOCAL, none)).toBeNull();
+    expect(dockModel([], none)).toBeNull();
+    expect(dockModel([task("succeeded"), task("cancelled")], none)).toBeNull();
   });
 });
 

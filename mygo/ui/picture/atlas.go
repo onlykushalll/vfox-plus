@@ -29,7 +29,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/version-fox/vfox-plus/mygo/state/scene"
+	"github.com/version-fox/vfox-plus/mygo/core/scene"
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
 	"github.com/version-fox/vfox-plus/mygo/ui/shapes"
 )
@@ -87,6 +87,9 @@ type AtlasSpec struct {
 	// Height is the height of the picture in dp; 380 by default, and 300 where
 	// it is narrow.
 	Height float32
+	// Sideways turns the picture sideways only, as a finger drags it, so that a
+	// swipe up or down on it scrolls what holds it.
+	Sideways bool
 }
 
 // atlasState is what a map remembers between builds.
@@ -140,7 +143,7 @@ func Atlas(k kit.Ctx, s AtlasSpec) ui.Element {
 	for _, n := range s.Map.Nodes {
 		a.nodes[n.ID] = n
 	}
-	a.yaw, a.pitch = memory.turn.follow(k, el, turnLimits{yaw: atlasYawRange, low: atlasPitchLow, high: atlasPitchHigh})
+	a.yaw, a.pitch = memory.turn.follow(k, el, turnLimits{yaw: atlasYawRange, low: atlasPitchLow, high: atlasPitchHigh}, s.Sideways)
 
 	if _, ok := a.nodes[memory.selected]; !ok && len(s.Map.Nodes) > 0 {
 		memory.selected = s.Map.Nodes[0].ID

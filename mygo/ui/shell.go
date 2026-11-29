@@ -68,9 +68,10 @@ type shellState struct {
 	selectedProject string
 	// back is where the list of the tasks was opened from.
 	back destination
-	// seenTask is the greatest ID of the tasks that were seen, in the list of the
-	// tasks or by dismissing the dock: failures after it are news.
-	seenTask int
+	// seenFailures are the failed tasks that were seen, by ID, in the list of the
+	// tasks or by dismissing the dock: other failures are news. Tasks of other
+	// environments can fail after ones with greater IDs.
+	seenFailures map[int]bool
 }
 
 // navigate opens a page of the navigation, or the list of the tasks.

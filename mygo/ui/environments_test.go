@@ -17,6 +17,7 @@ package ui
 import (
 	"strings"
 	"testing"
+	"time"
 
 	core "github.com/version-fox/vfox-plus/mygo/core"
 	"github.com/version-fox/vfox-plus/mygo/core/env"
@@ -257,6 +258,131 @@ func TestALinkTakesAPathThatTheChooserFindsInTheEnvironment(t *testing.T) {
 		field, ok := ta.find(kit.RoleTextField, "SDK directory")
 		return ok && field.Text == "/workspaces/project/jdk"
 	})
+}
+
+// A failure of a task of another environment that ends after a newer one was
+// dismissed is news all the same.
+func TestAFailureAfterANewerOneWasDismissedIsNews(t *testing.T) {
+	ta, e := environmentsApp(t, windowWidth, windowHeight)
+	slow := testsupport.NewFakeRunningProcess()
+	e.boxRunner.OnStart("install --yes maven@3.9.16", func() *testsupport.FakeRunningProcess { return slow })
+	fast := testsupport.NewFakeRunningProcess()
+	ta.runner.OnStart("install --yes nodejs@24.11.0", func() *testsupport.FakeRunningProcess { return fast })
+	e.box.Change(func(info *env.Info) { info.Running = true })
+	<-ta.app.workspace.Discover()
+	ta.show(boxID)
+	install := func(model *state.EnvModel, name, version string) *state.VfoxTask {
+		command, err := model.Cli.Install(name, version)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return model.Run(command)
+	}
+	older := install(ta.app.model(), "maven", "3.9.16")
+	newer := install(ta.app.workspace.Local, "nodejs", "24.11.0")
+	ta.button("Toolchain")
+	fast.Exit(1)
+	ta.until("the newer failure", func() bool { return newer.Status() == state.TaskFailed })
+	ta.settle()
+	// The running task comes first, so the failure is dismissed once the list of the tasks is seen.
+	ta.openTasks()
+	ta.button("Toolchain")
+	slow.Exit(1)
+	ta.until("the older failure", func() bool { return older.Status() == state.TaskFailed })
+	ta.settle()
+	if news := ta.app.news(); news == nil || news.task != older {
+		t.Errorf("the dock does not say the older failure: %+v", news)
+	}
+}
+
+// The storage directory of vfox in another environment is chosen there: a folder of this machine as the environment
+// sees it, and none that it does not see.
+func TestTheStorageDirectoryOfAnEnvironmentIsChosenThere(t *testing.T) {
+	ta, e := environmentsApp(t, windowWidth, windowHeight)
+	e.box.Change(func(info *env.Info) { info.Running = true })
+	e.box.SetTargetPath(func(path string) (string, bool) {
+		inside, found := strings.CutPrefix(path, "/mnt/project")
+		return "/workspaces/project" + inside, found
+	})
+	<-ta.app.workspace.Discover()
+	ta.show(boxID)
+	ta.button("Settings")
+	ta.until("the configuration", func() bool { return ta.app.model().VfoxConfig.HasValue() })
+	ta.settle()
+	ta.desktop.chosen = "/tmp/sdks"
+	ta.button("Browse…")
+	ta.until("the problem", func() bool { return ta.text("payments-api cannot see this folder or file.") })
+	if calls := e.boxRunner.Calls("config storage.sdkPath"); len(calls) != 0 {
+		t.Fatalf("a folder of this machine was set: %+v", calls)
+	}
+	ta.desktop.chosen = "/mnt/project/sdks"
+	ta.button("Browse…")
+	ta.until("the folder inside", func() bool {
+		return len(e.boxRunner.Calls("config storage.sdkPath /workspaces/project/sdks")) == 1
+	})
+}
+
+// heldFiles are the files of an environment whose look for a folder waits until
+// it is released, as one through docker or wsl.exe takes a while.
+type heldFiles struct {
+	core.LocalFiles
+	release, looked chan struct{}
+}
+
+func (h heldFiles) IsDir(path string) bool {
+	<-h.release
+	defer func() { h.looked <- struct{}{} }()
+	return h.LocalFiles.IsDir(path)
+}
+
+// A dialog that looks for a folder of another environment changes nothing once
+// it is closed: neither is a project added nor a version used there.
+func TestAFolderFoundAfterItsDialogClosedChangesNothing(t *testing.T) {
+	for _, c := range []struct {
+		name, field, confirm string
+		open                 func(ta *testApp)
+	}{
+		{"add a project", "Project folder", "Add", func(ta *testApp) {
+			ta.button("Projects")
+			ta.button("Add project")
+		}},
+		{"use in a project", "Project directory", "Use in project", func(ta *testApp) {
+			ta.button("Toolchain")
+			ta.item("nodejs")
+			ta.click(kit.RoleButton, "More ways to use this version")
+			ta.click(kit.RoleMenuItem, "Use in a project…")
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			ta, e := environmentsApp(t, windowWidth, windowHeight)
+			held := heldFiles{release: make(chan struct{}), looked: make(chan struct{}, 4)}
+			e.box.Change(func(info *env.Info) { info.Running = true })
+			e.box.SetFiles(held)
+			<-ta.app.workspace.Discover()
+			ta.show(boxID)
+			ta.until("the SDKs of the container", func() bool { return ta.app.model().Installed.HasValue() })
+			ta.settle()
+			c.open(ta)
+			field, ok := ta.find(kit.RoleTextField, c.field)
+			if !ok {
+				t.Fatalf("no field: %q", ta.texts())
+			}
+			ta.fill(field, t.TempDir(), false)
+			ta.button(c.confirm)
+			ta.button("Cancel")
+			close(held.release)
+			<-held.looked
+			// What was found is posted to the window right after.
+			time.Sleep(50 * time.Millisecond)
+			ta.settle()
+			if tasks := ta.app.workspace.Tasks.Tasks(); len(tasks) != 0 {
+				t.Errorf("a task ran: %+v", tasks[0].Command)
+			}
+			if projects := ta.app.model().Preference().Projects; len(projects) != 0 {
+				t.Errorf("a project was added: %q", projects)
+			}
+		})
+	}
 }
 
 func TestANarrowWindowNamesTheEnvironmentAboveThePages(t *testing.T) {

@@ -92,6 +92,16 @@ func TestTheApplicationShowsNoWebInterfaceOnThisComputer(t *testing.T) {
 	}
 }
 
+// The two sentences of the lightweight mode's subtitle are written as each language writes them: with a space between
+// them in English, and none after the full stop of Chinese.
+func TestTheSubtitleOfTheLightweightModeJoinsItsSentences(t *testing.T) {
+	ta := defaultApp(t)
+	ta.openSettings()
+	ta.mustTextWith("Keeps running in the background when closed. Turn on other devices first.")
+	ta.updateSettings(func(s *settings.AppSettings) { s.Language = settings.LanguageSimplifiedChinese })
+	ta.mustTextWith("关闭窗口后在后台继续运行。请先允许其他设备连接。")
+}
+
 // The lightweight mode keeps the application running for other devices, so it needs them to be allowed.
 func TestTheLightweightModeNeedsOtherDevices(t *testing.T) {
 	ta := defaultApp(t)

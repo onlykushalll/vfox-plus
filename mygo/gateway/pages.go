@@ -17,6 +17,7 @@ package gateway
 import (
 	"html/template"
 	"net/http"
+	"strings"
 )
 
 // The pages the gateway serves itself, one template with a part for each. They are forms that post to
@@ -50,7 +51,13 @@ type view struct {
 	Error string
 }
 
-var pageTemplate = template.Must(template.New("page").Parse(`<!doctype html>
+// betweenBytes is a fingerprint that a line breaks between two of its bytes only, so that it is compared
+// as easily on two lines as on one.
+func betweenBytes(fingerprint string) template.HTML {
+	return template.HTML(strings.ReplaceAll(template.HTMLEscapeString(fingerprint), ":", ":<wbr>")) //nolint:gosec // Escaped.
+}
+
+var pageTemplate = template.Must(template.New("page").Funcs(template.FuncMap{"betweenBytes": betweenBytes}).Parse(`<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark">
 <title>vfox+ gateway</title>{{.Favicon}}
@@ -60,7 +67,8 @@ main{max-width:40rem;margin:0 auto}
 h1{font-size:1.5rem;margin:0 0 .5rem} h1 small{font-weight:400;opacity:.7;font-size:1rem}
 .card{border:1px solid color-mix(in srgb,CanvasText 20%,transparent);border-radius:16px;padding:16px 20px;margin:16px 0}
 .zh{opacity:.85}
-code{font:.9rem ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;word-break:break-all;background:color-mix(in srgb,CanvasText 8%,transparent);padding:2px 6px;border-radius:6px}
+code{font:.9rem ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere;background:color-mix(in srgb,CanvasText 8%,transparent);padding:2px 6px;border-radius:6px}
+code.fingerprint{overflow-wrap:normal;box-decoration-break:clone;-webkit-box-decoration-break:clone}
 input[type=text]{width:100%;box-sizing:border-box;font:inherit;padding:10px 12px;border-radius:10px;border:1px solid color-mix(in srgb,CanvasText 35%,transparent);background:Canvas;color:CanvasText}
 button,.button{font:inherit;padding:8px 18px;border-radius:999px;border:1px solid color-mix(in srgb,CanvasText 35%,transparent);background:Canvas;color:CanvasText;cursor:pointer;text-decoration:none;display:inline-block}
 button.primary,.button.primary{background:#6750a4;color:#fff;border-color:transparent;background:AccentColor;color:AccentColorText}
@@ -75,15 +83,15 @@ form{margin:0}
 <div class="card">
 <p>This is the gateway of vfox+. It shows the web interface of one vfox+ on your network in this browser. To use it, pair this browser with the one-time link that the gateway printed when it started (in a container: <code>docker logs</code>, and <code>docker restart</code> makes a new link). Links work once and expire after five minutes.</p>
 <p class="zh">这是 vfox+ 的网关。它把网络中某一台 vfox+ 的网页界面显示在这个浏览器里。要使用它，请先用网关启动时打印的一次性链接配对此浏览器（容器里用 <code>docker logs</code> 查看，<code>docker restart</code> 会生成新链接）。链接一次性有效，五分钟后过期。</p>
-{{if .Fingerprint}}<p>Certificate fingerprint of the gateway: <code>{{.Fingerprint}}</code></p>
-<p class="zh">网关的证书指纹：<code>{{.Fingerprint}}</code>（信任自签名证书前请与日志里的核对）。</p>{{end}}
+{{if .Fingerprint}}<p>Certificate fingerprint of the gateway: <code class="fingerprint">{{betweenBytes .Fingerprint}}</code></p>
+<p class="zh">网关的证书指纹：<code class="fingerprint">{{betweenBytes .Fingerprint}}</code>（信任自签名证书前请与日志里的核对）。</p>{{end}}
 </div>
 {{else if eq .Page "home"}}
 <div class="card">
 {{if .Connected}}
 <p>Paired with vfox+ at <code>{{.Address}}</code>.</p>
 <p class="zh">已与 <code>{{.Address}}</code> 的 vfox+ 配对。</p>
-{{if .Trusted}}<p>Trusted certificate: <code>{{.Trusted}}</code></p>{{end}}
+{{if .Trusted}}<p>Trusted certificate: <code class="fingerprint">{{betweenBytes .Trusted}}</code></p>{{end}}
 <div class="row"><a class="button primary" href="/app">Open vfox+ · 打开 vfox+</a></div>
 {{else if .Address}}
 <p>The session at <code>{{.Address}}</code> has ended: a session lasts a day and ends with vfox+. Pair the gateway again with a new link.</p>
@@ -114,7 +122,7 @@ form{margin:0}
 <p class="zh"><strong>此地址上的证书与你之前信任的不是同一个。</strong>如果你没有更换 vfox+ 的证书，说明有别的主机在应答。</p>{{end}}
 <p>The certificate of vfox+ at <code>{{.Address}}</code> is not signed by an authority, as the one that vfox+ makes for itself is not. Before the gateway trusts it, compare its fingerprint with the one in the settings of vfox+ (Settings → Other devices → Certificate):</p>
 <p class="zh"><code>{{.Address}}</code> 上 vfox+ 的证书没有机构签名，vfox+ 为自己生成的证书都是这样。信任它之前，请把它的指纹与 vfox+ 设置里的核对（设置 → 其他设备 → 证书）：</p>
-<p><code>{{.Fingerprint}}</code></p>
+<p><code class="fingerprint">{{betweenBytes .Fingerprint}}</code></p>
 <p>If they are the same, trust it. If they are not, do not: someone else answers at this address.</p>
 <p class="zh">一致就信任它；不一致就不要信任，说明有别的主机在这个地址上应答。</p>
 <div class="row">

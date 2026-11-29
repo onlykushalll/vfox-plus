@@ -21,10 +21,12 @@ package screens
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/version-fox/vfox-plus/mygo/phone/app"
 	"github.com/version-fox/vfox-plus/mygo/phone/i18n"
 	"github.com/version-fox/vfox-plus/mygo/phone/remote"
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
@@ -189,7 +191,8 @@ func (r *Root) environmentStrip(k kit.Ctx, view environmentView) {
 			ID: "environment", Position: kit.PosSingle, Current: true, Icon: environmentIcon(e), Title: environmentName(e),
 			State: state, Health: environmentHealth(e, starting, view.vfox),
 		}
-		if len(view.list.Environments) > 1 {
+		// Another environment than the computer can always be left.
+		if len(view.list.Environments) > 1 || e.ID != remote.LocalEnvironment {
 			item.OnClick = r.openEnvironments
 			item.Trailing = func() {
 				kit.IconButton(k, kit.IconButtonSpec{
@@ -368,6 +371,24 @@ func (r *Root) startEnvironment(id string) {
 		r.invalidate()
 		return err
 	}, "")
+}
+
+// leaveAGoneEnvironment shows the computer, and says so, when the computer lists the
+// chosen environment no longer, once it has looked for them: such as a container that
+// was removed. The pages above the tabs, which were of it, close.
+func (r *Root) leaveAGoneEnvironment(k kit.Ctx) {
+	if r.app.Screen() != app.ScreenTabs {
+		return
+	}
+	list, loaded := r.service.Environments().Value()
+	id := r.service.Selected()
+	if !loaded || list.Discovering || id == remote.LocalEnvironment ||
+		slices.ContainsFunc(list.Environments, func(e remote.Environment) bool { return e.ID == id }) {
+		return
+	}
+	r.service.SelectEnvironment(remote.LocalEnvironment)
+	r.app.SelectTab(r.app.Tab())
+	k.Env.ShowSnackbar(kit.Snack{Text: i18n.Text("envGone")})
 }
 
 // refreshEnvironments has the computer look for the environments again, which checks

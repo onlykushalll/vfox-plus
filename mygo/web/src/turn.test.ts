@@ -15,7 +15,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { CLICK_SLOP, FLING_SECONDS, Turn, TURN_PER_PIXEL } from "./turn";
+import { CLICK_SLOP, FLING_SECONDS, SWIPE_SLOP, Turn, TURN_PER_PIXEL } from "./turn";
 
 const limits = { yaw: 1, low: 0.2, high: 0.9 };
 
@@ -31,13 +31,47 @@ describe("turning a picture", () => {
     expect(turn.dragging).toBe(true);
   });
 
-  it("turns only sideways for a press of a touch", () => {
-    const turn = new Turn(limits, 0.46);
+  it("turns only sideways for a press of a touch, from where the finger is once its swipe goes sideways", () => {
+    const turn = new Turn({ ...limits, yaw: 10 }, 0.46);
     turn.start(0, 0, 0, true);
-    for (let i = 1; i <= 5; i++) turn.move(i * 8, i * 20, i * 10);
+    turn.move(SWIPE_SLOP, 4, 10);
+    expect(turn.yaw).toBe(0);
+    for (let i = 2; i <= 5; i++) turn.move(i * SWIPE_SLOP, i * 4, i * 10);
     turn.end(55);
     expect(turn.pitch).toBeCloseTo(0.46);
-    expect(turn.yaw).toBeGreaterThan(40 * TURN_PER_PIXEL);
+    // 32 pixels since the swipe went sideways, and 800 pixels a second as it let go.
+    expect(turn.yaw).toBeCloseTo(4 * SWIPE_SLOP * TURN_PER_PIXEL + 800 * TURN_PER_PIXEL * FLING_SECONDS);
+  });
+
+  it("does not turn for a swipe up or down, however it drifts, which the page scrolls with", () => {
+    const turn = new Turn(limits, 0.46);
+    turn.start(0, 0, 0, true);
+    for (let i = 1; i <= 12; i++) turn.move(i * 5, -i * 18, i * 10);
+    turn.end(125);
+    expect([turn.yaw, turn.pitch]).toEqual([0, 0.46]);
+    expect(turn.moved).toBeGreaterThan(CLICK_SLOP);
+    turn.start(0, 0, 200, true);
+    turn.move(1, -17, 210);
+    turn.cancel();
+    expect(turn.yaw).toBe(0);
+  });
+
+  it("taps with a finger that goes less far than a swipe", () => {
+    const turn = new Turn(limits, 0.46);
+    turn.start(0, 0, 0, true);
+    turn.move(SWIPE_SLOP - 1, 3, 10);
+    expect(turn.dragging).toBe(false);
+    turn.end(20);
+    expect(turn.moved).toBeLessThanOrEqual(CLICK_SLOP);
+    expect(turn.yaw).toBe(0);
+  });
+
+  it("flings with a swipe sideways that one move tells of", () => {
+    const turn = new Turn({ ...limits, yaw: 10 }, 0.46);
+    turn.start(0, 0, 0, true);
+    turn.move(40, 0, 20);
+    turn.end(25);
+    expect(turn.yaw).toBeCloseTo(2000 * TURN_PER_PIXEL * FLING_SECONDS);
   });
 
   it("goes on the way it went once let go", () => {

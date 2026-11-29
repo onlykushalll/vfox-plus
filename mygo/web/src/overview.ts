@@ -251,7 +251,7 @@ function refresh(): void {
     spinning = false;
     update();
   }, 650);
-  void refreshAll();
+  void refreshAll(true);
 }
 
 export function overviewPage() {

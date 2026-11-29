@@ -121,7 +121,9 @@ func (r *Root) pluginsUploadFile(alias string) {
 			return err
 		}
 		defer forgetPicked(path)
-		_, err = r.Service().UploadPlugin(ctx, path, alias)
+		// The picker is another activity, which suspends the app: the calls made before
+		// it are ended then, and the upload is one of its own.
+		_, err = r.Service().UploadPlugin(context.WithoutCancel(ctx), path, alias)
 		return err
 	}, "")
 }

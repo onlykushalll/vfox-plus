@@ -22,7 +22,7 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/core"
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
 	"github.com/version-fox/vfox-plus/mygo/state"
-	"github.com/version-fox/vfox-plus/mygo/state/scene"
+	layout "github.com/version-fox/vfox-plus/mygo/state/scene"
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
 )
 
@@ -89,7 +89,7 @@ func (a *App) overviewPage(k kit.Ctx) {
 // activitySection is what installs, on the conveyor, and the tasks that run and
 // wait; none without either.
 func (a *App) activitySection(k kit.Ctx, active []*state.VfoxTask) {
-	pipeline := scene.NewPipeline(a.workspace.Tasks.Tasks())
+	pipeline := layout.NewPipeline(a.workspace.Tasks.Tasks())
 	if pipeline.IsEmpty() {
 		a.taskSection(k, "activity", a.T("overviewActivity"), active)
 		return

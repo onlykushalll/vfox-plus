@@ -37,9 +37,11 @@ interface Fields {
   vfoxExecutable: string;
   environment: string;
   language: string;
+  /** The port as it is typed, until it is set. */
+  port: string | null;
 }
 
-const fields: Fields = { vfoxExecutable: "", environment: "", language: "system" };
+const fields: Fields = { vfoxExecutable: "", environment: "", language: "system", port: null };
 // Whether the settings are to be read again, for a change of them or of the environment.
 let stale = true;
 
@@ -161,8 +163,12 @@ async function quit(): Promise<void> {
 }
 
 function webRows(web: WebState) {
-  const port = html`<input id="webPort" type="number" min="1024" max="65535" .value=${live(String(web.port))} aria-label=${t("webPort")}
-    @change=${(event: Event) => putWeb({ port: parseInt((event.target as HTMLInputElement).value, 10) || 0 })}>`;
+  const port = html`<input id="webPort" type="number" min="1024" max="65535" .value=${live(fields.port ?? String(web.port))} aria-label=${t("webPort")}
+    @input=${(event: Event) => (fields.port = (event.target as HTMLInputElement).value)}
+    @change=${(event: Event) => {
+      fields.port = null;
+      void putWeb({ port: parseInt((event.target as HTMLInputElement).value, 10) || 0 });
+    }}>`;
   const pair = html`<button type="button" class="btn tonal" id="webPair" @click=${() => showPairing("")}>${t("pairShowCode")}</button>`;
   return html`${webRow({
       icon: "devices",
@@ -172,7 +178,7 @@ function webRows(web: WebState) {
     ${web.remote
       ? html`${webRow({ icon: "tune", title: t("webPort"), control: port, help: t("webPortHelp") })}
           ${web.error
-            ? html`<div class="rowitem"><span class="bad t-label">${t("webError") + " " + web.error}</span></div>`
+            ? html`<div class="rowitem"><span class="bad t-label">${t("webError").replace("{error}", () => web.error!)}</span></div>`
             : web.listening
               ? // The code is the pairing: the link and the fingerprint are for whoever wants to check them, and stay folded away.
                 webRow({ icon: "hub", title: t("webPairBtn"), control: pair })

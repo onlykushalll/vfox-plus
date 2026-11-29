@@ -19,11 +19,12 @@ import (
 	"testing"
 
 	core "github.com/version-fox/vfox-plus/mygo/core"
+	"github.com/version-fox/vfox-plus/mygo/core/scene"
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
 	"github.com/version-fox/vfox-plus/mygo/internal/testsupport"
 	"github.com/version-fox/vfox-plus/mygo/state"
-	"github.com/version-fox/vfox-plus/mygo/state/scene"
+	layout "github.com/version-fox/vfox-plus/mygo/state/scene"
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
 )
 
@@ -127,7 +128,7 @@ func TestTheOverviewShowsAnInstallationOnTheConveyor(t *testing.T) {
 func TestTheMapOpensWhatItsNodesStandFor(t *testing.T) {
 	ta := defaultApp(t)
 	installed := []core.InstalledSdk{{Name: "nodejs", Versions: []string{"24.11.1"}}}
-	m := scene.NewMap(installed, []scene.Project{{Name: "app", Path: "/work/app", Tools: []state.ProjectTool{
+	m := layout.NewMap(installed, []layout.Project{{Name: "app", Path: "/work/app", Tools: []state.ProjectTool{
 		{Sdk: "ruby", Required: "3.4.7"},
 		{Sdk: "nodejs", Required: "24", Current: "24.11.1", Plugin: true},
 	}}}, nil)

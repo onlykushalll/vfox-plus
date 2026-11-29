@@ -81,6 +81,9 @@ const (
 	// NavBarHeight is the height of the navigation bar in dp, where the text of the system is not larger than usual; BarHeight is
 	// what it is where it is.
 	NavBarHeight = 64
+	// barPadding is the room in dp of the navigation bar above the indicator of a destination and below its label, as the bar
+	// of Material 3 Expressive has it.
+	barPadding = 6
 )
 
 // BarHeight is the least height in dp of the navigation bar: NavBarHeight, which holds the icon and a label of 16 dp, and more where the
@@ -413,7 +416,7 @@ func barItem(c Ctx, b NavBarSpec, index int, d NavDestination, labelScale float3
 	el.Grow(1).Basis(0).AlignItems(ui.Start).Justify(ui.Start)
 	el.Draw(func(p *ui.Painter, r ui.Rect) {
 		node.Rect = r
-		indicator := ui.Rect{X: r.X + (r.W-64)/2, Y: r.Y + 12, W: 64, H: 32}
+		indicator := ui.Rect{X: r.X + (r.W-64)/2, Y: r.Y + barPadding, W: 64, H: 32}
 		grown := scaleRectX(indicator, 0.5+0.5*min(max(selection, 0), 1.2))
 		radii := Uniform(grown.H / 2)
 		fillRRect(p, grown, radii, cs.SecondaryContainer.Alpha(clamp01(selection)))
@@ -424,7 +427,8 @@ func barItem(c Ctx, b NavBarSpec, index int, d NavDestination, labelScale float3
 		}
 	})
 	el.Children(func() {
-		ui.Column(c.Context).FillWidth().AlignItems(ui.Center).Padding(16, 0, 0, 0).Gap(8).Children(func() {
+		// The icon is centred in the indicator, and the label has the room of the bar below it.
+		ui.Column(c.Context).FillWidth().AlignItems(ui.Center).Padding(barPadding+4, 0, barPadding, 0).Gap(8).Children(func() {
 			navIcon(c, d, iconColor, fill)
 			Line(c, d.Label, Type(LabelMedium).WithWeight(weight), labelColor, Centered(), ScaleCap(labelScale)).MaxWidth(100)
 		})

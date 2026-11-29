@@ -171,7 +171,7 @@ func pluginHomepage(k kit.Ctx, plugin remote.AvailablePlugin) {
 }
 
 // pluginAction is the action of a card: the plugin's SDK is opened when the plugin is
-// installed, and the plugin is installed from the registry, by its name, when it is not.
+// added, and the plugin is added from the registry, by its name, when it is not.
 func (r *Root) pluginAction(k kit.Ctx, name string, installed bool) {
 	if installed {
 		kit.Button(k, kit.ButtonSpec{
@@ -185,10 +185,10 @@ func (r *Root) pluginAction(k kit.Ctx, name string, installed bool) {
 		return
 	}
 	kit.Button(k, kit.ButtonSpec{
-		ID:    "install",
+		ID:    "add",
 		Kind:  kit.TonalButton,
-		Label: i18n.Text("install"),
-		Icon:  "install",
+		Label: i18n.Text("registryAdd"),
+		Icon:  "add",
 		OnClick: func() {
 			r.runTask(remote.TaskRequest{Operation: remote.RequestAdd, Source: name})
 		},

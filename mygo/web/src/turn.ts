@@ -24,6 +24,8 @@ export const TILT_PER_PIXEL = 0.004;
 export const FLING_SECONDS = 0.18;
 /** How far in pixels the pointer may move in a press that is still a click. */
 export const CLICK_SLOP = 4;
+/** How far in pixels a finger goes before its swipe is one sideways, which turns, or one up or down, which does not. */
+export const SWIPE_SLOP = 8;
 
 /** How far a picture turns: yaw each way from where it starts, and the lowest and the highest pitch. */
 export interface TurnLimits {
@@ -32,13 +34,28 @@ export interface TurnLimits {
   high: number;
 }
 
+/** A press that goes on: where the pointer is, and where it was lately. */
+interface Press {
+  x: number;
+  y: number;
+  /** A press of a touch, which turns the view sideways only. */
+  sideways: boolean;
+  /**
+   * Where a touch went down, until its swipe goes one way: sideways, which turns the view from where the finger is then,
+   * or up or down, which the page scrolls with and which never turns it. A swipe of a mouse turns from the start.
+   */
+  from: { x: number; y: number } | null;
+  turns: boolean;
+  samples: { at: number; x: number; y: number }[];
+}
+
 /** The turn of a picture, and the press that turns it. Times are in milliseconds. */
 export class Turn {
   yaw = 0;
   pitch: number;
   /** How far the pointer moved in the press that goes on, or went on last. */
   moved = 0;
-  private press: { x: number; y: number; sideways: boolean; samples: { at: number; x: number; y: number }[] } | null = null;
+  private press: Press | null = null;
 
   constructor(
     private readonly limits: TurnLimits,
@@ -58,7 +75,7 @@ export class Turn {
 
   /** A press at (x, y), which turns the view sideways only where `sideways`, as one of a touch does. */
   start(x: number, y: number, at: number, sideways = false): void {
-    this.press = { x, y, sideways, samples: [{ at, x, y }] };
+    this.press = { x, y, sideways, from: sideways ? { x, y } : null, turns: !sideways, samples: [{ at, x, y }] };
     this.moved = 0;
   }
 
@@ -73,7 +90,19 @@ export class Turn {
     press.y = y;
     press.samples.push({ at, x, y });
     if (press.samples.length > 8) press.samples.shift();
+    if (press.from) {
+      // Until it goes SWIPE_SLOP, a finger still taps.
+      const across = Math.abs(x - press.from.x);
+      const along = Math.abs(y - press.from.y);
+      if (Math.max(across, along) < SWIPE_SLOP) return;
+      // It turns from where the finger is, without a jump to where it went.
+      this.moved = across + along;
+      press.turns = across > along;
+      press.from = null;
+      return;
+    }
     this.moved += Math.abs(dx) + Math.abs(dy);
+    if (!press.turns) return;
     this.yaw += dx * TURN_PER_PIXEL;
     if (!press.sideways) this.pitch += dy * TILT_PER_PIXEL;
     this.clamp();
@@ -81,11 +110,12 @@ export class Turn {
 
   /** The pointer let go: a drag goes on the way it went. */
   end(at: number): void {
-    if (!this.press) return;
-    if (this.moved > CLICK_SLOP) {
+    const press = this.press;
+    if (!press) return;
+    if (press.turns && this.moved > CLICK_SLOP) {
       const [vx, vy] = this.velocity(at);
       this.yaw += vx * TURN_PER_PIXEL * FLING_SECONDS;
-      if (!this.press.sideways) this.pitch += vy * TILT_PER_PIXEL * FLING_SECONDS;
+      if (!press.sideways) this.pitch += vy * TILT_PER_PIXEL * FLING_SECONDS;
       this.clamp();
     }
     this.press = null;

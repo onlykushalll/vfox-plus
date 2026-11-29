@@ -173,13 +173,16 @@ func TestTheWatchReportsOnlyTasksThatEndedSinceTheLastLook(t *testing.T) {
 		{ID: 3, Status: remote.TaskCancelled},
 		{ID: 4, Status: remote.TaskSucceeded},
 	}
-	got := watch.observe(second)
+	var got []string
+	for _, ended := range watch.observe(second) {
+		got = append(got, ended.text)
+	}
 	want := []string{"Task succeeded.", "disk full", "Task cancelled."}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Errorf("the look reported %q, want %q (task 4 is new and ended, so it is not news)", got, want)
 	}
 	if again := watch.observe(second); len(again) != 0 {
-		t.Errorf("the same tasks again reported %q", again)
+		t.Errorf("the same tasks again reported %v", again)
 	}
 }
 
@@ -189,6 +192,6 @@ func TestAForgottenTaskDoesNotComeBackAsNews(t *testing.T) {
 	watch.observe([]remote.Task{{ID: 7, Status: remote.TaskRunning}})
 	watch.observe(nil)
 	if got := watch.observe([]remote.Task{{ID: 7, Status: remote.TaskSucceeded}}); len(got) != 0 {
-		t.Errorf("a task the list had dropped reported %q", got)
+		t.Errorf("a task the list had dropped reported %v", got)
 	}
 }

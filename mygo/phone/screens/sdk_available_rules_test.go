@@ -31,17 +31,16 @@ var (
 	availNEL         = string(rune(0x0085))
 )
 
-// TestAVersionNameFollowsItsMessage covers the check of a version name, which the message
-// of the web says: a name has no spaces and does not start with a dash. So white space is
-// refused anywhere in a name, and so is a name that starts with an @. The white space is
-// JavaScript's, so U+0085, which Go counts, is an ordinary character.
+// TestAVersionNameFollowsItsMessage covers the check of a version name, which is that of
+// vfox and the web: a name has no white space and no @, and does not start with a dash.
+// The white space is JavaScript's, so U+0085, which Go counts, is an ordinary character.
 func TestAVersionNameFollowsItsMessage(t *testing.T) {
-	for _, name := range []string{"1.22.0", "go", "21.0.12.1+1-tem", "a-b", "x@y", availNEL + "go"} {
+	for _, name := range []string{"1.22.0", "go", "21.0.12.1+1-tem", "a-b", availNEL + "go"} {
 		if !availValidSpec(name) {
 			t.Errorf("availValidSpec(%q) = false, want true", name)
 		}
 	}
-	for _, name := range []string{"", "-x", "--", "@go", " go", "\tgo", "go ", "17 system", "17\tsystem", "1.22" + availNBSP + "x", availIdeographic + "go", availBOM + "go"} {
+	for _, name := range []string{"", "-x", "--", "@go", "x@y", " go", "\tgo", "go ", "17 system", "17\tsystem", "1.22" + availNBSP + "x", availIdeographic + "go", availBOM + "go"} {
 		if availValidSpec(name) {
 			t.Errorf("availValidSpec(%q) = true, want false", name)
 		}

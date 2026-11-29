@@ -29,6 +29,7 @@ import (
 	"context"
 	"io/fs"
 	"sync"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -56,6 +57,12 @@ type Root struct {
 
 	// seen is the session of the service that the App last copied; see sync.
 	seen app.Session
+	// quietUntil is until when the strip says nothing of a connection that broke
+	// while the phone was paired; see sessionStrip.
+	quietUntil time.Time
+	// overviewList is the choice between the map and the lists of what is in use,
+	// nil until it is read (see prefersList).
+	overviewList *bool
 
 	// mu guards redraw, done and starting, which the goroutines of the calls reach
 	// (see Attach and Do).
@@ -215,10 +222,15 @@ func (r *Root) View(c *ui.Context) {
 // takes it itself (kit.Env.LayoutDialogs).
 func (r *Root) sync(k kit.Ctx) {
 	if session := r.service.Status().Session; session != r.seen {
+		r.quietUntil = time.Time{}
+		if r.seen == app.Paired && session == app.Unreachable {
+			r.quietUntil = k.Now().Add(unreachableGrace)
+		}
 		r.seen = session
 		r.app.SetSession(session)
 	}
 	r.app.Reconcile()
+	r.leaveAGoneEnvironment(k)
 	if page, ok := r.app.Top(); ok && showsTasks(page.Kind) {
 		r.service.SeeFailures()
 	}

@@ -21,6 +21,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/version-fox/vfox-plus/mygo/core/scene"
 	"github.com/version-fox/vfox-plus/mygo/phone/pairing"
 	"github.com/version-fox/vfox-plus/mygo/phone/remote"
 	"github.com/version-fox/vfox-plus/mygo/phone/store"
@@ -92,10 +93,15 @@ type Service struct {
 	aliases      cache[string, []remote.VersionAlias]
 	infos        cache[string, remote.PluginInfo]
 	projects     *entry[remote.Projects]
+	// inventoryAnew names the sections of the inventory that the computer loads
+	// again at the next read of it.
+	inventoryAnew []string
 	// projectsAnew says that the next read of the projects has the computer ask
 	// vfox about them again (RefreshProjects).
 	projectsAnew bool
-	detections   cache[string, remote.Detection]
+	// pictures is what the pictures of the overview show.
+	pictures   *entry[scene.Scene]
+	detections cache[string, remote.Detection]
 	// seen are the failed tasks that the person has seen (see Unseen).
 	seen map[taskIdentity]bool
 }
@@ -270,12 +276,27 @@ func (s *Service) Status() Status {
 }
 
 // Refresh marks every resource out of date: each is loaded again the next time it
-// is read. The window uses it for its refresh buttons.
-func (s *Service) Refresh() {
+// is read, and the computer asks vfox again about the installed plugins and the
+// projects. A connection that broke is tried again at once. The window uses it for
+// its refresh buttons.
+func (s *Service) Refresh() { s.refresh("installed") }
+
+// RefreshRegistry is Refresh, with the computer reading the plugin registry again
+// as well.
+func (s *Service) RefreshRegistry() { s.refresh("installed", "registry") }
+
+func (s *Service) refresh(sections ...string) {
 	s.mu.Lock()
 	s.markAllLocked()
+	s.inventoryAnew, s.projectsAnew = sections, true
+	s.kickLocked()
 	s.mu.Unlock()
 	s.notify()
+}
+
+// RefreshDetection has the computer look again for what the plugin name finds.
+func (s *Service) RefreshDetection(name string) {
+	s.touch(func() { s.detections.mark(func(key string) bool { return key == name }) })
 }
 
 // Do runs fn on a goroutine, with the request context of the service, and reports
@@ -522,6 +543,7 @@ func (s *Service) resetEnvironmentLocked() {
 	s.aliases = newCache[string, []remote.VersionAlias](aliasLimit)
 	s.infos = newCache[string, remote.PluginInfo](infoLimit)
 	s.projects = &entry[remote.Projects]{}
+	s.pictures = &entry[scene.Scene]{}
 	s.detections = newCache[string, remote.Detection](detectLimit)
 }
 
@@ -540,5 +562,6 @@ func (s *Service) markAllLocked() {
 	s.aliases.mark(nil)
 	s.infos.mark(nil)
 	s.projects.dirty = true
+	s.pictures.dirty = true
 	s.detections.mark(nil)
 }

@@ -103,6 +103,22 @@ func TestAProjectShowsWhatItAsksForAndPutsItRight(t *testing.T) {
 	}
 	ta.until("it to end", func() bool { return ta.app.model().Tasks.ActiveCount() == 0 })
 	ta.settle()
+	// vfox takes a tool of an added plugin out of the file; one of a plugin that is
+	// not added has no menu.
+	ta.buttonNear("maven 3.9.16", "More actions")
+	ta.snapshot("project-tool-menu")
+	ta.click(kit.RoleMenuItem, "Remove from project")
+	ta.until("the removal", func() bool { return len(ta.runner.Calls("unuse --project maven")) == 1 })
+	if call := ta.runner.Calls("unuse --project")[0]; call.WorkingDirectory != folder {
+		t.Errorf("removed in %q", call.WorkingDirectory)
+	}
+	ta.until("it to end", func() bool { return ta.app.model().Tasks.ActiveCount() == 0 })
+	ta.settle()
+	for _, n := range ta.nodes() {
+		if n.Role == kit.RoleButton && n.Name == "More actions" && n.Scope == "golang 1.27.0" {
+			t.Error("a plugin that is not added has a menu")
+		}
+	}
 
 	// The overview says what is missing and what the project uses.
 	ta.button("Overview")

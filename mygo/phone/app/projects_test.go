@@ -90,6 +90,37 @@ func TestTheProjectsOfAnEnvironmentFollowItsEvents(t *testing.T) {
 	})
 }
 
+// A refresh has the computer ask vfox again about the installed plugins and the
+// projects, and a refresh of the registry read it again too, once each.
+func TestARefreshHasTheComputerAskAnew(t *testing.T) {
+	d := newDesktop(t)
+	svc := paired(t, d)
+	loaded(t, svc.Projects)
+	loaded(t, svc.Inventory)
+	query := func(path string) string { return d.query("GET", path) }
+	reread := func(read func()) {
+		before := d.count("/api/inventory") + d.count("/api/projects")
+		read()
+		waitFor(t, "both to be read again", func() bool {
+			svc.Inventory()
+			svc.Projects()
+			return d.count("/api/inventory")+d.count("/api/projects") >= before+2
+		})
+	}
+	reread(svc.Refresh)
+	if inventory, projects := query("/api/inventory"), query("/api/projects"); inventory != "refresh=installed" || projects != "refresh=true" {
+		t.Errorf("a refresh asked %q and %q", inventory, projects)
+	}
+	reread(svc.RefreshRegistry)
+	if inventory := query("/api/inventory"); inventory != "refresh=installed&refresh=registry" {
+		t.Errorf("a refresh of the registry asked %q", inventory)
+	}
+	reread(func() { svc.touch(func() { svc.markAllLocked() }) })
+	if inventory, projects := query("/api/inventory"), query("/api/projects"); inventory != "" || projects != "" {
+		t.Errorf("the next reads asked %q and %q", inventory, projects)
+	}
+}
+
 func TestAddingAndRemovingAProjectSetTheList(t *testing.T) {
 	d := newDesktop(t)
 	svc := paired(t, d)

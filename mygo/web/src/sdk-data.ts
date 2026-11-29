@@ -54,6 +54,8 @@ export interface DetailState {
   aliasesRead: boolean;
   aliasesError: string;
   detection: Detection;
+  /** Whether the dialog that shows what detection found is open. */
+  linking: boolean;
   /** Whether the person changed the tab, which the new one then fades in for. */
   tabChanged: boolean;
   /** The installed versions, as one string, that the profile took apart last. */
@@ -87,6 +89,7 @@ function emptyDetail(name: string): DetailState {
     aliasesRead: false,
     aliasesError: "",
     detection: { status: "idle", found: [], error: "" },
+    linking: false,
     tabChanged: false,
     installedKey: null,
     versions: null,
@@ -229,6 +232,8 @@ export function updateDetail(): void {
   if (!changed) return;
   if (detail.profile) void readProfile(detail);
   if (detail.detection.status === "done" || detail.detection.status === "error") {
-    detail.detection = { status: "idle", found: [], error: "" };
+    // The dialog that is open looks again at once; what else shows it does when it asks.
+    if (detail.linking) void detect(detail);
+    else detail.detection = { status: "idle", found: [], error: "" };
   }
 }

@@ -19,12 +19,11 @@ package ui
 // (docs/en/dev/ui-spec.md#overview).
 
 import (
-	mui "github.com/egoist/mygo/ui"
-
 	"github.com/version-fox/vfox-plus/mygo/core"
+	"github.com/version-fox/vfox-plus/mygo/core/scene"
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
 	"github.com/version-fox/vfox-plus/mygo/state"
-	"github.com/version-fox/vfox-plus/mygo/state/scene"
+	layout "github.com/version-fox/vfox-plus/mygo/state/scene"
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
 	"github.com/version-fox/vfox-plus/mygo/ui/picture"
 )
@@ -56,64 +55,31 @@ func (a *App) conveyorCard(k kit.Ctx, pipeline scene.Pipeline) {
 		OnClick: a.showTasks,
 	})
 	if shown {
-		a.conveyorSteps(k, parcel)
+		picture.Stages(k, parcel, a.stageWords()).Margin(gapM, gapXS, 0, gapXS)
 	}
 }
 
 // parcelSays says what an installation does, or did.
 func (a *App) parcelSays(parcel scene.Parcel) string {
-	key := "conveyorInstalling"
-	switch state.TaskStatus(parcel.Status) {
-	case state.TaskSucceeded:
-		key = "conveyorDone"
-	case state.TaskFailed:
-		key = "conveyorBroke"
-	case state.TaskCancelled:
-		key = "conveyorCancelled"
-	}
-	return a.T(key, "name", parcel.Sdk, "version", parcel.Version)
+	return a.T(picture.ParcelMessage(parcel), "name", parcel.Sdk, "version", parcel.Version)
 }
 
-// conveyorSteps are the stages of an installation in a row of chips: those that
-// are over, the one that it is at, and those to come.
-func (a *App) conveyorSteps(k kit.Ctx, parcel scene.Parcel) {
-	cs := k.Colors()
-	steps := []struct{ name, icon string }{
-		{a.T("conveyorResolve"), "search"}, {a.T("conveyorDownload"), "install"}, {a.T("conveyorVerify"), "verified"},
-		{a.T("conveyorUnpack"), "unpack"}, {a.T("conveyorInstalled"), "succeeded"},
+// stageWords are the words of the stages of an installation.
+func (a *App) stageWords() picture.StageWords {
+	return picture.StageWords{
+		Names: [5]string{
+			a.T("conveyorResolve"), a.T("conveyorDownload"), a.T("conveyorVerify"), a.T("conveyorUnpack"), a.T("conveyorInstalled"),
+		},
+		Percent: func(percent int) string { return a.T("conveyorPercent", "percent", percent) },
+		Done:    a.T("conveyorStepDone"), Current: a.T("conveyorStepCurrent"), Waiting: a.T("conveyorStepWaiting"),
+		Failed: a.T("conveyorFailed"), Cancelled: a.T("taskStatusCancelled"),
 	}
-	at, status := parcel.Station(), state.TaskStatus(parcel.Status)
-	mui.Row(k.Key("steps")).Wrap().Gap(gapS).GapY(gapXS).Margin(gapM, gapXS, 0, gapXS).Children(func() {
-		for i, step := range steps {
-			name, icon, said := step.name, step.icon, a.T("conveyorStepWaiting")
-			background, foreground := cs.SurfaceContainerHigh, cs.OnSurfaceVariant
-			switch {
-			case i < at || status == state.TaskSucceeded:
-				background, foreground, icon, said = cs.TertiaryContainer, cs.OnTertiaryContainer, "check", a.T("conveyorStepDone")
-			case i != at:
-			case status == state.TaskRunning:
-				background, foreground, said = cs.PrimaryContainer, cs.OnPrimaryContainer, a.T("conveyorStepCurrent")
-				if i == scene.StationDownload && parcel.Progress != nil {
-					name += " " + a.T("conveyorPercent", "percent", int(*parcel.Progress*100+0.5))
-				}
-			case status == state.TaskFailed:
-				background, foreground, icon, said = cs.ErrorContainer, cs.OnErrorContainer, "error", a.T("conveyorFailed")
-			case status == state.TaskCancelled:
-				icon, said = "cancel", a.T("taskStatusCancelled")
-			}
-			mui.Row(k.Context).Key(i).AlignItems(mui.Center).Gap(gapXS).Padding(gapXS, gapM, gapXS, gapS).
-				Radius(kit.CornerSmall).Background(background).Label(name + ", " + said).Children(func() {
-				kit.Icon(k, icon, 18, foreground, 0)
-				kit.Label(k, name, kit.Type(kit.LabelLarge), foreground)
-			})
-		}
-	})
 }
 
 // inUseSection is what is in use: the global version of each plugin, and the
 // versions that each project uses, drawn as a map or listed.
 func (a *App) inUseSection(k kit.Ctx, model *state.EnvModel, sdks []core.InstalledSdk, projects []projectView) {
-	m := scene.Of(model, a.workspace.Tasks.Tasks()).Map
+	m := layout.Of(model, a.workspace.Tasks.Tasks()).Map
 	// A map of nothing says less than the list, which says that nothing is in use.
 	drawable := len(m.Links) > 0
 	view := viewMap
@@ -159,30 +125,8 @@ func (a *App) mapCard(k kit.Ctx, m scene.Map) {
 
 // nodeSays says what a node of the map stands for.
 func (a *App) nodeSays(n scene.Node) string {
-	var key string
-	switch n.Kind {
-	case scene.KindGlobal:
-		return a.T("mapNodeGlobal")
-	case scene.KindProject:
-		key = "mapNodeProject"
-		if n.State == scene.StateMissing {
-			key = "mapNodeProjectMissing"
-		}
-		return a.T(key, "name", n.Label)
-	case scene.KindVersion:
-		key = "mapNodeVersion"
-		switch n.State {
-		case scene.StateMissing:
-			key = "mapNodeVersionMissing"
-		case scene.StateInstalling:
-			key = "mapNodeVersionInstalling"
-		}
-		return a.T(key, "name", n.Sdk, "version", n.Label)
-	}
-	if n.State == scene.StateMissing {
-		return a.T("mapNodePluginMissing", "name", n.Sdk)
-	}
-	return a.T("mapNodePlugin", "name", n.Sdk, "count", n.Versions)
+	key, args := picture.NodeMessage(n)
+	return a.T(key, args...)
 }
 
 // openNode opens the page of what a node stands for: a project, the versions of
@@ -197,29 +141,10 @@ func (a *App) openNode(m scene.Map, n scene.Node) {
 		return
 	}
 	if n.State == scene.StateMissing {
-		if project, ok := missedBy(m, n); ok {
+		if project, ok := m.MissedBy(n); ok {
 			a.showProject(project.Path)
 			return
 		}
 	}
 	a.showSdk(n.Sdk)
-}
-
-// missedBy is the first project that uses what a node stands for, a version or
-// a plugin, and misses it.
-func missedBy(m scene.Map, missing scene.Node) (scene.Node, bool) {
-	nodes := make(map[string]scene.Node, len(m.Nodes))
-	for _, n := range m.Nodes {
-		nodes[n.ID] = n
-	}
-	for _, link := range m.Links {
-		from, to := nodes[link.From], nodes[link.To]
-		if from.Kind != scene.KindProject || link.State != scene.StateMissing {
-			continue
-		}
-		if to.ID == missing.ID || missing.Kind == scene.KindPlugin && to.Sdk == missing.Sdk {
-			return from, true
-		}
-	}
-	return scene.Node{}, false
 }

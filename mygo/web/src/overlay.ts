@@ -49,6 +49,8 @@ export function openMenu(anchor: Element, items: MenuItem[]): void {
       (item) => html`<button type="button" role="menuitem" class=${item.danger ? "danger" : ""} data-item=${item.id ?? ""}
         @click=${() => {
           closeMenu();
+          // A dialog that the item opens gives the focus back to the button of the menu.
+          opener?.focus({ preventScroll: true });
           item.onclick?.();
         }}>${icon(item.icon)}<span>${item.label}</span></button>`,
     )}`,

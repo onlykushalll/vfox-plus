@@ -37,6 +37,10 @@ func init() {
 			"Development container",
 			"开发容器",
 		},
+		"envGone": {
+			"That environment is gone; this computer is shown.",
+			"该运行环境已不存在，现在显示这台电脑。",
+		},
 		"envSwitch": {
 			"Switch environment",
 			"切换运行环境",

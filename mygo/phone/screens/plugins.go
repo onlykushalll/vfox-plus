@@ -56,7 +56,7 @@ func (r *Root) pluginsActions(k kit.Ctx) []func() {
 				ID:      "refresh",
 				Icon:    "refresh",
 				Tooltip: i18n.Text("refresh"),
-				OnClick: r.service.Refresh,
+				OnClick: r.service.RefreshRegistry,
 			})
 		},
 		func() {

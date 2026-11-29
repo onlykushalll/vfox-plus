@@ -397,6 +397,41 @@ func TestTheKeyBackClosesADialog(t *testing.T) {
 	}
 }
 
+// OnClose runs once, when the dialog begins to close, however it does.
+func TestADialogSaysOnceThatItCloses(t *testing.T) {
+	closes := 0
+	var closeDialog func()
+	h := newTested(t, 700, 500, func(c Ctx) {
+		Column(c).Fill().Padding(16).Children(func() {
+			Button(c, ButtonSpec{ID: "open", Label: "Open", OnClick: func() {
+				c.Env.ShowDialog("d", func(_ Ctx, closeIt func()) DialogSpec {
+					closeDialog = closeIt
+					return DialogSpec{
+						Title: "Hello", OnClose: func() { closes++ },
+						Actions: []func(){func() { Button(c, ButtonSpec{ID: "close", Label: "Close", OnClick: closeIt}) }},
+					}
+				})
+			}})
+		})
+		c.Env.LayoutDialogs(c)
+	})
+	for i, way := range []func(){
+		func() { h.click("Close") },
+		func() { h.tester.Key(0, ui.KeyEscape) },
+		func() { h.tester.Key(0, ui.KeyBack) },
+		func() { closeDialog() },
+	} {
+		h.click("Open")
+		h.mustText("Hello")
+		way()
+		closeDialog()
+		h.tester.Advance(time.Second)
+		if closes != i+1 || h.env.HasDialog() {
+			t.Fatalf("after way %d: %d closes", i, closes)
+		}
+	}
+}
+
 // TestTwoFramesFollowADialogThatGoes is the key back of a phone after a dialog: while a dialog is modal the shortcuts of
 // the page behind it register nothing, also in the first frame without it, and the surface learns from a frame whether the
 // content takes the key back (egoist/mygo#2524). Without a second frame, the key back after a dialog on a page left the

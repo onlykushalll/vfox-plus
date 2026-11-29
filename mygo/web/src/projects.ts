@@ -25,7 +25,7 @@ import { loadProjects, reloadProjects } from "./data";
 import { t, tf } from "./i18n";
 import { twoPanes } from "./layout";
 import { openMenu, openSheet } from "./overlay";
-import { addProject, installing, installMissing, installTool, openProject, removeProject, useInProject } from "./project-actions";
+import { addProject, installing, installMissing, installTool, openProject, removeProject, removeTool, useInProject } from "./project-actions";
 import {
   defaultProject,
   findProject,
@@ -42,11 +42,18 @@ import { state } from "./state";
 import { growFrom } from "./transition";
 import { avatar, groupHeader, icon, pageHeader, projectTile, spinner, stateBlock, tag } from "./ui";
 
-/** The folder of the project that the details show: the open one, or beside the list a default. */
+/**
+ * The folder of the project that the details show: the open one, or beside the list the one that they showed, else a
+ * default.
+ */
 function shownProject(): string | null {
   const route = state.route.page === "projects" ? state.route.project : null;
-  if (route !== null || !twoPanes()) return route;
-  return defaultProject(state.projects)?.path ?? null;
+  if (route !== null || !twoPanes()) {
+    if (route !== null) state.shownProject = route;
+    return route;
+  }
+  if (!findProject(state.projects, state.shownProject)) state.shownProject = defaultProject(state.projects)?.path ?? null;
+  return state.shownProject;
 }
 
 /** Leaves a project that is not listed (any more). */
@@ -153,8 +160,32 @@ function trailing(project: Project, tool: ProjectTool) {
   if (isInstallable(tool)) {
     return html`<button type="button" class="btn tonal" data-install-tool=${tool.sdk} @click=${() => void installTool(tool)}>${t("install")}</button>`;
   }
-  const candidate = tool.candidates![0];
-  return html`<button type="button" class="btn tonal" data-use-tool=${tool.sdk} @click=${() => void useInProject(project.path, tool.sdk, candidate)}>${tf("useVersion", { version: candidate })}</button>`;
+  return useCandidate(project, tool.sdk, tool.candidates!);
+}
+
+// The use of the installed versions that the version of a tool stands for: the newest of them, and the others in the menu of
+// a split button.
+function useCandidate(project: Project, sdk: string, candidates: string[]) {
+  const use = (version: string) => void useInProject(project.path, sdk, version);
+  const newest = html`<button type="button" class="btn tonal" data-use-tool=${sdk} @click=${() => use(candidates[0])}>${tf("useVersion", { version: candidates[0] })}</button>`;
+  if (candidates.length === 1) return newest;
+  const open = (event: Event) =>
+    openMenu(
+      event.currentTarget as Element,
+      candidates.map((version) => ({ icon: "check", label: tf("useVersion", { version }), onclick: () => use(version) })),
+    );
+  return html`<span class="split">${newest}<button type="button" class="btn tonal" data-use-more=${sdk} aria-haspopup="menu" aria-expanded="false" aria-label=${t("moreVersions") + ": " + sdk} title=${t("moreVersions")} @click=${open}>${icon("keyboard-arrow-down", "sm")}</button></span>`;
+}
+
+// The menu of a tool that vfox can take out of the project: one whose plugin is added, while no task works on it.
+function toolMenu(project: Project, tool: ProjectTool) {
+  if (!tool.plugin || toolTask(state.tasks, state.environment, tool, project.path)) return nothing;
+  const open = (event: Event) =>
+    openMenu(event.currentTarget as Element, [
+      { id: "remove-tool", icon: "close", label: t("removeTool"), onclick: () => void removeTool(project.path, tool.sdk) },
+    ]);
+  const name = t("actions") + ": " + tool.sdk;
+  return html`<button type="button" class="iconbtn" data-tool-menu=${tool.sdk} aria-haspopup="menu" aria-label=${name} title=${t("actions")} @click=${open}>${icon("more-vert")}</button>`;
 }
 
 function toolRow(project: Project, tool: ProjectTool) {
@@ -167,7 +198,7 @@ function toolRow(project: Project, tool: ProjectTool) {
       <b><code>${tool.sdk}</code> ${tool.required}</b>
       <span class=${isMissing(tool) ? "t-label bad" : "t-label muted"}>${toolDetail(tool)}</span>
     </span>
-    ${trailing(project, tool)}
+    <span class="trail">${trailing(project, tool)}${toolMenu(project, tool)}</span>
   </div>`;
 }
 

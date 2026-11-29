@@ -21,9 +21,9 @@ import { html, nothing } from "lit-html";
 import { repeat } from "lit-html/directives/repeat.js";
 import { api, copyText, messageOf, showError, snack, type RunRequest, type Task } from "./api";
 import { loadTasks } from "./data";
-import { dockPage } from "./dock-model";
+import { dockSays } from "./dock";
 import { taskPlace } from "./environment-text";
-import { t } from "./i18n";
+import { t, tf } from "./i18n";
 import { update } from "./render";
 import { goBack, navigate } from "./router";
 import { state } from "./state";
@@ -190,16 +190,20 @@ export function clearFinished(): Promise<void> {
   return change("/api/tasks/finished", "DELETE");
 }
 
-/** Says in a snack bar how the tasks that went on ended. */
+/**
+ * Says in a snack bar how the tasks that went on ended: a success, which goes by itself, unless the list of the tasks
+ * shows it; a failure, which stays, unless the dock of the page says it. A cancellation, which the person asked for, is
+ * not said.
+ */
 export function watchTasks(tasks: Task[]): void {
   for (const task of tasks) {
     const previous = state.prevTasks[task.id];
-    if (!previous || !isActive({ status: previous }) || isActive(task)) continue;
-    // A failure on a page with the dock is said there, with the way to the tasks.
-    if (task.status === "failed" && dockPage(state.route.page)) continue;
+    if (!previous || !isActive({ status: previous }) || isActive(task) || task.status === "cancelled") continue;
+    const failed = task.status === "failed";
+    if (failed ? dockSays(tasks, task) : state.route.page === "tasks") continue;
     const place = taskPlace(state.environments, task.environment);
-    const message = task.status === "succeeded" ? t("taskSucceeded") : task.errorMessage || t("taskFailed");
-    snack((place ? place + ": " : "") + message, t("view"), () => navigate({ page: "tasks" }));
+    const message = failed ? [tf("taskFailedTitle", { title: taskTitle(task) }), task.errorMessage].filter(Boolean).join("\n") : t("taskSucceeded");
+    snack((place ? place + ": " : "") + message, t("view"), () => navigate({ page: "tasks" }), failed);
   }
   state.prevTasks = Object.fromEntries(tasks.map((task) => [task.id, task.status]));
 }

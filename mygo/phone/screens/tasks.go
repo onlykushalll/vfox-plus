@@ -22,6 +22,7 @@ import (
 
 	"github.com/version-fox/vfox-plus/mygo/phone/app"
 	"github.com/version-fox/vfox-plus/mygo/phone/i18n"
+	"github.com/version-fox/vfox-plus/mygo/phone/remote"
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
 )
 
@@ -75,21 +76,28 @@ func (r *Root) tasksPage(k kit.Ctx) {
 // cancelled since the last call with the same watch. The first call only records
 // the statuses. The window calls it on every frame with its one watch (see
 // Root.sync), so the message of a task that ends is shown once, on whatever page is
-// shown. A page with the dock of the tasks says nothing: the dock is where the
-// message would be. It reads the tasks of every environment of the computer, which
-// loads them when they are out of date, and it does nothing until they have loaded.
+// shown. The list of the tasks and its pages say a success themselves, and a page whose
+// dock shows a failure says that one; a failure stays until it is dismissed. It reads
+// the tasks of every environment of the computer, which loads them when they are out
+// of date, and it does nothing until they have loaded.
 func (r *Root) announceTasks(k kit.Ctx, watch *taskWatch) {
 	values, loaded := r.service.Tasks().Value()
 	if !loaded {
 		return
 	}
 	watch.place = r.taskPlace
-	messages := watch.observe(values)
-	if r.dockShown() {
-		return
-	}
-	for _, message := range messages {
-		k.Env.ShowSnackbar(kit.Snack{Text: message, Action: i18n.Text("view"), OnAction: r.openTasks})
+	page, onPage := r.app.Top()
+	onTasks := onPage && showsTasks(page.Kind)
+	for _, ended := range watch.observe(values) {
+		failed := ended.task.Status == remote.TaskFailed
+		if failed && r.dockSays(ended.task) || ended.task.Status == remote.TaskSucceeded && onTasks {
+			continue
+		}
+		snack := kit.Snack{Text: ended.text, Action: i18n.Text("view"), OnAction: r.openTasks}
+		if failed {
+			snack.Persist, snack.Closable, snack.CloseLabel = true, true, i18n.Text("close")
+		}
+		k.Env.ShowSnackbar(snack)
 	}
 }
 

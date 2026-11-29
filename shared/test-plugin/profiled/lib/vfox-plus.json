@@ -1,0 +1,20 @@
+{
+  "$schema": "https://raw.githubusercontent.com/version-fox/vfox-plus/main/shared/profile/schema.json",
+  "schema": 2,
+  "plugin": "profiled",
+  "shorthands": [
+    {
+      "name": "latest",
+      "meaning": { "en": "The newest release", "zh": "最新版本" }
+    }
+  ],
+  "variables": [
+    {
+      "key": "VFOX_PROFILED_MIRROR",
+      "label": { "en": "Download mirror", "zh": "下载镜像" },
+      "help": { "en": "Where the plugin would download from.", "zh": "插件下载的来源。" },
+      "kind": "url",
+      "presets": [{ "value": "https://example.org/profiled", "name": "example.org" }]
+    }
+  ]
+}

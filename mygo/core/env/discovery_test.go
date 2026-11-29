@@ -151,8 +151,12 @@ func (m *machine) wsl(args []string) (plan, error) {
 		if len(command) > 6 && command[0] == "sh" && command[6] == "docker" {
 			containers := map[string][]map[string]any{"default": m.insideDocker[name]}
 			inner, err := m.docker(command[7:], containers, []dockerContext{{Name: "default", DockerEndpoint: "unix:///var/run/docker.sock"}})
-			if err != nil || inner.local != nil {
-				return plan{}, errors.New("unexpected docker inside")
+			if err != nil {
+				return plan{}, err
+			}
+			if inner.local != nil {
+				// docker exec: the wrapper in the distribution runs the one in the container.
+				return plan{local: append(slices.Clone(command[:6]), inner.local...)}, nil
 			}
 			inner.stderr = marker + "1\n" + inner.stderr
 			return inner, nil
@@ -237,6 +241,13 @@ type finished int
 func (f finished) Wait() int { return int(f) }
 func (finished) Kill()       {}
 
+// stop stops a distribution.
+func (m *machine) stop(name string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.running, name)
+}
+
 func (m *machine) called(prefix string) []string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -300,6 +311,46 @@ func TestWSLDiscovery(t *testing.T) {
 		if calls := m.called("--distribution Debian 测试 --exec true"); len(calls) != 1 {
 			t.Errorf("calls %q", calls)
 		}
+	}
+}
+
+// A distribution that WSL stopped after the application connected to it is not
+// started again by the commands that follow, unless the user started it.
+func TestACommandDoesNotStartADistributionThatStopped(t *testing.T) {
+	trust := trustRunning
+	trustRunning = 0
+	t.Cleanup(func() { trustRunning = trust })
+	m := newMachine(t)
+	m.distributions = []string{"Ubuntu"}
+	m.running["Ubuntu"] = true
+	found, failures := Discover(context.Background(), m.host("windows"))
+	if len(failures) != 0 || len(found) != 1 {
+		t.Fatal(found, failures)
+	}
+	connection, err := found[0].Connect(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := connection.Runner.Run("true", nil, core.ProcessOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	m.stop("Ubuntu")
+	before := len(m.called("Ubuntu --exec"))
+	if _, err := connection.Runner.Run("true", nil, core.ProcessOptions{}); !errors.Is(err, ErrNotRunning) {
+		t.Errorf("run: %v", err)
+	}
+	if _, err := connection.Runner.Start("true", nil, core.ProcessOptions{}, discard{}); !errors.Is(err, ErrNotRunning) {
+		t.Errorf("start: %v", err)
+	}
+	if connection.Files.IsDir("/") {
+		t.Error("a folder of a stopped distribution was looked for")
+	}
+	if after := len(m.called("Ubuntu --exec")); after != before {
+		t.Errorf("a command reached the stopped distribution: %q", m.called("Ubuntu --exec"))
+	}
+	Keep(found[0])
+	if _, err := connection.Runner.Run("true", nil, core.ProcessOptions{}); err != nil {
+		t.Errorf("a distribution that the user started: %v", err)
 	}
 }
 
@@ -446,6 +497,49 @@ func TestContainerConnection(t *testing.T) {
 	for local, want := range map[string]string{"/home/me/project": "/workspaces/project", "/home/me/project/src/": "/workspaces/project/src", "/home/me/projects": ""} {
 		if got, ok := connection.TargetPath(context.Background(), local); got != want || ok != (want != "") {
 			t.Errorf("%s: %q %v", local, got, ok)
+		}
+	}
+}
+
+// A folder that the user chooses on Windows is found in a container whose mounts
+// name it in another case, and in a container of a distribution as the
+// distribution names it.
+func TestTheChosenFolderIsFoundInContainers(t *testing.T) {
+	m := newMachine(t)
+	m.distributions = []string{"Ubuntu"}
+	m.running["Ubuntu"] = true
+	m.contexts = []dockerContext{{Name: "desktop-linux", DockerEndpoint: "npipe:////./pipe/dockerDesktopLinuxEngine"}}
+	m.containers["desktop-linux"] = []map[string]any{devContainer("aaaaaaaaaaaa1111", `c:\Code\shared`, "running", nil)}
+	m.insideDocker["Ubuntu"] = []map[string]any{devContainer("bbbbbbbbbbbb2222", "/home/me/own", "running", nil)}
+	found, failures := Discover(context.Background(), m.host("windows"))
+	if len(failures) != 0 {
+		t.Fatal(failures)
+	}
+	for _, e := range found {
+		if e.Info().Kind != KindContainer {
+			continue
+		}
+		connection, err := e.Connect(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		chosen := map[string]string{
+			`C:\code\shared`:     "/workspaces/shared",
+			`C:\code\Shared\src`: "/workspaces/shared/src",
+			`C:\code\sharedx`:    "",
+		}
+		if e.Info().Via == "Ubuntu" {
+			// wslpath stands for /mnt/c/translated, which the container does not see.
+			chosen = map[string]string{
+				`\\wsl.localhost\Ubuntu\home\me\own\src`: "/workspaces/own/src",
+				`\\wsl.localhost\Ubuntu\home\me\Own`:     "",
+				`C:\Users\me`:                            "",
+			}
+		}
+		for local, want := range chosen {
+			if got, ok := connection.TargetPath(context.Background(), local); got != want || ok != (want != "") {
+				t.Errorf("%s in %s: %q %v, want %q", local, e.Info().Name, got, ok, want)
+			}
 		}
 	}
 }

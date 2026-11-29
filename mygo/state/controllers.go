@@ -82,7 +82,8 @@ func (c *SettingsController) Update(change func(settings.AppSettings) settings.A
 // VfoxAvailability tells whether vfox can be used:
 //
 //   - VfoxUnknown: not checked yet;
-//   - VfoxChecking: the executable is being probed;
+//   - VfoxChecking: the executable is being probed, and was not usable before: a
+//     vfox that worked stays usable while it is probed again (see Checking);
 //   - VfoxReady: vfox runs and reported its version;
 //   - VfoxNotFound: no vfox executable was found;
 //   - VfoxBroken: an executable was found but did not behave like vfox, or the
@@ -125,11 +126,17 @@ type VfoxController struct {
 	reach     func(context.Context) (*env.Connection, error)
 	connected func(*env.Connection)
 	context   context.Context
-	// connecting serializes the connections.
+	// connecting serializes the connections, and probing the probes, so that what
+	// the latest one found is kept.
 	connecting sync.Mutex
+	probing    sync.Mutex
 
-	mu            sync.Mutex
-	availability  VfoxAvailability
+	mu           sync.Mutex
+	availability VfoxAvailability
+	// checks counts the probes that run or wait, and resets the calls of Reset:
+	// what was connected to or probed before the latest of them is not kept.
+	checks        int
+	resets        int
 	executable    string
 	hasExecutable bool
 	custom        bool
@@ -145,7 +152,9 @@ type VfoxController struct {
 // NewVfoxController creates a controller that configures cli for vfox on the
 // machine of the application.
 func NewVfoxController(cli *vfox.Client, locator *vfox.VfoxLocator, environment map[string]string) *VfoxController {
-	return &VfoxController{cli: cli, locator: locator, environment: environment, goos: runtime.GOOS, availability: VfoxUnknown}
+	c := &VfoxController{cli: cli, locator: locator, environment: environment, goos: runtime.GOOS, availability: VfoxUnknown}
+	cli.SetCheck(c.findVersion)
+	return c
 }
 
 // newRemoteVfoxController creates a controller for vfox on another machine,
@@ -156,7 +165,19 @@ func newRemoteVfoxController(ctx context.Context, reach func(context.Context) (*
 	config := vfox.VfoxLaunchConfig{Executable: vfox.ExecutableName("linux"), NeutralDirectory: "/"}
 	c.cli = vfox.NewClient(connectedRunner{c}, config)
 	c.cli.SetPrepare(c.prepare)
+	c.cli.SetCheck(c.findVersion)
 	return c
+}
+
+// findVersion checks vfox for a client that does not know its version yet, such
+// as before a task of an environment that no page showed: an old vfox changes
+// nothing. It waits for a probe that runs, and probes where none found one.
+func (c *VfoxController) findVersion() {
+	c.probing.Lock()
+	c.probing.Unlock() //nolint:staticcheck // SA2001: waits for the probe that runs.
+	if _, found := c.Version(); !found {
+		c.Check()
+	}
 }
 
 // connectedRunner runs processes on the machine that a controller is connected
@@ -170,13 +191,24 @@ func (r connectedRunner) runner() (core.ProcessRunner, error) {
 	return nil, &env.UnreachableError{Message: "The environment is not connected."}
 }
 
+// noticeStopped checks vfox again when a command found its environment stopped
+// since the controller connected to it, so that the pages say that it is.
+func (r connectedRunner) noticeStopped(err error) {
+	// A check that runs finds it out itself.
+	if errors.Is(err, env.ErrNotRunning) && !r.controller.Checking() {
+		go r.controller.Check()
+	}
+}
+
 // Run implements core.ProcessRunner.
 func (r connectedRunner) Run(executable string, args []string, options core.ProcessOptions) (core.ProcessOutput, error) {
 	runner, err := r.runner()
 	if err != nil {
 		return core.ProcessOutput{}, err
 	}
-	return runner.Run(executable, args, options)
+	output, err := runner.Run(executable, args, options)
+	r.noticeStopped(err)
+	return output, err
 }
 
 // Start implements core.ProcessRunner.
@@ -185,7 +217,9 @@ func (r connectedRunner) Start(executable string, args []string, options core.Pr
 	if err != nil {
 		return nil, err
 	}
-	return runner.Start(executable, args, options, listener)
+	process, err := runner.Start(executable, args, options, listener)
+	r.noticeStopped(err)
+	return process, err
 }
 
 // Availability reports whether vfox can be used.
@@ -193,6 +227,13 @@ func (c *VfoxController) Availability() VfoxAvailability {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.availability
+}
+
+// Checking reports whether vfox is being probed.
+func (c *VfoxController) Checking() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.checks > 0
 }
 
 // Executable returns the executable in use, if one was found.
@@ -264,8 +305,15 @@ func (c *VfoxController) connect(again bool) error {
 	if !again && c.Connection() != nil {
 		return nil
 	}
+	c.mu.Lock()
+	resets := c.resets
+	c.mu.Unlock()
 	connection, err := c.reach(c.context)
 	c.mu.Lock()
+	if c.resets != resets {
+		c.mu.Unlock()
+		return &env.UnreachableError{Message: "The environment changed while it was connected to."}
+	}
 	c.connection = nil
 	if err == nil {
 		c.connection = connection
@@ -343,6 +391,7 @@ func (c *VfoxController) Configure(preference settings.EnvironmentSettings) {
 // when the environment changed.
 func (c *VfoxController) Reset() {
 	c.mu.Lock()
+	c.resets++
 	c.connection, c.checked, c.availability = nil, false, VfoxUnknown
 	c.version, c.hasVersion, c.err = "", false, nil
 	c.mu.Unlock()
@@ -366,18 +415,40 @@ func (c *VfoxController) EnsureChecked() {
 }
 
 // Check runs `vfox --version` to check that vfox works, after connecting to
-// another machine again. It blocks while vfox is probed. vfox older than the
-// minimum supported version is only read from: it changes nothing until the user
-// upgrades it.
+// another machine again. It blocks while vfox is probed, one probe at a time.
+// A vfox that worked stays usable until the probe says otherwise, so that the
+// pages do not give way to a loading indicator whenever a setting changes how
+// vfox runs. vfox older than the minimum supported version is only read from: it
+// changes nothing until the user upgrades it.
 func (c *VfoxController) Check() {
 	c.mu.Lock()
-	c.availability = VfoxChecking
+	if !c.availability.Usable() {
+		c.availability = VfoxChecking
+	}
 	c.checked = true
+	c.checks++
 	c.mu.Unlock()
 	c.NotifyListeners()
-	version, err := c.probe()
-	c.cli.SetVersion(version)
+	c.probeAndKeep()
+	c.NotifyListeners()
+}
+
+// probeAndKeep probes vfox and keeps what it found, unless the controller was
+// reset while it did.
+func (c *VfoxController) probeAndKeep() {
+	c.probing.Lock()
+	defer c.probing.Unlock()
 	c.mu.Lock()
+	resets := c.resets
+	c.mu.Unlock()
+	version, err := c.probe()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.checks--
+	if c.resets != resets {
+		return
+	}
+	c.cli.SetVersion(version)
 	switch {
 	case err == nil && !vfox.IsSupportedVersion(version):
 		c.version, c.hasVersion = version, true
@@ -405,8 +476,6 @@ func (c *VfoxController) Check() {
 			log.Printf("checking vfox failed: %v", err)
 		}
 	}
-	c.mu.Unlock()
-	c.NotifyListeners()
 }
 
 // probe is the version of vfox.

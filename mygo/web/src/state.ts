@@ -48,6 +48,8 @@ export const state = {
   prevTasks: {} as Record<number, TaskStatus>,
   projects: null as Projects | null,
   projectsError: "",
+  /** The folder of the project that the details showed last, which they keep while it is listed. */
+  shownProject: null as string | null,
   /** The installations of the conveyor, those of every environment, as the scene said them last. */
   pipeline: null as Pipeline | null,
   /** What the pictures of the overview show of the environment, and whether it could not be read. */
@@ -69,6 +71,7 @@ export function forgetEnvironmentData(): void {
   state.inventory = null;
   state.projects = null;
   state.projectsError = "";
+  state.shownProject = null;
   state.scene = null;
   state.sceneFailed = false;
   state.sceneStale = true;

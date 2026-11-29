@@ -21,7 +21,7 @@ import { html, nothing } from "lit-html";
 import { live } from "lit-html/directives/live.js";
 import { repeat } from "lit-html/directives/repeat.js";
 import type { InstalledSdk } from "./api";
-import { loadInventory, refreshAll } from "./data";
+import { refreshAll, reloadInstalled } from "./data";
 import { t, tn } from "./i18n";
 import { twoPanes } from "./layout";
 import { update } from "./render";
@@ -97,7 +97,7 @@ function row(sdk: InstalledSdk, shown: string | null) {
 
 function list(shown: string | null) {
   const section = state.inventory?.installed;
-  const status = sectionStatus(section, () => void loadInventory());
+  const status = sectionStatus(section, () => void reloadInstalled());
   if (status) return status;
   if (!installedList().length) {
     return stateBlock({
@@ -121,7 +121,7 @@ function list(shown: string | null) {
 }
 
 function refresh(): void {
-  void refreshAll();
+  void refreshAll(true);
   if (state.detail) void readDetail(state.detail);
 }
 

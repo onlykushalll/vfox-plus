@@ -56,6 +56,11 @@ export function useInProject(path: string, sdk: string, version: string): Promis
   return runTask({ operation: "use", sdk, version, scope: "project", path });
 }
 
+/** Queues the removal of a tool from the .vfox.toml of a project. */
+export function removeTool(path: string, sdk: string): Promise<boolean> {
+  return runTask({ operation: "unuse", sdk, scope: "project", path });
+}
+
 /** Adds a folder that the computer suggests, and opens it. */
 export async function addProject(path: string): Promise<boolean> {
   const environment = state.environment;

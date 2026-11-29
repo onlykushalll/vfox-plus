@@ -16,7 +16,8 @@ package screens
 
 // The overview tab: what runs now, what needs the person, the versions in use, how a
 // terminal uses them, and what ran lately. What needs the person is in
-// overview_attention.go, and the card of the terminal in overview_shell.go.
+// overview_attention.go, the pictures of what runs and of what is in use in
+// overview_pictures.go, and the card of the terminal in overview_shell.go.
 
 import (
 	"cmp"
@@ -49,9 +50,7 @@ func (r *Root) overviewTab(k kit.Ctx) {
 			ui.Column(k.Context).Padding(0, 16, 24, 16).Children(func() {
 				tasks, _ := r.service.Tasks().Value()
 				active := activeTasks(tasks)
-				if len(active) > 0 {
-					r.overviewTasks(k, "activity", i18n.Text("activity"), active)
-				}
+				r.overviewActivity(k, active)
 				if environmentDown(view) {
 					// The overview scrolls already.
 					r.environmentMessage(k, view, func(spec kit.StatusSpec) { kit.StatusMessage(k, spec) })
@@ -119,28 +118,75 @@ func recentTasks(tasks []remote.Task) []remote.Task {
 	return ended[:min(len(ended), overviewRecent)]
 }
 
+// overviewActivity is what installs, on the conveyor, and the tasks that wait or
+// run; nothing without either.
+func (r *Root) overviewActivity(k kit.Ctx, active []remote.Task) {
+	pictured, loaded := r.service.Scene().Value()
+	if !loaded || pictured.Pipeline.IsEmpty() {
+		if len(active) > 0 {
+			r.overviewTasks(k, "activity", i18n.Text("activity"), active)
+		}
+		return
+	}
+	ui.Column(k.Key("activity")).Children(func() {
+		r.tasksHeader(k, i18n.Text("activity"))
+		r.conveyor(k, pictured.Pipeline)
+		if len(active) > 0 {
+			r.taskRows(k, active).Margin(12, 0, 0, 0)
+		}
+	})
+}
+
 // overviewTasks is a group of the overview that lists tasks, as the list of tasks
 // does, with the button that shows all of them.
 func (r *Root) overviewTasks(k kit.Ctx, id, title string, tasks []remote.Task) {
 	ui.Column(k.Key(id)).Children(func() {
-		kit.GroupHeader(k, title, func() {
-			kit.Button(k, kit.ButtonSpec{ID: "allTasks", Kind: kit.TextButton, Label: i18n.Text("allTasks"), OnClick: r.openTasks})
-		}).AlignItems(ui.Center)
-		ui.Column(k.Context).Gap(2).Children(func() {
-			for i, task := range tasks {
-				r.taskRow(k, task, kit.PositionOf(i, len(tasks)))
-			}
-		})
+		r.tasksHeader(k, title)
+		r.taskRows(k, tasks)
 	})
 }
 
-// overviewInUse lists the versions in use: the global version of each SDK, which
-// opens the SDK, and then each project with the versions that its .vfox.toml puts in
-// effect, which opens the project.
+// tasksHeader is the title of a group of tasks, with the button that shows all of
+// them.
+func (r *Root) tasksHeader(k kit.Ctx, title string) {
+	kit.GroupHeader(k, title, func() {
+		kit.Button(k, kit.ButtonSpec{ID: "allTasks", Kind: kit.TextButton, Label: i18n.Text("allTasks"), OnClick: r.openTasks})
+	}).AlignItems(ui.Center)
+}
+
+// taskRows is the segmented list of tasks.
+func (r *Root) taskRows(k kit.Ctx, tasks []remote.Task) ui.Element {
+	return ui.Column(k.Context).Gap(2).Children(func() {
+		for i, task := range tasks {
+			r.taskRow(k, task, kit.PositionOf(i, len(tasks)))
+		}
+	})
+}
+
+// overviewInUse is what is in use, as the map of the environment or as lists,
+// which the header chooses between: the global version of each SDK, which opens the
+// SDK, and then each project with the versions that its .vfox.toml puts in effect,
+// which opens the project. Where there is nothing to draw, the lists are shown
+// without the choice.
 func (r *Root) overviewInUse(k kit.Ctx, inventory app.Resource[remote.Inventory]) {
 	cs := k.Colors()
+	pictures := r.service.Scene()
+	pictured, drawn := pictures.Value()
+	// A map of nothing says less than the list, which says that nothing is in use.
+	drawable := drawn && len(pictured.Map.Links) > 0
+	view := viewList
+	if drawable && !r.prefersList() {
+		view = viewMap
+	}
+	// The map that the person chose comes with the pictures: no list shows in its
+	// place while they are read.
+	waiting := !drawn && pictures.Err() == nil && !r.prefersList()
 	ui.Column(k.Key("inUse")).Gap(8).Children(func() {
-		kit.GroupHeader(k, i18n.Text("inUse"), nil)
+		var choice func()
+		if drawable {
+			choice = func() { r.viewChoice(k, view) }
+		}
+		kit.GroupHeader(k, i18n.Text("inUse"), choice)
 		value, loaded := inventory.Value()
 		switch {
 		case !loaded && inventory.Err() != nil:
@@ -151,6 +197,12 @@ func (r *Root) overviewInUse(k kit.Ctx, inventory app.Resource[remote.Inventory]
 			return
 		case value.Installed.Error != "":
 			kit.Label(k, value.Installed.Error, kit.Type(kit.BodyMedium), cs.Error).Margin(0, 16)
+			return
+		case waiting:
+			kit.Label(k, i18n.Text("loading"), kit.Type(kit.BodyMedium), cs.OnSurfaceVariant).Margin(0, 16)
+			return
+		case view == viewMap:
+			r.mapCard(k, pictured.Map)
 			return
 		}
 		var global []kit.ListItemSpec
