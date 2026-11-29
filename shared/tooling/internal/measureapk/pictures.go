@@ -167,7 +167,8 @@ func (s *session) settle(before []byte) {
 // keeps the dump of the screen beside the screenshots, which says what the picture is of when the labels
 // of a screen change.
 //
-// When the computer does not answer, the app says so in a strip above the page, and the picture must not show it.
+// When the computer does not answer, the app says so in a strip above the page (see hasStrip), and the picture must not
+// show it.
 // On a slow emulator the app says it for a moment, after a change of theme for one. The screen is looked at
 // before the screenshot and after it, and the picture is taken again while either has the strip.
 func (s *session) picture(c config, name string) error {
@@ -186,7 +187,7 @@ func (s *session) picture(c config, name string) error {
 		if err == nil {
 			kept = after
 		}
-		if !hasLabel(before.elements, unreachableLabel) && !hasLabel(after.elements, unreachableLabel) {
+		if !hasStrip(before) && !hasStrip(after) {
 			break
 		}
 		if attempt == pictureAttempts {
@@ -199,6 +200,12 @@ func (s *session) picture(c config, name string) error {
 	s.keepDump(c.shots, "picture-"+name, kept)
 	fmt.Fprintf(s.log, "picture %s\n", name)
 	return nil
+}
+
+// hasStrip reports whether the screen of a page of the paired app has the strip that says that the computer did not
+// answer.
+func hasStrip(shot screen) bool {
+	return hasLabel(shot.elements, unreachableLabel)
 }
 
 // unpairedPictures takes the pictures of the pairing page, in the light theme and in the dark one, of the
@@ -310,7 +317,7 @@ func (s *session) morePictures(c config) error {
 // tapAndSettle taps the element whose label matches pattern, which is what, and waits for what it opens. A screen that
 // does not show it is kept as name-not-found beside the screenshots.
 func (s *session) tapAndSettle(c config, pattern *regexp.Regexp, what, name string) error {
-	shot, err := s.tapWhen(pattern, tabTimeout, what)
+	shot, err := s.tapOnPage(pattern, tabTimeout, what)
 	if err != nil {
 		s.keepDump(c.shots, name+"-not-found", shot)
 		return err
@@ -337,9 +344,10 @@ func (s *session) tapBelow(pattern, bar *regexp.Regexp, timeout time.Duration, w
 	var last screen
 	for {
 		shot, err := s.dump()
+		strip := err == nil && hasStrip(shot)
 		if err == nil {
 			last = shot
-			if target, ok := aboveBar(shot.elements, pattern, bar); ok {
+			if target, ok := aboveBar(shot.elements, pattern, bar); ok && !strip {
 				x, y := target.center()
 				if _, err := s.adb("shell", fmt.Sprintf("input tap %d %d", x, y)); err != nil {
 					return shot, err
@@ -350,8 +358,11 @@ func (s *session) tapBelow(pattern, bar *regexp.Regexp, timeout time.Duration, w
 		if !s.now().Before(deadline) {
 			return last, fmt.Errorf("no %s above the bar of the tabs within %s: the screen has %s", what, timeout, labelsOf(last.elements))
 		}
-		if _, err := s.adb("shell", swipeUp); err != nil {
-			return last, err
+		// A page with the strip is waited on where it is (see tapOnPage).
+		if !strip {
+			if _, err := s.adb("shell", swipeUp); err != nil {
+				return last, err
+			}
 		}
 		s.sleep(pollInterval)
 	}

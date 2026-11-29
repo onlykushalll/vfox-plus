@@ -1559,6 +1559,59 @@ func TestAButtonThatNeverComesAboveTheBarIsAnError(t *testing.T) {
 	}
 }
 
+// TestATapOnAPageWaitsForTheStripToGo is the strip that says that the computer did not answer, over a page: it moves
+// what is under it, so that a tap aimed at the screen with the strip lands elsewhere once it has gone. The tool taps the
+// button on the first screen without it.
+func TestATapOnAPageWaitsForTheStripToGo(t *testing.T) {
+	d, s, _, c := pictureOfHome(t, 2)
+	d.machine.now = "toolchain"
+	if err := s.tapAndSettle(c, registryLabel, "button that opens the registry", "registry"); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"800 250"}; !slices.Equal(d.taps, want) {
+		t.Errorf("the taps were %v, want %v", d.taps, want)
+	}
+	if got := len(d.machine.seen); got != 3 {
+		t.Errorf("the screen was dumped %d times, want 3: two with the strip, then one without it", got)
+	}
+	if d.machine.now != "registry" {
+		t.Errorf("the screen is %q, want the registry", d.machine.now)
+	}
+}
+
+// TestATapBelowWaitsForTheStripToGo is the strip over a page that shows the button that is looked for: it is waited on
+// without a tap or a swipe.
+func TestATapBelowWaitsForTheStripToGo(t *testing.T) {
+	d, s, _, _ := pictureOfHome(t, 2)
+	d.machine.now = "overview-end"
+	if _, err := s.tapBelow(allTasksLabel, tabs[0].label, tabTimeout, "button that lists all tasks"); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"920 1900"}; !slices.Equal(d.taps, want) {
+		t.Errorf("the taps were %v, want %v", d.taps, want)
+	}
+	if got := len(d.machine.seen); got != 3 {
+		t.Errorf("the screen was dumped %d times, want 3: two with the strip, then one without it", got)
+	}
+	if slices.Contains(d.commands, "shell "+swipeUp) {
+		t.Error("the page was swiped up while the strip was over it")
+	}
+}
+
+// TestATapOnAPageThatKeepsTheStripFails is a computer that never answers: nothing is tapped, and the error says what the
+// screen has.
+func TestATapOnAPageThatKeepsTheStripFails(t *testing.T) {
+	d, s, _, c := pictureOfHome(t, 1000)
+	d.machine.now = "toolchain"
+	err := s.tapAndSettle(c, registryLabel, "button that opens the registry", "registry")
+	if err == nil || !strings.Contains(err.Error(), "did not answer") {
+		t.Fatalf("tapAndSettle = %v, want the strip that stays to be reported", err)
+	}
+	if len(d.taps) != 0 {
+		t.Errorf("the taps were %v, want none on a screen with the strip", d.taps)
+	}
+}
+
 // TestADialogThatNeverGoesIsNotWaitedOnForEver is the process that never answers: the tool taps Wait a few times and then
 // takes the screen as it is, which says what is on it.
 func TestADialogThatNeverGoesIsNotWaitedOnForEver(t *testing.T) {

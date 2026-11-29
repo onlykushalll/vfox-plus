@@ -781,13 +781,25 @@ func (s *session) waitForLog(pattern *regexp.Regexp, timeout time.Duration) ([]s
 // lowest of them (a tab bar is at the bottom), and returns the screen. The screen it returns when
 // it fails is the last one it dumped.
 func (s *session) tapWhen(pattern *regexp.Regexp, timeout time.Duration, what string) (screen, error) {
+	return s.tapWhere(pattern, timeout, what, func(screen) bool { return true })
+}
+
+// tapOnPage is tapWhen on a page of the app that has paired. When the app loses its connection, which it does for a
+// moment on a slow emulator, a strip above the page says so and moves what is under it: a tap that is aimed at a screen
+// with the strip lands elsewhere once the strip has gone, so the tool waits for a screen without it.
+func (s *session) tapOnPage(pattern *regexp.Regexp, timeout time.Duration, what string) (screen, error) {
+	return s.tapWhere(pattern, timeout, what, func(shot screen) bool { return !hasStrip(shot) })
+}
+
+// tapWhere is tapWhen on the screens that ready accepts.
+func (s *session) tapWhere(pattern *regexp.Regexp, timeout time.Duration, what string, ready func(screen) bool) (screen, error) {
 	deadline := s.now().Add(timeout)
 	var last screen
 	for {
 		shot, err := s.dump()
 		if err == nil {
 			last = shot
-			if target, ok := lowestClickable(shot.elements, pattern); ok {
+			if target, ok := lowestClickable(shot.elements, pattern); ok && ready(shot) {
 				x, y := target.center()
 				if _, err := s.adb("shell", fmt.Sprintf("input tap %d %d", x, y)); err != nil {
 					return shot, err
