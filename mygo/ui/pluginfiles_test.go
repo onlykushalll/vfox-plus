@@ -23,6 +23,7 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
 	"github.com/version-fox/vfox-plus/mygo/internal/testsupport"
+	"github.com/version-fox/vfox-plus/mygo/state"
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
 )
 
@@ -75,12 +76,23 @@ func TestAPluginThatDescribesItself(t *testing.T) {
 		t.Fatalf("a question that is refused sets nothing: %q", got)
 	}
 	ta.click(kit.RoleSwitch, "Quiet builds")
-	ta.button("Use value")
+	// A variable that changes has vfox checked again, which shows another page
+	// meanwhile.
+	changed := func(change func()) {
+		t.Helper()
+		checks := len(runner.Calls("--version"))
+		change()
+		ta.until("vfox checked again", func() bool {
+			return len(runner.Calls("--version")) > checks && ta.app.model().Vfox.Availability() == state.VfoxReady
+		})
+		ta.settle()
+	}
+	changed(func() { ta.button("Use value") })
 	if got := ta.app.model().PluginVariable("VFOX_RUBY_QUIET"); got != "1" {
 		t.Fatalf("stored %q", got)
 	}
 	// Switching it off takes it away, which needs no question.
-	ta.click(kit.RoleSwitch, "Quiet builds")
+	changed(func() { ta.click(kit.RoleSwitch, "Quiet builds") })
 	if got := ta.app.model().PluginVariable("VFOX_RUBY_QUIET"); got != "" || ta.text("Use this value?") {
 		t.Fatalf("stored %q", got)
 	}
