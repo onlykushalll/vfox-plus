@@ -82,9 +82,29 @@ func (r *Root) pageBody(k kit.Ctx, page app.Page) {
 	}
 }
 
+// largeText is the scale of the text from which a message of a whole view scrolls, as
+// the room above the dock may not hold it.
+const largeText = 1.3
+
+// statusView is a message that takes the whole of a view, in its middle, which
+// scrolls where the text is large.
+func statusView(k kit.Ctx, spec kit.StatusSpec) {
+	if k.Theme().TextScale <= largeText {
+		kit.StatusMessage(k, spec)
+		return
+	}
+	ui.Scroll(k.Context).Grow(1).Shrink(1).Children(func() {
+		kit.StatusMessage(k, spec)
+	})
+}
+
 // headerRoom is the room in ems that the text of the header of a page of one thing
-// asks for before its buttons may sit beside it.
-const headerRoom = 6
+// asks for before its buttons may sit beside it, and headerBeside what the page, the
+// mark and the gap take of the width of the window beside the text.
+const (
+	headerRoom   = 6
+	headerBeside = 32 + 44 + 12
+)
 
 // headerRow is the header of a page of one thing, an SDK or a project: its mark, its
 // text (headerText) and its buttons (headerActions), which go under the text where
@@ -93,9 +113,19 @@ func headerRow(k kit.Ctx, content func()) {
 	ui.Row(k.Context).Wrap().Gap(12).GapY(4).AlignItems(ui.Center).Children(content)
 }
 
-// headerText is the text of a headerRow, which takes the room that the buttons leave.
-func headerText(k kit.Ctx, content func()) {
-	room := headerRoom * kit.Type(kit.BodyLarge).Size * k.Theme().TextScale
+// headerText is the text of a headerRow, which takes the room that the buttons
+// leave. It asks for headerRoom ems at the least, and for the width of its title, up
+// to the width of a line beside the mark, so that the buttons go under it before a
+// word of the title is broken; title is "" for a header without one.
+func headerText(k kit.Ctx, title string, content func()) {
+	scale := k.Theme().TextScale
+	room := headerRoom * kit.Type(kit.BodyLarge).Size * scale
+	if title != "" {
+		style := kit.Type(kit.TitleLarge)
+		natural, _ := k.MeasureText(0, ui.Span{Text: title, Size: style.Size * scale, Weight: style.Weight})
+		width, _ := k.Size()
+		room = max(room, min(natural, width-headerBeside))
+	}
 	ui.Column(k.Context).Grow(100).Shrink(1).Basis(room).MinWidth(0).Gap(2).Children(content)
 }
 

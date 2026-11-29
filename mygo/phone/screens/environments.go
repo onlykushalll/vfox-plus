@@ -220,15 +220,15 @@ func (r *Root) environmentUnavailable(k kit.Ctx, title string, view environmentV
 	ui.Column(k.Context).Fill().Children(func() {
 		kit.PageHeader(k, title, "", nil)
 		ui.Column(k.Context).Grow(1).Shrink(1).Children(func() {
-			r.environmentMessage(k, view)
+			r.environmentMessage(k, view, func(spec kit.StatusSpec) { statusView(k, spec) })
 		})
 	})
 	return true
 }
 
 // environmentMessage says why vfox cannot run in the chosen environment, with the
-// button that starts it or tries again.
-func (r *Root) environmentMessage(k kit.Ctx, view environmentView) {
+// button that starts it or tries again. show draws the message.
+func (r *Root) environmentMessage(k kit.Ctx, view environmentView, show func(kit.StatusSpec)) {
 	e := view.chosen
 	named := strings.NewReplacer("{name}", environmentName(e))
 	retry := func() {
@@ -238,17 +238,17 @@ func (r *Root) environmentMessage(k kit.Ctx, view environmentView) {
 	}
 	switch view.vfox.Availability {
 	case remote.AvailabilityStopped:
-		kit.StatusMessage(k, kit.StatusSpec{
+		show(kit.StatusSpec{
 			Icon: environmentIcon(e), Title: named.Replace(i18n.Text("envStoppedTitle")), Body: i18n.Text("envStoppedBody"),
 			Actions: []func(){func() { r.environmentStartButton(k, e) }},
 		})
 	case remote.AvailabilityNotFound:
-		kit.StatusMessage(k, kit.StatusSpec{
+		show(kit.StatusSpec{
 			Icon: "notFound", Title: named.Replace(i18n.Text("envNoVfoxTitle")), Body: i18n.Text("envNoVfoxBody"),
 			Actions: []func(){retry},
 		})
 	case remote.AvailabilityBroken:
-		kit.StatusMessage(k, kit.StatusSpec{
+		show(kit.StatusSpec{
 			Icon: "error", IsError: true, Title: named.Replace(i18n.Text("envBrokenTitle")), Body: view.vfox.Error,
 			Actions: []func(){retry},
 		})

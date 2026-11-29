@@ -89,7 +89,7 @@ func (r *Root) openAddProject() {
 // confirmRemoveProject asks before a project is removed from the list, whose files
 // stay, and closes its page.
 func (r *Root) confirmRemoveProject(path string) {
-	confirmDialog(r.env, "removeProject/"+path, "removePlugin", i18n.Text("removeFromList"), i18n.Text("filesStay"),
+	confirmDialog(r.env, "removeProject/"+path, "close", i18n.Text("removeFromList"), i18n.Text("filesStay"),
 		i18n.Text("remove"), false, func() {
 			r.Do(func(ctx context.Context) error {
 				return r.service.RemoveProject(ctx, path)

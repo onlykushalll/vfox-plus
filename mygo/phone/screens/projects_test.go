@@ -331,7 +331,7 @@ func TestTheOtherStatesOfAProject(t *testing.T) {
 	root, tt := projectWindow(t, fake)
 	for path, want := range map[string][]string{
 		"/workspaces/web": {"web", "Dev container", "No .vfox.toml yet", "Add tool"},
-		"/home/me/broken": {"broken", "Request failed.", "permission denied", "Remove from list"},
+		"/home/me/broken": {"broken", "The folder cannot be read", "permission denied", "Remove from list"},
 		"/home/me/new":    {"new", "Loading…"},
 		"/home/me/gone":   {"The computer no longer has this."},
 	} {

@@ -70,6 +70,10 @@ func init() {
 			"No .vfox.toml yet",
 			"还没有 .vfox.toml",
 		},
+		"projectUnreadable": {
+			"The folder cannot be read",
+			"无法读取这个文件夹",
+		},
 		"removeFromList": {
 			"Remove from list",
 			"从列表移除",

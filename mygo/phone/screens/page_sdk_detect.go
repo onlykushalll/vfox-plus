@@ -62,7 +62,7 @@ func (r *Root) sdkNoVersions(k kit.Ctx, name string, profile app.Resource[*remot
 // sdkDownloadFirst says that no version of the plugin is installed, and offers the
 // versions that can be downloaded.
 func (r *Root) sdkDownloadFirst(k kit.Ctx, name string) {
-	kit.StatusMessage(k, kit.StatusSpec{
+	statusView(k, kit.StatusSpec{
 		Icon:  "install",
 		Title: i18n.Text("noVersions"),
 		Actions: []func(){func() {

@@ -37,7 +37,7 @@ func (r *Root) projectPage(k kit.Ctx, page app.Page) {
 	}
 	project, found := list.Find(page.Name)
 	if !found {
-		kit.StatusMessage(k, kit.StatusSpec{Icon: "notFound", Title: i18n.Text("errNotFound")})
+		statusView(k, kit.StatusSpec{Icon: "notFound", Title: i18n.Text("errNotFound")})
 		return
 	}
 	ui.Scroll(k.Context).Grow(1).Shrink(1).Children(func() {
@@ -67,7 +67,7 @@ func (r *Root) projectHeader(k kit.Ctx, project remote.Project) {
 	cs := k.Colors()
 	headerRow(k, func() {
 		projectBadge(k, 44)
-		headerText(k, func() {
+		headerText(k, project.Name, func() {
 			ui.Row(k.Context).Gap(8).GapY(4).Wrap().AlignItems(ui.Center).Children(func() {
 				kit.Label(k, project.Name, kit.Type(kit.TitleLarge), cs.OnSurface, kit.Breakable())
 				if project.Source == remote.ProjectContainer {
@@ -84,7 +84,7 @@ func (r *Root) projectHeader(k kit.Ctx, project remote.Project) {
 				kit.IconButton(k, kit.IconButtonSpec{
 					ID: "projectMenu", Icon: "more", Tooltip: i18n.Text("actions"),
 					Menu: []kit.MenuItem{{
-						Label: i18n.Text("removeFromList"), Icon: "removePlugin", Danger: true,
+						Label: i18n.Text("removeFromList"), Icon: "close",
 						OnClick: func() { r.confirmRemoveProject(project.Path) },
 					}},
 				})
@@ -100,13 +100,13 @@ func (r *Root) projectError(k kit.Ctx, project remote.Project) {
 	if project.Source == remote.ProjectAdded {
 		actions = append(actions, func() {
 			kit.Button(k, kit.ButtonSpec{
-				ID: "projectRemove", Kind: kit.TonalButton, Label: i18n.Text("removeFromList"), Icon: "removePlugin",
+				ID: "projectRemove", Kind: kit.TonalButton, Label: i18n.Text("removeFromList"), Icon: "close",
 				OnClick: func() { r.confirmRemoveProject(project.Path) },
 			})
 		})
 	}
 	kit.StatusMessage(k, kit.StatusSpec{
-		Icon: "error", IsError: true, Title: i18n.Text("failed"), Body: project.Error, Actions: actions,
+		Icon: "error", IsError: true, Title: i18n.Text("projectUnreadable"), Body: project.Error, Actions: actions,
 	})
 }
 

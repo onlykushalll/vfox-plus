@@ -56,13 +56,13 @@ func (r *Root) projectsBody(k kit.Ctx) {
 		return
 	}
 	if len(list.Projects) == 0 && len(list.Suggestions) == 0 {
-		r.noProjects(k)
+		statusView(k, r.noProjects(k))
 		return
 	}
 	ui.Scroll(k.Context).Grow(1).Shrink(1).Children(func() {
 		ui.Column(k.Context).Padding(0, 16, 24, 16).Gap(8).Children(func() {
 			if len(list.Projects) == 0 {
-				r.noProjects(k)
+				kit.StatusMessage(k, r.noProjects(k))
 			} else {
 				rows := make([]kit.ListItemSpec, 0, len(list.Projects))
 				for _, project := range list.Projects {
@@ -86,7 +86,7 @@ func (r *Root) projectList(k kit.Ctx) (remote.Projects, bool) {
 	list, loaded := res.Value()
 	switch {
 	case !loaded && app.KindOf(res.Err()) == app.KindNotFound:
-		kit.StatusMessage(k, kit.StatusSpec{Icon: "projects", Title: i18n.Text("projectsOld")})
+		statusView(k, kit.StatusSpec{Icon: "projects", Title: i18n.Text("projectsOld")})
 	case !loaded && res.Err() != nil:
 		r.sdkFailed(k, sdkErrorText(res.Err()))
 	case !loaded:
@@ -95,14 +95,14 @@ func (r *Root) projectList(k kit.Ctx) (remote.Projects, bool) {
 	return list, loaded
 }
 
-// noProjects says that there are no projects, and offers to add one.
-func (r *Root) noProjects(k kit.Ctx) {
-	kit.StatusMessage(k, kit.StatusSpec{
+// noProjects is the message that there are no projects, which offers to add one.
+func (r *Root) noProjects(k kit.Ctx) kit.StatusSpec {
+	return kit.StatusSpec{
 		Icon:    "projects",
 		Title:   i18n.Text("noProjects"),
 		Body:    i18n.Text("noProjectsBody"),
 		Actions: []func(){func() { r.addProjectButton(k, kit.FilledButton) }},
-	})
+	}
 }
 
 // addProjectButton opens the dialog that adds a project.

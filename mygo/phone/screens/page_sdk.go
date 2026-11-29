@@ -98,7 +98,7 @@ func (r *Root) sdkHeader(k kit.Ctx, name string) {
 	ui.Column(k.Context).Padding(12, 16, 0, 16).Gap(8).Children(func() {
 		headerRow(k, func() {
 			sdkAvatar(k, name, 44)
-			headerText(k, func() {
+			headerText(k, "", func() {
 				ui.Row(k.Context).Gap(8).GapY(4).Wrap().AlignItems(ui.Center).Children(func() {
 					switch {
 					case !loaded:

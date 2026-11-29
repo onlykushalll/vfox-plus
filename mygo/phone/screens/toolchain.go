@@ -109,7 +109,7 @@ func (r *Root) sdkListBody(k kit.Ctx) {
 // sdkNoPlugins says that no plugin is installed, and offers the plugin registry,
 // where one is added.
 func (r *Root) sdkNoPlugins(k kit.Ctx) {
-	kit.StatusMessage(k, kit.StatusSpec{
+	statusView(k, kit.StatusSpec{
 		Icon:    "toolchain",
 		Title:   i18n.Text("noSdks"),
 		Actions: []func(){func() { r.addPluginButton(k, "sdkAddPlugin") }},

@@ -53,7 +53,8 @@ func (r *Root) overviewTab(k kit.Ctx) {
 					r.overviewTasks(k, "activity", i18n.Text("activity"), active)
 				}
 				if environmentDown(view) {
-					r.environmentMessage(k, view)
+					// The overview scrolls already.
+					r.environmentMessage(k, view, func(spec kit.StatusSpec) { kit.StatusMessage(k, spec) })
 				} else {
 					r.overviewAttention(k, view)
 					r.overviewInUse(k, inventory)
