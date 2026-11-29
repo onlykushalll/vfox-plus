@@ -103,8 +103,8 @@ func Run(args []string) error {
 		config := appsession.Config{Name: "screenshots", Command: command, Fixtures: appsession.FixturesDir(root), Env: r.env, Settings: r.settings}
 		err := appsession.RunScenario(config, r.name, func(s *appsession.Session) {
 			// The startup overlay fades out after vfox is found; the first shot must
-			// wait for it, or the Home page is still dimmed.
-			s.WaitForText("Versions in use")
+			// wait for it, or the overview is still dimmed.
+			s.WaitForText("In use")
 			s.WaitUntil("the startup overlay to go away", 30*time.Second, func(t automation.Tree) bool { return !t.Shows("Looking for vfox…") })
 			r.scenario(s, shooter{outputDir})
 		})
@@ -118,23 +118,34 @@ func Run(args []string) error {
 // pages shows every page against the fake vfox, in the light theme and in the
 // dark, and in Chinese.
 func pages(s *appsession.Session, c shooter) {
-	c.shot(s, "home")
-	s.Navigate(appsession.SDKs)
+	c.shot(s, "overview")
+	s.Navigate(appsession.Toolchain)
 	s.ClickItem("nodejs")
 	s.WaitForText("Node.js runtime environment.")
-	c.shot(s, "sdks")
-	s.ClickButton("Available")
+	c.shot(s, "toolchain")
+	s.ClickButton("Add version")
 	s.WaitForText("877 versions")
-	c.shot(s, "available")
+	c.shot(s, "download")
 	s.Fill("Filter versions", "24.11.0", false)
 	s.WaitForText("1 version")
 	s.ClickButtonNear("24.11.0", "Install")
 	s.WaitForTask("Install nodejs@24.11.0")
-	s.Navigate(appsession.Tasks)
+	s.OpenTasks()
 	// A click on the row of a task shows what vfox printed.
 	s.ClickItem("Install nodejs@24.11.0")
 	c.shot(s, "tasks")
-	s.Navigate(appsession.Plugins)
+	// A project whose .vfox.toml names a version that is installed and one that is not.
+	project := filepath.Join(s.Sandbox, "payments-api")
+	s.Check(os.MkdirAll(project, 0o755) == nil, "the folder of the project can be made")
+	content := "[tools]\nmaven = \"3.9.16\"\nnodejs = \"24\"\n"
+	s.Check(os.WriteFile(filepath.Join(project, ".vfox.toml"), []byte(content), 0o644) == nil, "its .vfox.toml can be written")
+	s.Navigate(appsession.Projects)
+	s.ClickButton("Add project")
+	s.Fill("Project folder", project, false)
+	s.TapDialog(true)
+	s.WaitForText("maven 3.9.16")
+	c.shot(s, "projects")
+	s.OpenRegistry()
 	s.WaitForText("dotnet")
 	c.shot(s, "plugins")
 	s.ClickButton("Add from source…")
@@ -147,25 +158,25 @@ func pages(s *appsession.Session, c shooter) {
 
 	s.PressKey("dark")
 	s.ClickButton("Show labels")
-	s.Navigate(appsession.Home)
+	s.Navigate(appsession.Overview)
 	c.shot(s, "dark-expanded")
-	s.Navigate(appsession.SDKs)
+	s.Navigate(appsession.Toolchain)
 	s.ClickItem("maven")
 	s.WaitForText("3.8.9")
-	c.shot(s, "dark-sdks")
+	c.shot(s, "dark-toolchain")
 	s.ClickItem("nodejs")
 	s.WaitForText("Node.js runtime environment.")
-	s.ClickButton("Available")
+	s.ClickButton("Add version")
 	s.WaitForText("877 versions")
-	c.shot(s, "dark-available")
+	c.shot(s, "dark-download")
 
 	s.Navigate(appsession.Settings)
 	s.PressKey("light")
 	s.ClickButton("Hide labels")
 	s.PressKey("simplifiedChinese")
-	s.Navigate(appsession.Home)
-	s.WaitForText("正在使用的版本")
-	c.shot(s, "zh-home")
+	s.Navigate(appsession.Overview)
+	s.WaitForText("在用版本")
+	c.shot(s, "zh-overview")
 	s.Navigate(appsession.Settings)
 	s.WaitForText("插件仓库")
 	c.shot(s, "zh-settings")
@@ -232,9 +243,9 @@ func webInterface(w words) func(*appsession.Session, shooter) {
 
 // installing shows an installation in progress.
 func installing(s *appsession.Session, c shooter) {
-	s.Navigate(appsession.SDKs)
+	s.Navigate(appsession.Toolchain)
 	s.ClickItem("nodejs")
-	s.ClickButton("Available")
+	s.ClickButton("Add version")
 	s.WaitForText("877 versions")
 	s.ClickButtonNear("26.12.0", "Install")
 	s.WaitUntil("the download to start", 30*time.Second, func(t automation.Tree) bool {
@@ -249,12 +260,12 @@ func installing(s *appsession.Session, c shooter) {
 // installation by name, the options of Node.js, and its aliases and the link of an SDK. The
 // fake vfox plays a machine that has Java and Flutter installed next to Node.js.
 func profiles(s *appsession.Session, c shooter) {
-	s.Navigate(appsession.SDKs)
+	s.Navigate(appsession.Toolchain)
 	s.ClickItem("java")
 	s.WaitForText("Support for multiple JDK distributions, such as: Oracle, Graalvm, Eclipse & more.")
 	s.WaitForText("Liberica · JavaFX")
 	c.shot(s, "java-installed")
-	s.ClickButton("Available")
+	s.ClickButton("Add version")
 	s.WaitForText("75 versions")
 	c.shot(s, "java-available")
 	s.ClickButton("Distribution: OpenJDK")
@@ -265,7 +276,7 @@ func profiles(s *appsession.Session, c shooter) {
 	s.ClickButton("LTS")
 	s.WaitForTextGone("123 versions")
 	c.shot(s, "java-temurin")
-	s.ChooseMenuItem("More ways to add", "Install by name…")
+	s.ClickButton("Install by name…")
 	s.WaitForText("Install java by name")
 	s.ClickButton("21-tem")
 	s.WaitForText("The newest Temurin 21")
@@ -283,15 +294,15 @@ func profiles(s *appsession.Session, c shooter) {
 	s.ClickItem("OpenJDK")
 	s.WaitForText("75 versions")
 
-	s.Navigate(appsession.SDKs)
+	s.Navigate(appsession.Toolchain)
 	s.ClickItem("flutter")
-	s.ClickButton("Available")
+	s.ClickButton("Add version")
 	s.WaitForText("460 versions")
 	s.ClickButton("stable")
 	s.WaitForTextGone("460 versions")
 	c.shot(s, "flutter-available")
 
-	s.Navigate(appsession.SDKs)
+	s.Navigate(appsession.Toolchain)
 	s.ClickItem("nodejs")
 	s.ClickButton("Options")
 	s.WaitForText("Download mirror")
@@ -304,11 +315,11 @@ func profiles(s *appsession.Session, c shooter) {
 
 	s.Navigate(appsession.Settings)
 	s.PressKey("simplifiedChinese")
-	s.Navigate(appsession.SDKs)
+	s.Navigate(appsession.Toolchain)
 	s.WaitForText("下载镜像")
 	c.shot(s, "zh-options")
 	s.ClickItem("java")
-	s.ClickButton("可安装")
+	s.ClickButton("添加版本")
 	s.WaitForText("75 个版本")
 	c.shot(s, "zh-java-available")
 
@@ -317,7 +328,7 @@ func profiles(s *appsession.Session, c shooter) {
 	// page of the options was not scrolled when they were taken.
 	s.Navigate(appsession.Settings)
 	s.PressKey("english")
-	s.Navigate(appsession.SDKs)
+	s.Navigate(appsession.Toolchain)
 	s.ClickItem("nodejs")
 	s.ClickButton("Options")
 	scrollTo(s, "alias-set")
@@ -326,19 +337,20 @@ func profiles(s *appsession.Session, c shooter) {
 	s.WaitForText("Name an alias for nodejs")
 	c.shot(s, "alias-set")
 	s.TapDialog(false)
-	s.ClickButton("Available")
-	s.WaitForText("877 versions")
-	s.ChooseMenuItem("More ways to add", "Link existing…")
+	s.ClickItem("nodejs")
+	s.ClickButton("Versions (2)")
+	s.ChooseMenuItem("More ways to add", "Link one on this computer…")
+	s.ClickButton("Choose a folder…")
 	s.WaitForText("Link nodejs at a directory")
 	c.shot(s, "link-manual")
 	s.TapDialog(false)
 }
 
-// compactPages shows the Home page and the versions of Node.js in a window of the
+// compactPages shows the overview and the versions of Node.js in a window of the
 // compact layout, where the navigation is at the bottom.
 func compactPages(s *appsession.Session, c shooter) {
-	c.shot(s, "compact-home")
-	// The versions in use on the Home page lead to their SDK.
+	c.shot(s, "compact-overview")
+	// The versions in use on the overview lead to their plugin.
 	s.ClickItem("nodejs")
 	s.WaitForText("Node.js runtime environment.")
 	c.shot(s, "compact-detail")
@@ -347,7 +359,7 @@ func compactPages(s *appsession.Session, c shooter) {
 // pythonPages are the options of Python and its versions on the machine that has Python installed: the dialog of the
 // install method, the filter of the GraalPy builds, and the options in the dark theme, which the settings switch.
 func pythonPages(s *appsession.Session, c shooter) {
-	s.Navigate(appsession.SDKs)
+	s.Navigate(appsession.Toolchain)
 	s.ClickItem("python")
 	s.WaitForText("Python language support for CPython and GraalPy, https://www.python.org")
 	s.ClickButton("Options")
@@ -358,14 +370,14 @@ func pythonPages(s *appsession.Session, c shooter) {
 	c.shot(s, "python-install-method")
 	s.ClickButton("Save")
 	s.WaitForText("uv-build only · 1")
-	s.ClickButton("Available")
+	s.ClickButton("Add version")
 	s.ClickButton("GraalPy Community")
 	s.WaitForText("18 versions")
 	c.shot(s, "python-graalpy-community")
 
 	s.Navigate(appsession.Settings)
 	s.PressKey("dark")
-	s.Navigate(appsession.SDKs)
+	s.Navigate(appsession.Toolchain)
 	s.ClickItem("python")
 	s.ClickButton("Options")
 	s.WaitForText("Version used from legacy files")
@@ -377,7 +389,7 @@ func pythonPages(s *appsession.Session, c shooter) {
 // compactProfiles shows the distributions of Java in a window of the compact layout.
 func compactProfiles(s *appsession.Session, c shooter) {
 	s.ClickItem("java")
-	s.ClickButton("Available")
+	s.ClickButton("Add version")
 	s.WaitForText("75 versions")
 	s.ClickButton("Distribution: OpenJDK")
 	s.ClickItem("Temurin")

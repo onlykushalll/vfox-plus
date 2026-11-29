@@ -47,7 +47,7 @@ func runTray(command []string) error {
 // menu of the icon asks. The tools do what the menu does through the control file of the
 // end-to-end build, since a click on an icon of the taskbar is not for a program to make.
 func windowsTrayScenario(s *appsession.Session, executable string) {
-	s.WaitForText("Versions in use")
+	s.WaitForText("In use")
 	s.Step("home; " + windowsVersion() + "; " + desktopState(executable))
 	s.Check(len(iconOutcomes(s.LogText())) == 0, "an application with a window has no icon in the tray")
 	// What this desktop does with the icon of a program that does what every program does, to judge the

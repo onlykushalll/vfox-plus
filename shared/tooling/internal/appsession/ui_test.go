@@ -84,12 +84,12 @@ func TestNavigatePressesTheButtonOfTheNavigation(t *testing.T) {
 	s, app := newSession(t,
 		node("20", "", "list", ""),
 		// The same key deeper in the page is no page of the navigation.
-		keyed(node("21", "20", "button", "SDKs", press...), float64(1)),
-		keyed(node("10", "", "button", "SDKs", press...), float64(1)),
-		keyed(node("11", "", "button", "Plugins", press...), float64(2)),
+		keyed(node("21", "20", "button", "Toolchain", press...), float64(2)),
+		keyed(node("10", "", "button", "Toolchain", press...), float64(2)),
+		keyed(node("11", "", "button", "Projects", press...), float64(1)),
 	)
-	s.Navigate(SDKs)
-	s.Navigate(Plugins)
+	s.Navigate(Toolchain)
+	s.Navigate(Projects)
 	expectPressed(t, app, "10", "11")
 }
 
@@ -552,7 +552,7 @@ func TestRunReportsTheEndOfTheApplicationAndALongScreen(t *testing.T) {
 
 func TestRunReportsWhatTheApplicationWroteBesideWhatTheWindowShows(t *testing.T) {
 	out := captureReports(t)
-	s, app := newSession(t, node("1", "", "text", "Versions in use"))
+	s, app := newSession(t, node("1", "", "text", "In use"))
 
 	// An application that has written nothing has nothing to report.
 	_ = s.Run("quiet", func(s *Session) { s.Fail("look") })
@@ -566,7 +566,7 @@ func TestRunReportsWhatTheApplicationWroteBesideWhatTheWindowShows(t *testing.T)
 		t.Fatal(err)
 	}
 	_ = s.Run("short", func(s *Session) { s.Fail("look") })
-	want := "e2e: on screen:\ntext \"Versions in use\"\ne2e: the application wrote:\nno icon in the tray: nothing on the desktop shows tray icons\n"
+	want := "e2e: on screen:\ntext \"In use\"\ne2e: the application wrote:\nno icon in the tray: nothing on the desktop shows tray icons\n"
 	if !strings.Contains(out.String(), want) {
 		t.Errorf("the log is not reported after the screen, want %q in:\n%s", want, out)
 	}

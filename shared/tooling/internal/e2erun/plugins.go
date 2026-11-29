@@ -53,18 +53,18 @@ var profilePlugins = []struct{ name, description string }{
 // platform that offers that variable, and the install of a zig from its list of versions, which is filtered
 // to the one installed.
 func pluginsScenario(s *appsession.Session) {
-	s.WaitForText("Versions in use")
+	s.WaitForText("In use")
 	s.Step("home")
 
 	for _, p := range profilePlugins {
-		s.Navigate(appsession.SDKs)
+		s.Navigate(appsession.Toolchain)
 		s.ClickItem(p.name)
 		s.WaitForText(p.description)
 		s.Step(p.name)
 	}
 
 	// The prebuilt builds of Erlang/OTP: the choice of the release is a preset of the variable of the plugin.
-	s.Navigate(appsession.SDKs)
+	s.Navigate(appsession.Toolchain)
 	s.ClickItem("erlang")
 	s.ClickButton("Options")
 	if runtime.GOOS == "linux" {
@@ -80,9 +80,9 @@ func pluginsScenario(s *appsession.Session) {
 	s.Step("options")
 
 	// The install of zig 0.17.1: the list of its versions is filtered to that one name, which is installed.
-	s.Navigate(appsession.SDKs)
+	s.Navigate(appsession.Toolchain)
 	s.ClickItem("zig")
-	s.ClickButton("Available")
+	s.ClickButton("Add version")
 	s.Fill("Filter versions", "0.17.1", false)
 	s.WaitForText("1 version")
 	s.ClickButtonNear("0.17.1", "Install")

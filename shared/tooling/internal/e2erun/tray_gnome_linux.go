@@ -127,7 +127,7 @@ func indicator(key string) string { return "Main.panel.statusArea['" + key + "']
 
 // gnomeScenario is the application against the shell.
 func gnomeScenario(s *appsession.Session, host *trayhost.Host, sh shellOf) {
-	s.WaitForText("Versions in use")
+	s.WaitForText("In use")
 	s.Step("home")
 	s.Check(host.Registered() == 0, "an application with a window has no icon in the tray")
 

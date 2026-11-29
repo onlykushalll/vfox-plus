@@ -13,7 +13,7 @@
 // limitations under the License.
 
 // Package measure ports shared/tools/measure.sh: it starts the application with a
-// fresh HOME and the fake vfox of shared/fixtures, drives it to the Home page and to
+// fresh HOME and the fake vfox of shared/fixtures, drives it to the overview and to
 // the versions of Node.js through the automation plugin (see package appsession), and
 // prints the resident (RSS) and proportional (PSS) set size of the application and
 // all of its child processes at each measuring point.
@@ -191,7 +191,7 @@ func Run(args []string) error {
 	return appsession.RunScenario(config, "measure", func(s *appsession.Session) { scenario(s, output) })
 }
 
-// scenario opens the Home page and the versions of Node.js, and measures the
+// scenario opens the overview and the versions of Node.js, and measures the
 // application at both points (see docs/en/dev/memory.md).
 func scenario(s *appsession.Session, output string) {
 	measureAt := func(point string) {
@@ -211,12 +211,12 @@ func scenario(s *appsession.Session, output string) {
 			s.Fail("write %s: %v", output, err)
 		}
 	}
-	s.WaitForText("Versions in use")
+	s.WaitForText("In use")
 	s.Pause(settle)
 	measureAt("home")
-	s.Navigate(appsession.SDKs)
+	s.Navigate(appsession.Toolchain)
 	s.ClickItem("nodejs")
-	s.ClickButton("Available")
+	s.ClickButton("Add version")
 	s.WaitForText("877 versions")
 	s.Pause(settle)
 	measureAt("nodejs")

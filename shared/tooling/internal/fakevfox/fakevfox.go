@@ -65,6 +65,13 @@ func Run(args []string) error {
 	return nil
 }
 
+// hasProjectFile reports whether the folder is that of a project, which has the
+// .vfox.toml that `vfox current` reads there.
+func hasProjectFile(folder string) bool {
+	info, err := os.Stat(filepath.Join(folder, ".vfox.toml"))
+	return err == nil && !info.IsDir()
+}
+
 // runCommand executes the fake vfox command with args, writing standard
 // output to out and standard error to errOut, and returns the exit code the
 // invocation produces.
@@ -96,7 +103,8 @@ func runCommand(args []string, out, errOut io.Writer) int {
 			wd = cwd
 		}
 	}
-	if !isRoot(wd) && first != "use" && first != "unuse" {
+	aboutProject := first == "use" || first == "unuse" || first == "current" && hasProjectFile(wd)
+	if !isRoot(wd) && !aboutProject {
 		fmt.Fprintln(out, "not run in the root of the file system: "+wd)
 		return exitNotAtRoot
 	}

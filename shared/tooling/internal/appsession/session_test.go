@@ -47,7 +47,7 @@ func TestHelperApplication(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app := &fakeApp{nodes: []automation.Node{node("1", "", "text", "Versions in use")}}
+	app := &fakeApp{nodes: []automation.Node{node("1", "", "text", "In use")}}
 	go app.serve(listener)
 	if control := os.Getenv("VFOX_PLUS_E2E_CONTROL"); control != "" {
 		// What the application does with the file that the tools write a word into.
@@ -106,7 +106,7 @@ func TestRunScenarioStartsTheApplicationAndRemovesItsSandbox(t *testing.T) {
 	var sandbox string
 	err := RunScenario(config, "helper", func(s *Session) {
 		sandbox = s.Sandbox
-		s.WaitForText("Versions in use")
+		s.WaitForText("In use")
 		s.Check(s.Alive() && s.PID() > 0 && s.Client() != nil, "the application runs")
 		s.Check(strings.HasPrefix(filepath.Base(s.Sandbox), "vfox-plus-demo."), "the sandbox is named after the session")
 
@@ -154,7 +154,7 @@ func TestTheApplicationIsToldWhatAPersonDoes(t *testing.T) {
 	captureReports(t)
 	config := helperConfig(t, "serve")
 	err := RunScenario(config, "helper", func(s *Session) {
-		s.WaitForText("Versions in use")
+		s.WaitForText("In use")
 		for _, word := range []string{"close", "show", "quit"} {
 			s.Check(s.Tell(word) == nil, "the application is told "+word)
 			s.WaitFor("the application to take the word "+word, 10*time.Second, func() bool {
@@ -188,7 +188,7 @@ func TestTheSettingsAreWhereTheApplicationLooksForThem(t *testing.T) {
 }
 
 func TestAWindowIsThereUntilTheApplicationHasNone(t *testing.T) {
-	s, app := newSession(t, node("1", "", "text", "Versions in use"))
+	s, app := newSession(t, node("1", "", "text", "In use"))
 	if !s.HasWindow() {
 		t.Error("the application has its window")
 	}
@@ -219,7 +219,7 @@ func TestRunScenarioReportsAFailureWithWhatTheWindowShows(t *testing.T) {
 	if err == nil || err.Error() != "Check failed: the page is right" {
 		t.Fatalf("got %v, want the failure of the scenario", err)
 	}
-	if !strings.Contains(out.String(), "e2e: scenario helper FAILED: Check failed: the page is right\ne2e: on screen:\ntext \"Versions in use\"\n") {
+	if !strings.Contains(out.String(), "e2e: scenario helper FAILED: Check failed: the page is right\ne2e: on screen:\ntext \"In use\"\n") {
 		t.Errorf("the failure is not reported with the screen:\n%s", out)
 	}
 }

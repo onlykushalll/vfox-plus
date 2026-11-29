@@ -194,6 +194,22 @@ func TestRunCommandContract(t *testing.T) {
 		}
 	})
 
+	t.Run("current in a project", func(t *testing.T) {
+		folder := t.TempDir()
+		t.Setenv("PWD", folder)
+		t.Chdir(folder)
+		var out, errOut strings.Builder
+		if code := runCommand([]string{"current"}, &out, &errOut); code != exitNotAtRoot {
+			t.Errorf("exit code = %d without a .vfox.toml, want %d", code, exitNotAtRoot)
+		}
+		if err := os.WriteFile(filepath.Join(folder, ".vfox.toml"), []byte("[tools]\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if code := runCommand([]string{"current"}, &out, &errOut); code == exitNotAtRoot {
+			t.Errorf("current is refused in a project: %q", out.String())
+		}
+	})
+
 	t.Run("leaked PWD is ignored for the real root", func(t *testing.T) {
 		// The environment PWD leaks in through every launcher layer; only
 		// the working directory decides.

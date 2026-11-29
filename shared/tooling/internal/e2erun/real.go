@@ -72,7 +72,7 @@ func realScenario(s *appsession.Session, server, pluginSource string) {
 	s.Check(err == nil, "the test plugin can be read")
 	s.Check(os.WriteFile(localPlugin, source, 0o644) == nil, "the copy of the test plugin can be written")
 
-	s.WaitForText("Versions in use")
+	s.WaitForText("In use")
 	installed, _ := os.ReadDir(filepath.Join(home, ".vfox", "plugin"))
 	s.Check(len(installed) == 0, "no plugin is installed yet")
 
@@ -91,7 +91,7 @@ func realScenario(s *appsession.Session, server, pluginSource string) {
 
 	// Add the plugin from the registry.
 	s.Step("add a plugin from the registry")
-	s.Navigate(appsession.Plugins)
+	s.OpenRegistry()
 	s.WaitForText("testsdk")
 	s.ClickButton("Add")
 	s.WaitForTask("Add plugin testsdk")
@@ -110,10 +110,10 @@ func realScenario(s *appsession.Session, server, pluginSource string) {
 
 	// Search and install both versions.
 	s.Step("install")
-	s.Navigate(appsession.SDKs)
+	s.Navigate(appsession.Toolchain)
 	s.ClickItem("testsdk")
 	s.WaitForText("An offline SDK for the vfox-plus end-to-end tests.")
-	s.ClickButton("Available")
+	s.ClickButton("Add version")
 	s.WaitForText("2 versions")
 	s.WaitForText("LTS")
 	s.WaitForText("testtool 2.0")
@@ -161,7 +161,7 @@ func realScenario(s *appsession.Session, server, pluginSource string) {
 	s.Pause(500 * time.Millisecond)
 	// Install it again by its name, which vfox looks up while it installs.
 	s.Step("install by name")
-	s.ChooseMenuItem("More ways to add", "Install by name…")
+	s.ClickButton("Install by name…")
 	s.WaitForText("Install testsdk by name")
 	s.Fill("Version name", "1.0.0", false)
 	s.TapDialog(true)
@@ -169,8 +169,9 @@ func realScenario(s *appsession.Session, server, pluginSource string) {
 
 	// Make 2.0.0 the global default.
 	s.Step("use")
-	s.Navigate(appsession.SDKs)
-	s.ClickButton("Installed (2)")
+	s.Navigate(appsession.Toolchain)
+	s.ClickItem("testsdk")
+	s.WaitForText("Versions (2)")
 	s.WaitForText("1.0.0")
 	s.ClickButtonNear("2.0.0", "Use")
 	s.WaitForTask("Use testsdk@2.0.0")
@@ -186,7 +187,7 @@ func realScenario(s *appsession.Session, server, pluginSource string) {
 	s.WaitForText("Uninstall testsdk 1.0.0?")
 	s.TapDialog(true)
 	s.WaitForTask("Uninstall testsdk@1.0.0")
-	s.WaitForText("Installed (1)")
+	s.WaitForText("Versions (1)")
 
 	// Remove the second plugin.
 	s.Step("remove")
@@ -197,11 +198,27 @@ func realScenario(s *appsession.Session, server, pluginSource string) {
 	s.TapDialog(true)
 	s.WaitForTask("Remove plugin localsdk")
 	// The details leave the plugin that is gone, and open the one that is in use.
-	s.WaitForText("Installed (1)")
+	s.WaitForText("Versions (1)")
 	s.WaitUntil("the removed plugin to disappear from the list", 30*time.Second, func(t automation.Tree) bool {
 		_, listed := t.Find(func(n automation.Node) bool { return n.KeyText() == "sdk:localsdk" })
 		return !listed
 	})
+
+	// A project asks for the version that was removed: installing what it misses puts
+	// it back, as vfox says in the folder of the project.
+	s.Step("a project")
+	project := filepath.Join(s.Sandbox, "my project")
+	s.Check(os.MkdirAll(project, 0o755) == nil, "the folder of the project can be made")
+	content := "[tools]\ntestsdk = \"1.0.0\"\n"
+	s.Check(os.WriteFile(filepath.Join(project, ".vfox.toml"), []byte(content), 0o644) == nil, "its .vfox.toml can be written")
+	s.Navigate(appsession.Projects)
+	s.ClickButton("Add project")
+	s.Fill("Project folder", project, false)
+	s.TapDialog(true)
+	s.WaitForText("testsdk 1.0.0")
+	s.WaitForText("Not installed")
+	s.ClickButton("Install missing (1)")
+	s.WaitForText("Uses 1.0.0")
 
 	// Every task succeeded (the waits above fail on one that did not), the cancelled
 	// one apart, and vfox agrees with what the application shows.

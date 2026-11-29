@@ -15,18 +15,21 @@
 package e2erun
 
 import (
+	"os"
+	"path/filepath"
+
 	"github.com/version-fox/vfox-plus/shared/tooling/internal/appsession"
 )
 
-// fakeScenario is the application against the fake vfox: the Home page, the
-// versions of Node.js, using one and installing another.
+// fakeScenario is the application against the fake vfox: the overview, the
+// versions of Node.js, using one and installing another, and a project.
 func fakeScenario(s *appsession.Session) {
-	s.WaitForText("Versions in use")
-	s.Step("home")
-	// The executable of the settings is the one that the Home page names.
+	s.WaitForText("In use")
+	s.Step("overview")
+	// The executable of the settings is the one that the overview names.
 	s.WaitForText("vfox 1.1.0 · " + s.Vfox)
 
-	s.Navigate(appsession.SDKs)
+	s.Navigate(appsession.Toolchain)
 	s.ClickItem("nodejs")
 	s.WaitForText("Node.js runtime environment.")
 	s.Step("detail")
@@ -35,8 +38,8 @@ func fakeScenario(s *appsession.Session) {
 	s.ClickButton("Use")
 	s.WaitForTask("Use nodejs@22.21.0")
 
-	// Install a version from the available tab.
-	s.ClickButton("Available")
+	// Install a version from the ones to download.
+	s.ClickButton("Add version")
 	s.WaitForText("877 versions")
 	s.Fill("Filter versions", "24.11.0", false)
 	s.WaitForText("1 version")
@@ -44,7 +47,19 @@ func fakeScenario(s *appsession.Session) {
 	s.WaitForTask("Install nodejs@24.11.0")
 
 	// What vfox printed is kept with the task, under its row.
-	s.Navigate(appsession.Tasks)
+	s.OpenTasks()
 	s.ClickItem("Install nodejs@24.11.0")
 	s.WaitForTextContaining("Install nodejs@24.11.0 success!")
+
+	// A project asks for the versions that its .vfox.toml names.
+	s.Step("project")
+	project := filepath.Join(s.Sandbox, "my project")
+	s.Check(os.MkdirAll(project, 0o755) == nil, "the folder of the project can be made")
+	content := "[tools]\nnodejs = \"22.21.0\"\n"
+	s.Check(os.WriteFile(filepath.Join(project, ".vfox.toml"), []byte(content), 0o644) == nil, "its .vfox.toml can be written")
+	s.Navigate(appsession.Projects)
+	s.ClickButton("Add project")
+	s.Fill("Project folder", project, false)
+	s.TapDialog(true)
+	s.WaitForText("nodejs 22.21.0")
 }

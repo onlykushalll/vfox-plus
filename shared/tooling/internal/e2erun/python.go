@@ -37,10 +37,10 @@ func runPython(command []string) error {
 // install method is set to uv-build only, and the versions, where the filter of the GraalPy
 // builds narrows the list to the GraalPy Community releases and one of them is installed.
 func pythonScenario(s *appsession.Session) {
-	s.WaitForText("Versions in use")
+	s.WaitForText("In use")
 	s.Step("home")
 
-	s.Navigate(appsession.SDKs)
+	s.Navigate(appsession.Toolchain)
 	s.ClickItem("python")
 	s.WaitForText("Python language support for CPython and GraalPy, https://www.python.org")
 	s.Step("detail")
@@ -63,7 +63,7 @@ func pythonScenario(s *appsession.Session) {
 
 	// The filter of the GraalPy builds: 18 of the 999 versions that the plugin lists. The one that is
 	// installed is found by its name in the filter, as the fake scenario does, so that one row is left.
-	s.ClickButton("Available")
+	s.ClickButton("Add version")
 	s.ClickButton("GraalPy Community")
 	s.WaitForText("18 versions")
 	s.Fill("Filter versions", "graalpy3.13-community-25.5.5", false)

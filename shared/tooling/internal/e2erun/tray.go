@@ -70,7 +70,7 @@ func closeTheWindow(s *appsession.Session) {
 // waitForTheWindow waits for the window to open, with the page of a new start in it.
 func waitForTheWindow(s *appsession.Session) {
 	s.WaitFor("the window to open", trayWait, s.HasWindow)
-	s.WaitForText("Versions in use")
+	s.WaitForText("In use")
 }
 
 // The end-to-end build writes these to its log, for the icon that it makes each time the window closes: the

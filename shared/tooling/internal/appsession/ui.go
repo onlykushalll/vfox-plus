@@ -27,11 +27,10 @@ import (
 // The pages of the application, by the key of their button in the navigation,
 // which does not depend on the language.
 const (
-	Home     = "0"
-	SDKs     = "1"
-	Plugins  = "2"
-	Tasks    = "3"
-	Settings = "4"
+	Overview  = "0"
+	Projects  = "1"
+	Toolchain = "2"
+	Settings  = "3"
 )
 
 // failure is what a scenario that does not hold ends with.
@@ -201,7 +200,7 @@ func (s *Session) WaitForTextGone(text string) {
 }
 
 // WaitForTask waits until the task with the title (in English) has succeeded. The
-// application tells it in a snack bar, "<title>: done", except on the Tasks page,
+// application tells it in a snack bar, "<title>: done", except on the list of the tasks,
 // where the row of the task says "<title>, Done". It fails when the task failed.
 func (s *Session) WaitForTask(title string) {
 	snackDone, snackFailed := title+": done", title+": failed"
@@ -209,9 +208,10 @@ func (s *Session) WaitForTask(title string) {
 	s.WaitUntil(fmt.Sprintf("the task %q to finish", title), taskWait, func(t automation.Tree) bool {
 		for _, node := range t.Nodes {
 			switch {
-			case node.Role == "status" && strings.HasPrefix(node.Label, snackFailed), node.Role == "button" && strings.HasPrefix(node.Label, rowFailed):
+			case node.Role == "status" && strings.HasPrefix(node.Label, snackFailed),
+				isPressable(node) && (strings.HasPrefix(node.Label, rowFailed) || strings.HasPrefix(node.Label, snackFailed+", ")):
 				s.Fail("%s", strings.ReplaceAll(node.Label, "\n", ": "))
-			case node.Role == "status" && strings.HasPrefix(node.Label, snackDone), node.Role == "button" && strings.HasPrefix(node.Label, rowDone):
+			case node.Role == "status" && strings.HasPrefix(node.Label, snackDone), isPressable(node) && strings.HasPrefix(node.Label, rowDone):
 				return true
 			}
 		}
@@ -246,6 +246,12 @@ func (s *Session) pressWhere(description string, match func(automation.Tree, aut
 	s.Fail("press %s: %v", description, lastErr)
 }
 
+// isPressable reports whether the element is a button, or an item of a list that
+// can be pressed, as a row that holds buttons is.
+func isPressable(n automation.Node) bool {
+	return n.Role == "button" || n.Role == "listItem" && n.CanDo(automation.Press)
+}
+
 func isButton(n automation.Node, name string) bool {
 	return n.Label == name && n.CanDo(automation.Press) && (n.Role == "button" || n.Role == "menuItem")
 }
@@ -277,11 +283,25 @@ func (s *Session) ClickButtonNear(row, name string) {
 	})
 }
 
-// Navigate chooses a page (Home, SDKs, ...) in the navigation.
+// Navigate chooses a page (Overview, Projects, ...) in the navigation.
 func (s *Session) Navigate(page string) {
 	s.pressWhere("the page with the key "+page, func(_ automation.Tree, n automation.Node) bool {
 		return n.Role == "button" && n.Parent == "" && n.KeyText() == page && n.CanDo(automation.Press)
 	})
+}
+
+// OpenRegistry opens the registry of the plugins, which the toolchain adds
+// plugins from.
+func (s *Session) OpenRegistry() {
+	s.Navigate(Toolchain)
+	s.PressKey("add-plugin")
+}
+
+// OpenTasks opens the list of the tasks from the overview, which leads to it once
+// there is a task.
+func (s *Session) OpenTasks() {
+	s.Navigate(Overview)
+	s.PressKey("all-tasks")
 }
 
 // Fill puts the value into the text field that is labelled or hinted label, that is
@@ -340,10 +360,12 @@ func (s *Session) ChooseMenuItem(menuButton, item string) {
 }
 
 // CheckNoTaskFailed fails the scenario when a task is announced as failed: the snack
-// bar of a failure stays until it is closed, and the Tasks page shows the row.
+// bar of a failure stays until it is closed, or the task dock says it, and the list
+// of the tasks shows the row.
 func (s *Session) CheckNoTaskFailed() {
 	for _, node := range s.Tree().Nodes {
-		if (node.Role == "status" && strings.Contains(node.Label, ": failed")) || (node.Role == "button" && strings.Contains(node.Label, ", Failed")) {
+		if (node.Role == "status" && strings.Contains(node.Label, ": failed")) ||
+			(isPressable(node) && (strings.Contains(node.Label, ", Failed") || strings.Contains(node.Label, ": failed, "))) {
 			s.Fail("%s", strings.ReplaceAll(node.Label, "\n", ": "))
 		}
 	}

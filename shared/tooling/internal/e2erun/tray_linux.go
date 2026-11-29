@@ -63,7 +63,7 @@ func runTray(command []string) error {
 // the host of the tray icons starts again, as a desktop does when its shell restarts: the icon takes
 // its place with the new host. The menu has no item for a web interface, and it ends the application.
 func trayScenario(s *appsession.Session, host *trayhost.Host) {
-	s.WaitForText("Versions in use")
+	s.WaitForText("In use")
 	s.Step("home")
 	s.Check(host.Registered() == 0, "an application with a window has no icon in the tray")
 
@@ -122,7 +122,7 @@ func trayScenario(s *appsession.Session, host *trayhost.Host) {
 // window has closed, as it does when the session starts before the shell is ready: the icon waits for
 // the host, and the host takes it when it comes up. The application runs on in the meantime.
 func lateHostScenario(s *appsession.Session) {
-	s.WaitForText("Versions in use")
+	s.WaitForText("In use")
 	s.Step("close the window, with no host of the tray icons on the bus")
 	closeTheWindow(s)
 	s.WaitFor("the application to say that its icon waits for a host", trayWait, func() bool {
