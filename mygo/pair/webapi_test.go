@@ -381,8 +381,26 @@ func TestWebTaskActions(t *testing.T) {
 		}
 		time.Sleep(2 * time.Millisecond)
 	}
-	if status, body := do(http.MethodPost, id+"/retry"); status != http.StatusOK || !strings.Contains(body, `"status":"running"`) {
-		t.Errorf("got %d: %s", status, body)
+	status, body = do(http.MethodPost, id+"/retry")
+	if status != http.StatusOK {
+		t.Fatalf("got %d: %s", status, body)
+	}
+	// The retried task waits until the process of the cancelled one has ended,
+	// then runs.
+	var retried struct {
+		ID int `json:"id"`
+	}
+	decodeJSON(t, body, &retried)
+	deadline = time.Now().Add(5 * time.Second)
+	for {
+		_, body := do(http.MethodGet, "/api/tasks/"+strconv.Itoa(retried.ID))
+		if retried.ID != created.ID && strings.Contains(body, `"status":"running"`) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the retried task does not run: %s", body)
+		}
+		time.Sleep(2 * time.Millisecond)
 	}
 	if status, _ := do(http.MethodDelete, "/api/tasks/finished"); status != http.StatusOK {
 		t.Errorf("got %d", status)
