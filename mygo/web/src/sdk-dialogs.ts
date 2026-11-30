@@ -116,15 +116,23 @@ const nameProblem = (value: string) => (!value ? t("nameRequired") : !validSpec(
 // What says under a field why it is refused.
 const refusal = (id: string, problem: string) => (problem ? html`<div class="t-label bad" id=${id}>${problem}</div>` : nothing);
 
-/** The dialog that links a directory of the computer as a version of the plugin. */
-export function openLinkManual(detail: DetailState): void {
-  let version = "";
-  let folder = "";
+/** What the dialog that links a directory starts with, why it opened, and whether the page stays once it links. */
+export interface LinkStart {
+  version?: string;
+  path?: string;
+  problem?: string;
+  stay?: boolean;
+}
+
+/** The dialog that links a directory of the computer as a version of the plugin called name. */
+export function openLinkManual(name: string, start: LinkStart = {}): void {
+  let version = start.version ?? "";
+  let folder = start.path ?? "";
   let force = false;
-  let versionProblem = "";
+  let versionProblem = start.problem ?? "";
   let folderProblem = "";
   openSheet({
-    title: () => t("linkPathTitle"),
+    title: () => tf("linkPathTitle", { name }),
     icon: "link",
     body: (close) => {
       const submit = (event: Event) => {
@@ -136,7 +144,8 @@ export function openLinkManual(detail: DetailState): void {
           return;
         }
         close();
-        void queueAndShow({ operation: "link", sdk: detail.name, version: version.trim(), path: folder.trim(), force });
+        const request = { operation: "link", sdk: name, version: version.trim(), path: folder.trim(), force };
+        void (start.stay ? runTask(request) : queueAndShow(request));
       };
       return html`<form @submit=${submit} novalidate>
         <div class="field">
@@ -197,6 +206,7 @@ export function detectedList(detail: DetailState, id: string, linked: () => void
     return html`<div class="list"><div class="item detecting">${spinner(t("detecting"), true)}<span class="grow muted">${t("detecting")}</span></div></div>`;
   }
   if (detection.status === "error") return html`<p class="bad t-body">${detection.error}</p>`;
+  if (detection.status === "unsupported") return html`<div class="list"><div class="item"><span class="grow muted">${t("systemCannotLook")}</span></div></div>`;
   if (!detection.found.length) return html`<div class="list"><div class="item"><span class="grow muted">${t("nothingFound")}</span></div></div>`;
   return html`<div class="list" id=${id}>${repeat(
     detection.found,
@@ -207,7 +217,7 @@ export function detectedList(detail: DetailState, id: string, linked: () => void
 
 /** The button that links a folder that is chosen, by its path. */
 export const chooseFolderButton = (detail: DetailState, id: string) =>
-  html`<button type="button" class="btn text" id=${id} @click=${() => openLinkManual(detail)}>${icon("folder", "sm")}<span>${t("chooseFolder")}</span></button>`;
+  html`<button type="button" class="btn text" id=${id} @click=${() => openLinkManual(detail.name)}>${icon("folder", "sm")}<span>${t("chooseFolder")}</span></button>`;
 
 /** The dialog that links an install of the computer: what detection finds, or a folder that is chosen. */
 export function openLinkDetected(detail: DetailState): void {

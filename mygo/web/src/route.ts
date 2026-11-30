@@ -16,7 +16,7 @@
 
 // The pages of the web interface and their addresses: #/overview, #/projects,
 // #/project/<folder>, #/toolchain, #/sdk/<name>, #/sdk/<name>/download,
-// #/registry, #/tasks and #/settings. The addresses of the earlier pages lead
+// #/registry, #/system, #/tasks and #/settings. The addresses of the earlier pages lead
 // where those pages went.
 
 /** The destinations of the navigation. */
@@ -29,6 +29,8 @@ export type Route =
   /** The toolchain, the plugin that is open, and whether it lists the versions to download. */
   | { page: "toolchain"; sdk: string | null; download: boolean }
   | { page: "registry" }
+  /** The SDKs of the system that vfox does not manage yet. */
+  | { page: "system" }
   | { page: "tasks" }
   | { page: "settings" };
 
@@ -59,6 +61,8 @@ export function parseRoute(hash: string): Route {
     case "registry":
     case "plugins":
       return { page: "registry" };
+    case "system":
+      return { page: "system" };
     case "tasks":
       return { page: "tasks" };
     case "settings":
@@ -85,6 +89,7 @@ export function routeHash(route: Route): string {
 export function destinationOf(route: Route): Destination | null {
   switch (route.page) {
     case "registry":
+    case "system":
       return "toolchain";
     case "tasks":
       return null;
@@ -103,6 +108,7 @@ export function parentRoute(route: Route): Route {
         ? { page: "toolchain", sdk: route.sdk, download: false }
         : { page: "toolchain", sdk: null, download: false };
     case "registry":
+    case "system":
       return { page: "toolchain", sdk: null, download: false };
     default:
       return { page: "overview" };
@@ -126,6 +132,7 @@ export function isSubPage(route: Route): boolean {
   return (
     route.page === "tasks" ||
     route.page === "registry" ||
+    route.page === "system" ||
     (route.page === "projects" && route.project !== null) ||
     (route.page === "toolchain" && route.sdk !== null)
   );
@@ -135,5 +142,5 @@ export function isSubPage(route: Route): boolean {
 export function depthOf(route: Route): number {
   if (route.page === "toolchain") return route.sdk ? (route.download ? 2 : 1) : 0;
   if (route.page === "projects") return route.project ? 1 : 0;
-  return route.page === "registry" || route.page === "tasks" ? 1 : 0;
+  return route.page === "registry" || route.page === "system" || route.page === "tasks" ? 1 : 0;
 }

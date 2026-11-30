@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import type { DoctorReport, Environments, Inventory, Pairing, Projects, Task, TaskStatus, WebState } from "./api";
+import type { DoctorReport, Environments, Inventory, Pairing, Projects, Shells, SystemSDKs, Task, TaskStatus, WebState } from "./api";
 import type { Route } from "./route";
 import type { Pipeline, Scene } from "./scene";
 import { LOCAL } from "./scope";
@@ -31,6 +31,21 @@ export interface Doctor {
 
 export function emptyDoctor(): Doctor {
   return { report: null, error: "", loading: false, stale: true };
+}
+
+/** What a read of the shells or of the SDKs of the system answered last, as the doctor's. */
+export interface Read<T> {
+  value: T | null;
+  error: string;
+  loading: boolean;
+  /** Whether something changed since, which the page asks for again once it shows it. */
+  stale: boolean;
+  /** Whether the next read has the application look again. */
+  anew: boolean;
+}
+
+export function emptyRead<T>(): Read<T> {
+  return { value: null, error: "", loading: false, stale: true, anew: false };
 }
 
 // The mutable session state of the single page. One object on purpose: every
@@ -58,6 +73,9 @@ export const state = {
   /** Whether something changed since the scene was read, which the overview asks for again once it shows. */
   sceneStale: true,
   doctor: emptyDoctor(),
+  /** The shells of the environment, and the SDKs of its system that vfox does not manage yet. */
+  shells: emptyRead<Shells>(),
+  system: emptyRead<SystemSDKs>(),
   /** The plugin whose details the toolchain shows. */
   detail: null as DetailState | null,
   web: null as WebState | null,
@@ -76,6 +94,8 @@ export function forgetEnvironmentData(): void {
   state.sceneFailed = false;
   state.sceneStale = true;
   state.doctor = emptyDoctor();
+  state.shells = emptyRead();
+  state.system = emptyRead();
   state.detail = null;
 }
 

@@ -86,6 +86,91 @@ export interface Finding {
   sdk: string;
   version: string;
   message: string;
+  /** Facts that the check found: for sdk.drift each fact that changed, as `<was> -> <now>`. */
+  detail?: Record<string, string>;
+  hints?: string[] | null;
+  fix?: string[] | null;
+  /** What the application can do: none, reinstall, adopt, unlink, install, addPlugin or unsetAlias. */
+  action: string;
+  /** The alias that unsetAlias removes. */
+  alias?: string;
+  /** Whether the person told vfox to ignore it (diagnostics.ignore). */
+  ignored?: boolean;
+}
+
+/** What is known of the SDKs of one added plugin besides those that vfox installed (see the API of the system). */
+export interface PluginDetection {
+  plugin: string;
+  /** pending, running, done, unsupported or failed. */
+  state: string;
+  found: Detected[];
+  skipped: Skipped[];
+  error?: string;
+  /** brokenOnWindows where vfox 1.1.0 cannot run the plugin there. */
+  reason?: string;
+}
+
+/** An SDK that a plugin found and vfox leaves out, and why: installed, linked, alias or other. */
+export interface Skipped {
+  version: string;
+  reason: string;
+  path?: string;
+  existing?: string;
+  message: string;
+}
+
+/** A plugin that is not added although commands of its SDK are on the PATH. */
+export interface Suggestion {
+  plugin: string;
+  commands: { name: string; path: string }[];
+}
+
+/** The SDKs of the system that vfox does not manage yet: GET /api/system. */
+export interface SystemSDKs {
+  vfox: VfoxStatus;
+  scanning: boolean;
+  error?: string;
+  plugins: PluginDetection[];
+  suggestions: Suggestion[];
+}
+
+/** Something about a shell that a person should know. */
+export interface ShellNote {
+  kind: string;
+  file?: string;
+  command?: string;
+  value?: string;
+}
+
+/** A shell of the computer, or on Windows a distribution of WSL (mygo/core/shells). */
+export interface Shell {
+  id: string;
+  family: string;
+  name: string;
+  path?: string;
+  version?: string;
+  default?: boolean;
+  vfoxShell?: string;
+  /** What command is for, as in Activation; empty for a distribution of WSL. */
+  kind?: "startup" | "once" | "script";
+  file?: string;
+  command?: string;
+  url?: string;
+  /** active, inactive, notNeeded, unknown or notRunning. */
+  state: string;
+  activatedIn?: string;
+  notes?: ShellNote[];
+  /** The ID of the environment of a distribution of WSL. */
+  environment?: string;
+}
+
+/** The shells of an environment: GET /api/shells. */
+export interface Shells {
+  vfox: VfoxStatus;
+  loading: boolean;
+  loaded: boolean;
+  error?: string;
+  shells: Shell[];
 }
 
 export interface DoctorReport {
@@ -102,6 +187,8 @@ export interface RegistryEntry {
 export interface ConfigEntry {
   Key: string;
   Value: string;
+  /** A list or a table, which `vfox config` cannot set: it can only be reset. */
+  List?: boolean;
 }
 
 export interface Section<T> {

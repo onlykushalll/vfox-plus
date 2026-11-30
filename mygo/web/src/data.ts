@@ -19,10 +19,10 @@
 // The events of the application say what changed, and a burst of them reads each
 // once more, not once for each.
 
-import { api, messageOf, showError, type DoctorReport, type Inventory, type Projects, type Task } from "./api";
+import { api, messageOf, showError, type DoctorReport, type Inventory, type Projects, type Shells, type SystemSDKs, type Task } from "./api";
 import { update } from "./render";
 import type { Scene } from "./scene";
-import { state } from "./state";
+import { state, type Read } from "./state";
 import { applyTheme, type Theme } from "./theme";
 
 /**
@@ -149,6 +149,48 @@ export const loadDoctor = coalesced(async () => {
   update();
 }, shownEnvironment);
 
+// Reads what `of` keeps of the environment, from `path`, or has the application look again where it is asked to; what was
+// read stays where that fails.
+function read<T>(of: () => Read<T>, path: string): () => Promise<void> {
+  return coalesced(async () => {
+    const environment = state.environment;
+    const kept = of();
+    const query = kept.anew ? "?refresh=true" : "";
+    kept.loading = true;
+    kept.stale = false;
+    kept.anew = false;
+    update();
+    try {
+      const value = (await api(path + query)) as T;
+      if (environment !== state.environment || kept !== of()) return;
+      kept.value = value;
+      kept.error = "";
+    } catch (error) {
+      if (environment !== state.environment || kept !== of()) return;
+      kept.error = messageOf(error);
+    }
+    kept.loading = false;
+    update();
+  }, shownEnvironment);
+}
+
+/** Reads the shells of the environment, and where vfox is activated in them. */
+export const loadShells = read<Shells>(() => state.shells, "/api/shells");
+/** Reads the SDKs of the system, which the application looks for in the background. */
+export const loadSystem = read<SystemSDKs>(() => state.system, "/api/system");
+
+/** Has the pages read the shells or the SDKs of the system again, as soon as they show them. */
+export function outdate(...reads: ("shells" | "system")[]): void {
+  for (const name of reads) state[name].stale = true;
+  update();
+}
+
+/** Has the application look again for the shells or the SDKs of the system, and reads them. */
+export function lookAgain(name: "shells" | "system"): void {
+  state[name].anew = true;
+  void (name === "shells" ? loadShells() : loadSystem());
+}
+
 /** Reads what the pictures of the overview show of the environment; the one that was read stays where that fails. */
 export const loadScene = coalesced(async () => {
   const environment = state.environment;
@@ -184,6 +226,10 @@ export const loadTheme = coalesced(async () => {
 export function refreshAll(anew = false): Promise<unknown> {
   state.doctor.stale = true;
   state.sceneStale = true;
+  state.shells.stale = true;
+  state.system.stale = true;
+  state.shells.anew ||= anew;
+  state.system.anew ||= anew;
   update();
   return Promise.all([anew ? reloadInstalled() : loadInventory(), loadTasks(), anew ? reloadProjects() : loadProjects()]);
 }

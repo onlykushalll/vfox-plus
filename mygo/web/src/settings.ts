@@ -293,12 +293,15 @@ function configList() {
   return repeat(
     section.value ?? [],
     (c) => c.Key,
-    (c) => html`<div class="confrow">
-      <span class="grow"><code>${c.Key}</code><span class="muted">${c.Value || t("empty")}</span></span>
+    (c) => html`<div class="confrow" data-config=${c.Key}>
+      <span class="grow"><code>${c.Key}</code><span class="muted">${c.Value || t("empty")}</span>${c.List
+        ? html`<span class="muted">${t("configListReadOnly")}</span>`
+        : nothing}</span>
       <button type="button" class="iconbtn sm" data-more=${c.Key} aria-haspopup="menu" aria-expanded="false" aria-label=${t("actions")} title=${t("actions")}
         @click=${(event: Event) =>
           openMenu(event.currentTarget as Element, [
-            { icon: "tune", label: t("edit"), onclick: () => void editConfig(c) },
+            // vfox cannot set a list with `vfox config`: it is reset only.
+            ...(c.List ? [] : [{ icon: "tune", label: t("edit"), onclick: () => void editConfig(c) }]),
             { icon: "history", label: t("reset"), danger: true, onclick: () => void vfoxConfig(c.Key, null) },
           ])}>${icon("more-vert", "sm")}</button>
     </div>`,

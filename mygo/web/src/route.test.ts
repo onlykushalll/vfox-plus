@@ -35,6 +35,7 @@ describe("parseRoute", () => {
     ["#/sdk/java/other", toolchain("java")],
     ["#/sdk/", toolchain()],
     ["#/registry", { page: "registry" }],
+    ["#/system", { page: "system" }],
     ["#/tasks", { page: "tasks" }],
     ["#/settings", { page: "settings" }],
     ["#/nothing", { page: "overview" }],
@@ -64,6 +65,7 @@ describe("routeHash", () => {
     toolchain("java"),
     toolchain("java", true),
     { page: "registry" },
+    { page: "system" },
     { page: "tasks" },
     { page: "settings" },
   ])("writes an address that reads back: %o", (route) => {
@@ -78,6 +80,7 @@ describe("routeHash", () => {
 describe("the place of a page", () => {
   it("belongs to a destination, and the list of the tasks to none", () => {
     expect(destinationOf({ page: "registry" })).toBe("toolchain");
+    expect(destinationOf({ page: "system" })).toBe("toolchain");
     expect(destinationOf(toolchain("java", true))).toBe("toolchain");
     expect(destinationOf(project("/work/app"))).toBe("projects");
     expect(destinationOf({ page: "tasks" })).toBeNull();
@@ -86,7 +89,7 @@ describe("the place of a page", () => {
   });
 
   it("has a back button below the first page of its destination", () => {
-    for (const route of [{ page: "tasks" }, { page: "registry" }, project("/a"), toolchain("java")] as Route[]) {
+    for (const route of [{ page: "tasks" }, { page: "registry" }, { page: "system" }, project("/a"), toolchain("java")] as Route[]) {
       expect(isSubPage(route), routeHash(route)).toBe(true);
     }
     for (const route of [{ page: "overview" }, project(), toolchain(), { page: "settings" }] as Route[]) {
@@ -98,6 +101,7 @@ describe("the place of a page", () => {
     expect(parentRoute(toolchain("java", true))).toEqual(toolchain("java"));
     expect(parentRoute(toolchain("java"))).toEqual(toolchain());
     expect(parentRoute({ page: "registry" })).toEqual(toolchain());
+    expect(parentRoute({ page: "system" })).toEqual(toolchain());
     expect(parentRoute(project("/a"))).toEqual(project());
     expect(parentRoute({ page: "tasks" })).toEqual({ page: "overview" });
   });
@@ -106,5 +110,6 @@ describe("the place of a page", () => {
     expect([toolchain(), toolchain("java"), toolchain("java", true)].map(depthOf)).toEqual([0, 1, 2]);
     expect([project(), project("/a")].map(depthOf)).toEqual([0, 1]);
     expect(depthOf({ page: "registry" })).toBe(1);
+    expect(depthOf({ page: "system" })).toBe(1);
   });
 });

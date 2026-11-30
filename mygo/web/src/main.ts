@@ -17,7 +17,7 @@
 import "./theme.css";
 import { render } from "lit-html";
 import { initChrome, renderChrome } from "./chrome";
-import { loadInventory, loadProjects, loadTasks, loadTheme, onInventory, onTasks, refreshAll, sceneChanged } from "./data";
+import { loadInventory, loadProjects, loadTasks, loadTheme, onInventory, onTasks, outdate, refreshAll, sceneChanged } from "./data";
 import { renderDock, seenFailures } from "./dock";
 import { el } from "./dom";
 import { initEnvironments, loadEnvironments, renderEnvironments, restoreEnvironment } from "./environments";
@@ -33,6 +33,7 @@ import { navigate, startRouter } from "./router";
 import { eventEnvironment } from "./scope";
 import { updateDetail } from "./sdk-data";
 import { forgetSettings, loadWeb, reconcileSettings, settingsChanged, settingsPage } from "./settings";
+import { reconcileSystem, systemPage } from "./system";
 import { setLive, state } from "./state";
 import { refreshOutputs, tasksPage, watchTasks } from "./tasks";
 import { followAppearance } from "./theme";
@@ -44,6 +45,7 @@ const PAGES: Record<Page, () => unknown> = {
   projects: projectsPage,
   toolchain: toolchainPage,
   registry: registryPage,
+  system: systemPage,
   tasks: tasksPage,
   settings: settingsPage,
 };
@@ -59,6 +61,9 @@ function reconcile(): void {
       break;
     case "toolchain":
       reconcileToolchain();
+      break;
+    case "system":
+      reconcileSystem();
       break;
     case "settings":
       reconcileSettings();
@@ -90,8 +95,8 @@ function motionBetween(from: Route, to: Route, back: boolean): Motion {
   if (destinationOf(from) !== destinationOf(to)) return "destination";
   // Beside the list, what the details show fades through in their pane.
   if (twoPanes() && from.page === to.page && (to.page === "projects" || to.page === "toolchain")) return "detail";
-  if (to.page === "registry") return "forward";
-  if (from.page === "registry") return to.page === "toolchain" && !to.sdk ? "back" : "forward";
+  if (to.page === "registry" || to.page === "system") return "forward";
+  if (from.page === "registry" || from.page === "system") return to.page === "toolchain" && !to.sdk ? "back" : "forward";
   if (depthOf(to) > depthOf(from)) return "forward";
   if (depthOf(to) < depthOf(from)) return "back";
   return back ? "back" : "detail";
@@ -177,7 +182,14 @@ function connectEvents(): void {
     state.doctor.stale = true;
     settingsChanged();
     sceneChanged();
+    outdate("system");
     void loadInventory();
+  });
+  es.addEventListener("system", (event) => {
+    if (shown(event)) outdate("system");
+  });
+  es.addEventListener("shells", (event) => {
+    if (shown(event)) outdate("shells");
   });
   es.addEventListener("projects", (event) => {
     if (!shown(event)) return;
@@ -190,6 +202,7 @@ function connectEvents(): void {
     state.doctor.stale = true;
     settingsChanged();
     sceneChanged();
+    outdate("system", "shells");
     void loadInventory();
     void loadProjects();
   });

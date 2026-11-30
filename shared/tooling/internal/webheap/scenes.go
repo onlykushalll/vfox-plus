@@ -164,6 +164,17 @@ func init() {
 	scenes["settings-languages"] = []step{
 		pick(`[data-tab="settings"]`), exists("#langSeg"), scrollTo("#l-lang"), underTheirLabels("langSeg", "pageLangSeg"),
 	}
+	// A machine with SDKs of its own (VFOX_PLUS_FAKE_INVENTORY=system, and VFOX_PLUS_E2E_COMMANDS for the plugins
+	// that could be added): their page once the plugins have looked, a finding of the doctor with what changed, and a
+	// shell of the computer, opened (VFOX_PLUS_E2E_SHELLS names the system whose shells are played).
+	scenes["system"] = []step{
+		pick(`[data-tab="toolchain"]`), pick("#openSystem"), exists("#foundList [data-found]"),
+		until(`!document.getElementById("systemLooking")`),
+	}
+	scenes["finding"] = []step{pick(`#attentionList [data-finding="sdk.drift"] .rowopen`), exists("#sheetBody .changes")}
+	scenes["terminals"] = []step{
+		pick("#shellList [data-shell] .rowopen"), exists("#shellList [data-shell-detail]"), scrollTo("#terminals"),
+	}
 	// A page that does not fit its window is not one to take a picture of, whatever the scene shows.
 	for name, steps := range scenes {
 		scenes[name] = concat(steps, []step{fitsTheWindow()})

@@ -112,6 +112,11 @@ export function chip(c: Chip) {
     data-value=${ifDefined(c.data)} @click=${c.onClick}><span class="ck">${icon("check", "sm")}</span><span>${c.label}</span></button>`;
 }
 
+/** A small label that warns, such as of a version that changed since vfox installed it. */
+export function warningTag(label: string) {
+  return html`<span class="tag warn">${icon("warning", "sm")}${label}</span>`;
+}
+
 /** A small label, filled when it marks the version that is in use. */
 export function tag(label: string, current = false) {
   return html`<span class=${current ? "tag cur" : "tag"}>${label}</span>`;

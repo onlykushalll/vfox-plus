@@ -131,6 +131,7 @@ export function toolchainPage() {
   const empty = !!state.inventory?.installed.value && !installedList().length && !state.inventory.installed.loading;
   const actions = html`<button type="button" class="iconbtn" id="sdkRefresh" aria-label=${t("refresh")} title=${t("refresh")} @click=${refresh}>${icon("refresh")}</button>
     <button type="button" class="btn text" id="updateAllBtn" @click=${() => runTask({ operation: "update" })}>${icon("update", "sm")}<span>${t("updateAll")}</span></button>
+    <button type="button" class="iconbtn" id="openSystem" aria-label=${t("systemTitle")} title=${t("systemTitle")} @click=${() => navigate({ page: "system" })}>${icon("travel-explore")}</button>
     <button type="button" class="btn tonal" id="openRegistry" @click=${() => navigate({ page: "registry" })}>${icon("add", "sm")}<span>${t("add")}</span></button>`;
   return html`<div class=${"listdetail" + (open ? " detail-open" : "") + (empty ? " none" : "")} id="toolchainGrid">
     <div class="listhead">${pageHeader({ title: t("toolchain"), actions })}</div>

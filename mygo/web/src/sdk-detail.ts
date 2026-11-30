@@ -21,6 +21,7 @@ import { html, nothing } from "lit-html";
 import { keyed } from "lit-html/directives/keyed.js";
 import { repeat } from "lit-html/directives/repeat.js";
 import { confirmDlg, openExternal, type InstalledSdk } from "./api";
+import { openFinding, severityText, versionFindings } from "./findings";
 import { getLang, t, tf } from "./i18n";
 import { openMenu } from "./overlay";
 import { update } from "./render";
@@ -31,7 +32,7 @@ import { downloadView } from "./sdk-download";
 import { optionsTab } from "./sdk-options";
 import { state } from "./state";
 import { runTask } from "./tasks";
-import { avatar, groupHeader, icon, partsLine, spinner, stateBlock, tag } from "./ui";
+import { avatar, groupHeader, icon, partsLine, spinner, stateBlock, tag, warningTag } from "./ui";
 import { canReinstall, isGlobal, linkedTarget, versionTags, versionTask } from "./version-model";
 
 /** Asks before a plugin is removed, with every version that it installed. */
@@ -45,7 +46,7 @@ function download(detail: DetailState): void {
 
 /** Links an install of the computer: what detection finds, or a folder where the plugin cannot look. */
 function linkLocal(detail: DetailState): void {
-  if (detail.profileRead && !mayDetect(detail)) openLinkManual(detail);
+  if (detail.profileRead && !mayDetect(detail)) openLinkManual(detail.name);
   else openLinkDetected(detail);
 }
 
@@ -128,17 +129,18 @@ function versionRow(detail: DetailState, sdk: InstalledSdk, version: string) {
   const target = linkedTarget(sdk, version);
   const current = isGlobal(sdk, version);
   const task = versionTask(state.tasks, state.environment, sdk.Name, version);
+  const finding = versionFindings(sdk.Name, version)[0];
+  const reinstall = async () => {
+    // vfox removes the copy first: a download that fails leaves no version.
+    const name = sdk.Name + "@" + version;
+    if (await confirmDlg(tf("findingReinstallTitle", { name }), t("findingReinstallBody"), t("versionReinstall"), true)) {
+      void runTask({ operation: "install", sdk: sdk.Name, version, reinstall: true });
+    }
+  };
   const menu = (event: Event) =>
     openMenu(event.currentTarget as Element, [
-      ...(canReinstall(sdk, version)
-        ? [
-            {
-              icon: "refresh",
-              label: t("versionReinstall"),
-              onclick: () => void runTask({ operation: "install", sdk: sdk.Name, version, reinstall: true }),
-            },
-          ]
-        : []),
+      ...(finding ? [{ icon: "health-and-safety", label: t("findingDetails"), onclick: () => openFinding(finding) }] : []),
+      ...(canReinstall(sdk, version) ? [{ icon: "refresh", label: t("versionReinstall"), onclick: () => void reinstall() }] : []),
       { icon: "label", label: t("aliasSet"), onclick: () => openAliasSet(detail, version) },
       {
         icon: "delete",
@@ -154,6 +156,7 @@ function versionRow(detail: DetailState, sdk: InstalledSdk, version: string) {
       <span class="titleline">
         <code>${version}</code>
         ${versionTags(sdk, version, state.projects, detail.aliases).map((item) => tag(item.label, item.kind === "global"))}
+        ${finding ? warningTag(finding.id === "sdk.drift" ? t("driftTag") : severityText(finding.severity)) : nothing}
       </span>
       ${line ? html`<span class="muted t-label">${line}</span>` : nothing}
       ${target ? html`<code class="path muted">${target}</code>` : nothing}

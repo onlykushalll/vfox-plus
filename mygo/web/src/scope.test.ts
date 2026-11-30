@@ -41,6 +41,11 @@ describe("scopedPath", () => {
     expect(scopedPath("/api/projects/install", "POST", box)).toBe(under + "/projects/install");
     expect(scopedPath("/api/sdks/java/detect", "GET", box)).toBe(under + "/sdks/java/detect");
   });
+  it("asks the shells and the SDKs of the system of the environment that is shown", () => {
+    expect(scopedPath("/api/shells", "GET", box)).toBe(under + "/shells");
+    expect(scopedPath("/api/system?refresh=true", "GET", box)).toBe(under + "/system?refresh=true");
+    expect(scopedPath("/api/shells", "GET", LOCAL)).toBe("/api/shells");
+  });
   it("asks the scene of the environment that is shown, and the colours of the computer", () => {
     expect(scopedPath("/api/scene", "GET", LOCAL)).toBe("/api/scene");
     expect(scopedPath("/api/scene", "GET", box)).toBe(under + "/scene");

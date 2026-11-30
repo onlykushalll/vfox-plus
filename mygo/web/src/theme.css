@@ -443,20 +443,31 @@ input.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font
 .icon-tile{width:40px;height:40px;flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:12px;background:var(--m3-secondary-container);color:var(--m3-on-secondary-container)}
 .icon-tile .ic{width:22px;height:22px}
 .pane>.row:first-child{margin-bottom:6px}
-/* how a terminal activates vfox: the shells, what to do for the chosen one, and its command */
-.shellcard{display:flex;flex-direction:column;align-items:flex-start;gap:12px;background:var(--m3-surface-container-highest);border-radius:16px;padding:16px;margin-top:24px}
-.shellcard[hidden]{display:none}
-.shellcard .seg{background:var(--m3-surface-container-low)}
-.shellhead{display:flex;align-items:center;gap:12px}
-.shellhead .ic{color:var(--m3-primary)}
-.shellhead h2{margin:0}
-/* the title of the card at every width: on a phone .t-title-m is the label of a section */
-.shellhead .t-title-m{font-size:16px;font-weight:700;letter-spacing:normal;color:var(--m3-on-surface)}
-.shellcard p{margin:0;overflow-wrap:anywhere}
-.shell{align-self:stretch;display:flex;align-items:center;gap:12px;background:var(--m3-surface-container-lowest);border-radius:12px;padding:4px 4px 4px 16px}
-.shell code{flex:1;min-width:0;overflow-wrap:anywhere}
-.shell .iconbtn{flex:none}
-.shell .iconbtn:active{background:var(--m3-surface-container-high)}
+/* a command in the monospaced font, with the button that copies it */
+.cmdbox{align-self:stretch;display:flex;align-items:center;gap:12px;background:var(--m3-surface-container-lowest);color:var(--m3-on-surface);border-radius:12px;padding:4px 4px 4px 16px}
+.cmdbox code{flex:1;min-width:0;overflow-wrap:anywhere}
+.cmdbox .iconbtn{flex:none}
+.cmdbox .iconbtn:active{background:var(--m3-surface-container-high)}
+/* the shells of the computer: the mark of one that has vfox activated, and what one that is open says */
+.shellmark{display:flex;align-items:center;gap:8px;margin-left:auto;position:relative;z-index:1;pointer-events:none}
+.shellmark .good{color:var(--m3-primary)}
+.shellmark .turned{transform:rotate(180deg)}
+.shellmark .ic{transition:transform var(--sp-fast-spatial-t) var(--sp-fast-spatial)}
+.list .item.shelldetail{flex-direction:column;align-items:flex-start;gap:8px}
+.list .item.shelldetail:active{background:var(--m3-surface-container)}
+.shelldetail p{margin:0;overflow-wrap:anywhere}
+/* what changed since vfox installed a version, and the commands that vfox suggests, under their labels */
+.dialog h2.sectionlabel{font-size:12px;line-height:16px;margin:0}
+#sheetBody .grouphead{margin:12px 4px 4px;min-height:0}
+.changes{list-style:none;margin:0 0 8px;padding:0 4px;display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}
+#sheetBody .cmdbox{margin:4px 0 0}
+#dlgBody{white-space:pre-line;overflow-wrap:anywhere}
+/* an SDK that is selected, and the paths of what the plugins find */
+.selectmark{width:48px;height:48px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--m3-primary)}
+.selectmark .ic{width:40px;height:40px}
+.list .item .path.t-label{overflow-wrap:anywhere}
+.tag.warn{background:var(--m3-error-container);color:var(--m3-on-error-container)}
+.tag .ic.sm{width:14px;height:14px}
 .list .item:active{background:var(--m3-surface-container-high)}
 .spin{animation:spin var(--sp-default-spatial-t) var(--sp-default-spatial)}
 .filterline{display:flex;align-items:center;gap:12px;margin:8px 4px 8px;min-height:32px}
@@ -495,6 +506,7 @@ input.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font
 .list .item .grow>*{max-width:100%}
 /* the buttons of a row go under its text where there is no room beside it */
 .list .item.version,.list .item.vrow,.list .item.detected,.list .item.suggestion,.list .item.finding,.list .item.linkrow{flex-wrap:wrap}
+.list .item.found .grow{flex-basis:9rem}
 .list .item.version .grow,.list .item.vrow .grow,.list .item.detected .grow,.list .item.suggestion .grow,.list .item.finding .grow{flex-basis:10rem}
 .list .item.linkrow .grow{flex-basis:9rem}
 .titleline{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;max-width:100%}

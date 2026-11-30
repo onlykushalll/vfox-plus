@@ -14,15 +14,15 @@
  * limitations under the License.
  */
 
-// The overview: what goes on, what needs attention, the versions in use, how a
-// terminal comes to use them, and what was done last.
+// The overview: what goes on, what needs attention, the versions in use, the shells
+// of the computer, and what was done last.
 
 import { html, nothing } from "lit-html";
 import { repeat } from "lit-html/directives/repeat.js";
-import { copyText, type Activation, type Finding, type InstalledSdk, type Project } from "./api";
-import { loadDoctor, loadScene, refreshAll } from "./data";
-import { t } from "./i18n";
-import { webAddress } from "./links";
+import type { InstalledSdk, Project } from "./api";
+import { loadDoctor, loadScene, loadShells, loadSystem, refreshAll } from "./data";
+import { findingRow } from "./findings";
+import { t, tn } from "./i18n";
 import { chosenView, conveyorCard, mapCard, viewChoice } from "./pictures";
 import { installing, installMissing, openProject } from "./project-actions";
 import { installableTools, missingList, missingTitle, projectsWithFile, projectsWithMissing, toolInUse } from "./project-model";
@@ -30,9 +30,10 @@ import { update } from "./render";
 import { navigate } from "./router";
 import { isEmptyPipeline } from "./scene";
 import { LOCAL } from "./scope";
-import { activationText, chosenActivation } from "./shell";
 import { state } from "./state";
-import { isActive, runTask, taskList } from "./tasks";
+import { foundOf, pluginsLook } from "./system";
+import { isActive, taskList } from "./tasks";
+import { terminalsSection } from "./terminals";
 import { growFrom } from "./transition";
 import { avatar, groupHeader, icon, pageHeader, projectTile, spinner } from "./ui";
 
@@ -54,6 +55,8 @@ export function reconcileOverview(): void {
     state.sceneStale = false;
     void loadScene();
   }
+  if (pluginsLook() && state.system.stale && !state.system.loading) void loadSystem();
+  if (state.inventory && state.shells.stale && !state.shells.loading) void loadShells();
 }
 
 function checkHealth(): void {
@@ -90,18 +93,6 @@ function missingRow(project: Project) {
   </div>`;
 }
 
-function findingRow(finding: Finding) {
-  const subject = [finding.sdk, finding.version].filter(Boolean).join("@");
-  return html`<div class="item finding">
-    <span class="grow"><b>${finding.message || finding.id}</b><span class="muted t-label">${[subject, finding.severity].filter(Boolean).join(" · ")}</span></span>
-    ${finding.id === "sdk.no-receipt"
-      ? html`<button type="button" class="btn tonal" data-adopt-sdk=${finding.sdk} @click=${() => runTask({ operation: "doctorAdopt", sdk: finding.sdk, version: finding.version })}>${t("doctorAdopt")}</button>`
-      : finding.id === "sdk.drift"
-        ? html`<button type="button" class="btn tonal" data-reinstall-sdk=${finding.sdk} @click=${() => runTask({ operation: "install", sdk: finding.sdk, version: finding.version, reinstall: true })}>${t("versionReinstall")}</button>`
-        : nothing}
-  </div>`;
-}
-
 const checkButton = () => html`<button type="button" class="btn tonal" id="doctorCheck" ?disabled=${state.doctor.loading} @click=${checkHealth}>${t("doctorCheck")}</button>`;
 
 // What the doctor adds to the list: its findings, or its answer that there are none, or why it has none yet.
@@ -122,13 +113,28 @@ function doctorRows(nothingElse: boolean) {
   ];
 }
 
+// How many SDKs of the system vfox does not manage yet, which opens their page; none without any.
+function systemRow() {
+  const found = pluginsLook() ? foundOf(state.system.value).length : 0;
+  if (!found) return null;
+  const title = tn("systemOverviewOne", "systemOverview", found);
+  const show = () => navigate({ page: "system" });
+  return html`<div class="item linkrow" data-system>
+    <button type="button" class="rowopen" aria-label=${title} @click=${show}></button>
+    <span class="lead">${icon("travel-explore")}</span>
+    <span class="grow"><b>${title}</b></span>
+    <button type="button" class="btn tonal" id="systemView" @click=${show}>${t("systemView")}</button>
+  </div>`;
+}
+
 function attention() {
   const projects = projectsWithMissing(state.projects);
-  const rows = doctorRows(!projects.length);
-  if (!projects.length && !rows.length) return nothing;
+  const system = systemRow();
+  const rows = doctorRows(!projects.length && !system);
+  if (!projects.length && !system && !rows.length) return nothing;
   return html`<section class="group">
     ${groupHeader(t("needsAttention"), nothing, "h-attention")}
-    <div class="list grouped" id="attentionList">${repeat(projects, (p) => p.path, (p) => missingRow(p))}${rows}</div>
+    <div class="list grouped" id="attentionList">${repeat(projects, (p) => p.path, (p) => missingRow(p))}${system ?? nothing}${rows}</div>
   </section>`;
 }
 
@@ -189,49 +195,6 @@ function inUse() {
   </section>`;
 }
 
-// The shell that the person chose; empty is the first one, which is theirs.
-let chosenShell = "";
-let copied = false;
-
-async function copyCommand(command: string): Promise<void> {
-  await copyText(command);
-  copied = true;
-  update();
-  window.setTimeout(() => {
-    copied = false;
-    update();
-  }, 1200);
-}
-
-function shellCard() {
-  const activations: Activation[] = state.inventory?.vfox.activations ?? [];
-  const chosen = chosenActivation(activations, chosenShell);
-  if (!chosen) return nothing;
-  const address = chosen.kind === "script" && chosen.url ? webAddress(chosen.url) : null;
-  return html`<section class="shellcard" id="shellCard">
-    <div class="shellhead">${icon("terminal")}<h2 class="t-title-m" id="h-shell">${t("shellTitle")}</h2></div>
-    <div class="seg" id="shellSeg" role="group" aria-labelledby="h-shell">${repeat(
-      activations,
-      (a) => a.shell,
-      (a) => html`<button type="button" data-shell=${a.shell} aria-pressed=${a.shell === chosen.shell}
-        @click=${() => {
-          chosenShell = a.shell;
-          update();
-        }}>${a.name}</button>`,
-    )}</div>
-    <p class="t-body muted" id="shellBody">${activationText(chosen)}</p>
-    <div class="shell">
-      <code id="shellCmd">${chosen.command}</code>
-      <button type="button" class="iconbtn sm" id="shellCopy" aria-label=${t("copy")} title=${t("copy")} @click=${() => copyCommand(chosen.command)}>
-        ${copied ? icon("check", "sm") : icon("content-copy", "sm")}
-      </button>
-    </div>
-    ${address
-      ? html`<a class="btn text" id="shellScript" href=${address} target="_blank" rel="noopener noreferrer">${icon("open-in-new", "sm")}<span>${t("shellGetScript")}</span></a>`
-      : nothing}
-  </section>`;
-}
-
 function recent() {
   if (state.tasks.some(isActive)) return nothing;
   const finished = state.tasks.slice(0, RECENT);
@@ -265,5 +228,5 @@ export function overviewPage() {
       ${icon("refresh", spinning ? "spin" : "")}
     </button>`,
   })}
-  ${activity()} ${attention()} ${inUse()} ${shellCard()} ${recent()}`;
+  ${activity()} ${attention()} ${inUse()} ${terminalsSection()} ${recent()}`;
 }
