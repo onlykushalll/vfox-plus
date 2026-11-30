@@ -623,9 +623,11 @@ func (a *App) linkOne(model *state.EnvModel, f foundSDK) {
 	}
 	request := f.request()
 	name := request.Names[0]
+	// Where the name is refused, the next that is asked for is not the version,
+	// which is installed where the computer proposed another.
 	other := name + "-system"
-	if len(request.Names) > 1 {
-		other = request.Names[1]
+	if i := slices.IndexFunc(request.Names[1:], func(n string) bool { return n != f.install.Version }); i >= 0 {
+		other = request.Names[1+i]
 	}
 	go func() {
 		_, err := model.Link(f.plugin, name, f.install.Path, false)
