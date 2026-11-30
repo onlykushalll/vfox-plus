@@ -176,7 +176,7 @@ func New(options Options) (*App, error) {
 		pageOut:    func() { pageOutFiles() },
 		freeMemory: debug.FreeOSMemory,
 	}
-	a.env = kit.NewEnv(kit.NewTheme(settings.DefaultSeedColor, false, false, 1))
+	a.env = a.newEnv()
 	a.uiTheme = a.env.Theme.UI()
 	a.syncLanguage()
 	return a, nil
@@ -339,7 +339,7 @@ func (a *App) releaseWindow() {
 		stop()
 		delete(a.watched, task)
 	}
-	a.env = kit.NewEnv(kit.NewTheme(settings.DefaultSeedColor, false, false, 1))
+	a.env = a.newEnv()
 	a.uiTheme = a.env.Theme.UI()
 	a.themeKey = themeKey{}
 	a.shell = shellState{}
@@ -414,14 +414,23 @@ func (a *App) listenModel(model *state.EnvModel) {
 	model.Shells.AddListener(a.invalidate)
 }
 
-// restDelay is how long the window has to build no frame before the application frees what
+// newEnv is the environment of the widgets of a window, as it is before the
+// settings give it its theme.
+func (a *App) newEnv() *kit.Env {
+	env := kit.NewEnv(kit.NewTheme(settings.DefaultSeedColor, false, false, 1))
+	env.Painting = a.restAfterFrames
+	return env
+}
+
+// restDelay is how long the window has to draw no frame before the application frees what
 // drawing left behind.
 var restDelay = 2 * time.Second
 
 // restAfterFrames has the memory that the frames left in the Go heap returned to the system once
-// no frame has been built for restDelay. The runtime collects it only when the heap grows again,
-// which a window at rest does not make it do, so what an animation grew it by stays resident
-// (docs/en/dev/memory.md).
+// no frame has been drawn for restDelay: neither a view built nor something painted again
+// without one (kit.Env.Painting), such as the water of the map. The runtime collects it only
+// when the heap grows again, which a window at rest does not make it do, so what an animation
+// grew it by stays resident (docs/en/dev/memory.md).
 func (a *App) restAfterFrames() {
 	a.mu.Lock()
 	defer a.mu.Unlock()

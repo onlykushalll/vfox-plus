@@ -17,6 +17,9 @@ package ui
 import (
 	"strings"
 	"testing"
+	"time"
+
+	mui "github.com/egoist/mygo/ui"
 
 	core "github.com/version-fox/vfox-plus/mygo/core"
 	"github.com/version-fox/vfox-plus/mygo/core/scene"
@@ -66,6 +69,48 @@ func TestTheOverviewDrawsTheMapAndListsOnRequest(t *testing.T) {
 	ta.button("Map")
 	if ta.app.workspace.Settings.Settings().OverviewList {
 		t.Error("the choice is kept")
+	}
+}
+
+// The memory that frames leave in the heap is freed once the window draws none for a
+// while, and not while a picture paints itself again, which builds no view, such as
+// the water of the map under the pointer.
+func TestTheMemoryOfThePaintedFramesIsFreedOnceTheyEnd(t *testing.T) {
+	previous := restDelay
+	// Longer than a frame takes to draw under the race detector.
+	restDelay = time.Second
+	t.Cleanup(func() { restDelay = previous })
+	ta := defaultApp(t)
+	// Things move, and the water that flowed as the map appeared has come to rest.
+	ta.tester.SetPreferences(mui.Preferences{TextScale: 1})
+	ta.settle()
+	ta.tester.Advance(10 * time.Second)
+	ta.settle()
+	m, ok := ta.picture("Map of what is in use")
+	if !ok {
+		t.Fatalf("no map: %q", ta.texts())
+	}
+	ta.tester.Move(m.Rect.X+m.Rect.W/2, m.Rect.Y+m.Rect.H/2)
+	ta.frame()
+	freed := ta.desktop.freed.Load()
+	// Two seconds of the water, which paints after the view of the pointer's
+	// arrival has settled.
+	for range 48 {
+		time.Sleep(restDelay / 20)
+		ta.tester.Advance(time.Second / 24)
+	}
+	if got := ta.desktop.freed.Load(); got != freed {
+		t.Fatalf("freed %d times while the water flowed", got-freed)
+	}
+	ta.tester.Move(-1, -1)
+	ta.settle()
+	deadline := time.Now().Add(10 * time.Second)
+	for ta.desktop.freed.Load() == freed && time.Now().Before(deadline) {
+		ta.tester.Advance(time.Second / 24)
+		time.Sleep(restDelay / 20)
+	}
+	if ta.desktop.freed.Load() == freed {
+		t.Error("the memory is not freed once the water rests")
 	}
 }
 

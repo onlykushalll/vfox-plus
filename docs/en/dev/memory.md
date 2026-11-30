@@ -55,7 +55,9 @@ The springs cost memory in two ways, which the application undoes:
 - **The heap that the frames grew.** The collector of Go runs when the heap grows,
   which a window at rest does not make it do. Two seconds after the last frame, as long
   as the toolkit waits to give back its own, the application frees it
-  (`restAfterFrames`).
+  (`restAfterFrames`). A frame that only paints again without building the view, such as one of
+  the water of the map, counts too: counting the views alone, the application freed the heap while the
+  water still flowed, and the overview held about 4 MB more once it rested.
 
 Measured on 2026-11-27 on WSL2 under Xvfb (X11, 1280 × 800, no GPU) with the
 end-to-end build and the fake vfox, the medians of five runs, in MB of PSS:
@@ -106,7 +108,7 @@ more if they were drawn the obvious way:
   conveyor took four times as long (16 ms instead of 4 ms at 1x). A test holds the
   pictures drawn without masks to those drawn with paths, and another the heap of a
   window of a phone with the map and each mode of the activity to 6 MB more than an empty
-  window (5.1 MB at most when it was written); CI runs it without the race detector, which
+  window (5.3 MB at most when it was written); CI runs it without the race detector, which
   draws many times slower. On the emulator that CI uses (on the host
   above, 2026-11-30), paired with the computer of the pictures of the documentation and
   without an installation, the phone app held 58 MB of PSS, as much as before it had
@@ -117,6 +119,11 @@ more if they were drawn the obvious way:
 Measured on 2026-11-29 on the same host and display, alternating between a build with
 the map and one without it, five runs each, the medians: the overview took 54 MB of PSS
 with the map and 53 MB without it, and the list of versions 57 MB and 58 MB.
+
+On 2026-11-30 on the same host under Xvfb (X11), alternating between this build and the one before the
+watershed map, three runs each, the medians: 12 s after it appeared the overview held 59 MB of PSS, where
+the earlier build held 55 MB; 3 s after it appeared, while the water of the map flows, it held 66 MB,
+where the earlier build held 55 MB.
 
 ## The lightweight mode
 

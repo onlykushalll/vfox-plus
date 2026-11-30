@@ -164,6 +164,9 @@ type atlas struct {
 	memory  *atlasState
 	// crowd is where the nodes of a crowded map stand; nil for a map that is not.
 	crowd *arrangement
+	// painting is told each frame that the map asks to be painted again
+	// (kit.Env.PaintsAgain).
+	painting func()
 }
 
 // Atlas is the map of an environment.
@@ -193,7 +196,7 @@ func Atlas(k kit.Ctx, s AtlasSpec) ui.Element {
 	el.Height(height)
 	a := &atlas{
 		spec: s, nodes: make(map[string]scene.Node, len(s.Map.Nodes)), narrow: narrow, crowd: crowd,
-		still: k.Theme().Still(k.Preferences().ReduceMotion), text: textScale(k), memory: memory,
+		still: k.Theme().Still(k.Preferences().ReduceMotion), text: textScale(k), memory: memory, painting: k.Env.PaintsAgain,
 	}
 	for _, n := range s.Map.Nodes {
 		a.nodes[n.ID] = n
@@ -526,6 +529,7 @@ func (a *atlas) tick(p *ui.Painter, installing bool) {
 		}
 		m.flowed = now
 		p.AnimationFrameRate(flowRate)
+		a.painting()
 	} else {
 		m.flowed = time.Time{}
 	}

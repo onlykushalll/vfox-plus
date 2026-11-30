@@ -86,6 +86,11 @@ type Env struct {
 	// Dock is the height in dp that the task dock takes at the bottom of the
 	// pages, which snack bars keep above; 0 without one.
 	Dock float32
+	// Painting is told each time that something asks to be painted again
+	// without the view being built, such as the water of a map or a loading
+	// indicator, so that the application knows that frames are still drawn; nil
+	// where nothing asks.
+	Painting func()
 
 	frame   uint64
 	dialogs []*dialogEntry
@@ -109,6 +114,14 @@ func (e *Env) scaled(from float32) float32 {
 		return 0
 	}
 	return from
+}
+
+// PaintsAgain tells the application that something asks to be painted again
+// without the view being built (Env.Painting).
+func (e *Env) PaintsAgain() {
+	if e.Painting != nil {
+		e.Painting()
+	}
 }
 
 // Begin prepares a build of the view: the registry of the previous build is

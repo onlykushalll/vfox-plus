@@ -97,7 +97,7 @@ func LoadingIndicator(c Ctx, l LoadingSpec) ui.Element {
 	}
 	start := ui.Local(box, "start", func() time.Time { return time.Time{} })
 	node := c.Env.Reg.Add(Node{Role: RoleText, Name: l.Label})
-	background := cs.PrimaryContainer
+	background, env := cs.PrimaryContainer, c.Env
 	return box.Draw(func(p *ui.Painter, r ui.Rect) {
 		node.Rect = r
 		if l.Contained {
@@ -110,6 +110,7 @@ func LoadingIndicator(c Ctx, l LoadingSpec) ui.Element {
 			}
 			elapsed = p.Now().Sub(*start)
 			p.AnimationFrame()
+			env.PaintsAgain()
 		}
 		millis := float64(elapsed) / float64(time.Millisecond)
 		interval := float64(loadingMorphInterval / time.Millisecond)
@@ -206,7 +207,7 @@ func WavyProgress(c Ctx, w WavySpec) ui.Element {
 	}
 	start := ui.Local(box, "start", func() time.Time { return time.Time{} })
 	node := c.Env.Reg.Add(Node{Role: RoleText, Name: w.Label})
-	primary, track := cs.Primary, cs.SecondaryContainer
+	primary, track, env := cs.Primary, cs.SecondaryContainer, c.Env
 	return box.Draw(func(p *ui.Painter, r ui.Rect) {
 		node.Rect = r
 		var clock float64
@@ -216,6 +217,7 @@ func WavyProgress(c Ctx, w WavySpec) ui.Element {
 			}
 			clock = float64(p.Now().Sub(*start)%(2*time.Second)) / float64(2*time.Second)
 			p.AnimationFrame()
+			env.PaintsAgain()
 		}
 		// The wave travels one wavelength per second.
 		phase := float32(clock * 2 * 2 * math.Pi)

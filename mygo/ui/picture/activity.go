@@ -141,6 +141,9 @@ type frame struct {
 	since, ended time.Time
 	still        bool
 	notes        []note
+	// painting is told each frame that the picture asks to be painted again
+	// (kit.Env.PaintsAgain).
+	painting func()
 }
 
 // Activity is the picture of the installations on their way: the conveyor, which
@@ -193,6 +196,7 @@ func Activity(k kit.Ctx, s ActivitySpec) ui.Element {
 	f := &frame{
 		spec: s, parcel: parcel, has: has, station: station, since: memory.since, ended: memory.ended, still: still, text: textScale(k),
 		notes:     memory.notes,
+		painting:  k.Env.PaintsAgain,
 		failed:    has && parcel.Status == scene.StatusFailed,
 		done:      has && parcel.Status == scene.StatusSucceeded,
 		cancelled: has && parcel.Status == scene.StatusCancelled,
@@ -299,6 +303,7 @@ func (f *frame) draw(p *ui.Painter, r ui.Rect, cs *kit.Palette) {
 	})
 	if !f.still && s.moving() {
 		p.AnimationFrameRate(30)
+		f.painting()
 	}
 }
 
