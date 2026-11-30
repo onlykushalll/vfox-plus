@@ -377,3 +377,43 @@ func TestRunCommandListsTheMachineWithJavaAndFlutterWhenAsked(t *testing.T) {
 		}
 	}
 }
+
+func TestRunCommandPlaysTheMachineWithSDKsOfItsOwnWhenAsked(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"list", "current", "doctor-json", "doctor-json-not-activated"} {
+		writeFixture(t, dir, name, "plain "+name+"\n", "")
+		writeFixture(t, dir, name+"-system", "system "+name+"\n", "")
+	}
+	writeFixture(t, dir, "doctor-json-system-not-activated", "system doctor outside\n", "")
+	writeFixture(t, dir, "detect-system-java", "Found:\n", "Use the -y flag\n")
+	writeFixture(t, dir, "detect-system-maven", "No new maven installations found.\n", "")
+	writeFixture(t, dir, "detect-system-mvn2", "", "mvn2: the plugin cannot detect SDKs installed elsewhere\n")
+	fixtureEnv(t, dir)
+	for _, c := range []struct {
+		inventory, shell, command, stdout, stderr string
+		code                                      int
+	}{
+		{"system", "", "list", "system list\n", "", 0},
+		{"system", "", "current", "system current\n", "", 0},
+		{"system", "", "doctor --json", "system doctor outside\n", "", 1},
+		{"system", "bash", "doctor --json flutter", "system doctor-json\n", "", 1},
+		{"system", "", "link --detect java", "Found:\n", "Use the -y flag\n", 1},
+		{"system", "", "link --detect maven", "No new maven installations found.\n", "", 0},
+		{"system", "", "link --detect mvn2", "", "mvn2: the plugin cannot detect SDKs installed elsewhere\n", 1},
+		{"system", "", "link --detect deno", "No new deno installations found.\n", "", 0},
+		{"system", "", "link --detect --yes java", "No new java installations found.\n", "", 0},
+		// Without the variable nothing changes.
+		{"", "", "list", "plain list\n", "", 0},
+		{"", "", "doctor --json", "plain doctor-json-not-activated\n", "", 1},
+		{"", "bash", "doctor --json", "plain doctor-json\n", "", 0},
+		{"", "", "link --detect java", "No new java installations found.\n", "", 0},
+	} {
+		t.Setenv("VFOX_PLUS_FAKE_INVENTORY", c.inventory)
+		t.Setenv("__VFOX_SHELL", c.shell)
+		var out, errOut strings.Builder
+		if code := runCommand(strings.Fields(c.command), &out, &errOut); code != c.code || out.String() != c.stdout || errOut.String() != c.stderr {
+			t.Errorf("inventory %q, %s: exit %d, stdout %q, stderr %q; want %d, %q, %q", c.inventory, c.command, code,
+				out.String(), errOut.String(), c.code, c.stdout, c.stderr)
+		}
+	}
+}
