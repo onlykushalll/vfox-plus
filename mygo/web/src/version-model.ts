@@ -38,6 +38,11 @@ export function linkedTarget(sdk: InstalledSdk, version: string): string {
   return sdk.Marks?.[version]?.LinkedTo ?? "";
 }
 
+/** Whether vfox can replace a version with a fresh copy: not one that links to a directory, which is not vfox's. */
+export function canReinstall(sdk: InstalledSdk, version: string): boolean {
+  return linkedTarget(sdk, version) === "";
+}
+
 /** The tags of an installed version: Global, the projects that use it, Linked, Copy of, and its aliases. */
 export function versionTags(sdk: InstalledSdk, version: string, projects: Projects | null, aliases: VersionAlias[]): VersionTag[] {
   const tags: VersionTag[] = [];

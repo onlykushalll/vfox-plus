@@ -154,6 +154,22 @@ func TestSDKPageReinstallsAVersionFromItsMenu(t *testing.T) {
 	}
 }
 
+func TestSDKPageOffersNoReinstallForALinkedVersion(t *testing.T) {
+	fake := sdkDetailFake(t)
+	fake.Inventory.Installed.Value[0].Marks = map[string]remote.VersionMarks{"1.21.0": {LinkedTo: "/usr/local/go"}}
+	root := sdkRoot(t, fake)
+	tt := sdkWindow(root)
+	root.App().Push(app.Page{Kind: app.PageSDK, Name: "go"})
+	sdkSettle(tt)
+	sdkWaitText(t, tt, "Use globally")
+	sdkClickBeside(t, tt, "Use globally")
+	sdkSettle(tt)
+	sdkWaitText(t, tt, "Uninstall")
+	if hasText(tt, "Reinstall") {
+		t.Errorf("a linked version is offered a reinstall: %q", tt.Texts())
+	}
+}
+
 func TestSDKPageUninstallsAVersionOnlyWhenConfirmed(t *testing.T) {
 	fake := sdkDetailFake(t)
 	root := sdkRoot(t, fake)

@@ -18,7 +18,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { InstalledSdk, Projects, Task } from "./api";
 import { setLang } from "./i18n";
 import { LOCAL } from "./scope";
-import { isGlobal, linkedTarget, versionTags, versionTask } from "./version-model";
+import { canReinstall, isGlobal, linkedTarget, versionTags, versionTask } from "./version-model";
 
 const java: InstalledSdk = {
   Name: "java",
@@ -46,6 +46,14 @@ const aliases = [
 afterEach(() => setLang("en"));
 
 const labels = (version: string) => versionTags(java, version, projects, aliases).map((tag) => tag.label);
+
+describe("canReinstall", () => {
+  it("offers no reinstall of a linked version", () => {
+    expect(canReinstall(java, "17-system")).toBe(false);
+    expect(canReinstall(java, "25.0.1-tem")).toBe(true);
+    expect(canReinstall(java, "21-lts")).toBe(true);
+  });
+});
 
 describe("versionTags", () => {
   it("say that a version is the global one, which projects use it and its aliases, each once", () => {

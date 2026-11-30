@@ -64,7 +64,7 @@ func (r *Root) sdkVersions(k kit.Ctx, name string, sdk remote.InstalledSdk, limi
 		marks := sdk.Marks[version]
 		current := sdk.HasCurrent && sdk.Current == version
 		tags := sdkVersionTags(name, version, current, marks, aliases, projects.Projects)
-		rows = append(rows, r.sdkVersionRow(k, name, version, current, sdkJoin(" · ", parts, marks.LinkedTo), tags))
+		rows = append(rows, r.sdkVersionRow(k, name, version, current, marks.LinkedTo != "", sdkJoin(" · ", parts, marks.LinkedTo), tags))
 	}
 	ui.Scroll(k.Context).Grow(1).Shrink(1).Children(func() {
 		ui.Column(k.Context).Padding(0, 16, 16, 16).Children(func() {
@@ -111,7 +111,30 @@ func sdkVersionTags(name, version string, current bool, marks remote.VersionMark
 // points to. Its actions are a button that sets the version as the global one (not
 // offered for the global one already), and a menu with reinstalling, naming an alias
 // and uninstalling.
-func (r *Root) sdkVersionRow(k kit.Ctx, name, version string, current bool, detail string, tags []kit.TagSpec) kit.ListItemSpec {
+func (r *Root) sdkVersionRow(k kit.Ctx, name, version string, current, linked bool, detail string, tags []kit.TagSpec) kit.ListItemSpec {
+	menu := []kit.MenuItem{{
+		Label: i18n.Text("versionReinstall"),
+		Icon:  "refresh",
+		OnClick: func() {
+			r.runTask(remote.TaskRequest{Operation: remote.RequestInstall, Sdk: name, Version: version, Reinstall: true})
+		},
+	}}
+	// vfox replaces no linked version: what it points to is not vfox's.
+	if linked {
+		menu = nil
+	}
+	menu = append(menu,
+		kit.MenuItem{
+			Label:   i18n.Text("aliasSet"),
+			Icon:    "alias",
+			OnClick: func() { r.sdkOpenAlias(name, version) },
+		},
+		kit.MenuItem{
+			Label:   i18n.Text("uninstall"),
+			Icon:    "uninstall",
+			Danger:  true,
+			OnClick: func() { r.sdkConfirmUninstall(name, version) },
+		})
 	return kit.ListItemSpec{
 		ID:       version,
 		Name:     version,
@@ -141,26 +164,7 @@ func (r *Root) sdkVersionRow(k kit.Ctx, name, version string, current bool, deta
 					ID:      "sdkVersionMenu",
 					Icon:    "more",
 					Tooltip: i18n.Text("actions"),
-					Menu: []kit.MenuItem{
-						{
-							Label: i18n.Text("versionReinstall"),
-							Icon:  "refresh",
-							OnClick: func() {
-								r.runTask(remote.TaskRequest{Operation: remote.RequestInstall, Sdk: name, Version: version, Reinstall: true})
-							},
-						},
-						{
-							Label:   i18n.Text("aliasSet"),
-							Icon:    "alias",
-							OnClick: func() { r.sdkOpenAlias(name, version) },
-						},
-						{
-							Label:   i18n.Text("uninstall"),
-							Icon:    "uninstall",
-							Danger:  true,
-							OnClick: func() { r.sdkConfirmUninstall(name, version) },
-						},
-					},
+					Menu:    menu,
 				})
 			})
 		},

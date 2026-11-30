@@ -906,6 +906,24 @@ func TestTheHealthCheckAsksForAFrameWhenItEnds(t *testing.T) {
 	}
 }
 
+func TestALinkedVersionIsNotOfferedAReinstall(t *testing.T) {
+	runner := testsupport.FixtureRunner().On("list", core.ProcessOutput{
+		Stdout: "All installed sdk versions\n└─┬nodejs\n  ├──24.11.1\n  └──system (linked → /opt/node)\n",
+	})
+	ta := newTestApp(t, runner, windowWidth, windowHeight, settings.NewMemorySettingsStore(settings.DefaultSettings()))
+	ta.start()
+	ta.button("Toolchain")
+	ta.item("nodejs")
+	ta.settle()
+	ta.click(kit.RoleButton, "More actions for system")
+	if _, ok := ta.find(kit.RoleMenuItem, "Reinstall"); ok {
+		t.Errorf("a linked version is offered a reinstall: %q", ta.texts())
+	}
+	if _, ok := ta.find(kit.RoleMenuItem, "Uninstall"); !ok {
+		t.Errorf("the menu has no uninstall: %q", ta.texts())
+	}
+}
+
 func TestInstalledVersionsOfferReinstallAndAlias(t *testing.T) {
 	ta := defaultApp(t)
 	ta.button("Toolchain")

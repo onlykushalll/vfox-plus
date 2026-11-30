@@ -535,16 +535,19 @@ func (a *App) installedVersionRow(k kit.Ctx, d *detailState, sdk core.InstalledS
 				kit.MenuItem{Label: a.T("versionUnuse"), Icon: "cancel", OnClick: func() { a.run(a.model().Cli.Unuse(sdk.Name, core.UseScopeGlobal, "")) }},
 			)
 		}
-		menu = append(menu,
-			kit.MenuItem{Label: a.T("versionCopyPath"), Icon: "copy", OnClick: func() { a.copyInstallPath(sdk.Name, version) }},
-			kit.MenuItem{Label: a.T("versionReinstall"), Icon: "refresh", OnClick: func() {
+		menu = append(menu, kit.MenuItem{Label: a.T("versionCopyPath"), Icon: "copy", OnClick: func() { a.copyInstallPath(sdk.Name, version) }})
+		// vfox replaces no linked version: what it points to is not vfox's.
+		if marks.LinkedTo == "" {
+			menu = append(menu, kit.MenuItem{Label: a.T("versionReinstall"), Icon: "refresh", OnClick: func() {
 				command, err := a.model().Cli.InstallWithOptions(sdk.Name, version, vfox.InstallOptions{Reinstall: true})
 				if err != nil {
 					a.notify(describeError(err))
 					return
 				}
 				a.run(command, nil)
-			}},
+			}})
+		}
+		menu = append(menu,
 			kit.MenuItem{Label: a.T("aliasSet"), Icon: "alias", OnClick: func() { a.askAliasSetFor(d, version) }},
 			kit.MenuItem{Label: a.T("versionUninstall"), Icon: "uninstall", Danger: true, OnClick: func() { a.confirmUninstall(sdk, version, current) }},
 		)

@@ -314,89 +314,89 @@
     <div class="seg" id="pluginFilter" role="group" aria-label=${T(`plugins`)}>${e.map(([e,t])=>g`<button type="button" data-f=${e} aria-pressed=${js===e}
         @click=${()=>{js=e,L()}}>${t}</button>`)}</div>
   </div>
-  ${Rs()}`}function Bs(e,t){return e.HasCurrent&&e.Current===t}function Vs(e,t){return e.Marks?.[t]?.LinkedTo??``}function Hs(e,t,n,r){let i=[],a=e.Marks?.[t];Bs(e,t)&&i.push({kind:`global`,label:T(`global`)});for(let r of Xa(n,e.Name,t))i.push({kind:`project`,label:E(`inProject`,{project:r})});a?.LinkedTo&&i.push({kind:`linked`,label:T(`linked`)}),a?.CopyOf&&i.push({kind:`copy`,label:E(`copyOf`,{version:a.CopyOf})});let o=new Set([...a?.Aliases??[],...Re(r,e.Name,t)]);for(let e of o)i.push({kind:`alias`,label:`@`+e});return i}var Us=new Set([`queued`,`running`]);function Ws(e,t,n,r){return e.find(e=>Us.has(e.status)&&(e.environment||`local`)===t&&e.sdk===n&&e.version===r)}function Gs(e){return!!e&&!e.startsWith(`-`)&&!/[\s@]/.test(e)}function Ks(e,t,n,r){return g`<div class="row switchrow">
+  ${Rs()}`}function Bs(e,t){return e.HasCurrent&&e.Current===t}function Vs(e,t){return e.Marks?.[t]?.LinkedTo??``}function Hs(e,t){return Vs(e,t)===``}function Us(e,t,n,r){let i=[],a=e.Marks?.[t];Bs(e,t)&&i.push({kind:`global`,label:T(`global`)});for(let r of Xa(n,e.Name,t))i.push({kind:`project`,label:E(`inProject`,{project:r})});a?.LinkedTo&&i.push({kind:`linked`,label:T(`linked`)}),a?.CopyOf&&i.push({kind:`copy`,label:E(`copyOf`,{version:a.CopyOf})});let o=new Set([...a?.Aliases??[],...Re(r,e.Name,t)]);for(let e of o)i.push({kind:`alias`,label:`@`+e});return i}var Ws=new Set([`queued`,`running`]);function Gs(e,t,n,r){return e.find(e=>Ws.has(e.status)&&(e.environment||`local`)===t&&e.sdk===n&&e.version===r)}function Ks(e){return!!e&&!e.startsWith(`-`)&&!/[\s@]/.test(e)}function qs(e,t,n,r){return g`<div class="row switchrow">
     <span>${t}</span>
     <button type="button" class="switch" role="switch" id=${e} aria-checked=${n} aria-label=${t} @click=${r}></button>
-  </div>`}var qs=e=>e.target.value;function Js(e,t=``){let n=t,r=``,i=!1;U({title:()=>E(`installNameTitle`,{name:e.name}),icon:`terminal`,body:t=>{let a=e.profile,o=a&&(a.guide.en||a.guide.zh)?S(a.guide,w()):``,s=a?.shorthands.find(e=>e.name===n.trim()),c=e=>{n=e,r=``,L()};return g`<form @submit=${a=>{a.preventDefault();let o=n.trim();r=o?Gs(o)?``:T(`nameInvalid`):T(`nameRequired`),r?L():(t(),Ys({operation:`install`,sdk:e.name,version:o,use:i}))}} novalidate>
+  </div>`}var Js=e=>e.target.value;function Ys(e,t=``){let n=t,r=``,i=!1;U({title:()=>E(`installNameTitle`,{name:e.name}),icon:`terminal`,body:t=>{let a=e.profile,o=a&&(a.guide.en||a.guide.zh)?S(a.guide,w()):``,s=a?.shorthands.find(e=>e.name===n.trim()),c=e=>{n=e,r=``,L()};return g`<form @submit=${a=>{a.preventDefault();let o=n.trim();r=o?Ks(o)?``:T(`nameInvalid`):T(`nameRequired`),r?L():(t(),Xs({operation:`install`,sdk:e.name,version:o,use:i}))}} novalidate>
         <div class="field">
           <label for="nameIn">${T(`versionName`)}</label>
           <input id="nameIn" class="mono" data-autofocus autocomplete="off" autocapitalize="off" spellcheck="false" .value=${Z(n)}
-            aria-describedby="nameHelp" @input=${e=>c(qs(e))}>
+            aria-describedby="nameHelp" @input=${e=>c(Js(e))}>
           <div class=${r?`t-label bad`:`muted t-label`} id="nameHelp">${r||o}</div>
         </div>
         ${a?.shorthands.length?g`<div class="muted t-label chiplabel">${T(`namesToTry`)}</div>
               <div class="row chips" id="nameChips">${x(a.shorthands,e=>e.name,e=>xt({label:e.name,pressed:e.name===n.trim(),name:e.name,onClick:()=>c(e.name)}))}</div>
               <div class="t-body" id="nameMeaning">${s?S(s.meaning,w()):``}</div>`:v}
-        ${Ks(`nameUse`,T(`installUseAfter`),i,()=>{i=!i,L()})}
+        ${qs(`nameUse`,T(`installUseAfter`),i,()=>{i=!i,L()})}
         <div class="actions">
           <button type="button" class="btn text" id="nameCancel" @click=${t}>${T(`cancel`)}</button>
           <button type="submit" class="btn primary" id="nameOk">${k(`download`,`sm`)}<span>${T(`install`)}</span></button>
         </div>
-      </form>`}})}async function Ys(e){await B(e)&&D({page:`tasks`})}var Xs=e=>e?Gs(e)?``:T(`nameInvalid`):T(`nameRequired`),Zs=(e,t)=>t?g`<div class="t-label bad" id=${e}>${t}</div>`:v;function Qs(e){let t=``,n=``,r=!1,i=``,a=``;U({title:()=>T(`linkPathTitle`),icon:`link`,body:o=>g`<form @submit=${s=>{s.preventDefault(),i=Xs(t.trim()),a=n.trim()?``:T(`nameRequired`),i||a?L():(o(),Ys({operation:`link`,sdk:e.name,version:t.trim(),path:n.trim(),force:r}))}} novalidate>
+      </form>`}})}async function Xs(e){await B(e)&&D({page:`tasks`})}var Zs=e=>e?Ks(e)?``:T(`nameInvalid`):T(`nameRequired`),Qs=(e,t)=>t?g`<div class="t-label bad" id=${e}>${t}</div>`:v;function $s(e){let t=``,n=``,r=!1,i=``,a=``;U({title:()=>T(`linkPathTitle`),icon:`link`,body:o=>g`<form @submit=${s=>{s.preventDefault(),i=Zs(t.trim()),a=n.trim()?``:T(`nameRequired`),i||a?L():(o(),Xs({operation:`link`,sdk:e.name,version:t.trim(),path:n.trim(),force:r}))}} novalidate>
         <div class="field">
           <label for="linkVer">${T(`linkVersionField`)}</label>
           <input id="linkVer" class="mono" data-autofocus autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="system"
-            aria-describedby="linkVerProblem" .value=${Z(t)} @input=${e=>{t=qs(e),i=``,L()}}>
-          ${Zs(`linkVerProblem`,i)}
+            aria-describedby="linkVerProblem" .value=${Z(t)} @input=${e=>{t=Js(e),i=``,L()}}>
+          ${Qs(`linkVerProblem`,i)}
         </div>
         <div class="field">
           <label for="linkPath">${T(`linkPathField`)}</label>
           <input id="linkPath" class="mono" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="linkPathHelp"
-            .value=${Z(n)} @input=${e=>{n=qs(e),a=``,L()}}>
+            .value=${Z(n)} @input=${e=>{n=Js(e),a=``,L()}}>
           <div class=${a?`t-label bad`:`muted t-label`} id="linkPathHelp">${a||T(`linkPathHelp`)}</div>
         </div>
-        ${Ks(`linkForce`,T(`linkForce`),r,()=>{r=!r,L()})}
+        ${qs(`linkForce`,T(`linkForce`),r,()=>{r=!r,L()})}
         <div class="actions">
           <button type="button" class="btn text" id="linkCancel" @click=${o}>${T(`cancel`)}</button>
           <button type="submit" class="btn primary" id="linkOk">${k(`link`,`sm`)}<span>${T(`linkConfirm`)}</span></button>
         </div>
-      </form>`})}function $s(e,t,n){let r=Ws(O.tasks,O.environment,e.name,t.version);return g`<div class="item detected">
+      </form>`})}function ec(e,t,n){let r=Gs(O.tasks,O.environment,e.name,t.version);return g`<div class="item detected">
     <span class="grow">
       <code>${t.version}</code>
       <code class="path muted">${t.path}</code>
       ${t.note?g`<span class="muted t-label">${t.note}</span>`:v}
     </span>
     ${r?A(t.version,!0):g`<button type="button" class="btn tonal" data-link=${t.version} @click=${()=>{B({operation:`link`,sdk:e.name,version:t.version,path:t.path}),n()}}>${T(`link`)}</button>`}
-  </div>`}function ec(e,t,n=()=>{}){let r=e.detection;return r.status===`idle`||r.status===`loading`&&!r.found.length?g`<div class="list"><div class="item detecting">${A(T(`detecting`),!0)}<span class="grow muted">${T(`detecting`)}</span></div></div>`:r.status===`error`?g`<p class="bad t-body">${r.error}</p>`:r.found.length?g`<div class="list" id=${t}>${x(r.found,e=>e.version+`
-`+e.path,t=>$s(e,t,n))}</div>`:g`<div class="list"><div class="item"><span class="grow muted">${T(`nothingFound`)}</span></div></div>`}var tc=(e,t)=>g`<button type="button" class="btn text" id=${t} @click=${()=>Qs(e)}>${k(`folder`,`sm`)}<span>${T(`chooseFolder`)}</span></button>`;function nc(e){e.linking=!0,U({title:()=>T(`linkLocalTitle`),icon:`travel-explore`,onClose:()=>e.linking=!1,body:t=>g`${ec(e,`linkList`,t)}
+  </div>`}function tc(e,t,n=()=>{}){let r=e.detection;return r.status===`idle`||r.status===`loading`&&!r.found.length?g`<div class="list"><div class="item detecting">${A(T(`detecting`),!0)}<span class="grow muted">${T(`detecting`)}</span></div></div>`:r.status===`error`?g`<p class="bad t-body">${r.error}</p>`:r.found.length?g`<div class="list" id=${t}>${x(r.found,e=>e.version+`
+`+e.path,t=>ec(e,t,n))}</div>`:g`<div class="list"><div class="item"><span class="grow muted">${T(`nothingFound`)}</span></div></div>`}var nc=(e,t)=>g`<button type="button" class="btn text" id=${t} @click=${()=>$s(e)}>${k(`folder`,`sm`)}<span>${T(`chooseFolder`)}</span></button>`;function rc(e){e.linking=!0,U({title:()=>T(`linkLocalTitle`),icon:`travel-explore`,onClose:()=>e.linking=!1,body:t=>g`${tc(e,`linkList`,t)}
       <div class="actions">
-        ${tc(e,`linkChoose`)}
+        ${nc(e,`linkChoose`)}
         <button type="button" class="btn text" data-autofocus @click=${t}>${T(`close`)}</button>
-      </div>`}),Es(e)}function rc(e,t=``){let n=Q(e.name),r=``,i=t||(n?.HasCurrent?n.Current:n?.Versions?.[0]??``),a=``,o=``;U({title:()=>T(`aliasSet`),icon:`label`,body:t=>g`<form @submit=${n=>{n.preventDefault(),a=Xs(r.trim()),o=Xs(i.trim()),a||o?L():(t(),B({operation:`aliasSet`,sdk:e.name,alias:r.trim(),version:i.trim()}))}} novalidate>
+      </div>`}),Es(e)}function ic(e,t=``){let n=Q(e.name),r=``,i=t||(n?.HasCurrent?n.Current:n?.Versions?.[0]??``),a=``,o=``;U({title:()=>T(`aliasSet`),icon:`label`,body:t=>g`<form @submit=${n=>{n.preventDefault(),a=Zs(r.trim()),o=Zs(i.trim()),a||o?L():(t(),B({operation:`aliasSet`,sdk:e.name,alias:r.trim(),version:i.trim()}))}} novalidate>
         <div class="field">
           <label for="aliasIn">${T(`aliasField`)}</label>
           <input id="aliasIn" class="mono" data-autofocus autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="lts"
-            aria-describedby="aliasInProblem" .value=${Z(r)} @input=${e=>{r=qs(e),a=``,L()}}>
-          ${Zs(`aliasInProblem`,a)}
+            aria-describedby="aliasInProblem" .value=${Z(r)} @input=${e=>{r=Js(e),a=``,L()}}>
+          ${Qs(`aliasInProblem`,a)}
         </div>
         <div class="field">
           <label for="aliasVer">${T(`linkVersionField`)}</label>
           <input id="aliasVer" class="mono" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="system"
-            aria-describedby="aliasVerProblem" .value=${Z(i)} @input=${e=>{i=qs(e),o=``,L()}}>
-          ${Zs(`aliasVerProblem`,o)}
+            aria-describedby="aliasVerProblem" .value=${Z(i)} @input=${e=>{i=Js(e),o=``,L()}}>
+          ${Qs(`aliasVerProblem`,o)}
         </div>
         <div class="actions">
           <button type="button" class="btn text" id="aliasCancel" @click=${t}>${T(`cancel`)}</button>
           <button type="submit" class="btn primary" id="aliasOk">${k(`add`,`sm`)}<span>${T(`aliasSet`)}</span></button>
         </div>
-      </form>`})}function ic(e){let t=e.profile?.search;if(!t)return;let n=``;U({title:()=>S(t.label,w()),icon:`hub`,body:r=>{let i=e.search||t.default,a=n.trim().toLowerCase(),o=t.choices.filter(e=>!a||[e.value,...e.aliases||[],e.name.en,e.name.zh,e.maker.en,e.maker.zh].some(e=>(e||``).toLowerCase().includes(a))),s=async n=>{r();try{let r=await F(`/api/sdks/`+encodeURIComponent(e.name)+`/search`,{method:`PUT`,body:JSON.stringify({value:n})});t.current=r.value}catch(e){I(P(e));return}O.detail===e&&(e.search=t.current===t.default?``:t.current,Os(e))};return g`<div class="search">
+      </form>`})}function ac(e){let t=e.profile?.search;if(!t)return;let n=``;U({title:()=>S(t.label,w()),icon:`hub`,body:r=>{let i=e.search||t.default,a=n.trim().toLowerCase(),o=t.choices.filter(e=>!a||[e.value,...e.aliases||[],e.name.en,e.name.zh,e.maker.en,e.maker.zh].some(e=>(e||``).toLowerCase().includes(a))),s=async n=>{r();try{let r=await F(`/api/sdks/`+encodeURIComponent(e.name)+`/search`,{method:`PUT`,body:JSON.stringify({value:n})});t.current=r.value}catch(e){I(P(e));return}O.detail===e&&(e.search=t.current===t.default?``:t.current,Os(e))};return g`<div class="search">
           ${k(`search`,`sm muted`)}
           <input id="chQuery" data-autofocus aria-label=${T(`chooseHint`)} placeholder=${T(`chooseHint`)} .value=${Z(n)}
-            @input=${e=>{n=qs(e),L()}}>
+            @input=${e=>{n=Js(e),L()}}>
         </div>
         ${o.length?g`<div class="list choices" id="chList">${x(o,e=>e.value,e=>g`<button type="button" class="item" data-v=${e.value} aria-current=${e.value===i} @click=${()=>s(e.value)}>
                 <span class="lead">${e.value===i?k(`check`):v}</span>
                 <span class="grow"><b>${S(e.name,w())}</b><span class="muted t-label">${[S(e.maker,w()),e.value].filter(Boolean).join(` · `)}</span></span>
                 ${e.value===t.default?M(T(`default`)):v}
               </button>`)}</div>`:j({icon:`search-off`,title:T(`chooseEmpty`)})}
-        <div class="actions"><button type="button" class="btn text" id="chClose" @click=${r}>${T(`close`)}</button></div>`}})}async function ac(e,t,n){t.value=(await F(`/api/sdks/`+encodeURIComponent(e.name)+`/variables`,{method:`PUT`,body:JSON.stringify({key:t.key,value:n.trim()})})).value||``,Pt(T(`saved`)),L()}function oc(e,t){let n=E(`variableConfirmBody`,{key:e.key,value:t.trim()});return Lt(T(`variableConfirmTitle`),n,T(`variableConfirmAction`),!1)}function sc(e,t){let n=t.kind===`url`||t.kind===`text`,r=t.value||``,i=``;U({title:()=>S(t.label,w()),icon:`tune`,body:a=>{let o=e=>{r=e,i=``,L()};return g`<form @submit=${async n=>{n.preventDefault();let o=r.trim();if(_s(t,o)){a();try{await oc(t,o)&&await ac(e,t,o)}catch(e){I(P(e))}}else try{await ac(e,t,o),a()}catch(e){i=P(e),L()}}} novalidate>
+        <div class="actions"><button type="button" class="btn text" id="chClose" @click=${r}>${T(`close`)}</button></div>`}})}async function oc(e,t,n){t.value=(await F(`/api/sdks/`+encodeURIComponent(e.name)+`/variables`,{method:`PUT`,body:JSON.stringify({key:t.key,value:n.trim()})})).value||``,Pt(T(`saved`)),L()}function sc(e,t){let n=E(`variableConfirmBody`,{key:e.key,value:t.trim()});return Lt(T(`variableConfirmTitle`),n,T(`variableConfirmAction`),!1)}function cc(e,t){let n=t.kind===`url`||t.kind===`text`,r=t.value||``,i=``;U({title:()=>S(t.label,w()),icon:`tune`,body:a=>{let o=e=>{r=e,i=``,L()};return g`<form @submit=${async n=>{n.preventDefault();let o=r.trim();if(_s(t,o)){a();try{await sc(t,o)&&await oc(e,t,o)}catch(e){I(P(e))}}else try{await oc(e,t,o),a()}catch(e){i=P(e),L()}}} novalidate>
         <p class="muted t-body">${S(t.help,w())}</p>
         <p class="muted t-label"><code>${t.key}</code></p>
         ${n?g`<div class="field">
               <label for="varIn">${T(t.kind===`url`?`address`:`variableValue`)}</label>
               <input id="varIn" class="mono" data-autofocus autocomplete="off" autocapitalize="off" spellcheck="false"
                 placeholder=${t.example||``} aria-describedby="varHelp" .value=${Z(r)}
-                @input=${e=>o(qs(e))}>
+                @input=${e=>o(Js(e))}>
             </div>`:v}
         <div class="t-label bad" id="varHelp" role="status">${i}</div>
         <div class="muted t-label chiplabel">${T(`quickPicks`)}</div>
@@ -408,29 +408,29 @@
           <button type="button" class="btn text" id="varCancel" @click=${a}>${T(`cancel`)}</button>
           <button type="submit" class="btn primary" id="varOk">${T(`save`)}</button>
         </div>
-      </form>`}})}function cc(e){return O.inventory?.config?.value?.find(t=>t.Key===e)?.Value??``}async function lc(e,t){try{t==null?await F(`/api/config?key=`+encodeURIComponent(e),{method:`DELETE`}):await F(`/api/config`,{method:`PUT`,body:JSON.stringify({key:e,value:t})})}catch(e){I(P(e))}await an()}async function uc(e,t){let n=t.value===t.on?t.off||``:t.on||``;try{if(_s(t,n)&&!await oc(t,n))return;await ac(e,t,n)}catch(e){I(P(e))}}function dc(e,t){let n=(t.presets||[]).find(e=>e.value===t.value),r=t.value?(n?S(n.name,w())+` · `:``)+t.value:T(`unset`),i=S(t.label,w());return g`<div class="item">
+      </form>`}})}function lc(e){return O.inventory?.config?.value?.find(t=>t.Key===e)?.Value??``}async function uc(e,t){try{t==null?await F(`/api/config?key=`+encodeURIComponent(e),{method:`DELETE`}):await F(`/api/config`,{method:`PUT`,body:JSON.stringify({key:e,value:t})})}catch(e){I(P(e))}await an()}async function dc(e,t){let n=t.value===t.on?t.off||``:t.on||``;try{if(_s(t,n)&&!await sc(t,n))return;await oc(e,t,n)}catch(e){I(P(e))}}function fc(e,t){let n=(t.presets||[]).find(e=>e.value===t.value),r=t.value?(n?S(n.name,w())+` · `:``)+t.value:T(`unset`),i=S(t.label,w());return g`<div class="item">
     <span class="grow">
       <span class="titleline"><b>${i}</b>${t.advanced?M(T(`advanced`)):v}</span>
       <code class="muted key">${t.key}</code>
       <span class="muted t-label">${r}</span>
     </span>
     ${t.kind===`toggle`?g`<button type="button" class="switch" role="switch" data-toggle=${t.key} aria-checked=${t.value===t.on}
-          aria-label=${i} @click=${()=>uc(e,t)}></button>`:g`<button type="button" class="btn tonal" data-var=${t.key} @click=${()=>sc(e,t)}>${T(`change`)}</button>`}
-  </div>`}function fc(e){if(!e.legacyFiles.length)return v;let t=cc(`legacyVersionFile.enable`)===`true`,n=cc(`legacyVersionFile.strategy`),r=[[`specified`,T(`strategySpecified`)],[`installed`,T(`strategyInstalled`)],[`available`,T(`strategyAvailable`)]];return g`${N(T(`legacyTitle`),v,`legacyHead`)}
+          aria-label=${i} @click=${()=>dc(e,t)}></button>`:g`<button type="button" class="btn tonal" data-var=${t.key} @click=${()=>cc(e,t)}>${T(`change`)}</button>`}
+  </div>`}function pc(e){if(!e.legacyFiles.length)return v;let t=lc(`legacyVersionFile.enable`)===`true`,n=lc(`legacyVersionFile.strategy`),r=[[`specified`,T(`strategySpecified`)],[`installed`,T(`strategyInstalled`)],[`available`,T(`strategyAvailable`)]];return g`${N(T(`legacyTitle`),v,`legacyHead`)}
     <div class="list">
       <div class="item">
         <span class="grow"><b>${T(`legacyEnable`)}</b><span class="tags">${e.legacyFiles.map(e=>M(e))}</span></span>
         <button type="button" class="switch" role="switch" id="legacySwitch" aria-checked=${t} aria-label=${T(`legacyEnable`)}
-          @click=${()=>lc(`legacyVersionFile.enable`,t?`false`:`true`)}></button>
+          @click=${()=>uc(`legacyVersionFile.enable`,t?`false`:`true`)}></button>
       </div>
       ${e.legacyStrategy?g`<div class="item">
             <div class="grow stack">
               <b id="legacyStrategyLabel">${T(`legacyStrategy`)}</b>
               <div class="seg" id="legacyStrategy" role="group" aria-labelledby="legacyStrategyLabel">${r.map(([e,t])=>g`<button type="button" data-s=${e} aria-pressed=${n===e}
-                  @click=${()=>lc(`legacyVersionFile.strategy`,e)}>${t}</button>`)}</div>
+                  @click=${()=>uc(`legacyVersionFile.strategy`,e)}>${t}</button>`)}</div>
             </div>
           </div>`:v}
-    </div>`}function pc(e){return g`${N(T(`aliasTitle`),v,`aliasHead`)}
+    </div>`}function mc(e){return g`${N(T(`aliasTitle`),v,`aliasHead`)}
     <div class="list" id="aliasList">
       ${e.aliasesRead?e.aliasesError?g`<div class="item"><span class="grow bad">${e.aliasesError}</span></div>`:g`${x(e.aliases,e=>e.alias,t=>g`<div class="item">
                 <span class="grow"><code>${t.alias}</code><span class="muted t-label">${t.target}</span></span>
@@ -438,32 +438,32 @@
                   @click=${()=>B({operation:`aliasUnset`,sdk:e.name,alias:t.alias})}>${T(`aliasUnset`)}</button>
               </div>`)}
             <div class="item"><span class="grow"></span>
-              <button type="button" class="btn tonal" id="aliasAdd" @click=${()=>rc(e)}>${k(`add`,`sm`)}<span>${T(`aliasSet`)}</span></button>
+              <button type="button" class="btn tonal" id="aliasAdd" @click=${()=>ic(e)}>${k(`add`,`sm`)}<span>${T(`aliasSet`)}</span></button>
             </div>`:g`<div class="item">${A(T(`loading`),!0)}</div>`}
-    </div>`}function mc(e){let t=e.profile;return t?g`${t.variables.length?g`${N(T(`pluginVariables`))}
-          <div class="list">${x(t.variables,e=>e.key,t=>dc(e,t))}</div>`:v}
-    ${fc(t)} ${pc(e)}
+    </div>`}function hc(e){let t=e.profile;return t?g`${t.variables.length?g`${N(T(`pluginVariables`))}
+          <div class="list">${x(t.variables,e=>e.key,t=>fc(e,t))}</div>`:v}
+    ${pc(t)} ${mc(e)}
     ${t.tips.length?g`${N(T(`tips`))}
           <div class="list">${t.tips.map(e=>g`<div class="item"><span class="grow">${S(e,w())}</span></div>`)}</div>`:v}
     ${t.docs.length?g`${N(T(`docs`))}
           <div class="list">${t.docs.map(e=>{let t=S(e.url,w());return g`<button type="button" class="item" data-doc=${t} @click=${()=>jt(t)}>
               <span class="grow">${S(e.title,w())}</span>${k(`open-in-new`,`sm muted`)}
-            </button>`})}</div>`:v}`:v}var $={vfoxExecutable:``,environment:``,language:`system`,port:null},hc=!0;function gc(){hc=!0}function _c(){$.vfoxExecutable=``,$.environment=``,hc=!0}async function vc(){let e=O.environment;try{let t=await F(`/api/settings`);if(e!==O.environment)return;let n=document.activeElement?.id;n!==`setVfox`&&($.vfoxExecutable=t.vfoxExecutable||``),$.language=t.language||`system`,n!==`setEnv`&&($.environment=Object.entries(t.extraEnvironment||{}).map(([e,t])=>e+`=`+t).join(`
-`)),L()}catch{}}function yc(){F(`/api/web`).then(e=>{O.web=e,L()}).catch(()=>{})}function bc(){hc&&(hc=!1,vc(),yc())}async function xc(e){try{await F(`/api/settings`,{method:`PUT`,body:JSON.stringify(e)})}catch(e){I(P(e))}hc=!0,gn()}function Sc(e){let t={};for(let n of e.split(`
-`)){let e=n.indexOf(`=`);e>0&&(t[n.slice(0,e).trim()]=n.slice(e+1))}return t}function Cc(e){return g`<div class="rowitem">
+            </button>`})}</div>`:v}`:v}var $={vfoxExecutable:``,environment:``,language:`system`,port:null},gc=!0;function _c(){gc=!0}function vc(){$.vfoxExecutable=``,$.environment=``,gc=!0}async function yc(){let e=O.environment;try{let t=await F(`/api/settings`);if(e!==O.environment)return;let n=document.activeElement?.id;n!==`setVfox`&&($.vfoxExecutable=t.vfoxExecutable||``),$.language=t.language||`system`,n!==`setEnv`&&($.environment=Object.entries(t.extraEnvironment||{}).map(([e,t])=>e+`=`+t).join(`
+`)),L()}catch{}}function bc(){F(`/api/web`).then(e=>{O.web=e,L()}).catch(()=>{})}function xc(){gc&&(gc=!1,yc(),bc())}async function Sc(e){try{await F(`/api/settings`,{method:`PUT`,body:JSON.stringify(e)})}catch(e){I(P(e))}gc=!0,gn()}function Cc(e){let t={};for(let n of e.split(`
+`)){let e=n.indexOf(`=`);e>0&&(t[n.slice(0,e).trim()]=n.slice(e+1))}return t}function wc(e){return g`<div class="rowitem">
     <span class="icon-tile">${k(e.icon)}</span>
     <span class="grow"><span class="t-title-m">${e.title}</span>${e.help?g`<span class="muted t-body">${e.help}</span>`:v}</span>
     ${e.control}
-  </div>`}var wc=(e,t,n,r)=>g`<button type="button" class="switch" role="switch" id=${e} aria-checked=${t} aria-label=${n} @click=${r}></button>`;async function Tc(e){try{O.web=await F(`/api/web`,{method:`PUT`,body:JSON.stringify(e)})}catch(e){I(P(e))}L()}async function Ec(e){(e.remote||await Lt(T(`webRemoteTitle`),T(`webRemoteBody`),T(`webRemoteOk`),!1))&&(O.pairing=null,await Tc({remote:!e.remote}))}async function Dc(){if(await Lt(T(`webQuitTitle`),T(`webQuitBody`),T(`webQuitBtn`),!0))try{await F(`/api/quit`,{method:`POST`}),Pt(T(`webQuitting`))}catch(e){I(P(e))}}function Oc(e){let t=g`<input id="webPort" type="number" min="1024" max="65535" .value=${Z($.port??String(e.port))} aria-label=${T(`webPort`)}
+  </div>`}var Tc=(e,t,n,r)=>g`<button type="button" class="switch" role="switch" id=${e} aria-checked=${t} aria-label=${n} @click=${r}></button>`;async function Ec(e){try{O.web=await F(`/api/web`,{method:`PUT`,body:JSON.stringify(e)})}catch(e){I(P(e))}L()}async function Dc(e){(e.remote||await Lt(T(`webRemoteTitle`),T(`webRemoteBody`),T(`webRemoteOk`),!1))&&(O.pairing=null,await Ec({remote:!e.remote}))}async function Oc(){if(await Lt(T(`webQuitTitle`),T(`webQuitBody`),T(`webQuitBtn`),!0))try{await F(`/api/quit`,{method:`POST`}),Pt(T(`webQuitting`))}catch(e){I(P(e))}}function kc(e){let t=g`<input id="webPort" type="number" min="1024" max="65535" .value=${Z($.port??String(e.port))} aria-label=${T(`webPort`)}
     @input=${e=>$.port=e.target.value}
-    @change=${e=>{$.port=null,Tc({port:parseInt(e.target.value,10)||0})}}>`,n=g`<button type="button" class="btn tonal" id="webPair" @click=${()=>kc(``)}>${T(`pairShowCode`)}</button>`;return g`${Cc({icon:`devices`,title:T(`webRemote`),control:wc(`webRemote`,e.remote,T(`webRemote`),()=>Ec(e))})}
-    ${e.remote?g`${Cc({icon:`tune`,title:T(`webPort`),control:t,help:T(`webPortHelp`)})}
-          ${e.error?g`<div class="rowitem"><span class="bad t-label">${T(`webError`).replace(`{error}`,()=>e.error)}</span></div>`:e.listening?Cc({icon:`hub`,title:T(`webPairBtn`),control:n}):v}`:v}
-    ${Cc({icon:`eco`,title:T(`webLight`),control:wc(`webLight`,e.lightweight,T(`webLight`),()=>Tc({lightweight:!e.lightweight})),help:T(`webLightHelp`)})}
-    ${Cc({icon:`power`,title:T(`webQuit`),control:g`<button type="button" class="btn danger" id="webQuit" @click=${Dc}>${T(`webQuitBtn`)}</button>`})}`}async function kc(e){try{let t=O.web,n=await F(`/api/web/pairing`,{method:`POST`,body:JSON.stringify({host:e})});n.host=e||t&&(t.publicAddress||t.addresses[0])||``,O.pairing=n}catch(e){O.pairing=null,I(P(e))}L()}function Ac(e){return`data:image/svg+xml;charset=utf-8,`+encodeURIComponent(e)}function jc(){let e=O.pairing,t=O.web;if(!e||!t||!t.listening)return g`<div class="pairbox" id="pairBox" hidden></div>`;let n=[];return t.publicAddress&&n.push({value:t.publicAddress,label:t.publicAddress.replace(/^https?:\/\//,``)}),t.addresses.forEach(e=>n.push({value:e,label:e})),g`<div class="pairbox" id="pairBox">
-    <div class="qr"><img src=${Ac(e.svg)} alt=${T(`pairScan`)}></div>
+    @change=${e=>{$.port=null,Ec({port:parseInt(e.target.value,10)||0})}}>`,n=g`<button type="button" class="btn tonal" id="webPair" @click=${()=>Ac(``)}>${T(`pairShowCode`)}</button>`;return g`${wc({icon:`devices`,title:T(`webRemote`),control:Tc(`webRemote`,e.remote,T(`webRemote`),()=>Dc(e))})}
+    ${e.remote?g`${wc({icon:`tune`,title:T(`webPort`),control:t,help:T(`webPortHelp`)})}
+          ${e.error?g`<div class="rowitem"><span class="bad t-label">${T(`webError`).replace(`{error}`,()=>e.error)}</span></div>`:e.listening?wc({icon:`hub`,title:T(`webPairBtn`),control:n}):v}`:v}
+    ${wc({icon:`eco`,title:T(`webLight`),control:Tc(`webLight`,e.lightweight,T(`webLight`),()=>Ec({lightweight:!e.lightweight})),help:T(`webLightHelp`)})}
+    ${wc({icon:`power`,title:T(`webQuit`),control:g`<button type="button" class="btn danger" id="webQuit" @click=${Oc}>${T(`webQuitBtn`)}</button>`})}`}async function Ac(e){try{let t=O.web,n=await F(`/api/web/pairing`,{method:`POST`,body:JSON.stringify({host:e})});n.host=e||t&&(t.publicAddress||t.addresses[0])||``,O.pairing=n}catch(e){O.pairing=null,I(P(e))}L()}function jc(e){return`data:image/svg+xml;charset=utf-8,`+encodeURIComponent(e)}function Mc(){let e=O.pairing,t=O.web;if(!e||!t||!t.listening)return g`<div class="pairbox" id="pairBox" hidden></div>`;let n=[];return t.publicAddress&&n.push({value:t.publicAddress,label:t.publicAddress.replace(/^https?:\/\//,``)}),t.addresses.forEach(e=>n.push({value:e,label:e})),g`<div class="pairbox" id="pairBox">
+    <div class="qr"><img src=${jc(e.svg)} alt=${T(`pairScan`)}></div>
     <div class="muted t-label">${T(`pairScan`)}</div>
-    ${n.length>1?g`<div class="seg" id="pairHosts" role="group" aria-label=${T(`address`)}>${x(n,e=>e.value,t=>g`<button type="button" data-host=${t.value} aria-pressed=${t.value===e.host} @click=${()=>kc(t.value)}>${t.label}</button>`)}</div>`:v}
+    ${n.length>1?g`<div class="seg" id="pairHosts" role="group" aria-label=${T(`address`)}>${x(n,e=>e.value,t=>g`<button type="button" data-host=${t.value} aria-pressed=${t.value===e.host} @click=${()=>Ac(t.value)}>${t.label}</button>`)}</div>`:v}
     <div class="row">
       <button type="button" class="btn text" id="pairCopy" @click=${()=>Mt(e.url)}>${T(`webCopyLink`)}</button>
       <button type="button" class="btn text" id="pairClose" @click=${()=>{O.pairing=null,L()}}>${T(`close`)}</button>
@@ -474,15 +474,15 @@
       <p class="muted t-label">${T(`webFingerprint`)}</p>
       <code>${t.fingerprint}</code>
     </details>
-  </div>`}function Mc(e){O.langMode=e,He(e===`system`?Ue():e);try{localStorage.setItem(`vfox-plus-lang`,e)}catch{}}function Nc(e){$.language=e,L(),F(`/api/settings`,{method:`PUT`,body:JSON.stringify({language:e})}).catch(e=>I(P(e))).finally(()=>{hc=!0,L()})}function Pc(e,t,n,r,i){return g`<div class="seg" id=${e} role="group" aria-labelledby=${t}>${n.map(([e,t])=>g`<button type="button" data-l=${e} aria-pressed=${r===e} @click=${()=>i(e)}>${t}</button>`)}</div>`}async function Fc(e){let t=prompt(e.Key,e.Value);t!=null&&await lc(e.Key,t)}function Ic(){let e=O.inventory?.config;return!e||e.loading&&!e.value&&!e.error?A():e.error&&!e.value?.length?g`<p class="bad">${e.error}</p>`:x(e.value??[],e=>e.Key,e=>g`<div class="confrow">
+  </div>`}function Nc(e){O.langMode=e,He(e===`system`?Ue():e);try{localStorage.setItem(`vfox-plus-lang`,e)}catch{}}function Pc(e){$.language=e,L(),F(`/api/settings`,{method:`PUT`,body:JSON.stringify({language:e})}).catch(e=>I(P(e))).finally(()=>{gc=!0,L()})}function Fc(e,t,n,r,i){return g`<div class="seg" id=${e} role="group" aria-labelledby=${t}>${n.map(([e,t])=>g`<button type="button" data-l=${e} aria-pressed=${r===e} @click=${()=>i(e)}>${t}</button>`)}</div>`}async function Ic(e){let t=prompt(e.Key,e.Value);t!=null&&await uc(e.Key,t)}function Lc(){let e=O.inventory?.config;return!e||e.loading&&!e.value&&!e.error?A():e.error&&!e.value?.length?g`<p class="bad">${e.error}</p>`:x(e.value??[],e=>e.Key,e=>g`<div class="confrow">
       <span class="grow"><code>${e.Key}</code><span class="muted">${e.Value||T(`empty`)}</span></span>
       <button type="button" class="iconbtn sm" data-more=${e.Key} aria-haspopup="menu" aria-expanded="false" aria-label=${T(`actions`)} title=${T(`actions`)}
-        @click=${t=>V(t.currentTarget,[{icon:`tune`,label:T(`edit`),onclick:()=>void Fc(e)},{icon:`history`,label:T(`reset`),danger:!0,onclick:()=>void lc(e.Key,null)}])}>${k(`more-vert`,`sm`)}</button>
-    </div>`)}function Lc(){let e=O.environment===`local`?``:` · `+Cn(gr());return g`${Ct({title:T(`settings`)})}
+        @click=${t=>V(t.currentTarget,[{icon:`tune`,label:T(`edit`),onclick:()=>void Ic(e)},{icon:`history`,label:T(`reset`),danger:!0,onclick:()=>void uc(e.Key,null)}])}>${k(`more-vert`,`sm`)}</button>
+    </div>`)}function Rc(){let e=O.environment===`local`?``:` · `+Cn(gr());return g`${Ct({title:T(`settings`)})}
     <h2 class="sectionlabel" id="h-web">${T(`webH`)}</h2>
     <div class="pane" id="webCard">
-      <div class="list" id="webList">${O.web?Oc(O.web):A()}</div>
-      ${jc()}
+      <div class="list" id="webList">${O.web?kc(O.web):A()}</div>
+      ${Mc()}
     </div>
     <h2 class="sectionlabel" id="h-gui">${T(`app`)}</h2>
     <div class="pane">
@@ -492,31 +492,31 @@
           <label class="t-title-m" id="l-vfox" for="setVfox">${T(`vfoxExecutable`)+e}</label>
           <input id="setVfox" class="mono" size="30" .value=${Z($.vfoxExecutable)} @input=${e=>$.vfoxExecutable=e.target.value}>
         </span>
-        <button type="button" id="saveVfox" class="btn tonal" @click=${()=>xc({vfoxExecutable:$.vfoxExecutable.trim()})}>${T(`save`)}</button>
+        <button type="button" id="saveVfox" class="btn tonal" @click=${()=>Sc({vfoxExecutable:$.vfoxExecutable.trim()})}>${T(`save`)}</button>
       </div>
       <div class="rowitem">
         <span class="icon-tile">${k(`translate`)}</span>
         <div class="grow stack">
           <span class="t-title-m" id="l-lang">${T(`applicationLanguage`)}</span>
-          ${Pc(`langSeg`,`l-lang`,[[`system`,T(`langSystem`)],[`english`,`English`],[`simplifiedChinese`,`简体中文`]],$.language,Nc)}
+          ${Fc(`langSeg`,`l-lang`,[[`system`,T(`langSystem`)],[`english`,`English`],[`simplifiedChinese`,`简体中文`]],$.language,Pc)}
         </div>
       </div>
       <div class="rowitem">
         <span class="icon-tile">${k(`language`)}</span>
         <div class="grow stack">
           <span class="t-title-m" id="l-pageLang">${T(`pageLang`)}</span>
-          ${Pc(`pageLangSeg`,`l-pageLang`,[[`system`,T(`langSystem`)],[`en`,`English`],[`zh`,`简体中文`]],O.langMode,e=>{Mc(e),L(),gn()})}
+          ${Fc(`pageLangSeg`,`l-pageLang`,[[`system`,T(`langSystem`)],[`en`,`English`],[`zh`,`简体中文`]],O.langMode,e=>{Nc(e),L(),gn()})}
         </div>
       </div>
       <div class="rowitem col">
         <span class="row"><span class="icon-tile">${k(`data-object`)}</span><label class="t-title-m" id="l-env" for="setEnv">${T(`extraEnv`)+e}</label></span>
         <textarea id="setEnv" rows="3" placeholder="KEY=value" .value=${Z($.environment)}
           @input=${e=>$.environment=e.target.value}></textarea>
-        <div><button type="button" id="saveEnv" class="btn tonal" @click=${()=>xc({extraEnvironment:Sc($.environment)})}>${T(`save`)}</button></div>
+        <div><button type="button" id="saveEnv" class="btn tonal" @click=${()=>Sc({extraEnvironment:Cc($.environment)})}>${T(`save`)}</button></div>
       </div>
     </div>
     <h2 class="sectionlabel" id="h-config">${T(`config`)}</h2>
-    <div class="pane"><div class="list" id="configList">${Ic()}</div></div>`}function Rc(e,t){let n=[];for(let r of e){let e=new Set(t.flatMap(e=>e.facets?.[r.id]??[])),i=r.values.filter(t=>e.has(t));i.length&&n.push({...r,values:i})}return n}function zc(e,t,n){let r=n.toLowerCase();return e.filter(e=>{for(let[n,r]of Object.entries(t)){let t=Object.keys(r);if(t.length&&!t.some(t=>e.facets?.[n]?.includes(t)))return!1}return!r||e.Version.toLowerCase().includes(r)||(e.Note||``).toLowerCase().includes(r)})}function Bc(e){return g`<div class="row chips" id="vChips">${x(Rc(e.profile?.facets??[],e.versions??[]).flatMap(e=>e.values.map(t=>({group:e.id,value:t}))),e=>e.group+`:`+e.value,({group:t,value:n})=>xt({label:n,value:n,pressed:!!e.facets[t]?.[n],onClick:()=>{let r=e.facets[t]??={};r[n]?delete r[n]:r[n]=!0,e.limit=200,L()}}))}</div>`}function Vc(e,t,n,r){let i=Ws(O.tasks,O.environment,e.name,t.Version),a=(t.Additions||[]).map(e=>e.Version?e.Name+` `+e.Version:e.Name).join(`, `),o=i?.progress==null?``:Math.round(i.progress*100)+`%`,s=n=>B({operation:`install`,sdk:e.name,version:t.Version,...n?{use:n}:{}});return g`<div class="item vrow">
+    <div class="pane"><div class="list" id="configList">${Lc()}</div></div>`}function zc(e,t){let n=[];for(let r of e){let e=new Set(t.flatMap(e=>e.facets?.[r.id]??[])),i=r.values.filter(t=>e.has(t));i.length&&n.push({...r,values:i})}return n}function Bc(e,t,n){let r=n.toLowerCase();return e.filter(e=>{for(let[n,r]of Object.entries(t)){let t=Object.keys(r);if(t.length&&!t.some(t=>e.facets?.[n]?.includes(t)))return!1}return!r||e.Version.toLowerCase().includes(r)||(e.Note||``).toLowerCase().includes(r)})}function Vc(e){return g`<div class="row chips" id="vChips">${x(zc(e.profile?.facets??[],e.versions??[]).flatMap(e=>e.values.map(t=>({group:e.id,value:t}))),e=>e.group+`:`+e.value,({group:t,value:n})=>xt({label:n,value:n,pressed:!!e.facets[t]?.[n],onClick:()=>{let r=e.facets[t]??={};r[n]?delete r[n]:r[n]=!0,e.limit=200,L()}}))}</div>`}function Hc(e,t,n,r){let i=Gs(O.tasks,O.environment,e.name,t.Version),a=(t.Additions||[]).map(e=>e.Version?e.Name+` `+e.Version:e.Name).join(`, `),o=i?.progress==null?``:Math.round(i.progress*100)+`%`,s=n=>B({operation:`install`,sdk:e.name,version:t.Version,...n?{use:n}:{}});return g`<div class="item vrow">
     <span class="grow">
       <span class="titleline">
         <code>${t.Version}</code>
@@ -533,22 +533,22 @@
               ${k(`keyboard-arrow-down`,`sm`)}
             </button>
           </span>`}
-  </div>`}function Hc(e){let t=zc(e.versions??[],e.facets,e.query),n=!!Ds(e)?.everything,r=new Set(Q(e.name)?.Versions??[]),i=t.slice(0,e.limit);return g`<div class="filterline">${Bc(e)}<span class="muted t-label" id="vCount" role="status">${We(`oneVersion`,`nVersions`,t.length)}</span></div>
-    ${t.length?g`<div id="vList" class="list">${x(i,e=>e,t=>Vc(e,t,r.has(t.Version),n&&t.parts?.source?S(t.parts.source.name,w()):``))}</div>
-        ${t.length>i.length?g`<button type="button" class="btn showmore" id="showMore" @click=${()=>{e.limit+=400,L()}}>${E(`showMore`,{n:t.length-i.length})}</button>`:v}`:g`<div id="vList">${j({icon:`search-off`,title:T(`noMatch`)})}</div>`}`}function Uc(e){return e.versionsError?j({error:!0,icon:`error`,title:T(`failed`),body:e.versionsError,actions:g`<button type="button" class="btn" @click=${()=>void Os(e)}>${T(`retry`)}</button>`}):e.versions===null?g`${A()}<p class="muted t-body centered">${T(`fetching`)}</p>`:g`<div class="search">
+  </div>`}function Uc(e){let t=Bc(e.versions??[],e.facets,e.query),n=!!Ds(e)?.everything,r=new Set(Q(e.name)?.Versions??[]),i=t.slice(0,e.limit);return g`<div class="filterline">${Vc(e)}<span class="muted t-label" id="vCount" role="status">${We(`oneVersion`,`nVersions`,t.length)}</span></div>
+    ${t.length?g`<div id="vList" class="list">${x(i,e=>e,t=>Hc(e,t,r.has(t.Version),n&&t.parts?.source?S(t.parts.source.name,w()):``))}</div>
+        ${t.length>i.length?g`<button type="button" class="btn showmore" id="showMore" @click=${()=>{e.limit+=400,L()}}>${E(`showMore`,{n:t.length-i.length})}</button>`:v}`:g`<div id="vList">${j({icon:`search-off`,title:T(`noMatch`)})}</div>`}`}function Wc(e){return e.versionsError?j({error:!0,icon:`error`,title:T(`failed`),body:e.versionsError,actions:g`<button type="button" class="btn" @click=${()=>void Os(e)}>${T(`retry`)}</button>`}):e.versions===null?g`${A()}<p class="muted t-body centered">${T(`fetching`)}</p>`:g`<div class="search">
       ${k(`search`,`sm muted`)}
       <input id="vSearch" type="search" aria-label=${T(`search`)} placeholder=${T(`search`)} .value=${Z(e.query)}
         @input=${t=>{e.query=t.target.value,e.limit=200,L()}}>
     </div>
-    ${Hc(e)}`}function Wc(e){let t=e.profile?.search,n=Ds(e);return g`<div class="download">
+    ${Uc(e)}`}function Gc(e){let t=e.profile?.search,n=Ds(e);return g`<div class="download">
     ${Ct({title:T(`downloadVersion`),subtitle:e.name,back:()=>st({page:`toolchain`,sdk:e.name,download:!1}),backId:`downloadBack`})}
     ${t?g`<div class="row actions">
-          <button type="button" class="btn tonal" id="chooseBtn" aria-haspopup="dialog" @click=${()=>ic(e)}>
+          <button type="button" class="btn tonal" id="chooseBtn" aria-haspopup="dialog" @click=${()=>ac(e)}>
             ${k(`hub`,`sm`)}<span>${n?S(n.name,w()):e.search}</span>${k(`keyboard-arrow-down`,`sm`)}
           </button>
         </div>`:v}
-    ${Uc(e)}
-  </div>`}async function Gc(e){await Lt(T(`remove`),e,T(`remove`),!0)&&B({operation:`remove`,sdk:e})}function Kc(e){D({page:`toolchain`,sdk:e.name,download:!0})}function qc(e){e.profileRead&&!Ts(e)?Qs(e):nc(e)}function Jc(e,t){let n=e.info,r=O.tasks.some(t=>(t.status===`queued`||t.status===`running`)&&(t.environment||`local`)===O.environment&&t.operation===`updatePlugin`&&t.sdk===e.name);return g`<div class="detailhead sdkhead">
+    ${Wc(e)}
+  </div>`}async function Kc(e){await Lt(T(`remove`),e,T(`remove`),!0)&&B({operation:`remove`,sdk:e})}function qc(e){D({page:`toolchain`,sdk:e.name,download:!0})}function Jc(e){e.profileRead&&!Ts(e)?$s(e):rc(e)}function Yc(e,t){let n=e.info,r=O.tasks.some(t=>(t.status===`queued`||t.status===`running`)&&(t.environment||`local`)===O.environment&&t.operation===`updatePlugin`&&t.sdk===e.name);return g`<div class="detailhead sdkhead">
     <button type="button" class="iconbtn back" id="detailBack" aria-label=${T(`back`)} title=${T(`back`)}
       @click=${()=>st({page:`toolchain`,sdk:null,download:!1})}>${k(`arrow-back`)}</button>
     ${gt(e.name,!0)}
@@ -564,18 +564,18 @@
       ${r?A(T(`updatePlugin`),!0):g`<button type="button" class="iconbtn" id="detailUpdate" aria-label=${T(`updatePlugin`)} title=${T(`updatePlugin`)}
             @click=${()=>B({operation:`update`,sdk:e.name})}>${k(`update`)}</button>`}
       <button type="button" class="iconbtn" id="detailMenu" aria-haspopup="menu" aria-expanded="false" aria-label=${T(`actions`)} title=${T(`actions`)}
-        @click=${t=>{let r=n?.Homepage;V(t.currentTarget,[...r?[{id:`homepage`,icon:`open-in-new`,label:T(`homepageOpen`),onclick:()=>jt(r)}]:[],{id:`remove`,icon:`delete`,label:T(`remove`),danger:!0,onclick:()=>void Gc(e.name)}])}}>${k(`more-vert`)}</button>
+        @click=${t=>{let r=n?.Homepage;V(t.currentTarget,[...r?[{id:`homepage`,icon:`open-in-new`,label:T(`homepageOpen`),onclick:()=>jt(r)}]:[],{id:`remove`,icon:`delete`,label:T(`remove`),danger:!0,onclick:()=>void Kc(e.name)}])}}>${k(`more-vert`)}</button>
     </div>
-  </div>`}function Yc(e){return g`<div class="split primary" id="addVersion">
-    <button type="button" class="btn primary" id="addVersionButton" @click=${()=>Kc(e)}>${k(`add`,`sm`)}<span>${T(`addVersion`)}</span></button>
+  </div>`}function Xc(e){return g`<div class="split primary" id="addVersion">
+    <button type="button" class="btn primary" id="addVersionButton" @click=${()=>qc(e)}>${k(`add`,`sm`)}<span>${T(`addVersion`)}</span></button>
     <button type="button" class="btn primary" id="addVersionMore" aria-haspopup="menu" aria-expanded="false" aria-label=${T(`moreAddVersion`)}
-      title=${T(`moreAddVersion`)} @click=${t=>V(t.currentTarget,[{id:`download`,icon:`download`,label:T(`downloadVersionMenu`),onclick:()=>Kc(e)},{id:`link`,icon:`link`,label:T(`linkLocalMenu`),onclick:()=>qc(e)},{id:`by-name`,icon:`terminal`,label:T(`installByName`),onclick:()=>Js(e)}])}>${k(`keyboard-arrow-down`,`sm`)}</button>
-  </div>`}function Xc(e,t){let n=[{tab:`versions`,label:E(`versionsTab`,{n:t?.Versions.length??0}),icon:`deployed-code`}];e.profile&&n.push({tab:`options`,label:T(`optionsTab`),icon:`tune`});let r=t=>{e.tab!==t&&(e.tab=t,e.tabChanged=!0,L())},i=e.tab===`options`&&e.profile?`options`:`versions`;return g`<div class="seg" id="detailTabs" role="tablist">${x(n,e=>e.tab,e=>g`<button type="button" role="tab" data-tab=${e.tab} aria-selected=${i===e.tab} @click=${()=>r(e.tab)}>
-      ${k(e.icon,`sm`)}<span>${e.label}</span></button>`)}</div>`}function Zc(e,t,n){let r=e.profile?.installed?.[n],i=r?St(r,w()):``,a=Vs(t,n),o=Bs(t,n),s=Ws(O.tasks,O.environment,t.Name,n);return g`<div class="item version" data-version=${n}>
+      title=${T(`moreAddVersion`)} @click=${t=>V(t.currentTarget,[{id:`download`,icon:`download`,label:T(`downloadVersionMenu`),onclick:()=>qc(e)},{id:`link`,icon:`link`,label:T(`linkLocalMenu`),onclick:()=>Jc(e)},{id:`by-name`,icon:`terminal`,label:T(`installByName`),onclick:()=>Ys(e)}])}>${k(`keyboard-arrow-down`,`sm`)}</button>
+  </div>`}function Zc(e,t){let n=[{tab:`versions`,label:E(`versionsTab`,{n:t?.Versions.length??0}),icon:`deployed-code`}];e.profile&&n.push({tab:`options`,label:T(`optionsTab`),icon:`tune`});let r=t=>{e.tab!==t&&(e.tab=t,e.tabChanged=!0,L())},i=e.tab===`options`&&e.profile?`options`:`versions`;return g`<div class="seg" id="detailTabs" role="tablist">${x(n,e=>e.tab,e=>g`<button type="button" role="tab" data-tab=${e.tab} aria-selected=${i===e.tab} @click=${()=>r(e.tab)}>
+      ${k(e.icon,`sm`)}<span>${e.label}</span></button>`)}</div>`}function Qc(e,t,n){let r=e.profile?.installed?.[n],i=r?St(r,w()):``,a=Vs(t,n),o=Bs(t,n),s=Gs(O.tasks,O.environment,t.Name,n);return g`<div class="item version" data-version=${n}>
     <span class="grow">
       <span class="titleline">
         <code>${n}</code>
-        ${Hs(t,n,O.projects,e.aliases).map(e=>M(e.label,e.kind===`global`))}
+        ${Us(t,n,O.projects,e.aliases).map(e=>M(e.label,e.kind===`global`))}
       </span>
       ${i?g`<span class="muted t-label">${i}</span>`:v}
       ${a?g`<code class="path muted">${a}</code>`:v}
@@ -584,16 +584,16 @@
       ${s?A(n,!0):o?v:g`<button type="button" class="btn tonal" data-use=${n} @click=${()=>B({operation:`use`,sdk:t.Name,version:n,scope:`global`})}>
               ${k(`check`,`sm`)}<span>${T(`use`)}</span></button>`}
       <button type="button" class="iconbtn sm" data-more-version=${n} aria-haspopup="menu" aria-expanded="false" aria-label=${T(`actions`)}
-        title=${T(`actions`)} @click=${r=>V(r.currentTarget,[{icon:`refresh`,label:T(`versionReinstall`),onclick:()=>void B({operation:`install`,sdk:t.Name,version:n,reinstall:!0})},{icon:`label`,label:T(`aliasSet`),onclick:()=>rc(e,n)},{icon:`delete`,label:T(`uninstall`),danger:!0,onclick:async()=>{await Lt(T(`uninstall`),n,T(`uninstall`),!0)&&B({operation:`uninstall`,sdk:t.Name,version:n})}}])}>${k(`more-vert`,`sm`)}</button>
+        title=${T(`actions`)} @click=${r=>V(r.currentTarget,[...Hs(t,n)?[{icon:`refresh`,label:T(`versionReinstall`),onclick:()=>void B({operation:`install`,sdk:t.Name,version:n,reinstall:!0})}]:[],{icon:`label`,label:T(`aliasSet`),onclick:()=>ic(e,n)},{icon:`delete`,label:T(`uninstall`),danger:!0,onclick:async()=>{await Lt(T(`uninstall`),n,T(`uninstall`),!0)&&B({operation:`uninstall`,sdk:t.Name,version:n})}}])}>${k(`more-vert`,`sm`)}</button>
     </span>
-  </div>`}function Qc(e){let t=e.detection.status===`idle`||e.detection.status===`loading`;return g`<section class="group" id="foundHere">
+  </div>`}function $c(e){let t=e.detection.status===`idle`||e.detection.status===`loading`;return g`<section class="group" id="foundHere">
     ${N(T(`foundHere`),v,`h-found`)}
-    ${ec(e,`detectedList`)}
-    ${t?v:g`<div class="row">${tc(e,`foundChoose`)}</div>`}
-  </section>`}function $c(e,t){if(!t&&!O.inventory)return A();let n=t?.Versions??[];return n.length?g`<div class="list" id="versionList">${x(n,e=>e,n=>Zc(e,t,n))}</div>`:e.profileRead?Ts(e)?Qc(e):j({icon:`download`,title:T(`noVersions`)}):A()}function el(e){if(O.route.page===`toolchain`&&O.route.download)return Wc(e);let t=Q(e.name),n=e.tab===`options`&&e.profile?`options`:`versions`;return g`<div class="detail" data-sdk-detail=${e.name}>
-    ${Jc(e,t)} ${Yc(e)} ${Xc(e,t)}
-    <div id="detailBody">${nr(n,g`<div class=${e.tabChanged?`tabpane enter`:`tabpane`} role="tabpanel">${n===`options`?mc(e):$c(e,t)}</div>`)}</div>
-  </div>`}var tl=``,nl=()=>O.inventory?.installed.value??[],rl=()=>nl().filter(e=>!tl||e.Name.toLowerCase().includes(tl.toLowerCase()));function il(){let e=O.route.page===`toolchain`?O.route.sdk:null;if(e!==null||!Fr())return e;if(O.detail&&Q(O.detail.name))return O.detail.name;let t=nl();return(t.find(e=>e.HasCurrent)??t[0])?.Name??null}function al(e){let t=O.inventory?.installed;return!!t?.value&&!t.loading&&!t.error&&!Q(e)}function ol(){if(O.route.page!==`toolchain`)return;let e=O.route;if(e.sdk&&al(e.sdk)){queueMicrotask(()=>D({page:`toolchain`,sdk:null,download:!1},{replace:!0,back:!0}));return}let t=il();if(!t)return;let n=xs(t);if(e.download)n.profileRead&&n.versions===null&&!n.versionsError&&!n.versionsLoading&&Os(n);else if(n.tab===`versions`&&Ts(n)&&n.detection.status===`idle`){let e=Q(t);e&&!e.Versions.length&&Es(n)}}function sl(e,t){no(t.currentTarget),D({page:`toolchain`,sdk:e,download:!1})}function cl(e,t){return g`<button type="button" class="item" data-container data-sdk=${e.Name} aria-current=${t===e.Name} @click=${t=>sl(e.Name,t)}>
+    ${tc(e,`detectedList`)}
+    ${t?v:g`<div class="row">${nc(e,`foundChoose`)}</div>`}
+  </section>`}function el(e,t){if(!t&&!O.inventory)return A();let n=t?.Versions??[];return n.length?g`<div class="list" id="versionList">${x(n,e=>e,n=>Qc(e,t,n))}</div>`:e.profileRead?Ts(e)?$c(e):j({icon:`download`,title:T(`noVersions`)}):A()}function tl(e){if(O.route.page===`toolchain`&&O.route.download)return Gc(e);let t=Q(e.name),n=e.tab===`options`&&e.profile?`options`:`versions`;return g`<div class="detail" data-sdk-detail=${e.name}>
+    ${Yc(e,t)} ${Xc(e)} ${Zc(e,t)}
+    <div id="detailBody">${nr(n,g`<div class=${e.tabChanged?`tabpane enter`:`tabpane`} role="tabpanel">${n===`options`?hc(e):el(e,t)}</div>`)}</div>
+  </div>`}var nl=``,rl=()=>O.inventory?.installed.value??[],il=()=>rl().filter(e=>!nl||e.Name.toLowerCase().includes(nl.toLowerCase()));function al(){let e=O.route.page===`toolchain`?O.route.sdk:null;if(e!==null||!Fr())return e;if(O.detail&&Q(O.detail.name))return O.detail.name;let t=rl();return(t.find(e=>e.HasCurrent)??t[0])?.Name??null}function ol(e){let t=O.inventory?.installed;return!!t?.value&&!t.loading&&!t.error&&!Q(e)}function sl(){if(O.route.page!==`toolchain`)return;let e=O.route;if(e.sdk&&ol(e.sdk)){queueMicrotask(()=>D({page:`toolchain`,sdk:null,download:!1},{replace:!0,back:!0}));return}let t=al();if(!t)return;let n=xs(t);if(e.download)n.profileRead&&n.versions===null&&!n.versionsError&&!n.versionsLoading&&Os(n);else if(n.tab===`versions`&&Ts(n)&&n.detection.status===`idle`){let e=Q(t);e&&!e.Versions.length&&Es(n)}}function cl(e,t){no(t.currentTarget),D({page:`toolchain`,sdk:e,download:!1})}function ll(e,t){return g`<button type="button" class="item" data-container data-sdk=${e.Name} aria-current=${t===e.Name} @click=${t=>cl(e.Name,t)}>
     ${gt(e.Name)}
     <span class="grow">
       <b><code>${e.Name}</code></b>
@@ -601,18 +601,18 @@
       ${e.HasCurrent?g`<span class="tags">${M(e.Current,!0)}</span>`:v}
     </span>
     ${k(`chevron-right`,`sm muted chevron`)}
-  </button>`}function ll(e){let t=O.inventory?.installed,n=bt(t,()=>void on());if(n)return n;if(!nl().length)return j({icon:`inventory-2`,title:T(`noSdks`),actions:g`<button type="button" class="btn primary" id="addFirstPlugin" @click=${()=>D({page:`registry`})}>${k(`add`,`sm`)}<span>${T(`add`)}</span></button>`});let r=rl();return g`<div class="search">
+  </button>`}function ul(e){let t=O.inventory?.installed,n=bt(t,()=>void on());if(n)return n;if(!rl().length)return j({icon:`inventory-2`,title:T(`noSdks`),actions:g`<button type="button" class="btn primary" id="addFirstPlugin" @click=${()=>D({page:`registry`})}>${k(`add`,`sm`)}<span>${T(`add`)}</span></button>`});let r=il();return g`<div class="search">
       ${k(`search`,`sm muted`)}
-      <input id="sdkSearch" type="search" aria-label=${T(`searchSdks`)} placeholder=${T(`searchSdks`)} .value=${Z(tl)}
-        @input=${e=>{tl=e.target.value,L()}}>
+      <input id="sdkSearch" type="search" aria-label=${T(`searchSdks`)} placeholder=${T(`searchSdks`)} .value=${Z(nl)}
+        @input=${e=>{nl=e.target.value,L()}}>
     </div>
-    ${r.length?g`<div class="list" id="sdkList">${x(r,e=>e.Name,t=>cl(t,e))}</div>`:g`<div id="sdkList">${j({icon:`search-off`,title:T(`noSdkMatch`)})}</div>`}`}function ul(){gn(!0),O.detail&&Ss(O.detail)}function dl(){let e=il(),t=O.route.page===`toolchain`&&O.route.sdk!==null,n=!!O.inventory?.installed.value&&!nl().length&&!O.inventory.installed.loading,r=g`<button type="button" class="iconbtn" id="sdkRefresh" aria-label=${T(`refresh`)} title=${T(`refresh`)} @click=${ul}>${k(`refresh`)}</button>
+    ${r.length?g`<div class="list" id="sdkList">${x(r,e=>e.Name,t=>ll(t,e))}</div>`:g`<div id="sdkList">${j({icon:`search-off`,title:T(`noSdkMatch`)})}</div>`}`}function dl(){gn(!0),O.detail&&Ss(O.detail)}function fl(){let e=al(),t=O.route.page===`toolchain`&&O.route.sdk!==null,n=!!O.inventory?.installed.value&&!rl().length&&!O.inventory.installed.loading,r=g`<button type="button" class="iconbtn" id="sdkRefresh" aria-label=${T(`refresh`)} title=${T(`refresh`)} @click=${dl}>${k(`refresh`)}</button>
     <button type="button" class="btn text" id="updateAllBtn" @click=${()=>B({operation:`update`})}>${k(`update`,`sm`)}<span>${T(`updateAll`)}</span></button>
     <button type="button" class="btn tonal" id="openRegistry" @click=${()=>D({page:`registry`})}>${k(`add`,`sm`)}<span>${T(`add`)}</span></button>`;return g`<div class=${`listdetail`+(t?` detail-open`:``)+(n?` none`:``)} id="toolchainGrid">
     <div class="listhead">${Ct({title:T(`toolchain`),actions:r})}</div>
-    <div class="pane-list">${ll(e)}</div>
-    <div class="pane-detail"><div id="sdkDetail">${e&&!n&&!al(e)?el(xs(e)):v}</div></div>
-  </div>`}var fl={overview:Zo,projects:gs,toolchain:dl,registry:zs,tasks:Hn,settings:Lc};function pl(){switch(O.route.page){case`overview`:Ao();break;case`projects`:$o();break;case`toolchain`:ol();break;case`settings`:bc();break;case`tasks`:Xn().see(O.tasks)}}function ml(){pl(),Et(),Or();let e=O.route.page;for(let t of document.querySelectorAll(`#pages > .page`))t.classList.toggle(`active`,t.id===`page-`+e);b(fl[e](),C(`page-`+e)),tr(),fr()}function hl(e,t,n){return t.page===`tasks`?`forward`:e.page===`tasks`?`back`:Je(e)===Je(t)?Fr()&&e.page===t.page&&(t.page===`projects`||t.page===`toolchain`)?`detail`:t.page===`registry`?`forward`:e.page===`registry`?t.page===`toolchain`&&!t.sdk?`back`:`forward`:Ze(t)>Ze(e)?`forward`:Ze(t)<Ze(e)||n?`back`:`detail`:`destination`}var gl=new Map;function _l(e,t,n){if(t){window.scrollTo(0,gl.get(qe(e))??0);return}if(n!==`detail`){window.scrollTo(0,0);return}let r=document.querySelector(`#pages > .page.active .pane-detail`);r&&r.getBoundingClientRect().top<0&&r.scrollIntoView({block:`start`})}var vl=!1;function yl(e,t){let n=O.route,r=vl?hl(n,e,t):`none`,i=ro();vl&&gl.set(qe(n),window.scrollY),vl=!0,or(),dr(),ao(r,()=>{O.route=e,O.destination=Je(e)??O.destination,e.page===`toolchain`&&!e.sdk&&!Fr()&&(O.detail=null),Vt(),_l(e,t,r)},r===`forward`&&i?{from:i,to:()=>document.querySelector(`#pages > .page.active .detailhead`)}:void 0)}function bl(){_c();let e=O.route;e.page===`projects`&&e.project!==null?D({page:`projects`,project:null},{replace:!0}):e.page===`toolchain`&&e.sdk!==null&&D({page:`toolchain`,sdk:null,download:!1},{replace:!0}),L(),gn()}function xl(){let e;try{e=new EventSource(`/api/events`)}catch{mt(!1);return}e.onopen=()=>mt(!0),e.onerror=()=>{mt(!1),e.close(),window.setTimeout(xl,3e3)};let t=e=>dt(e.data)===O.environment;e.addEventListener(`task`,()=>{mn(),cn()}),e.addEventListener(`inventory`,e=>{t(e)&&(O.doctor.stale=!0,gc(),mn(),an())}),e.addEventListener(`projects`,e=>{t(e)&&(mn(),un())}),e.addEventListener(`vfox`,e=>{xr(),t(e)&&(O.doctor.stale=!0,gc(),mn(),an(),un())}),e.addEventListener(`environments`,()=>{xr(),un()}),e.addEventListener(`web`,()=>{yc(),hn()}),e.addEventListener(`hello`,()=>{hn(),xr().then(()=>gn())})}Xt(),hn();{let e=null;try{e=localStorage.getItem(`vfox-plus-lang`)}catch{}let t=e||`system`;O.langMode=t,He(t===`system`?Ue():t)}br(),Bt(ml),Dt(),Nr(bl),tn(ks),nn(e=>{qn(e),Rn(e)}),matchMedia(Pr).addEventListener(`change`,L),at(yl),xr().then(()=>gn()),xl();</script>
+    <div class="pane-list">${ul(e)}</div>
+    <div class="pane-detail"><div id="sdkDetail">${e&&!n&&!ol(e)?tl(xs(e)):v}</div></div>
+  </div>`}var pl={overview:Zo,projects:gs,toolchain:fl,registry:zs,tasks:Hn,settings:Rc};function ml(){switch(O.route.page){case`overview`:Ao();break;case`projects`:$o();break;case`toolchain`:sl();break;case`settings`:xc();break;case`tasks`:Xn().see(O.tasks)}}function hl(){ml(),Et(),Or();let e=O.route.page;for(let t of document.querySelectorAll(`#pages > .page`))t.classList.toggle(`active`,t.id===`page-`+e);b(pl[e](),C(`page-`+e)),tr(),fr()}function gl(e,t,n){return t.page===`tasks`?`forward`:e.page===`tasks`?`back`:Je(e)===Je(t)?Fr()&&e.page===t.page&&(t.page===`projects`||t.page===`toolchain`)?`detail`:t.page===`registry`?`forward`:e.page===`registry`?t.page===`toolchain`&&!t.sdk?`back`:`forward`:Ze(t)>Ze(e)?`forward`:Ze(t)<Ze(e)||n?`back`:`detail`:`destination`}var _l=new Map;function vl(e,t,n){if(t){window.scrollTo(0,_l.get(qe(e))??0);return}if(n!==`detail`){window.scrollTo(0,0);return}let r=document.querySelector(`#pages > .page.active .pane-detail`);r&&r.getBoundingClientRect().top<0&&r.scrollIntoView({block:`start`})}var yl=!1;function bl(e,t){let n=O.route,r=yl?gl(n,e,t):`none`,i=ro();yl&&_l.set(qe(n),window.scrollY),yl=!0,or(),dr(),ao(r,()=>{O.route=e,O.destination=Je(e)??O.destination,e.page===`toolchain`&&!e.sdk&&!Fr()&&(O.detail=null),Vt(),vl(e,t,r)},r===`forward`&&i?{from:i,to:()=>document.querySelector(`#pages > .page.active .detailhead`)}:void 0)}function xl(){vc();let e=O.route;e.page===`projects`&&e.project!==null?D({page:`projects`,project:null},{replace:!0}):e.page===`toolchain`&&e.sdk!==null&&D({page:`toolchain`,sdk:null,download:!1},{replace:!0}),L(),gn()}function Sl(){let e;try{e=new EventSource(`/api/events`)}catch{mt(!1);return}e.onopen=()=>mt(!0),e.onerror=()=>{mt(!1),e.close(),window.setTimeout(Sl,3e3)};let t=e=>dt(e.data)===O.environment;e.addEventListener(`task`,()=>{mn(),cn()}),e.addEventListener(`inventory`,e=>{t(e)&&(O.doctor.stale=!0,_c(),mn(),an())}),e.addEventListener(`projects`,e=>{t(e)&&(mn(),un())}),e.addEventListener(`vfox`,e=>{xr(),t(e)&&(O.doctor.stale=!0,_c(),mn(),an(),un())}),e.addEventListener(`environments`,()=>{xr(),un()}),e.addEventListener(`web`,()=>{bc(),hn()}),e.addEventListener(`hello`,()=>{hn(),xr().then(()=>gn())})}Xt(),hn();{let e=null;try{e=localStorage.getItem(`vfox-plus-lang`)}catch{}let t=e||`system`;O.langMode=t,He(t===`system`?Ue():t)}br(),Bt(hl),Dt(),Nr(xl),tn(ks),nn(e=>{qn(e),Rn(e)}),matchMedia(Pr).addEventListener(`change`,L),at(bl),xr().then(()=>gn()),Sl();</script>
   <style rel="stylesheet" crossorigin>/*
  * Copyright 2026 Han Li and contributors
  *

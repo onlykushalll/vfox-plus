@@ -32,7 +32,7 @@ import { optionsTab } from "./sdk-options";
 import { state } from "./state";
 import { runTask } from "./tasks";
 import { avatar, groupHeader, icon, partsLine, spinner, stateBlock, tag } from "./ui";
-import { isGlobal, linkedTarget, versionTags, versionTask } from "./version-model";
+import { canReinstall, isGlobal, linkedTarget, versionTags, versionTask } from "./version-model";
 
 /** Asks before a plugin is removed, with every version that it installed. */
 export async function removePlugin(name: string): Promise<void> {
@@ -130,11 +130,15 @@ function versionRow(detail: DetailState, sdk: InstalledSdk, version: string) {
   const task = versionTask(state.tasks, state.environment, sdk.Name, version);
   const menu = (event: Event) =>
     openMenu(event.currentTarget as Element, [
-      {
-        icon: "refresh",
-        label: t("versionReinstall"),
-        onclick: () => void runTask({ operation: "install", sdk: sdk.Name, version, reinstall: true }),
-      },
+      ...(canReinstall(sdk, version)
+        ? [
+            {
+              icon: "refresh",
+              label: t("versionReinstall"),
+              onclick: () => void runTask({ operation: "install", sdk: sdk.Name, version, reinstall: true }),
+            },
+          ]
+        : []),
       { icon: "label", label: t("aliasSet"), onclick: () => openAliasSet(detail, version) },
       {
         icon: "delete",
