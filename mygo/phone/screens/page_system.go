@@ -231,7 +231,7 @@ func (r *Root) systemFound(k kit.Ctx, value remote.System, links []remote.TaskRe
 		}
 		env := k.Env
 		kit.Button(k, kit.ButtonSpec{
-			ID: "linkAll", Kind: kit.TextButton, Label: message("systemLinkAll", "count", len(links)),
+			ID: "linkAll", Kind: kit.TextButton, Label: message("systemLinkAllCounted", "count", len(links)),
 			OnClick: func() { r.confirmLinkAll(env, links) },
 		})
 	})

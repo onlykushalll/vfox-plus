@@ -275,7 +275,7 @@ func init() {
 			"This plugin cannot look for installs.",
 			"该插件无法自动查找已安装的 SDK。",
 		},
-		"systemLinkAll": {
+		"systemLinkAllCounted": {
 			"Link all ({count})",
 			"全部链接（{count}）",
 		},
@@ -320,7 +320,7 @@ func init() {
 			"vfox+ adds these plugins first: {names}.",
 			"vfox+ 会先添加这些插件：{names}。",
 		},
-		"systemPluginNotAdded": {
+		"systemNotAdded": {
 			"Plugin not added",
 			"插件未添加",
 		},
@@ -332,7 +332,7 @@ func init() {
 			"Add and link all",
 			"添加并全部链接",
 		},
-		"systemLinkEvery": {
+		"systemLinkAll": {
 			"Link all",
 			"全部链接",
 		},
@@ -340,7 +340,7 @@ func init() {
 			"Unknown version",
 			"版本未知",
 		},
-		"systemShared": {
+		"systemSharedFolder": {
 			"Shared folder",
 			"共用目录",
 		},
@@ -348,11 +348,11 @@ func init() {
 			"Shared folders hold other programs too: install their versions with vfox instead of linking them.",
 			"共用目录里还有其他程序：请用 vfox 安装这些版本，不要链接它们。",
 		},
-		"systemSourcesMore": {
+		"systemMoreSources": {
 			"{count} more",
 			"更多 {count} 个",
 		},
-		"systemSourcesFewer": {
+		"systemFewerSources": {
 			"Fewer",
 			"收起",
 		},
@@ -364,11 +364,11 @@ func init() {
 			"Adding {name}, then linking it",
 			"正在添加 {name}，随后链接",
 		},
-		"systemEmpty": {
+		"systemNothing": {
 			"No other SDKs found",
 			"没有发现其他 SDK",
 		},
-		"systemEmptyBody": {
+		"systemWhere": {
 			"vfox+ looks where tools such as nvm, SDKMAN!, pyenv, Homebrew, apt and Scoop install SDKs, and asks the plugins.",
 			"vfox+ 会查找 nvm、SDKMAN!、pyenv、Homebrew、apt、Scoop 等工具安装 SDK 的位置，并询问插件。",
 		},

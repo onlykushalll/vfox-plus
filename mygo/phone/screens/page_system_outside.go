@@ -131,7 +131,7 @@ func (r *Root) systemOutside(k kit.Ctx, value remote.System) {
 // systemNothing says that nothing besides the SDKs of vfox was found, with the way
 // to add a plugin while none is added.
 func (r *Root) systemNothing(k kit.Ctx, value remote.System) kit.StatusSpec {
-	spec := kit.StatusSpec{Icon: "detect", Shape: shapes.ShapeClover4, Title: i18n.Text("systemEmpty"), Body: i18n.Text("systemEmptyBody")}
+	spec := kit.StatusSpec{Icon: "detect", Shape: shapes.ShapeClover4, Title: i18n.Text("systemNothing"), Body: i18n.Text("systemWhere")}
 	if len(value.Plugins) == 0 {
 		spec.Actions = []func(){func() { r.addPluginButton(k, "systemAddPlugin") }}
 	}
@@ -186,9 +186,9 @@ func systemChips(k kit.Ctx, sources []systemSource, choice *systemChoice) {
 		if !folds {
 			return
 		}
-		label, icon := message("systemSourcesMore", "count", len(sources)-len(shown)), "expandMore"
+		label, icon := message("systemMoreSources", "count", len(sources)-len(shown)), "expandMore"
 		if choice.allSources {
-			label, icon = i18n.Text("systemSourcesFewer"), "expandLess"
+			label, icon = i18n.Text("systemFewerSources"), "expandLess"
 		}
 		kit.Button(k, kit.ButtonSpec{
 			ID: "sourcesFold", Kind: kit.TextButton, Icon: icon, Label: label,
@@ -269,16 +269,16 @@ func (r *Root) systemGroupHeader(k kit.Ctx, group systemGroup, choice *systemCho
 	// before it is squeezed; the tag has 20 dp of padding.
 	natural := width(sdk.Plugin, kit.Type(kit.TitleMedium))
 	if !sdk.Added {
-		natural += 8 + width(i18n.Text("systemPluginNotAdded"), kit.Type(kit.LabelMedium)) + 20
+		natural += 8 + width(i18n.Text("systemNotAdded"), kit.Type(kit.LabelMedium)) + 20
 	}
 	ui.Row(k.Context).Wrap().Gap(8).GapY(4).AlignItems(ui.Center).Padding(16, 4, 4, 16).Children(func() {
 		ui.Row(k.Context).Grow(1).Shrink(1).Basis(natural).MinWidth(0).Wrap().Gap(8).GapY(4).AlignItems(ui.Center).Children(func() {
 			kit.Label(k, sdk.Plugin, kit.Type(kit.TitleMedium), cs.OnSurface, kit.Breakable(), kit.Heading()).Role(ui.RoleHeading).Level(2)
 			if !sdk.Added {
-				kit.Tag(k, kit.TagSpec{Label: i18n.Text("systemPluginNotAdded")})
+				kit.Tag(k, kit.TagSpec{Label: i18n.Text("systemNotAdded")})
 			}
 		})
-		if spec, ok := r.systemHeaderAction(sdk, linkablePicks(sdk, group.installs), choice, busy); ok {
+		if spec, ok := r.systemHeaderAction(k.Env, sdk, linkablePicks(sdk, group.installs), choice, busy); ok {
 			kit.Button(k, spec).Shrink(0).MarginStart(ui.Auto)
 		}
 	})
@@ -286,25 +286,30 @@ func (r *Root) systemGroupHeader(k kit.Ctx, group systemGroup, choice *systemCho
 
 // systemHeaderAction is the button of the title of an SDK, for the installs shown of
 // it that can be linked: adding a plugin that is not added and linking all of them,
-// or adding it where there is none to link, and linking all of those of an added one.
-// It reports false where each install has the button that does the same.
-func (r *Root) systemHeaderAction(sdk remote.OutsideSDK, linkable []systemPick, choice *systemChoice, busy systemBusy) (kit.ButtonSpec, bool) {
-	link := func() {
+// or adding it where there is none to link, and linking all of those of an added one
+// once the person agreed. It reports false where each install has the button that
+// does the same.
+func (r *Root) systemHeaderAction(env *kit.Env, sdk remote.OutsideSDK, linkable []systemPick, choice *systemChoice, busy systemBusy) (kit.ButtonSpec, bool) {
+	leave := func() {
 		for _, pick := range linkable {
 			delete(choice.selected, pick.key())
 		}
-		r.linkPicks(linkable, "statusQueued")
 	}
 	spec := kit.ButtonSpec{ID: "systemHeader", Kind: kit.TextButton}
 	switch {
 	case !sdk.Added && len(linkable) > 1:
-		spec.Icon, spec.Label, spec.OnClick = "link", i18n.Text("systemAddAndLinkAll"), link
+		spec.Icon, spec.Label = "add", i18n.Text("systemAddAndLinkAll")
+		spec.OnClick = func() {
+			leave()
+			r.linkPicks(linkable, "statusQueued")
+		}
 		spec.Disabled = busy.adds[sdk.Plugin]
 	case !sdk.Added && len(linkable) == 0:
 		spec.Icon, spec.Label, spec.OnClick = "add", i18n.Text("systemAddPlugin"), func() { r.addPlugin(sdk.Plugin) }
 		spec.Disabled = busy.adds[sdk.Plugin]
 	case sdk.Added && len(linkable) > 1:
-		spec.Icon, spec.Label, spec.OnClick = "link", i18n.Text("systemLinkEvery"), link
+		spec.Icon, spec.Label = "link", i18n.Text("systemLinkAll")
+		spec.OnClick = func() { r.confirmLinkSelected(env, linkable, leave) }
 		spec.Disabled = !slices.ContainsFunc(linkable, func(pick systemPick) bool { return !busy.linking(pick) })
 	default:
 		return kit.ButtonSpec{}, false
@@ -372,7 +377,7 @@ func outsideDetails(install remote.OutsideInstall) string {
 	}
 	texts = append(texts, install.Note)
 	if install.Shared {
-		texts = append(texts, i18n.Text("systemShared"))
+		texts = append(texts, i18n.Text("systemSharedFolder"))
 	}
 	return sdkJoin(" · ", texts...)
 }

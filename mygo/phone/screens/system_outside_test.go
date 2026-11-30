@@ -307,7 +307,10 @@ func TestTheSDKsOfTheSystemAreLinkedAndTheirPluginsAdded(t *testing.T) {
 	if got := fd.linked()[1]; !reflect.DeepEqual(got, all) {
 		t.Errorf("python is to link %+v, want %+v", got, all)
 	}
+	// Linking all of an added plugin asks first, listing what it links.
 	press(t, root, tt, "", "Link all")
+	pairWaitFor(t, tt, "Link 2 SDKs?")
+	press(t, root, tt, "", "Link")
 	pairWaitUntil(t, tt, "both links", func() bool { return len(fd.tasksStarted()) == 5 })
 	for i, version := range []string{"22.12.0", "18.20.4-nvm"} {
 		if got := fd.tasksStarted()[3+i]; got.Operation != remote.RequestLink || got.Sdk != "nodejs" || got.Version != version {
@@ -461,6 +464,7 @@ func TestARefusedLinkIsLinkedByHand(t *testing.T) {
 	}
 	root, tt := outsidePage(t, fd)
 	press(t, root, tt, "", "Link all")
+	press(t, root, tt, "", "Link")
 	pairWaitFor(t, tt, "Link existing SDK")
 	if !hasText(tt, reason) {
 		t.Errorf("the dialog has no reason: %q", tt.Texts())
