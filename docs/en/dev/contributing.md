@@ -314,7 +314,8 @@ versions, and `payments-api`, `mobile-app`, `ml-research` and `legacy-services`,
 that are installed. Its lists are long, so the window of these pictures is 1280 by 1120 dp, taller
 than the 1280 by 820 dp that the application opens in, on a screen of 1280 by 1160, except in the
 run of the registry and the settings and in the compact ones. A picture is as wide as the screen,
-and as high as its window with 20 px above and below it.
+and as high as its window with 20 px above and below it. The machine has the SDKs that other
+tools installed too (`VFOX_PLUS_E2E_MACHINE=1`), which the application lists by SDK.
 
 | Run | What it shows |
 | --- | --- |
@@ -322,7 +323,7 @@ and as high as its window with 20 px above and below it.
 | the registry and the settings, in the window that the application opens in | `plugins`, `dialog`, `settings`, and the settings in Simplified Chinese, `zh-settings` |
 | `VFOX_PLUS_FAKE_DELAY=20` | an installation in progress, `installing`, the conveyor of the overview with others waiting behind it, `conveyor`, and the list of the tasks, `tasks` |
 | the projects | the projects, and the overview scrolled to the map of what is in use, in both themes and languages: `projects`, `overview`, `dark-overview`, `zh-overview`, `zh-projects` |
-| `VFOX_PLUS_E2E_SHELLS=windows` | the overview with all the findings of the doctor, `system-overview`; what a version that changed says, `finding-drift`; the SDKs of the computer that vfox does not manage, `system`; and the shells of Windows, Windows PowerShell opened, `terminals` |
+| `VFOX_PLUS_E2E_SHELLS=windows` | the overview with all the findings of the doctor, `system-overview`; what a version that changed says, `finding-drift`; the SDKs of the computer that vfox does not manage, `system`; the shells of Windows, Windows PowerShell opened, `terminals`; and those that the computer lacks, opened, `terminals-more` |
 | `VFOX_PLUS_E2E_ENVIRONMENTS` | two distributions of WSL and a development container beside the computer: the overview of one distribution, `environment`, and the list of them all, `environments` |
 | the profiles | what vfox-plus offers for the plugins that it knows, Java, Flutter and Node.js: `java-installed`, `java-available`, `java-choose`, `java-temurin`, `java-install-name`, `java-all`, `flutter-available`, `options`, `options-mirror`, `zh-options`, `zh-java-available`, `options-aliases`, `alias-set`, `link-manual` |
 | Python | the options of Python and the filter of the GraalPy builds: `python-options`, `python-install-method` and `python-graalpy-community`, and in the dark theme `dark-python-options` |
@@ -413,8 +414,8 @@ demo=/tmp/vfox-plus-demo
 mkdir -p $demo/bin && cp /tmp/vfxtool $demo/bin/vfox
 
 # shoot NAME LANGUAGE WIDTH,HEIGHT [options of webheap]
-# INVENTORY=official shoot ... plays the machine of every official plugin, NOPROJECTS=1 one without projects,
-# SHELLS=windows one with the shells of Windows.
+# INVENTORY=official shoot ... plays the machine of every official plugin with the SDKs of other tools,
+# NOPROJECTS=1 one without projects, SHELLS=windows one with the shells of Windows.
 shoot() {
   name=$1 lang=$2 window=$3; shift 3
   home=/tmp/shot-home
@@ -429,6 +430,7 @@ shoot() {
       VFOX_PLUS_FIXTURES=$PWD/shared/fixtures/vfox-1.1.0 VFOX_PLUS_E2E_LINK=$home/link.txt \
       VFOX_PLUS_E2E_ADDRESSES=192.168.1.20
     [ -n "${INVENTORY:-}" ] && export VFOX_PLUS_FAKE_INVENTORY=$INVENTORY
+    [ "${INVENTORY:-}" = official ] && export VFOX_PLUS_E2E_MACHINE=1
     [ -n "${SHELLS:-}" ] && export VFOX_PLUS_E2E_SHELLS=$SHELLS
     exec setsid xvfb-run -a dbus-run-session -- /tmp/vfox-plus-e2e >$home/app.log 2>&1
   ) &
@@ -478,7 +480,7 @@ rm -rf $demo /tmp/shot-home /tmp/shot-gateway /tmp/shot.txt /tmp/demo-settings.j
 
 (The fake vfox, a copy of `vfxtool` that replays the fixtures, is first on the `PATH` and is the one that the
 settings name, so that the pages have content and show the same paths at every run, and
-`INVENTORY=official` makes it the machine of every official plugin;
+`INVENTORY=official` makes it the machine of every official plugin, with the SDKs of other tools;
 `setsid` makes the application the leader of a group of processes of its own, which `kill -- -$app`
 ends together with the virtual display;
 `--lang` pins the interface language; `--window 412,915` shoots the phone portrait

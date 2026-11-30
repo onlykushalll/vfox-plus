@@ -223,7 +223,8 @@ Ubuntu 默认壁纸而非裸 X 的黑色。它对着假 vfox 把端到端构建�
 [假 vfox](fixtures.md#假-vfox)），以及五个项目：`polyglot-monorepo` 的 `.vfox.toml` 要求全部二十个插件、缺四个版本，
 `payments-api`、`mobile-app`、`ml-research` 与 `legacy-services` 用到几个已安装的插件。这台机器的列表很长，所以除了
 插件仓库与设置那次运行和窄布局的运行，这些图的窗口是 1280×1120 dp（应用打开时是 1280×820 dp），屏幕是
-1280×1160。每张图与屏幕同宽，高度是窗口上下各加 20 px。
+1280×1160。每张图与屏幕同宽，高度是窗口上下各加 20 px。这台机器还有其他工具安装的 SDK（`VFOX_PLUS_E2E_MACHINE=1`），
+应用按 SDK 列出它们。
 
 | 运行 | 拍什么 |
 | --- | --- |
@@ -231,7 +232,7 @@ Ubuntu 默认壁纸而非裸 X 的黑色。它对着假 vfox 把端到端构建�
 | 插件仓库与设置，用应用打开时的窗口 | `plugins`、`dialog`、`settings`，以及简体中文设置 `zh-settings` |
 | `VFOX_PLUS_FAKE_DELAY=20` | 安装中 `installing`、后面还有任务排队时总览的传送带 `conveyor`，以及任务列表 `tasks` |
 | 项目 | 项目页，以及滚动到“在用版本”地图的总览（双主题、双语言）：`projects`、`overview`、`dark-overview`、`zh-overview`、`zh-projects` |
-| `VFOX_PLUS_E2E_SHELLS=windows` | 带全部健康检查结果的总览 `system-overview`、有改动版本的详情 `finding-drift`、本机上不由 vfox 管理的 SDK `system`，以及展开了 Windows PowerShell 的 Windows 终端 `terminals` |
+| `VFOX_PLUS_E2E_SHELLS=windows` | 带全部健康检查结果的总览 `system-overview`、有改动版本的详情 `finding-drift`、本机上不由 vfox 管理的 SDK `system`，展开了 Windows PowerShell 的 Windows 终端 `terminals`，以及展开的电脑上缺少的终端 `terminals-more` |
 | `VFOX_PLUS_E2E_ENVIRONMENTS` | 电脑之外的两个 WSL 发行版和一个开发容器：某个发行版的总览 `environment`，全部环境的列表 `environments` |
 | 配置档案 | vfox-plus 为它认识的插件（Java、Flutter、Node.js）提供的功能：`java-installed`、`java-available`、`java-choose`、`java-temurin`、`java-install-name`、`java-all`、`flutter-available`、`options`、`options-mirror`、`zh-options`、`zh-java-available`、`options-aliases`、`alias-set`、`link-manual` |
 | Python | Python 的选项与 GraalPy 构建的筛选：`python-options`、`python-install-method` 与 `python-graalpy-community`，深色主题下为 `dark-python-options` |
@@ -313,6 +314,7 @@ shoot() {
       VFOX_PLUS_FIXTURES=$PWD/shared/fixtures/vfox-1.1.0 VFOX_PLUS_E2E_LINK=$home/link.txt \
       VFOX_PLUS_E2E_ADDRESSES=192.168.1.20
     [ -n "${INVENTORY:-}" ] && export VFOX_PLUS_FAKE_INVENTORY=$INVENTORY
+    [ "${INVENTORY:-}" = official ] && export VFOX_PLUS_E2E_MACHINE=1
     [ -n "${SHELLS:-}" ] && export VFOX_PLUS_E2E_SHELLS=$SHELLS
     exec setsid xvfb-run -a dbus-run-session -- /tmp/vfox-plus-e2e >$home/app.log 2>&1
   ) &
@@ -361,7 +363,7 @@ rm -rf $demo /tmp/shot-home /tmp/shot-gateway /tmp/shot.txt /tmp/demo-settings.j
 ```
 
 （假 vfox 是重放夹具的 `vfxtool` 副本，排在 `PATH` 首位，也是设置里指定的那个，所以页面有内容、每次运行显示的路径一样；
-`INVENTORY=official` 让它成为装满官方插件的机器；
+`INVENTORY=official` 让它成为装满官方插件、并有其他工具安装的 SDK 的机器；
 `setsid` 让应用成为自己进程组的组长，`kill -- -$app` 把它连同虚拟显示一起结束；
 `--lang` 固定界面语言；`--window 412,915` 拍手机竖屏，默认是 CI 测量的 1280×800 桌面窗口，`web-wide-overview` 用更高的窗口，好露出“待处理”下面的地图；
 `--idle 0` 跳过堆诊断用的、在打开页面上停 20 秒的等待（堆数字只做本地诊断，不进 CI 报告）；

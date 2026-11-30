@@ -22,8 +22,9 @@
 #
 # MACHINE is the machine that the fake vfox plays (VFOX_PLUS_FAKE_INVENTORY) and
 # whose projects the application lists (vfxtool demo-projects): profiles, with
-# Node.js, Java and Flutter, or official, with every official plugin. The fake
-# vfox is a copy of vfxtool named vfox, first on the PATH. The end-to-end build
+# Node.js, Java and Flutter, or official, with every official plugin and the SDKs
+# that other tools installed (VFOX_PLUS_E2E_MACHINE). The fake vfox is a copy of
+# vfxtool named vfox, first on the PATH. The end-to-end build
 # lists 10.0.2.2, at which the emulator reaches this computer, as one of its
 # addresses (VFOX_PLUS_E2E_ADDRESSES).
 #
@@ -60,6 +61,12 @@ chmod 700 "$home/run"
 cp "$RUNNER_TEMP/vfxtool" "$home/bin/vfox"
 rm -rf "$projects"
 "$RUNNER_TEMP/vfxtool" demo-projects --machine "$machine" "$projects" "$home/.config/vfox-plus/settings.json"
+
+# Only the machine of every official plugin has the SDKs of other tools: the
+# memory of the paired app is measured as it was before.
+if [ "$machine" = official ]; then
+  export VFOX_PLUS_E2E_MACHINE=1
+fi
 
 # The application outlives this script: it writes to its log, not to the output of
 # the step, which would wait for it.

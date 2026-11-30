@@ -99,6 +99,17 @@ const documentationAddress = "192.168.1.20"
 // of shared/fixtures), which every picture shows but those of the settings of other devices, which show none of it.
 const official = "VFOX_PLUS_FAKE_INVENTORY=official"
 
+// otherTools has that machine have the SDKs that other tools installed too, such as nvm, SDKMAN!, pyenv and apt (those
+// of mygo/internal/fakemachine), which the application lists by SDK with those that its plugins find.
+const otherTools = "VFOX_PLUS_E2E_MACHINE=1"
+
+// What the overview of the machine of the pictures says that vfox does not manage: with the SDKs of other tools on the
+// computer, and without them in a distribution of WSL, where only the plugins find some.
+const (
+	unmanagedOnComputer     = "34"
+	unmanagedInDistribution = "5"
+)
+
 // The windows of the pictures of that machine, whose lists are long: taller than the 1280 by 820 dp that the
 // application opens in, and the compact one, narrower than 600 dp (and as wide as the emblem of the wallpaper, which
 // would show around a narrower one). Screen is the screen that the pictures are taken on, the argument -screen of Xvfb,
@@ -199,27 +210,27 @@ func demoEnvironments() string {
 
 var runs = []run{
 	// The toolchain and the versions that can be downloaded, in both themes.
-	{name: "toolchain", env: []string{official, tallWindow}, settings: demoSettings(), scenario: toolchainPages},
+	{name: "toolchain", env: []string{official, otherTools, tallWindow}, settings: demoSettings(), scenario: toolchainPages},
 	// The registry of the plugins and the settings, in the window that the application opens in.
-	{name: "plugins and settings", env: []string{official}, settings: demoSettings(), scenario: settingsPages},
+	{name: "plugins and settings", env: []string{official, otherTools}, settings: demoSettings(), scenario: settingsPages},
 	// A slow fake vfox, so that an installation is in progress, and stays so while others are queued behind it, long
 	// enough for the pictures: each of the four steps of its download takes that many seconds.
-	{name: "installing", env: []string{official, tallWindow, "VFOX_PLUS_FAKE_DELAY=20"}, settings: demoSettings(), scenario: installing},
+	{name: "installing", env: []string{official, otherTools, tallWindow, "VFOX_PLUS_FAKE_DELAY=20"}, settings: demoSettings(), scenario: installing},
 	// The overview and the projects.
-	{name: "projects", env: []string{official, tallWindow}, settings: demoSettings(), scenario: projects},
+	{name: "projects", env: []string{official, otherTools, tallWindow}, settings: demoSettings(), scenario: projects},
 	// The findings of the doctor, the SDKs of the computer, and the shells of Windows.
-	{name: "findings and shells", env: []string{official, tallWindow, "VFOX_PLUS_E2E_SHELLS=windows"}, settings: demoSettings(),
+	{name: "findings and shells", env: []string{official, otherTools, tallWindow, "VFOX_PLUS_E2E_SHELLS=windows"}, settings: demoSettings(),
 		scenario: findings},
 	// The distributions of WSL and a development container beside the machine.
-	{name: "environments", env: []string{official, tallWindow, "VFOX_PLUS_E2E_ENVIRONMENTS=" + demoEnvironments()},
+	{name: "environments", env: []string{official, otherTools, tallWindow, "VFOX_PLUS_E2E_ENVIRONMENTS=" + demoEnvironments()},
 		settings: demoSettings(), scenario: environments},
 	// The pages of the plugins that have a profile.
-	{name: "profiles", env: []string{official, tallWindow}, settings: demoSettings(), scenario: profiles},
+	{name: "profiles", env: []string{official, otherTools, tallWindow}, settings: demoSettings(), scenario: profiles},
 	// Python has a profile too: its options, and the filter of the GraalPy builds.
-	{name: "python", env: []string{official, tallWindow}, settings: demoSettings(), scenario: pythonPages},
+	{name: "python", env: []string{official, otherTools, tallWindow}, settings: demoSettings(), scenario: pythonPages},
 	// The compact layout is that of a window less than 600 dp wide.
-	{name: "compact pages", env: []string{official, compactWindow}, settings: demoSettings(), scenario: compactPages},
-	{name: "compact profiles", env: []string{official, compactWindow}, settings: demoSettings(), scenario: compactProfiles},
+	{name: "compact pages", env: []string{official, otherTools, compactWindow}, settings: demoSettings(), scenario: compactPages},
+	{name: "compact profiles", env: []string{official, otherTools, compactWindow}, settings: demoSettings(), scenario: compactProfiles},
 	// The settings of other devices: they are off at first, as a person finds them, and the computer has an address to pair
 	// a phone with. The pictures for the guide in Simplified Chinese are the same in that language, which the run chooses first,
 	// as a person does.
@@ -444,12 +455,18 @@ func turnList(s *appsession.Session, dy float64) {
 	s.Settle()
 }
 
-// overview waits until the overview has what it asks vfox for: the findings of the doctor, what the plugins find that
-// vfox does not manage, the five SDKs of the machine, and what the projects miss, when it has them.
+// overview waits until the overview has what it asks vfox for: the findings of the doctor, the SDKs that vfox does not
+// manage, and what the projects miss, when it has them: those of the computer, or else of a distribution of WSL.
 func overview(s *appsession.Session, projects bool) {
+	unmanaged := unmanagedInDistribution
+	if projects {
+		unmanaged = unmanagedOnComputer
+	}
 	s.WaitUntil("what the overview shows", 30*time.Second, func(t automation.Tree) bool {
 		_, findings := t.Find(func(n automation.Node) bool { return n.KeyText() == "findings-all" })
-		_, found := t.Find(func(n automation.Node) bool { return n.KeyText() == "system-found" && strings.Contains(n.Label, "5") })
+		_, found := t.Find(func(n automation.Node) bool {
+			return n.KeyText() == "system-found" && strings.HasPrefix(n.Label, unmanaged+" ")
+		})
 		_, missing := t.Find(func(n automation.Node) bool { return n.KeyText() == "missing:"+demoFolder("polyglot-monorepo") })
 		return findings && found && missing == projects
 	})
@@ -579,7 +596,7 @@ func projects(s *appsession.Session, c shooter) {
 }
 
 // findings shows the overview of a computer with SDKs of its own, with all that the doctor finds, what a version that
-// changed says, the page that links the SDKs, and the shells of Windows, one of them opened.
+// changed says, the page that links the SDKs, the shells of Windows, one of them opened, and those that it lacks.
 func findings(s *appsession.Session, c shooter) {
 	overview(s, true)
 	s.PressKey("findings-all")
@@ -599,6 +616,11 @@ func findings(s *appsession.Session, c shooter) {
 	s.PressKey("details:windows-powershell")
 	scrollTo(s, "shell:wsl:Ubuntu")
 	c.shot(s, "terminals")
+	// The shells that the computer lacks, with where to get them.
+	s.PressKey("more")
+	s.WaitForText("winget install --id chrisant996.Clink -e")
+	scrollTo(s, "offer:clink")
+	c.shot(s, "terminals-more")
 }
 
 // environments shows the distributions of WSL and the development container beside the machine: the overview of a

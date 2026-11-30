@@ -56,8 +56,8 @@ func TestThePicturesShowTheMachineOfEveryOfficialPlugin(t *testing.T) {
 		if strings.HasPrefix(r.name, "web interface") {
 			continue
 		}
-		if !slices.Contains(r.env, official) {
-			t.Errorf("%s: the pictures do not show the machine of every official plugin: %q", r.name, r.env)
+		if !slices.Contains(r.env, official) || !slices.Contains(r.env, otherTools) {
+			t.Errorf("%s: the pictures do not show the machine of every official plugin and its SDKs of other tools: %q", r.name, r.env)
 		}
 		if folders, ok := r.settings["projects"].([]string); !ok || len(folders) != len(demoMachines[officialMachine]) {
 			t.Errorf("%s: the settings do not list the projects of the pictures: %v", r.name, r.settings)
