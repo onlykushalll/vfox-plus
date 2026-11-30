@@ -135,6 +135,17 @@ tab 与换行外的控制字符写成 `\x` 加两位小写十六进制（回车�
 主目录（`/home/u`）、`/opt` 下的 SDK 以及专门写的小插件（钩子返回安装与 vfox 比较的提交）采集的。每个文件都是
 vfox 打印的原样，转义方式相同。
 
+## 一台装满官方插件的机器
+
+名为 `*-official` 的文件是一个把 vfox 官方插件全部用上的人的机器：clang、CMake、Dart、Deno、.NET、Elixir、
+Erlang/OTP、etcd、Flutter、Go、Gradle、Groovy、Java、Kotlin、Maven、Node.js、PHP、Python、Scala 与 Zig，
+共 64 个版本，其中有链接的和带别名的：`list-official`、`current-official`（Zig 没有正在用的版本）以及
+`doctor-json-official[-not-activated]`（涉及多个插件的错误、警告与提示，按检查顺序而不是按严重程度列出）。
+它们不是 vfox 打印的，而是按 vfox 1.1.0 的输出格式写成，让每个界面都经受插件与版本很多的机器检验。应用测试
+用它们作答（`testsupport.OfficialRunner`），假 vfox 也一样；两者对 java、flutter、golang、nodejs 与 maven 的
+`link --detect` 回放上一节那台机器的捕获，说 CMake 与 etcd 不能查找，并在项目里用项目要求且已安装的版本回答
+`vfox current`。
+
 ## 跟进 vfox 新版
 
 1. 装新版 vfox 跑 `vfxtool capture`。需联网，约一分钟，写入 `vfox-<版本>/`。
@@ -148,8 +159,9 @@ vfox 打印的原样，转义方式相同。
 
 `vfxtool fake-vfox` 对 GUI 表现得像 vfox 1.1.0：只读命令用 `vfox-1.1.0/`（或
 `VFOX_PLUS_FIXTURES`）捕获回答，假装在标准错误打进度条安装版本，无 hook 环境跑
-`vfox use` 即按 vfox 失败。`VFOX_PLUS_FAKE_INVENTORY` 选择它扮演的机器：`profiles`、`python`、`plugins` 或
-`system`（[有自带 SDK 的机器](#一台有自带-sdk-的机器)，回放它的 `link --detect` 与 `doctor --json`）；不设时
+`vfox use` 即按 vfox 失败。`VFOX_PLUS_FAKE_INVENTORY` 选择它扮演的机器：`profiles`、`python`、`plugins`、
+`system`（[有自带 SDK 的机器](#一台有自带-sdk-的机器)，回放它的 `link --detect` 与 `doctor --json`）或
+`official`（[装满官方插件的机器](#一台装满官方插件的机器)）；不设时
 `link --detect` 找不到任何新东西。端到端工具把 vfxtool 二进制复制为 `vfox` 文件安装：
 以该文件名执行即回答 vfox 命令而非跑子命令（见 `cmd/vfxtool`）。它还检查 CLI 契约
 对调用者的要求：`NO_COLOR=1`、无激活 shell 的 `__VFOX_PID`、非项目命令工作目录 `/`。

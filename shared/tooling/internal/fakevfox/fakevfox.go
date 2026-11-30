@@ -35,7 +35,9 @@
 // answers for a machine that has SDKs of its own: `link --detect` finds some of them and
 // leaves others out, mvn2 cannot look, and `doctor --json` finds a Flutter that upgraded
 // itself, a linked one that changed, a version without a receipt and a link to a folder
-// that is gone. Without it, `link --detect` finds nothing.
+// that is gone. VFOX_PLUS_FAKE_INVENTORY=official answers for the machine of every
+// official plugin with several versions (see official.go). Without it, `link
+// --detect` finds nothing.
 //
 // VFOX_PLUS_FIXTURES is the fixture directory, by default the vfox-1.1.0
 // directory next to the running executable.
@@ -124,6 +126,11 @@ func runCommand(args []string, out, errOut io.Writer) int {
 	// matches on "$*" with the arguments joined by spaces.
 	joined := strings.Join(args, " ")
 	inventory := os.Getenv("VFOX_PLUS_FAKE_INVENTORY")
+	if inventory == officialInventory {
+		if code, answered := official(args, wd, fixtures, reply, out); answered {
+			return code
+		}
+	}
 	switch {
 	case joined == "--version":
 		return reply("version")

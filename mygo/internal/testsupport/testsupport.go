@@ -21,6 +21,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -91,9 +92,14 @@ func ReadCapture(path string) string {
 	return out.String()
 }
 
+// fixturePath is the path of the file of the fixtures called name.
+func fixturePath(name string) string {
+	return filepath.Join(SharedDir(), "fixtures", "vfox-"+FixturesVersion, name)
+}
+
 // FixtureOutput returns the result of the fixture name, with exitCode.
 func FixtureOutput(name string, exitCode int) core.ProcessOutput {
-	base := filepath.Join(SharedDir(), "fixtures", "vfox-"+FixturesVersion, name)
+	base := fixturePath(name)
 	return core.ProcessOutput{
 		ExitCode: exitCode,
 		Stdout:   ReadCapture(base + ".stdout"),
@@ -242,6 +248,8 @@ type FakeProcessRunner struct {
 	streams     map[string]func() *FakeRunningProcess
 	// slow are the delays of the invocations whose arguments begin with a prefix (SlowDown).
 	slow map[string]time.Duration
+	// inDirectory answer the invocations whose answers depend on the directory they run in (OnDirectory).
+	inDirectory map[string]func(directory string) core.ProcessOutput
 }
 
 // NewFakeProcessRunner creates a scripted runner.
@@ -262,6 +270,18 @@ func (r *FakeProcessRunner) OnDynamic(args string, respond func() core.ProcessOu
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.responses[args] = respond
+	return r
+}
+
+// OnDirectory responds to `vfox <args>` with the result of respond for the directory that it runs in, such as
+// `vfox current` in a project.
+func (r *FakeProcessRunner) OnDirectory(args string, respond func(directory string) core.ProcessOutput) *FakeProcessRunner {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.inDirectory == nil {
+		r.inDirectory = make(map[string]func(string) core.ProcessOutput)
+	}
+	r.inDirectory[args] = respond
 	return r
 }
 
@@ -350,6 +370,9 @@ func (r *FakeProcessRunner) Run(executable string, args []string, options core.P
 	joined := strings.Join(args, " ")
 	r.mu.Lock()
 	respond := r.responses[joined]
+	if inDirectory := r.inDirectory[joined]; inDirectory != nil {
+		respond = func() core.ProcessOutput { return inDirectory(options.WorkingDirectory) }
+	}
 	var delay time.Duration
 	for prefix, d := range r.slow {
 		if strings.HasPrefix(joined, prefix) {
@@ -444,4 +467,89 @@ func SystemRunner() *FakeProcessRunner {
 		runner.On("link --detect "+sdk, FixtureOutput("detect-system-"+sdk, exitCode))
 	}
 	return runner
+}
+
+// OfficialPlugins are the plugins of the version-fox organisation, which OfficialRunner has all added.
+var OfficialPlugins = []string{
+	"clang", "cmake", "dart", "deno", "dotnet", "elixir", "erlang", "etcd", "flutter", "golang",
+	"gradle", "groovy", "java", "kotlin", "maven", "nodejs", "php", "python", "scala", "zig",
+}
+
+// OfficialRunner is FixtureRunner for the machine of the files named `*-official`, which are written in the format of
+// vfox 1.1.0 (see docs/en/dev/fixtures.md#a-machine-with-every-official-plugin): every plugin of OfficialPlugins with
+// several versions, linked and aliased ones among them, findings of `vfox doctor`, SDKs that some plugins find, and
+// `vfox current` in a project that says the versions that the project asks for and that are installed.
+func OfficialRunner() *FakeProcessRunner {
+	installed := vfox.ParseInstalledTree(FixtureOutput("list-official", 0).Stdout)
+	current := FixtureOutput("current-official", 0)
+	runner := FixtureRunner().
+		On("list", FixtureOutput("list-official", 0)).
+		On("doctor --json", FixtureOutput("doctor-json-official-not-activated", 1)).
+		OnDirectory("current", func(directory string) core.ProcessOutput {
+			content, err := os.ReadFile(filepath.Join(directory, vfox.ProjectFile)) //nolint:gosec // A folder of a test.
+			if err != nil {
+				return current
+			}
+			requirements, err := vfox.ParseProjectFile(content)
+			if err != nil {
+				return core.ProcessOutput{ExitCode: 1, Stderr: err.Error()}
+			}
+			return core.ProcessOutput{Stdout: ProjectCurrent(current.Stdout, installed, requirements)}
+		})
+	detections := map[string]int{"flutter": 1, "golang": 1, "java": 1, "maven": 0, "nodejs": 1}
+	for _, plugin := range OfficialPlugins {
+		exitCode, found := detections[plugin]
+		switch {
+		case found:
+			runner.On("link --detect "+plugin, FixtureOutput("detect-system-"+plugin, exitCode))
+		case plugin == "cmake" || plugin == "etcd":
+			runner.On("link --detect "+plugin, core.ProcessOutput{ExitCode: 1, Stderr: plugin + ": the plugin cannot detect SDKs installed elsewhere\n"})
+		default:
+			runner.On("link --detect "+plugin, core.ProcessOutput{Stdout: "No new " + plugin + " installations found.\n"})
+		}
+		aliases := FixtureOutput("alias-list", 0)
+		if plugin == "java" || plugin == "nodejs" {
+			version := map[string]string{"java": "21.0.12.1+1-tem", "nodejs": "24.11.1"}[plugin]
+			aliases = core.ProcessOutput{Stdout: plugin + "@lts -> " + plugin + "@" + version + "\n"}
+		}
+		runner.On("alias list "+plugin, aliases)
+		if _, err := os.Stat(fixturePath("search-" + plugin + ".stdout")); err == nil {
+			runner.On("search "+plugin, FixtureOutput("search-"+plugin, 0))
+		} else {
+			runner.On("search "+plugin, core.ProcessOutput{Stdout: "Available versions:\n - 3.0.0 (latest)\n - 2.1.0 (LTS)\n - 2.0.0\n"})
+		}
+		info := "info " + plugin + " --format " + vfox.PluginInfoTemplate
+		if _, err := os.Stat(fixturePath("info-" + plugin + ".stdout")); err == nil {
+			runner.On(info, FixtureOutput("info-"+plugin, 0))
+		} else {
+			runner.On(info, core.ProcessOutput{Stdout: strings.Join([]string{
+				plugin, "0.1.0", "https://github.com/version-fox/vfox-" + plugin, "/home/u/.vfox/plugin/" + plugin,
+				plugin + " runtime environment.",
+			}, "\x1f")})
+		}
+	}
+	return runner
+}
+
+// ProjectCurrent is what `vfox current` prints in a project that asks for requirements, on a machine whose global
+// versions current prints: a version that the project asks for and that is installed is the one in effect, one that is
+// missing is none.
+func ProjectCurrent(current string, installed []vfox.SdkVersions, requirements []vfox.Requirement) string {
+	var out strings.Builder
+	for _, line := range strings.Split(strings.TrimRight(current, "\n"), "\n") {
+		name, _, _ := strings.Cut(line, " -> ")
+		for _, requirement := range requirements {
+			if !strings.EqualFold(requirement.Sdk, name) {
+				continue
+			}
+			line = name + " -> N/A "
+			for _, sdk := range installed {
+				if strings.EqualFold(sdk.Name, name) && slices.Contains(sdk.Versions, requirement.Version) {
+					line = name + " -> " + requirement.Version
+				}
+			}
+		}
+		out.WriteString(line + "\n")
+	}
+	return out.String()
 }

@@ -165,6 +165,20 @@ them: they were taken in a Linux user namespace with a throw-away home (`/home/u
 `/opt` and small plugins written for it, whose hooks return the installs and the commit that vfox
 compares. Every file is as vfox printed it, with the same escaping.
 
+## A machine with every official plugin
+
+The files named `*-official` are the machine of a person who uses every official plugin of vfox:
+clang, CMake, Dart, Deno, .NET, Elixir, Erlang/OTP, etcd, Flutter, Go, Gradle, Groovy, Java,
+Kotlin, Maven, Node.js, PHP, Python, Scala and Zig, 64 versions of them, with linked and aliased
+ones among them: `list-official`, `current-official` (Zig has no version in use) and
+`doctor-json-official[-not-activated]` (errors, warnings and notices about many of the plugins,
+listed in the order of the checks rather than by severity). vfox did not print them: they are
+written in the format that vfox 1.1.0 prints, so that every interface is held to a machine with many
+plugins and versions. The tests of the application answer with them (`testsupport.OfficialRunner`),
+and so does the fake vfox; both answer `link --detect` for java, flutter, golang, nodejs and
+maven with the captures of the machine above, say that CMake and etcd cannot look, and answer `vfox
+current` in a project with the versions that the project asks for and that are installed.
+
 ## Updating for a new vfox release
 
 1. Install the new vfox release and run `vfxtool capture`. It needs
@@ -184,9 +198,11 @@ compares. Every file is as vfox printed it, with the same escaping.
 answers the read-only commands with the captures of `vfox-1.1.0/` (or of
 `VFOX_PLUS_FIXTURES`), pretends to install versions with a progress bar on
 standard error, and fails like vfox when `vfox use` runs without the hook
-environment. `VFOX_PLUS_FAKE_INVENTORY` chooses what its machine has: `profiles`, `python`, `plugins` or
+environment. `VFOX_PLUS_FAKE_INVENTORY` chooses what its machine has: `profiles`, `python`, `plugins`,
 `system`, the [machine with SDKs of its own](#a-machine-with-sdks-of-its-own), whose
-`link --detect` and `doctor --json` it replays; without it, `link --detect` finds nothing new. The end-to-end tools install it by copying the vfxtool binary
+`link --detect` and `doctor --json` it replays, or `official`, the
+[machine with every official plugin](#a-machine-with-every-official-plugin); without it,
+`link --detect` finds nothing new. The end-to-end tools install it by copying the vfxtool binary
 itself to a file named `vfox`: executed under that name, it answers vfox
 commands instead of running a subcommand (see `cmd/vfxtool`). It also checks
 what the CLI contract requires of the caller:

@@ -417,3 +417,48 @@ func TestRunCommandPlaysTheMachineWithSDKsOfItsOwnWhenAsked(t *testing.T) {
 		}
 	}
 }
+
+// The machine of every official plugin answers with its captures, and `vfox
+// current` in a project says the versions that it asks for and that are
+// installed.
+func TestRunCommandAnswersForTheMachineOfEveryOfficialPlugin(t *testing.T) {
+	dir := t.TempDir()
+	writeFixture(t, dir, "list-official", "All installed sdk versions\n├─┬java\n│ ├──25.0.4+9-librca-fx\n│ └──17-system (linked → /opt/jdk-17)\n└─┬zig\n  └──0.17.1\n", "")
+	writeFixture(t, dir, "current-official", "java -> 25.0.4+9-librca-fx\nzig -> N/A \n", "")
+	writeFixture(t, dir, "doctor-json-official", "doctor\n", "")
+	writeFixture(t, dir, "doctor-json-official-not-activated", "doctor outside\n", "")
+	writeFixture(t, dir, "detect-system-java", "Found:\n", "Use the -y flag\n")
+	writeFixture(t, dir, "version", "vfox version 1.1.0\n", "")
+	fixtureEnv(t, dir)
+	t.Setenv("VFOX_PLUS_FAKE_INVENTORY", "official")
+	run := func(command string) (int, string) {
+		var out, errOut strings.Builder
+		code := runCommand(strings.Fields(command), &out, &errOut)
+		return code, out.String()
+	}
+	for command, want := range map[string]struct {
+		code   int
+		stdout string
+	}{
+		"--version":           {0, "vfox version 1.1.0\n"},
+		"current":             {0, "java -> 25.0.4+9-librca-fx\nzig -> N/A \n"},
+		"doctor --json":       {1, "doctor outside\n"},
+		"link --detect java":  {1, "Found:\n"},
+		"alias list java":     {0, "java@lts -> java@21.0.12.1+1-tem\n"},
+		"link --detect cmake": {1, "cmake: the plugin cannot detect SDKs installed elsewhere\n"},
+		"link --detect zig":   {0, "No new zig installations found.\n"},
+	} {
+		if code, out := run(command); code != want.code || out != want.stdout {
+			t.Errorf("%s: exit %d, %q; want %d, %q", command, code, out, want.code, want.stdout)
+		}
+	}
+	folder := t.TempDir()
+	if err := os.WriteFile(filepath.Join(folder, ".vfox.toml"), []byte("# a project\n[tools]\njava = \"17-system\"\nzig = '0.16.0'\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PWD", folder)
+	t.Chdir(folder)
+	if code, out := run("current"); code != 0 || out != "java -> 17-system\nzig -> N/A \n" {
+		t.Errorf("current in a project: exit %d, %q", code, out)
+	}
+}
