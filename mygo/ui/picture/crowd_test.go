@@ -15,6 +15,7 @@
 package picture_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -33,7 +34,7 @@ import (
 // officialMap is the map of the machine of testsupport.OfficialRunner: every
 // official plugin, with projects that use them, some of which miss versions, and
 // an installation.
-func officialMap() scene.Map {
+func officialMap(more ...string) scene.Map {
 	installed := vfox.MergeInstalledSdks(
 		vfox.ParseInstalledTree(testsupport.FixtureOutput("list-official", 0).Stdout),
 		vfox.ParseCurrent(testsupport.FixtureOutput("current-official", 0).Stdout))
@@ -62,6 +63,9 @@ func officialMap() scene.Map {
 		project("mobile-app", "flutter 3.47.9-x64", "dart 3.10.4", "kotlin 2.2.21", "gradle 8.14.3", "nodejs 20.19.5"),
 		project("ml-research", "python 3.16.0a2", "clang 22.1.3", "erlang 29.1.2", "elixir 1.20.5"),
 		project("legacy-services", "java 17-system", "groovy 4.0.29", "scala 2.13.17", "php 8.3.28", "dotnet 8.0.416"),
+	}
+	for _, name := range more {
+		projects = append(projects, project(name, "java 21.0.12.1+1-tem", "nodejs 24.11.1"))
 	}
 	progress := 0.42
 	installs := []scene.Parcel{{Task: 1, Sdk: "golang", Version: "1.28.0", Status: scene.StatusRunning,
@@ -112,6 +116,36 @@ func TestThePillsOfACrowdedAtlasLeaveTheNamesWhole(t *testing.T) {
 		})
 		if !painted {
 			t.Fatalf("text %v: nothing is painted", scale)
+		}
+	}
+}
+
+// No shape, name or pill of a node of a crowded map meets those of another, and all
+// are within the picture, also on the narrowest phone, with large text and with
+// many projects.
+func TestTheNodesOfACrowdedAtlasDoNotMeet(t *testing.T) {
+	var many []string
+	for i := range 25 {
+		many = append(many, fmt.Sprintf("service-%02d", i+1))
+	}
+	for _, m := range []struct {
+		name string
+		m    scene.Map
+	}{{"five projects", officialMap()}, {"thirty projects", officialMap(many...)}} {
+		for _, window := range []struct {
+			window, picture float32
+		}{{360, 328}, {411, 379}, {600, 568}, {700, 668}, {1100, 1068}} {
+			for _, scale := range []float32{1, 1.15, 1.3} {
+				draw(t, 300, 300, false, true, func(k kit.Ctx) {
+					mui.Box(k.Context).Fill().Draw(func(p *mui.Painter, _ mui.Rect) {
+						spec := picture.AtlasSpec{Map: m.m, Global: "Global"}
+						found := picture.Collisions(p, spec, window.window < 560, window.picture, scale)
+						for _, collision := range found[:min(len(found), 5)] {
+							t.Errorf("%s, %v dp, text %v: %s (%d in all)", m.name, window.window, scale, collision, len(found))
+						}
+					})
+				})
+			}
 		}
 	}
 }

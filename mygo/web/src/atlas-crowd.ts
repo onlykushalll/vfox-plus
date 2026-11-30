@@ -24,13 +24,18 @@ import { LAYER, type MapNode, type SceneMap } from "./scene";
 
 /** The measures of a crowded map in pixels, before the text scales them: how far apart its rows of plugins and of
  * projects stand, the room between the two bands, and the land before the front row and behind the back one. */
-const ROW = 66;
+const ROW = 72;
 const PROJECT_ROW = 54;
-const BAND = 76;
+const BAND = 82;
 const FRONT = 42;
 const BACK = 30;
 /** The room at each side of the picture for half of a name or a pill. */
 const EDGE = 48;
+/** How far apart the middles of two plugins beside one another stand at the least, for the pill of one not to meet the
+ * other's. */
+const STEP = 64;
+/** The height that a crowded map grows to at the most, before the text scales it, beyond which its rows come closer. */
+const TALLEST = 1200;
 /** The side of the shape of a plugin of a crowded map, and how far over the ground it stands. */
 export const CROWD_SIZE = 26;
 export const CROWD_RISE = 0.28;
@@ -58,13 +63,16 @@ export interface Measures {
 
 /** Places the nodes of a crowded, merged map in a picture `width` pixels wide, narrow or not, with text scaled by `text`. */
 export function arrange(map: SceneMap, width: number, narrow: boolean, text: number, measures: Measures): Arrangement {
-  const [columns, projectColumns] = narrow ? [4, 3] : width < 760 ? [5, 4] : [7, 6];
-  const [least, lowest, highest] = narrow ? [2.4, 320, 600] : [2, 380, 640];
+  let [columns, projectColumns] = narrow ? [4, 3] : width < 760 ? [5, 4] : [7, 6];
+  const [least, lowest] = narrow ? [2.4, 320] : [2, 380];
   const { half, pitch, margin } = measures;
   // The size of a unit of the world, with the land as wide as the picture, and the units of the ground that a height of
   // pixels on the screen takes. across is how far to each side the middles of the nodes stand.
   const scale = Math.max((width - 16) / (1.92 * half), 1);
   const across = Math.max(Math.min(half * 0.84, (width / 2 - EDGE * text) / scale), 0.5);
+  // Fewer plugins stand in a row where the pills of those beside one another would meet, as on a narrow phone with large
+  // text.
+  while (columns > 3 && (2 * across * scale) / (columns - 0.5) < STEP * text) columns--;
   const sine = Math.sin(pitch);
   const cosine = Math.cos(pitch);
   const unit = (pixels: number) => (pixels * text) / (sine * scale);
@@ -112,7 +120,7 @@ export function arrange(map: SceneMap, width: number, narrow: boolean, text: num
   // The height at which the land, as wide as the picture, is whole: its corners, and the shapes of the row at the back.
   const edge = 0.96 * result.halfD * sine;
   const rise = 0.55 * cosine + (result.back + 0.2) * sine;
-  result.height = Math.min(Math.max((Math.max(edge, rise) + edge) * scale + 2 * margin, lowest), highest);
+  result.height = Math.min(Math.max((Math.max(edge, rise) + edge) * scale + 2 * margin, lowest), TALLEST * text);
   return result;
 }
 

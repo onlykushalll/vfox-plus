@@ -15,8 +15,10 @@
  */
 
 import { afterEach, describe, expect, it } from "vitest";
-import { toolVersion } from "./atlas-crowd";
-import { atlasCamera, layOut, move, nodeAt, PITCH, place, streams } from "./atlas-model";
+import { CROWD_SIZE, toolVersion } from "./atlas-crowd";
+import {
+  atlasCamera, CAPTION, labelRunes, layOut, move, nameAt, NODE_SIZE, nodeAt, PILL_PADDING, pillAt, PITCH, place, RUNE_WIDTH, streams,
+} from "./atlas-model";
 import { shorten } from "./dom";
 import { setLang } from "./i18n";
 import { crowded, merged, missedBy, nodeSays, type MapLink, type MapNode, type SceneMap } from "./scene";
@@ -101,7 +103,6 @@ describe("a crowded map", () => {
       const { map, crowd } = layOut(raw, width, 1);
       expect(crowd).not.toBeNull();
       const size = { w: width, h: Math.round(crowd!.height) };
-      expect(size.h).toBeLessThanOrEqual(width < 560 ? 600 : 640);
       const camera = atlasCamera(size, 0, PITCH, crowd);
       const view = { camera, text: 1, global: "Global" };
       for (const n of map.nodes) {
@@ -125,6 +126,39 @@ describe("a crowded map", () => {
       }
       expect(reached.size).toBe(map.nodes.length);
     }
+  });
+
+  // The shapes, names and pills as the map measures their text, a line of which is 1.17 times its size high.
+  it("keeps the nodes of a map apart, also narrow, with large text and many projects", () => {
+    const met: string[] = [];
+    for (const width of [328, 379, 668, 1068]) {
+      for (const text of [1, 1.15, 1.3]) {
+        for (const projects of [5, 30]) {
+          const { map, crowd } = layOut(tools(20, projects), width, text);
+          const camera = atlasCamera({ w: width, h: Math.round(crowd!.height) }, 0, PITCH, crowd);
+          const runes = labelRunes(map, camera, text, "Global");
+          const line = 1.17 * CAPTION * text;
+          const boxes = map.nodes.flatMap((n) => {
+            const at = place(camera, n);
+            const box = (x: number, y: number, w: number, h: number) => ({ id: n.id, left: x - w / 2, right: x + w / 2, top: y - h / 2, bottom: y + h / 2 });
+            const name = Array.from(shorten(n.kind === "global" ? "Global" : n.label!, runes.get(n.id)!)).length * RUNE_WIDTH * text + 8;
+            if (n.kind !== "plugin") return [box(at.x, at.y, NODE_SIZE, NODE_SIZE), box(at.x, at.y + NODE_SIZE * 0.62 + 8 * text, name, line)];
+            const pill = Array.from(toolVersion(n, runes.get(n.id)!, shorten)).length * RUNE_WIDTH * text + PILL_PADDING;
+            const under = nameAt(at, text);
+            const lower = pillAt(at, text);
+            return [box(at.x, at.y, CROWD_SIZE, CROWD_SIZE), box(under.x, under.y, name, line), box(lower.x, lower.y, pill, line + 8)];
+          });
+          boxes.forEach((a, i) => {
+            for (const b of boxes.slice(i + 1)) {
+              const across = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+              const down = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+              if (a.id !== b.id && across > 1 && down > 1) met.push(`${width} px, text ${text}, ${projects} projects: ${a.id} meets ${b.id}`);
+            }
+          });
+        }
+      }
+    }
+    expect(met).toEqual([]);
   });
 
   it("rests its rivers narrow and pale until what they join is lit", () => {

@@ -935,6 +935,7 @@ func (a *atlas) node(p *ui.Painter, cs *kit.Palette, n scene.Node, at point, run
 	size := (1 + 0.18*shown.grow) * grown
 	if a.crowd != nil {
 		size = 1 + 0.18*shown.grow
+		at = onGrid(p, at)
 	}
 	scaled(p, at, size, func() { a.shape(p, cs, n, at, runes, tint) })
 }
@@ -1002,12 +1003,7 @@ func (a *atlas) pill(p *ui.Painter, cs *kit.Palette, state scene.NodeState, text
 	}
 	span := ui.Span{Text: text, Font: kit.UIFamilies, Size: size, Weight: 700, Color: tint(foreground)}
 	w, h := p.MeasureText(0, span)
-	// The pills of a crowded map, under the names of its plugins, are lower.
-	above := float32(4)
-	if a.crowd != nil {
-		above = 2
-	}
-	box := ui.Rect{X: at.x - (w+pillPadding)/2, Y: at.y - h/2 - above, W: w + pillPadding, H: h + 2*above}
+	box := a.pillBox(w, h, at)
 	if a.crowd == nil {
 		p.Shadow(box, box.H/2, 0, 1, 4, 0, tint(black.Alpha(0.14)))
 	}
@@ -1024,6 +1020,16 @@ func (a *atlas) pill(p *ui.Painter, cs *kit.Palette, state scene.NodeState, text
 	}
 	p.RichText(at.x-w/2, at.y-h/2, 0, span)
 	return box
+}
+
+// pillBox is where a pill around a text of w by h, centred at a point, lies; the
+// pills of a crowded map, under the names of its plugins, are lower.
+func (a *atlas) pillBox(w, h float32, at point) ui.Rect {
+	above := float32(4)
+	if a.crowd != nil {
+		above = 2
+	}
+	return ui.Rect{X: at.x - (w+pillPadding)/2, Y: at.y - h/2 - above, W: w + pillPadding, H: h + 2*above}
 }
 
 // wavyArc draws an arc of a circle of radius r around c, sweeping from start by
@@ -1047,8 +1053,13 @@ func wavyArc(p *ui.Painter, c point, r, amplitude float32, start, sweep float64,
 func caption(p *ui.Painter, cs *kit.Palette, text string, x, y, size float32, tint func(ui.Color) ui.Color) {
 	span := ui.Span{Text: text, Font: kit.UIFamilies, Size: size, Weight: 600, Color: tint(cs.OnSurface)}
 	w, h := p.MeasureText(0, span)
-	p.Fill(ui.Rect{X: x - w/2 - 4, Y: y - h/2, W: w + 8, H: h}, tint(cs.Surface.Alpha(0.84)), h/2)
+	p.Fill(captionBox(w, h, x, y), tint(cs.Surface.Alpha(0.84)), h/2)
 	p.RichText(x-w/2, y-h/2, 0, span)
+}
+
+// captionBox is the ground of a name of w by h centred at (x, y).
+func captionBox(w, h, x, y float32) ui.Rect {
+	return ui.Rect{X: x - w/2 - 4, Y: y - h/2, W: w + 8, H: h}
 }
 
 // shorten cuts text to runes characters, with an ellipsis.

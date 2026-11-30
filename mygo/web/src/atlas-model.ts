@@ -57,7 +57,7 @@ export const NARROW_PITCH = 0.14;
 
 /** The size of a name, and the width of a character of it, before the text of the interface scales them. */
 export const CAPTION = 11;
-const RUNE_WIDTH = 6.4;
+export const RUNE_WIDTH = 6.4;
 const LABEL_RUNES = 16;
 /** The room of a pill of a version beyond its text, and between two names. */
 export const PILL_PADDING = 18;

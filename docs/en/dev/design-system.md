@@ -427,11 +427,13 @@ the spring of its plugin (`scene.Map.Merged`), which shows under its name the ve
 attention most (one that installs, then one that is missing, then the global one, then the newest) with
 the number of its other versions in use (`+2`); pointed at, it names up to three of them. The springs
 stand in rows at the back, four across on a narrow window, five on a medium one and seven on a wide one,
-and the projects in rows in front, every other row half a place to the side; the picture grows taller
-with its rows, up to 600 dp on a narrow window and 640 dp on a wider one. The rivers are narrow, and those
+or fewer, down to three, where the versions of those beside one another would meet, as on a narrow phone
+with large text, and the projects in rows in front, every other row half a place to the side; the picture
+grows taller with its rows, up to 1200 dp times the scale of its text. The rivers are narrow, and those
 that rest are pale, with no rim or current, until what they join is pointed at; the nodes fade in without
-growing, and have no shadows, which keeps the memory of the picture on a phone within its budget. Up and
-down move to the row behind and in front.
+growing, have no shadows, and stand at the same place within a pixel, so that each shape and icon is one
+mask of the glyph atlas: which keeps the memory of the picture on a phone within its budget. Up and down
+move to the row behind and in front.
 
 Motion follows the [springs](#motion), and frames are drawn only while something moves: 30 a second for
 what the activity moves while an installation runs or ends, and 24 a second while the water of the map

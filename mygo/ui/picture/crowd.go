@@ -39,9 +39,9 @@ import (
 // them: how far apart its rows of plugins and of projects stand, the room between
 // the two bands, and the land before the front row and behind the back one.
 const (
-	crowdRow        = 66
+	crowdRow        = 72
 	crowdProjectRow = 54
-	crowdBand       = 76
+	crowdBand       = 82
 	crowdFront      = 42
 	crowdBack       = 30
 	// crowdSize is the side of the shape of a plugin of a crowded map, and
@@ -51,6 +51,12 @@ const (
 	// crowdEdge is the room in dp at each side of the picture for half of a name
 	// or a pill.
 	crowdEdge = 48
+	// crowdStep is how far apart in dp the middles of two plugins beside one
+	// another stand at the least, for the pill of one not to meet the other's.
+	crowdStep = 64
+	// crowdTallest is the height in dp that a crowded map grows to at the most,
+	// beyond which its rows come closer.
+	crowdTallest = 1200
 )
 
 // arrangement is where the nodes of a crowded map stand.
@@ -71,11 +77,11 @@ type arrangement struct {
 // narrow window or a wide one, with text scaled by text.
 func arrange(m scene.Map, width float32, narrow bool, text float32) *arrangement {
 	columns, projectColumns, half, pitch := 7, 6, landHalfW, atlasPitch
-	least, lowest, highest := 2.0, float32(380), float32(640)
+	least, lowest := 2.0, float32(380)
 	switch {
 	case narrow:
 		columns, projectColumns, half, pitch = 4, 3, landNarrowW, atlasPitch+narrowPitch
-		least, lowest, highest = 2.4, 320, 600
+		least, lowest = 2.4, 320
 	case width < 760:
 		columns, projectColumns = 5, 4
 	}
@@ -85,6 +91,11 @@ func arrange(m scene.Map, width float32, narrow bool, text float32) *arrangement
 	// nodes stand, so that the pills and names of those at the ends are whole.
 	scale := max(float64(width-16)/(1.92*half), 1)
 	across := max(min(half*0.84, (float64(width)/2-float64(crowdEdge*text))/scale), 0.5)
+	// Fewer plugins stand in a row where the pills of those beside one another
+	// would meet, as on a narrow phone with large text.
+	for columns > 3 && 2*across*scale/(float64(columns)-0.5) < float64(crowdStep*text) {
+		columns--
+	}
 	sine, cosine := math.Sin(pitch), math.Cos(pitch)
 	unit := func(dp float32) float64 { return float64(dp*text) / (sine * scale) }
 	var plugins, tops []scene.Node
@@ -150,7 +161,7 @@ func arrange(m scene.Map, width float32, narrow bool, text float32) *arrangement
 	// atlas.view): its corners, and the shapes of the row at the back.
 	edge := 0.96 * a.halfD * sine
 	rise := 0.55*cosine + (a.back+0.2)*sine
-	a.height = min(max(float32((max(edge, rise)+edge)*scale)+2*atlasMargin, lowest), highest)
+	a.height = min(max(float32((max(edge, rise)+edge)*scale)+2*atlasMargin, lowest), crowdTallest*text)
 	return a
 }
 
@@ -246,12 +257,9 @@ func (a *atlas) tool(p *ui.Painter, cs *kit.Palette, n scene.Node, at point, run
 	if n.State == scene.StateMissing && len(n.InUse) == 0 {
 		background, foreground = cs.ErrorContainer, cs.OnErrorContainer
 	}
-	// The shape starts on a whole pixel, so that each of the twelve shapes is one
-	// mask in the glyph atlas, wherever and however often it stands; and no shape
-	// or pill of a crowded map has a shadow, which would be a mask of its own.
-	s := float64(p.Scale())
-	snap := func(v float32) float32 { return float32(math.Round(float64(v-size/2)*s)/s) + size/2 }
-	shapeAt(p, kit.DecorativeShape(n.Sdk).Cubics, snap(at.x), snap(at.y), size, 0, tint(background))
+	// No shape or pill of a crowded map has a shadow, which would be a mask of its
+	// own (see onGrid).
+	shapeAt(p, kit.DecorativeShape(n.Sdk).Cubics, at.x, at.y, size, 0, tint(background))
 	label(p, kit.Initial(n.Sdk), at.x, at.y, size*kit.InitialScale(n.Sdk), 800, tint(foreground))
 	if a.ring == n.ID {
 		p.Stroke(square(at, size*1.5), cs.Secondary, size*0.5, 3)
@@ -261,6 +269,18 @@ func (a *atlas) tool(p *ui.Painter, cs *kit.Palette, n scene.Node, at point, run
 	if text := toolVersion(n, runes); text != "" {
 		a.pill(p, cs, n.State, text, a.pillAt(at), atlasCaption*a.text, tint)
 	}
+}
+
+// onGrid is at moved to the same place within a pixel as every other node of a
+// crowded map, so that each of its shapes and icons is one mask of the glyph
+// atlas, wherever and however often it stands: the toolkit keeps a mask for each
+// quarter of a pixel that a shape stands at, and at three tenths the edges of the
+// shapes are not near enough to the border of a pixel or of a quarter for a
+// rounding to make two masks of one.
+func onGrid(p *ui.Painter, at point) point {
+	s := float64(p.Scale())
+	snap := func(v float32) float32 { return float32((math.Floor(float64(v)*s) + 0.3) / s) }
+	return point{snap(at.x), snap(at.y)}
 }
 
 // nameAt is where the name of a plugin of a crowded map at a place is, and pillAt

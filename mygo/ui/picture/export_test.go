@@ -15,6 +15,7 @@
 package picture
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -68,4 +69,56 @@ func ToolText(p *ui.Painter, cs *kit.Palette, scale float32) (name, top, bottom,
 	_, h := p.MeasureText(0, ui.Span{Text: "gjpqy", Font: kit.UIFamilies, Size: atlasCaption * scale, Weight: 600})
 	box := a.pill(p, cs, scene.StateReady, "1.2.3", a.pillAt(at), atlasCaption*scale, func(c ui.Color) ui.Color { return c })
 	return a.nameAt(at).y + h/2 - at.y, box.Y - at.y, box.Y + box.H - at.y, crowdRow*scale - crowdSize/2
+}
+
+// Collisions lists the shapes, names and pills of the nodes of the crowded map of
+// s that meet those of another node or leave the picture, as the map is first
+// shown in an element w dp wide, of a narrow window or not, with its text scaled
+// by scale.
+func Collisions(p *ui.Painter, s AtlasSpec, narrow bool, w, scale float32) []string {
+	crowd := s.crowd(narrow, w, scale)
+	a := &atlas{spec: s, pitch: atlasPitch, narrow: narrow, text: scale, crowd: crowd}
+	cam := a.view(ui.Rect{W: w, H: crowd.height})
+	runes := a.labelRunes(cam)
+	type part struct {
+		id, what string
+		box      ui.Rect
+	}
+	var parts []part
+	measure := func(text string, weight int) (float32, float32) {
+		return p.MeasureText(0, ui.Span{Text: text, Font: kit.UIFamilies, Size: atlasCaption * scale, Weight: weight})
+	}
+	for _, n := range a.spec.Map.Nodes {
+		at := a.place(cam, n)
+		if n.Kind != scene.KindPlugin {
+			w, h := measure(shorten(a.name(n), runes[n.ID]), 600)
+			parts = append(parts, part{n.ID, "shape", square(at, nodeSize)},
+				part{n.ID, "name", captionBox(w, h, at.x, at.y+nodeSize*0.62+8*scale)})
+			continue
+		}
+		parts = append(parts, part{n.ID, "shape", square(at, crowdSize)})
+		name := a.nameAt(at)
+		nw, nh := measure(shorten(n.Label, runes[n.ID]), 600)
+		parts = append(parts, part{n.ID, "name", captionBox(nw, nh, name.x, name.y)})
+		if text := toolVersion(n, runes[n.ID]); text != "" {
+			pw, ph := measure(text, 700)
+			parts = append(parts, part{n.ID, "pill", a.pillBox(pw, ph, a.pillAt(at))})
+		}
+	}
+	// A dp over the edge of another is not seen.
+	meet := func(x, y ui.Rect) bool {
+		return min(x.X+x.W, y.X+y.W)-max(x.X, y.X) > 1 && min(x.Y+x.H, y.Y+y.H)-max(x.Y, y.Y) > 1
+	}
+	var found []string
+	for i, x := range parts {
+		if x.box.X < -1 || x.box.X+x.box.W > w+1 || x.box.Y < -1 || x.box.Y+x.box.H > crowd.height+1 {
+			found = append(found, fmt.Sprintf("the %s of %s leaves the picture: %v", x.what, x.id, x.box))
+		}
+		for _, y := range parts[i+1:] {
+			if x.id != y.id && meet(x.box, y.box) {
+				found = append(found, fmt.Sprintf("the %s of %s meets the %s of %s", x.what, x.id, y.what, y.id))
+			}
+		}
+	}
+	return found
 }
