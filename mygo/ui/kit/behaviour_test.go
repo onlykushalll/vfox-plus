@@ -73,6 +73,38 @@ func TestTransitionsScaleOnAGPUAndOnlyFadeWhereTheCPUDrawsTheWindow(t *testing.T
 	}
 }
 
+func TestScreenReadersAreToldWhatIsChosen(t *testing.T) {
+	h := newTested(t, 600, 400, func(c Ctx) {
+		Column(c).Padding(16).Gap(8).Children(func() {
+			ListGroup(c, ListItemSpec{ID: "node", Title: "Node", Selected: true, OnClick: func() {}},
+				ListItemSpec{ID: "go", Title: "Go", OnClick: func() {}},
+				ListItemSpec{ID: "java", Title: "Java", Selected: true, OnClick: func() {}, Trailing: func() {
+					Button(c, ButtonSpec{ID: "link", Label: "Link", OnClick: func() {}})
+				}})
+			Row(c).Gap(8).Children(func() {
+				FilterChip(c, ChipSpec{ID: "apt", Label: "apt", Selected: true, OnClick: func() {}})
+				FilterChip(c, ChipSpec{ID: "nvm", Label: "nvm", OnClick: func() {}})
+			})
+			ButtonGroup(c, ButtonGroupSpec{Segments: []Segment{{Value: "map", Label: "Map"}, {Value: "list", Label: "List"}},
+				Selected: "map", OnSelect: func(string) {}})
+		})
+	})
+	access := func(name string) ui.AccessInfo {
+		info, ok := h.tester.Access(name)
+		if !ok {
+			t.Fatalf("no %q for screen readers: %+v", name, h.tester.AccessAll())
+		}
+		return info
+	}
+	// A screen reader says that an item that is a button is pressed, and that an
+	// item of a list that holds buttons is selected.
+	for name, chosen := range map[string]bool{"Node": true, "Go": false, "Java": true, "apt": true, "nvm": false, "Map": true, "List": false} {
+		if got := access(name); (got.Checked || got.Selected) != chosen {
+			t.Errorf("%s: %+v, want chosen %v", name, got, chosen)
+		}
+	}
+}
+
 func TestButtonsRunTheirActionOnAClickAndNotWhenDisabled(t *testing.T) {
 	var runs []string
 	h := newTested(t, 600, 200, func(c Ctx) {

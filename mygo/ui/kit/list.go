@@ -143,6 +143,10 @@ func ListItem(c Ctx, it ListItemSpec) ui.Element {
 		node = c.Env.Reg.Add(Node{Role: RoleListItem, Name: name, Selected: it.Selected})
 	}
 	node.Position, node.Holds = it.Position, scope
+	if it.Selected {
+		// Screen readers say which items are chosen.
+		el.AccessSelected(true)
+	}
 	active := el.AnimateTo("active", Flag(interactive && (in.hovered || in.pressed) || it.Selected),
 		c.Env.Theme.Motion.FastSpatial.Anim())
 	outer := CornerLargeInc

@@ -48,6 +48,7 @@ func FilterChip(c Ctx, s ChipSpec) ui.Element {
 		id: s.ID, role: RoleButton, name: s.Label, selected: s.Selected, disabled: s.Disabled, onClick: s.OnClick,
 	})
 	node.Choice = true
+	el.Checked(s.Selected) // A toggle button, as screen readers say it.
 	motion := c.Env.Theme.Motion.FastSpatial.Anim()
 	selection := el.AnimateTo("selection", Flag(s.Selected), motion)
 	pressed := el.AnimateTo("shape", Flag(in.pressed), motion)

@@ -173,6 +173,7 @@ func connectedButton(c Ctx, s Segment, selected, first, last bool, g ButtonGroup
 		onClick: func() { g.OnSelect(s.Value) },
 	})
 	node.Choice = true
+	el.Checked(selected) // A toggle button, as screen readers say it.
 	motion := c.Env.Theme.Motion.FastSpatial.Anim()
 	selection := el.AnimateTo("selection", Flag(selected), motion)
 	pressed := el.AnimateTo("shape", Flag(in.pressed), motion)
