@@ -167,5 +167,9 @@ func init() {
 			"Plugin {name}, not added",
 			"插件 {name}，未添加",
 		},
+		"mapNodeMore": {
+			"{node}, and {count} more in use",
+			"{node}，另有 {count} 个版本在用",
+		},
 	})
 }

@@ -44,6 +44,28 @@ function curve(ctx: CanvasRenderingContext2D, points: readonly Point[]): void {
   ctx.lineTo(last.x, last.y);
 }
 
+/** Draws a river that rests in a crowded map as far as `front`: one stroke of one colour, as wide as its middle. */
+export function strand(p: Painter, water: Water, front: number, color: Color): void {
+  if (front <= 0) return;
+  const end = Math.min(front, 1);
+  const steps = RIVER_STEPS / 2;
+  const { ctx } = p;
+  ctx.beginPath();
+  let half = 0;
+  for (let i = 0; i <= steps; i++) {
+    const place = water.span(Math.min(i / steps, end));
+    half += place.half;
+    if (i) ctx.lineTo(place.at.x, place.at.y);
+    else ctx.moveTo(place.at.x, place.at.y);
+    if (i / steps >= end) break;
+  }
+  ctx.strokeStyle = css(color);
+  ctx.lineWidth = (2 * half) / (Math.min(Math.ceil(end * steps), steps) + 1);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.stroke();
+}
+
 /**
  * Draws the water from its source as far as `front`, `grow` pixels wider than the river on each side, in the colour that
  * `paint` answers along the way, with round ends. Nothing where the water has not left its source.

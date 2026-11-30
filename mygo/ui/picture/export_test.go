@@ -49,6 +49,8 @@ func Banks(p *ui.Painter, x0, x1, y, half, from, to, start, on, off, w float32, 
 // NodeAt is the node of the map that (x, y) of an element of w by h dp is on, as
 // the map is first shown.
 func NodeAt(s AtlasSpec, x, y, w, h float32) string {
-	a := &atlas{spec: s, pitch: atlasPitch, narrow: w < narrowPicture, text: 1}
+	narrow := w < narrowPicture
+	crowd := s.crowd(narrow, w, 1)
+	a := &atlas{spec: s, pitch: atlasPitch, narrow: narrow, text: 1, crowd: crowd}
 	return a.nodeAt(x, y, ui.Rect{W: w, H: h})
 }

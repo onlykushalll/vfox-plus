@@ -94,6 +94,7 @@ export const zh = {
   mapNodeVersionInstalling: "{name} {version}，正在安装",
   mapNodePlugin: "插件 {name}，已安装版本数：{count}",
   mapNodePluginMissing: "插件 {name}，未添加",
+  mapNodeMore: "{node}，另有 {count} 个版本在用",
   // 终端、本机 SDK 与健康检查。
   shellsTitle: "终端",
   shellCommandPrompt: "命令提示符",

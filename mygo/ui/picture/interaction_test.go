@@ -30,9 +30,10 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/ui/picture"
 )
 
-// The arrows reach every node of a map, whose planes with many nodes have rows.
+// The arrows reach every node of a map, whose planes with many nodes have rows,
+// also those of a crowded map.
 func TestTheArrowsReachEveryNode(t *testing.T) {
-	for _, plugins := range []int{8, 13} {
+	for _, plugins := range []int{8, 12, 13, 30} {
 		var installed []core.InstalledSdk
 		for i := range plugins {
 			name := fmt.Sprintf("sdk%02d", i)
@@ -50,10 +51,11 @@ func TestTheArrowsReachEveryNode(t *testing.T) {
 				h.tester.Frame()
 			}
 		}
-		// Each plane, from its first node on the left to its last on the right.
-		for plane := range 3 {
-			press(mui.KeyUp, 2)
-			press(mui.KeyDown, plane)
+		// Each row, counted from the front, from its first node on the left to its
+		// last on the right; a map that is not crowded has a row in each plane.
+		for row := range 8 {
+			press(mui.KeyDown, 8)
+			press(mui.KeyUp, row)
 			press(mui.KeyLeft, len(m.Nodes))
 			press(mui.KeyRight, len(m.Nodes))
 		}
@@ -61,7 +63,11 @@ func TestTheArrowsReachEveryNode(t *testing.T) {
 		for _, id := range h.opened {
 			opened[id] = true
 		}
-		for _, n := range m.Nodes {
+		shown := m
+		if m.Crowded(false) {
+			shown = m.Merged()
+		}
+		for _, n := range shown.Nodes {
 			if !opened[n.ID] {
 				t.Errorf("%d plugins: the arrows never reach %s", plugins, n.ID)
 			}

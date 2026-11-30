@@ -150,6 +150,23 @@ func (w *water) ribbon(p *ui.Painter, front, grow float32, paint func(t float32)
 	}
 }
 
+// strand draws the water of a river that rests in a crowded map, as far as front:
+// half as many bars as a ribbon without masks takes, on every device. As ribbon,
+// it draws as many operations whatever front is.
+func (w *water) strand(p *ui.Painter, front float32, paint func(t float32) ui.Color) {
+	const steps = riverSteps / 2
+	for i := range steps {
+		from, to := float32(i)/steps, min(float32(i+1)/steps, front)
+		if to <= from {
+			bar(p, w.at[0], w.at[0], 1, ui.Color{})
+			continue
+		}
+		a, _, h0 := w.span(from)
+		b, _, h1 := w.span(to)
+		bar(p, a, b, h0+h1, paint((from+to)/2))
+	}
+}
+
 // disc fills the disc of diameter d around c.
 func disc(p *ui.Painter, c point, d float32, col ui.Color) {
 	p.Fill(ui.Rect{X: c.x - d/2, Y: c.y - d/2, W: d, H: d}, col, d/2)

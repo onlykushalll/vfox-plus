@@ -1,0 +1,139 @@
+/*
+ * Copyright 2026 Han Li and contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { afterEach, describe, expect, it } from "vitest";
+import { toolVersion } from "./atlas-crowd";
+import { atlasCamera, layOut, move, nodeAt, PITCH, place, streams } from "./atlas-model";
+import { shorten } from "./dom";
+import { setLang } from "./i18n";
+import { crowded, merged, missedBy, nodeSays, type MapLink, type MapNode, type SceneMap } from "./scene";
+
+afterEach(() => setLang("en"));
+
+const node = (over: Partial<MapNode> & Pick<MapNode, "id" | "kind" | "layer">): MapNode => ({ state: "ready", x: 0, z: 0, ...over });
+const version = (sdk: string, label: string, state: MapNode["state"] = "ready") =>
+  node({ id: `v:${sdk}${label}`, kind: "version", layer: 1, sdk, label, state });
+const plugin = (sdk: string, state: MapNode["state"] = "ready") => node({ id: "plugin:" + sdk, kind: "plugin", layer: 2, sdk, label: sdk, state });
+const link = (from: string, to: string, state: MapLink["state"] = "ready"): MapLink => ({ from, to, state });
+
+/** A map of `count` plugins with a version of each in use by the global versions, and of `projects` projects. */
+function tools(count: number, projects = 0): SceneMap {
+  const map: SceneMap = { nodes: [node({ id: "global", kind: "global", layer: 0 })], links: [] };
+  for (let i = 0; i < projects; i++) map.nodes.push(node({ id: "project:" + i, kind: "project", layer: 0, label: "p" + i }));
+  for (let i = 0; i < count; i++) {
+    const name = "sdk" + String(i).padStart(2, "0");
+    map.nodes.push(version(name, "1.0.0-a-long-flavor"), plugin(name));
+    map.links.push(link("global", `v:${name}1.0.0-a-long-flavor`), link(`v:${name}1.0.0-a-long-flavor`, "plugin:" + name));
+  }
+  return map;
+}
+
+describe("a crowded map", () => {
+  it("is one with more than 12 in a band, or 8 on a narrow picture", () => {
+    expect([crowded(tools(8, 6), false), crowded(tools(8, 6), true)]).toEqual([false, false]);
+    expect([crowded(tools(9), false), crowded(tools(9), true)]).toEqual([false, true]);
+    expect([crowded(tools(13), false), crowded(tools(2, 12), false), crowded(tools(2, 8), true)]).toEqual([true, true, true]);
+  });
+
+  it("merges the versions into their plugins, the one that asks for attention first", () => {
+    const installing = { ...version("go", "1.28", "installing"), progress: 0.5 };
+    const map: SceneMap = {
+      nodes: [
+        node({ id: "global", kind: "global", layer: 0 }),
+        node({ id: "project:a", kind: "project", layer: 0, state: "missing" }),
+        version("go", "1.27"),
+        installing,
+        version("java", "25"),
+        version("java", "21"),
+        version("java", "8", "missing"),
+        version("ruby", "3", "missing"),
+        plugin("go"),
+        plugin("java"),
+        plugin("ruby", "missing"),
+        plugin("zig"),
+      ],
+      links: [
+        link("global", "v:go1.27"),
+        link("global", "v:java21"),
+        link("project:a", "v:java25"),
+        link("project:a", "v:java8", "missing"),
+        link("project:a", "v:ruby3", "missing"),
+        link("v:go1.28", "plugin:go", "installing"),
+      ],
+    };
+    const result = merged(map);
+    const shown = new Map(result.nodes.map((n) => [n.id, n]));
+    expect(result.nodes.some((n) => n.kind === "version")).toBe(false);
+    expect(shown.get("plugin:go")).toMatchObject({ state: "installing", progress: 0.5, inUse: [{ version: "1.28" }, { version: "1.27" }] });
+    expect(shown.get("plugin:java")!.inUse!.map((use) => use.version)).toEqual(["8", "21", "25"]);
+    expect(shown.get("plugin:java")!.state).toBe("missing");
+    expect(shown.get("plugin:ruby")).toMatchObject({ state: "missing", inUse: [{ version: "3", state: "missing" }] });
+    expect(shown.get("plugin:zig")).toMatchObject({ state: "ready", inUse: [] });
+    expect(result.links).toEqual([
+      link("global", "plugin:go"),
+      link("global", "plugin:java"),
+      link("project:a", "plugin:java", "missing"),
+      link("project:a", "plugin:ruby", "missing"),
+    ]);
+    expect(missedBy(map, shown.get("plugin:java")!)?.id).toBe("project:a");
+    expect(nodeSays(shown.get("plugin:java")!)).toBe("java 8, not installed, and 2 more in use");
+    expect(toolVersion(shown.get("plugin:java")!, 12, shorten)).toBe("8 +2");
+    expect(toolVersion(shown.get("plugin:java")!, Number.MAX_SAFE_INTEGER, shorten)).toBe("8 ✕ · 21 · 25");
+    expect(toolVersion(shown.get("plugin:zig")!, 12, shorten)).toBe("");
+  });
+
+  it("stands every node apart, grows taller with its rows, and is walked by the arrows", () => {
+    for (const width of [360, 700, 1072]) {
+      const raw = tools(20, 5);
+      const { map, crowd } = layOut(raw, width, 1);
+      expect(crowd).not.toBeNull();
+      const size = { w: width, h: Math.round(crowd!.height) };
+      expect(size.h).toBeLessThanOrEqual(width < 560 ? 600 : 640);
+      const camera = atlasCamera(size, 0, PITCH, crowd);
+      const view = { camera, text: 1, global: "Global" };
+      for (const n of map.nodes) {
+        const at = place(camera, n);
+        expect(at.x).toBeGreaterThan(20);
+        expect(at.x).toBeLessThan(width - 20);
+        expect(at.y).toBeGreaterThan(0);
+        expect(at.y).toBeLessThan(size.h);
+        expect(nodeAt(map, view, at.x, at.y)).toBe(n.id);
+      }
+      const reached = new Set<string>();
+      for (let row = 0; row < 8; row++) {
+        let selected = "global";
+        for (let i = 0; i < 8; i++) selected = move(map, selected, "up", crowd);
+        for (let i = 0; i < row; i++) selected = move(map, selected, "down", crowd);
+        for (let i = 0; i < 30; i++) selected = move(map, selected, "left", crowd);
+        for (let i = 0; i < 30; i++) {
+          reached.add(selected);
+          selected = move(map, selected, "right", crowd);
+        }
+      }
+      expect(reached.size).toBe(map.nodes.length);
+    }
+  });
+
+  it("rests its rivers narrow and pale until what they join is lit", () => {
+    const { map, crowd } = layOut(tools(20, 2), 1072, 1);
+    const camera = atlasCamera({ w: 1072, h: Math.round(crowd!.height) }, 0, PITCH, crowd);
+    const looks = new Map(map.nodes.map((n) => [n.id, { grow: 0, fade: 0 }]));
+    const resting = streams({ map, camera, lit: "", lineage: new Set(), looks, reveal: 1 });
+    expect(resting.every((stream) => stream.quiet)).toBe(true);
+    const lit = streams({ map, camera, lit: "plugin:sdk00", lineage: new Set(["plugin:sdk00", "global"]), looks, reveal: 1 });
+    expect(lit.filter((stream) => !stream.quiet).map((stream) => stream.link.to)).toEqual(["plugin:sdk00"]);
+  });
+});

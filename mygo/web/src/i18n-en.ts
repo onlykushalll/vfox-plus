@@ -94,6 +94,7 @@ export const en = {
   mapNodeVersionInstalling: "{name} {version}, installing",
   mapNodePlugin: "Plugin {name}, installed versions: {count}",
   mapNodePluginMissing: "Plugin {name}, not added",
+  mapNodeMore: "{node}, and {count} more in use",
   // The shells of the computer, the SDKs of its system and what the doctor finds.
   shellsTitle: "Terminals",
   shellCommandPrompt: "Command Prompt",

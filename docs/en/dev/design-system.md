@@ -418,6 +418,18 @@ nodes that it uses and those that use it and fades the others; a press, Enter or
 starts facing straight on, is turned between 21° and 62° from above (a narrow window looks further down)
 and 52° to either side, and shrinks as far as it takes to stay whole.
 
+A map with more versions in use, plugins, or projects with the global versions than 12 (8 on a narrow
+window) is **crowded**, as with every official plugin of vfox. Each version in use is then merged into
+the spring of its plugin (`scene.Map.Merged`), which shows under its name the version that asks for
+attention most (one that installs, then one that is missing, then the global one, then the newest) with
+the number of its other versions in use (`+2`); pointed at, it names up to three of them. The springs
+stand in rows at the back, four across on a narrow window, five on a medium one and seven on a wide one,
+and the projects in rows in front, every other row half a place to the side; the picture grows taller
+with its rows, up to 600 dp on a narrow window and 640 dp on a wider one. The rivers are narrow, and those
+that rest are pale, with no rim or current, until what they join is pointed at; the nodes fade in without
+growing, and have no shadows, which keeps the memory of the picture on a phone within its budget. Up and
+down move to the row behind and in front.
+
 Motion follows the [springs](#motion), and frames are drawn only while something moves: 30 a second for
 what the activity moves while an installation runs or ends, and 24 a second while the water of the map
 flows, which it does for 6 s after it flowed in over 1.4 s as the map appears, while the pointer or the

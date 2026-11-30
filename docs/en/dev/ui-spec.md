@@ -160,7 +160,7 @@ Settings stay reachable in every case. This is the computer's vfox; the others s
   environment or as lists, which the header chooses between (`viewMap` and `viewList`,
   kept as the setting `overviewList`; the web interface keeps its choice in the browser, the phone app on the phone). A press on the map opens what a node stands for: a
   project, the toolchain for the global versions, a plugin for a version or a plugin, and
-  for what is missing the first project that misses it. The lists hold the plugins that
+  for what is missing the first project that misses it. A [crowded map](design-system.md#pictures) merges the versions into their plugins. The lists hold the plugins that
   have a version in use, with their avatar and version, which open them in the toolchain
   (`homeActiveEmpty` without any), and then each project that has a `.vfox.toml`, with the
   version of each of its tools, a `✕` after a missing one, which opens it. Where there is

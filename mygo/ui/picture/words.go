@@ -61,8 +61,14 @@ func ParcelMessage(p scene.Parcel) string {
 }
 
 // NodeMessage is the key of the message that says what a node of the map stands
-// for, with its arguments: pairs of names and values.
+// for, with its arguments: pairs of names and values. Of a plugin of a crowded
+// map (scene.Map.Merged) it says the version that it shows, and NodeMore how many
+// more are in use.
 func NodeMessage(n scene.Node) (key string, args []any) {
+	if n.Kind == scene.KindPlugin && len(n.InUse) > 0 {
+		shown := n.InUse[0]
+		n.Kind, n.Label, n.State = scene.KindVersion, shown.Version, shown.State
+	}
 	switch n.Kind {
 	case scene.KindGlobal:
 		return "mapNodeGlobal", nil
@@ -87,6 +93,11 @@ func NodeMessage(n scene.Node) (key string, args []any) {
 	}
 	return "mapNodePlugin", []any{"name", n.Sdk, "count", n.Versions}
 }
+
+// NodeMore is how many more versions are in use than the one that NodeMessage
+// says, of a plugin of a crowded map; the message "mapNodeMore" says them after it,
+// with the arguments "node", what NodeMessage says, and "count".
+func NodeMore(n scene.Node) int { return max(len(n.InUse)-1, 0) }
 
 // StageWords are the words of the stages under the conveyor.
 type StageWords struct {

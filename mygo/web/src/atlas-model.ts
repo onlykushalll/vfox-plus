@@ -19,10 +19,11 @@
 // are used pools on the way, and the projects and the global versions islands at the front, joined by rivers that run
 // from a plugin through a version of it to those who use that.
 
+import { arrange, CROWD_RISE, CROWD_SIZE, toolVersion, walk, type Arrangement } from "./atlas-crowd";
 import { Bounds, Camera, NARROW, type Point, type Size } from "./camera";
 import { shorten, stableHash } from "./dom";
 import type { Channel, Ground } from "./river";
-import type { MapLink, MapNode, NodeKind, SceneMap } from "./scene";
+import { crowded, merged, type MapLink, type MapNode, type NodeKind, type SceneMap } from "./scene";
 import { SPRINGS, type Motions } from "./spring";
 
 /** The land is half as wide and half as deep as this, narrower in a narrow picture. */
@@ -68,20 +69,40 @@ export const LINGERING = 6000;
 /** How many frames a second the map draws while its water flows. */
 export const FLOW_RATE = 24;
 
-/** A camera that looks at the land of a map, `halfWidth` to each side. */
+/** A camera that looks at the land of a map, `halfWidth` to each side, whose nodes `crowd` places where it is crowded. */
 export class LandCamera extends Camera {
   constructor(
     yaw: number,
     pitch: number,
     scale: number,
     readonly halfWidth: number,
+    readonly crowd: Arrangement | null = null,
   ) {
     super(yaw, pitch, scale);
   }
+
+  /** Half the depth of the land. */
+  get halfDepth(): number {
+    return this.crowd?.halfD ?? LAND_HALF_D;
+  }
 }
 
-/** Where a node stands on the ground of a land `halfWidth` to each side. */
-export function foot(node: MapNode, halfWidth: number): Ground {
+/**
+ * The map as a picture `width` pixels wide shows it: as it is, or where it is crowded, merged and arranged (see
+ * atlas-crowd).
+ */
+export function layOut(map: SceneMap, width: number, text: number): { map: SceneMap; crowd: Arrangement | null } {
+  const narrow = width < NARROW;
+  if (!crowded(map, narrow)) return { map, crowd: null };
+  const shown = merged(map);
+  const measures = { half: narrow ? LAND_NARROW_W : LAND_HALF_W, pitch: PITCH + (narrow ? NARROW_PITCH : 0), margin: MARGIN };
+  return { map: shown, crowd: arrange(shown, width, narrow, text, measures) };
+}
+
+/** Where a node stands on the ground of a land `halfWidth` to each side, or where a crowded map puts it. */
+export function foot(node: MapNode, halfWidth: number, crowd: Arrangement | null = null): Ground {
+  const placed = crowd?.feet.get(node.id);
+  if (placed) return { ...placed };
   const off = (((stableHash(node.id) % 21) - 10) / 10) * WANDER;
   return { x: node.x * halfWidth * NODE_SPREAD, z: BAND_Z[node.layer] + node.z * BAND_ROWS + off };
 }
@@ -91,7 +112,7 @@ export function foot(node: MapNode, halfWidth: number): Ground {
  * large as it fits as it starts, and smaller where it is turned so that more of it would not show. A narrow picture has a
  * narrower land and looks down more.
  */
-export function atlasCamera(size: Size, yaw: number, pitch: number): LandCamera {
+export function atlasCamera(size: Size, yaw: number, pitch: number, crowd: Arrangement | null = null): LandCamera {
   const narrow = size.w < NARROW;
   const half = narrow ? LAND_NARROW_W : LAND_HALF_W;
   const tilt = narrow ? NARROW_PITCH : 0;
@@ -103,10 +124,12 @@ export function atlasCamera(size: Size, yaw: number, pitch: number): LandCamera 
       const [u, v] = camera.raw(x, y, z);
       bounds.include(u, v);
     };
+    const depth = crowd?.halfD ?? LAND_HALF_D;
     for (const x of [-half, half]) {
-      for (const z of [-LAND_HALF_D, LAND_HALF_D]) take(x * 0.96, 0, z * 0.96);
+      for (const z of [-depth, depth]) take(x * 0.96, 0, z * 0.96);
       // The springs stand over the back of the land.
-      take(x * NODE_SPREAD, 0.85, BAND_Z[2] + BAND_ROWS);
+      if (crowd) take(x * NODE_SPREAD, 0.55, crowd.back + 0.2);
+      else take(x * NODE_SPREAD, 0.85, BAND_Z[2] + BAND_ROWS);
     }
     const width = size.w - 16;
     const height = size.h - 2 * MARGIN;
@@ -116,7 +139,7 @@ export function atlasCamera(size: Size, yaw: number, pitch: number): LandCamera 
   const rest = fit(YAW, PITCH + tilt).scale;
   const turned = fit(YAW + yaw, pitch + tilt);
   const scale = Math.min(rest, turned.scale);
-  const camera = new LandCamera(YAW + yaw, pitch + tilt, scale, half);
+  const camera = new LandCamera(YAW + yaw, pitch + tilt, scale, half, crowd);
   camera.cx = size.w / 2 - turned.u * scale;
   camera.cy = size.h / 2 - turned.v * scale;
   return camera;
@@ -124,14 +147,15 @@ export function atlasCamera(size: Size, yaw: number, pitch: number): LandCamera 
 
 /** Where a node shows, in the picture. */
 export function place(camera: LandCamera, node: MapNode): Point {
-  const at = foot(node, camera.halfWidth);
-  return camera.at(at.x, NODE_RISE[node.kind], at.z);
+  const at = foot(node, camera.halfWidth, camera.crowd);
+  const rise = camera.crowd && node.kind === "plugin" ? CROWD_RISE : NODE_RISE[node.kind];
+  return camera.at(at.x, rise, at.z);
 }
 
 /** The nodes, those farther from the viewer first. */
 export function farthestFirst(map: SceneMap, camera: LandCamera): MapNode[] {
   const depth = (node: MapNode) => {
-    const at = foot(node, camera.halfWidth);
+    const at = foot(node, camera.halfWidth, camera.crowd);
     return camera.depth(at.x, 0, at.z);
   };
   return [...map.nodes].sort((a, b) => depth(b) - depth(a));
@@ -150,9 +174,14 @@ export function nodeName(node: MapNode, global: string): string {
 export function labelRunes(map: SceneMap, camera: LandCamera, text: number, global: string): Map<string, number> {
   const places = map.nodes.map((node) => place(camera, node));
   const width = RUNE_WIDTH * text;
-  // What the pill of a version is wider than its name.
-  const padding = (node: MapNode) => (node.kind === "version" ? PILL_PADDING : 0);
-  const widths = map.nodes.map((node) => Array.from(nodeName(node, global)).length * width + padding(node));
+  // What the pill of a version is wider than its name; a plugin of a crowded map has one under its name.
+  const tool = (node: MapNode) => !!camera.crowd && node.kind === "plugin";
+  const padding = (node: MapNode) => (node.kind === "version" || tool(node) ? PILL_PADDING : 0);
+  const long = (node: MapNode) => {
+    const name = Array.from(nodeName(node, global)).length;
+    return tool(node) ? Math.max(name, Array.from(toolVersion(node, LABEL_RUNES, shorten)).length) : name;
+  };
+  const widths = map.nodes.map((node) => long(node) * width + padding(node));
   return new Map(
     map.nodes.map((node, i) => {
       let room = LABEL_RUNES * width + padding(node);
@@ -190,7 +219,15 @@ export function nodeAt(map: SceneMap, view: AtlasView, x: number, y: number): st
     const at = place(camera, node);
     const half = (Array.from(shorten(nodeName(node, global), runes.get(node.id)!)).length * RUNE_WIDTH * text) / 2;
     let distance = within(at, NODE_SIZE * 0.75, NODE_SIZE * 0.75);
-    if (node.kind === "version") {
+    if (camera.crowd && node.kind === "plugin") {
+      // The name and the pill under the shape are as much the node.
+      const pill = (Array.from(toolVersion(node, runes.get(node.id)!, shorten)).length * RUNE_WIDTH * text) / 2;
+      const middle = (nameAt(at, text).y + pillAt(at, text).y) / 2;
+      distance = Math.min(
+        within(at, CROWD_SIZE * 0.7, CROWD_SIZE * 0.7),
+        within({ x: at.x, y: middle }, Math.max(half, pill + 9, 18), 18 * text),
+      );
+    } else if (node.kind === "version") {
       distance = within(at, Math.max(half + 10, NODE_SIZE * 0.7), NODE_SIZE * 0.55);
     } else {
       distance = Math.min(distance, within({ x: at.x, y: at.y + NODE_SIZE * 0.62 + 8 * text }, Math.max(half, 18), 10 * text));
@@ -202,6 +239,10 @@ export function nodeAt(map: SceneMap, view: AtlasView, x: number, y: number): st
   }
   return found;
 }
+
+/** Where the name of a plugin of a crowded map at a place is, and where the pill of its version is. */
+export const nameAt = (at: Point, text: number): Point => ({ x: at.x, y: at.y + CROWD_SIZE * 0.5 + 9 * text });
+export const pillAt = (at: Point, text: number): Point => ({ x: at.x, y: nameAt(at, text).y + 17 * text });
 
 /** The node with `id`, the nodes that it uses and those that use it. */
 export function lineageOf(map: SceneMap, id: string): Set<string> {
@@ -236,7 +277,8 @@ export type Direction = "left" | "right" | "up" | "down";
  * in, and up (towards the springs, at the back) and down (towards the front) to the nearest node of the next band that
  * has one.
  */
-export function move(map: SceneMap, selected: string, direction: Direction): string {
+export function move(map: SceneMap, selected: string, direction: Direction, crowd: Arrangement | null = null): string {
+  if (crowd) return walk(map, crowd, selected, direction);
   const current = map.nodes.find((node) => node.id === selected);
   if (!current) return selected;
   if (direction === "left" || direction === "right") {
@@ -364,7 +406,7 @@ export function atlasFrame(
   state: AtlasState,
   motions: Motions,
   now: number,
-  options: { size: Size; yaw: number; pitch: number; text: number; still: boolean },
+  options: { size: Size; yaw: number; pitch: number; text: number; still: boolean; crowd?: Arrangement | null },
 ): AtlasFrame {
   const keys = state.focusVisible || (state.focused && state.byKeys);
   const lit = keys && (!state.hovered || state.byKeys) ? state.selected : state.hovered;
@@ -382,7 +424,7 @@ export function atlasFrame(
   return {
     ...tick(state, now, { still: options.still, watched: state.over || keys, installing }),
     map,
-    camera: atlasCamera(options.size, options.yaw, options.pitch),
+    camera: atlasCamera(options.size, options.yaw, options.pitch, options.crowd),
     looks,
     lit,
     lineage,
@@ -403,6 +445,8 @@ export interface Stream {
   /** Whether it joins nodes of the lineage of the lit one, and else how far it faded, as its nodes did. */
   related: boolean;
   fade: number;
+  /** A river of a crowded map that rests: pale, with no rim or current, until what it joins is pointed at. */
+  quiet: boolean;
 }
 
 /**
@@ -428,28 +472,33 @@ export function streams(frame: Pick<AtlasFrame, "map" | "camera" | "lit" | "line
     const source = nodes.get(link.to);
     if (!mouth || !source) return;
     const version = source.kind === "version" ? source : mouth;
-    const from = foot(source, camera.halfWidth);
-    const to = foot(mouth, camera.halfWidth);
+    const crowd = camera.crowd;
+    const from = foot(source, camera.halfWidth, crowd);
+    const to = foot(mouth, camera.halfWidth, crowd);
     from.x += spread(out.get(link.to)!, i, 0.14);
     from.z -= 0.08;
     to.x += spread(into.get(link.from)!, i, 0.18);
     to.z += 0.1;
     const seed = (stableHash(link.from + " " + link.to) % 1000) / 100;
-    const meander = 0.24 * Math.sin(seed * 2.3);
+    const meander = (crowd ? 0.12 : 0.24) * Math.sin(seed * 2.3);
     const users = Math.min(out.get(link.to)!.length, 4);
-    const [wide, narrow] = mouth.kind === "version" ? [0.34, 0.25] : [0.13 + 0.035 * users, 0.12];
+    // Many rivers are narrow, so that the ground shows between them.
+    const [wide, narrow] = crowd ? [0.07 + 0.015 * users, 0.07] : mouth.kind === "version" ? [0.34, 0.25] : [0.13 + 0.035 * users, 0.12];
     const channel: Channel = {
       course: [from, { x: from.x + meander, z: from.z + (to.z - from.z) * 0.5 }, { x: to.x - meander, z: from.z + (to.z - from.z) * 0.55 }, to],
       from: wide,
       to: narrow,
       seed,
     };
-    const start = mouth.kind === "version" ? 0 : 0.35;
+    const start = crowd || mouth.kind === "version" ? 0 : 0.35;
     let front = Math.min(Math.max((reveal - start) / 0.6, 0), 1);
-    if (link.state === "installing") front = Math.min(front, mouth.kind === "version" ? (mouth.progress ?? 0) : 0);
+    // On a crowded map the rivers of an installation come from its plugin.
+    const installed = crowd ? source : mouth.kind === "version" ? mouth : null;
+    if (link.state === "installing") front = Math.min(front, installed?.progress ?? 0);
     const related = !!lit && lineage.has(link.from) && lineage.has(link.to);
     const fade = lit ? Math.max(looks.get(link.from)!.fade, looks.get(link.to)!.fade) : 0;
-    result.push({ link, channel, sdk: version.sdk ?? "", front, related, fade });
+    const quiet = !!crowd && !related && link.state === "ready";
+    result.push({ link, channel, sdk: version.sdk ?? "", front, related, fade, quiet });
   });
   return result.sort((a, b) => Number(a.related) - Number(b.related));
 }

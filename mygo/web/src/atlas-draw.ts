@@ -24,23 +24,25 @@ import {
   CAPTION,
   farthestFirst,
   foot,
-  LAND_HALF_D,
   labelRunes,
+  nameAt,
   NODE_SIZE,
   nodeName,
   PILL_PADDING,
+  pillAt,
   place,
   streams,
   type AtlasFrame,
   type Stream,
 } from "./atlas-model";
+import { CROWD_SIZE, toolVersion } from "./atlas-crowd";
 import type { Point, Size } from "./camera";
 import { alpha, avatarColors, BLACK, css, mix, type Color } from "./color";
 import { initial, initialScale, shorten, stableHash } from "./dom";
 import { CORNER, type Painter, type Rect } from "./paint";
 import { see, shore, type Water as RiverWater } from "./river";
-import { banks, cracks, current, pool, ribbon, riverHues, toward, wavefront, type Hues } from "./river-draw";
-import type { MapNode } from "./scene";
+import { banks, cracks, current, pool, ribbon, riverHues, strand, toward, wavefront, type Hues } from "./river-draw";
+import type { MapNode, NodeState } from "./scene";
 import { SHAPE, shapeOf } from "./shapes";
 
 /** What the map writes, in the language of the page. */
@@ -114,7 +116,7 @@ class AtlasScene {
     ];
     rings.forEach((ring, i) => {
       const w = half * ring.w;
-      const d = LAND_HALF_D * ring.d;
+      const d = camera.halfDepth * ring.d;
       // The corners are round as the view starts: rx across, and rz deep, which shows as high as it is wide.
       const rx = 0.92 * Math.min(w, d * camera.sinP);
       const points = shore(camera, ring.z, w, d, rx, rx / camera.sinP);
@@ -129,7 +131,9 @@ class AtlasScene {
     });
     const size = CAPTION * this.f.text;
     this.texts.bands.forEach((text, layer) => {
-      const at = camera.at(-half, 0, BAND_Z[layer]);
+      const z = camera.crowd ? camera.crowd.bands.get(layer) : BAND_Z[layer];
+      if (z === undefined) return;
+      const at = camera.at(-half, 0, z);
       const { w, h } = this.p.measure(text, size, 700);
       if (at.x - w - 10 >= 8) this.p.text(text, at.x - w - 8, at.y - h / 2, size, 700, cs.onSurfaceVariant);
     });
@@ -143,6 +147,7 @@ class AtlasScene {
       if (this.f.lit) {
         hues = stream.related ? { ...hues, rim: mix(this.land, this.p.cs.primary, 0.75) } : toward(hues, this.land, 0.72 * stream.fade);
       }
+      if (stream.quiet) hues = toward(hues, this.land, 0.5);
       return { stream, water: see(stream.channel, this.f.camera), hues };
     });
     for (const group of [drawn.filter((d) => !d.stream.related), drawn.filter((d) => d.stream.related)]) {
@@ -180,7 +185,8 @@ class AtlasScene {
         break;
       }
       default:
-        ribbon(this.p, water, stream.front, 1.6, (t) => mix(this.land, hues.rim, 0.55 + 0.45 * t));
+        // A river that rests has no rim, which halves what it takes to draw.
+        if (!stream.quiet) ribbon(this.p, water, stream.front, 1.6, (t) => mix(this.land, hues.rim, 0.55 + 0.45 * t));
     }
   }
 
@@ -188,12 +194,16 @@ class AtlasScene {
   private fill({ stream, water, hues }: Drawn): void {
     if (stream.link.state === "missing") return;
     const color = stream.link.state === "installing" ? this.faded(stream, mix(this.land, this.p.cs.tertiary, 0.34)) : hues.water;
+    if (stream.quiet) {
+      strand(this.p, water, stream.front, mix(this.land, color, 0.82));
+      return;
+    }
     ribbon(this.p, water, stream.front, 0, (t) => mix(this.land, color, 0.65 + 0.35 * t));
   }
 
   // The current of a river, and the front of the water of an installation.
   private ripples({ stream, water, hues }: Drawn): void {
-    if (stream.link.state === "missing" || stream.front <= 0) return;
+    if (stream.link.state === "missing" || stream.front <= 0 || stream.quiet) return;
     const { cs } = this.p;
     const installing = stream.link.state === "installing";
     const light = installing ? mix(this.land, cs.surface, 0.7) : hues.light;
@@ -211,13 +221,19 @@ class AtlasScene {
     const { camera } = this.f;
     const look = this.f.looks.get(node.id)!;
     const tint = (color: Color) => mix(color, this.land, 0.65 * look.fade);
-    const at = foot(node, camera.halfWidth);
+    const at = foot(node, camera.halfWidth, camera.crowd);
     const spread = (x: number, z: number, rx: number, rz: number, color: Color) => pool(this.p, camera, x, z, rx * grown, rz * grown, tint(color));
     const reeds = (x: number, z: number) => this.reeds(tint(mix(this.land, cs.tertiary, 0.75)), x, z, node.id);
     switch (node.kind) {
       case "plugin": {
         const hues = riverHues(cs, this.land, node.sdk ?? "");
-        const water = node.state === "missing" ? mix(this.land, cs.error, 0.18) : mix(hues.water, hues.rim, 0.25);
+        let water = mix(hues.water, hues.rim, 0.25);
+        if (node.state === "missing") water = mix(this.land, cs.error, 0.18);
+        if (node.state === "installing") water = mix(this.land, cs.tertiary, 0.3);
+        if (camera.crowd) {
+          spread(at.x, at.z - 0.02, 0.34, 0.22, water);
+          break;
+        }
         spread(at.x, at.z - 0.03, 0.5, 0.32, water);
         reeds(at.x - 0.46, at.z);
         break;
@@ -229,11 +245,18 @@ class AtlasScene {
         spread(at.x, at.z, 0.55, 0.36, water);
         break;
       }
-      case "project":
-        spread(at.x, at.z - 0.02, 0.62, 0.42, mix(this.land, cs.primaryContainer, 0.85));
-        spread(at.x, at.z - 0.02, 0.5, 0.32, mix(this.land, cs.outlineVariant, 0.6));
+      case "project": {
+        const size = camera.crowd ? 0.82 : 1;
+        spread(at.x, at.z - 0.02, 0.62 * size, 0.42 * size, mix(this.land, cs.primaryContainer, 0.85));
+        spread(at.x, at.z - 0.02, 0.5 * size, 0.32 * size, mix(this.land, cs.outlineVariant, 0.6));
         break;
+      }
       default: {
+        if (camera.crowd) {
+          spread(at.x, at.z - 0.02, 0.56, 0.38, mix(this.land, cs.primary, 0.4));
+          spread(at.x, at.z - 0.01, 0.46, 0.3, cs.surfaceContainerHighest);
+          break;
+        }
         // A planter in the middle of the water, with what grows in it.
         spread(at.x, at.z - 0.04, 0.98, 0.62, mix(this.land, cs.primary, 0.28));
         spread(at.x, at.z - 0.02, 0.84, 0.52, mix(this.land, cs.primary, 0.55));
@@ -271,7 +294,8 @@ class AtlasScene {
     const look = this.f.looks.get(node.id)!;
     const at = place(this.f.camera, node);
     const tint = (color: Color) => alpha(color, (1 - 0.6 * look.fade) * Math.min(grown, 1));
-    this.p.scaled(at, (1 + 0.18 * look.grow) * grown, () => {
+    // The nodes of a crowded map only fade in, as on the desktop.
+    this.p.scaled(at, (1 + 0.18 * look.grow) * (this.f.camera.crowd ? 1 : grown), () => {
       if (node.kind === "version") this.version(node, at, runes, tint);
       else this.shape(node, at, runes, tint);
     });
@@ -298,6 +322,10 @@ class AtlasScene {
         }
         break;
       default: {
+        if (this.f.camera.crowd) {
+          this.tool(node, at, runes, tint);
+          return;
+        }
         const name = node.sdk ?? node.label ?? "";
         let { background, foreground } = avatarColors(cs, name);
         if (node.state === "missing") [background, foreground] = [cs.errorContainer, cs.onErrorContainer];
@@ -312,26 +340,46 @@ class AtlasScene {
 
   // A pill with the name of a version.
   private version(node: MapNode, at: Point, runes: number, tint: (color: Color) => Color): void {
+    const box = this.pill(node.state, shorten(node.label ?? "", runes), at, tint);
+    if (this.f.ring === node.id) this.p.stroke({ x: box.x - 4, y: box.y - 4, w: box.w + 8, h: box.h + 8 }, this.p.cs.secondary, box.h / 2 + 4, 3);
+  }
+
+  // A plugin of a crowded map: its shape, with its name under it, and under that the pill of the version that it shows.
+  private tool(node: MapNode, at: Point, runes: number, tint: (color: Color) => Color): void {
+    const { cs } = this.p;
+    const name = node.sdk ?? node.label ?? "";
+    let { background, foreground } = avatarColors(cs, name);
+    if (node.state === "missing" && !node.inUse?.length) [background, foreground] = [cs.errorContainer, cs.onErrorContainer];
+    this.p.shape(this.p.res.outline(shapeOf(name)), at.x, at.y, CROWD_SIZE, 0, tint(background));
+    this.p.label(initial(name), at.x, at.y, CROWD_SIZE * initialScale(name), 800, tint(foreground));
+    if (this.f.ring === node.id) this.p.stroke(square(at, CROWD_SIZE * 1.5), cs.secondary, CROWD_SIZE * 0.5, 3);
+    const under = nameAt(at, this.f.text);
+    this.caption(shorten(nodeName(node, this.texts.global), runes), under.x, under.y, tint);
+    const version = toolVersion(node, runes, shorten);
+    if (version) this.pill(node.state, version, pillAt(at, this.f.text), tint);
+  }
+
+  // A pill with `text` in the colours of a state; it returns where it is. A crowded map gives its pills no shadow.
+  private pill(state: NodeState, text: string, at: Point, tint: (color: Color) => Color): Rect {
     const { cs } = this.p;
     let [background, foreground] = [cs.secondaryContainer, cs.onSecondaryContainer];
-    if (node.state === "missing") [background, foreground] = [cs.errorContainer, cs.onErrorContainer];
-    if (node.state === "installing") [background, foreground] = [cs.tertiaryContainer, cs.onTertiaryContainer];
-    const text = shorten(node.label ?? "", runes);
+    if (state === "missing") [background, foreground] = [cs.errorContainer, cs.onErrorContainer];
+    if (state === "installing") [background, foreground] = [cs.tertiaryContainer, cs.onTertiaryContainer];
     const size = CAPTION * this.f.text;
     const { w, h } = this.p.measure(text, size, 700);
     const box = { x: at.x - (w + PILL_PADDING) / 2, y: at.y - h / 2 - 4, w: w + PILL_PADDING, h: h + 8 };
-    this.p.shadow(box, box.h / 2, 0, 1, 4, tint(alpha(BLACK, 0.14)));
+    if (!this.f.camera.crowd) this.p.shadow(box, box.h / 2, 0, 1, 4, tint(alpha(BLACK, 0.14)));
     this.p.fill(box, tint(background), box.h / 2);
-    if (node.state === "missing") {
+    if (state === "missing") {
       this.p.stroke(box, tint(cs.error), box.h / 2, 1.2, [BORDER_DASH, BORDER_DASH]);
-    } else if (node.state === "installing") {
+    } else if (state === "installing") {
       // The wavy progress indicator of Material 3 Expressive, turning on a disc at the corner.
       const corner = { x: box.x + box.w - 1, y: box.y + 1 };
       this.p.fill(square(corner, 18), tint(cs.tertiary), 9);
       this.wavyArc(corner, 4.8, 0.9, this.f.flow * 5, 4.6, 1.8, tint(cs.onTertiary));
     }
-    if (this.f.ring === node.id) this.p.stroke({ x: box.x - 4, y: box.y - 4, w: box.w + 8, h: box.h + 8 }, cs.secondary, box.h / 2 + 4, 3);
     this.p.label(text, at.x, at.y, size, 700, tint(foreground));
+    return box;
   }
 
   // An arc of a circle of `radius` around `center`, sweeping from `start` by `sweep` radians, with a wave of the

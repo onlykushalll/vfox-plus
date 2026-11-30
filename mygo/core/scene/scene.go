@@ -197,6 +197,9 @@ type Node struct {
 	// Progress is how far the water of a version that installs has come along its
 	// river, as Parcel.Front says it.
 	Progress *float64 `json:"progress,omitempty"`
+	// InUse are the versions in use that Merged put into the node of their plugin,
+	// the one that the node shows first.
+	InUse []Use `json:"-"`
 }
 
 // Link joins a node to one of the next band that it uses.

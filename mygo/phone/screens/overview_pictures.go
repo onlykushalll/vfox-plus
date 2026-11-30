@@ -135,7 +135,11 @@ func (r *Root) mapCard(k kit.Ctx, m scene.Map) {
 // nodeSays says what a node of the map stands for.
 func nodeSays(n scene.Node) string {
 	key, args := picture.NodeMessage(n)
-	return message(key, args...)
+	said := message(key, args...)
+	if more := picture.NodeMore(n); more > 0 {
+		said = message("mapNodeMore", "node", said, "count", more)
+	}
+	return said
 }
 
 // openNode opens what a node stands for: a project, the toolchain for the global

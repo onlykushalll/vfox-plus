@@ -419,6 +419,20 @@
       }
     }
   },
+  "mapNodeMore": "{node}, and {count} more in use",
+  "@mapNodeMore": {
+    "description": "A plugin of a crowded map, for screen readers: the version that it shows, and how many more of its versions are in use.",
+    "placeholders": {
+      "node": {
+        "type": "String",
+        "example": "java 21"
+      },
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
   "projectsAdd": "Add project",
   "@projectsAdd": {
     "description": "Adds the folder of a project."

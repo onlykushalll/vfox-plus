@@ -65,6 +65,14 @@ export interface MapNode {
   z: number;
   /** How far the water of a version that installs has come along its river, from 0 to 1 (see front). */
   progress?: number;
+  /** The versions in use that merged put into the node of their plugin, the one that the node shows first. */
+  inUse?: Use[];
+}
+
+/** A version of a plugin that is in use. */
+export interface Use {
+  version: string;
+  state: NodeState;
 }
 
 /** Joins a node to one of the next band that it uses. */
@@ -172,6 +180,69 @@ export function pipelineSays(pipeline: Pipeline): string {
   return tf(keys[parcel.status] ?? "conveyorInstalling", { name: parcel.sdk, version: parcel.version });
 }
 
+// The most versions, plugins or projects that a map shows as bands of their own, in a wide picture and in a narrow one.
+// With more, the picture merges each version into the node of its plugin (see merged).
+const CROWDED_AT = 12;
+const CROWDED_NARROW_AT = 8;
+
+/** Whether the map has more versions in use, plugins or projects (with the global versions) than a picture, narrow or
+ * wide, shows as bands of their own (scene.Map.Crowded). */
+export function crowded(map: SceneMap, narrow: boolean): boolean {
+  const most = narrow ? CROWDED_NARROW_AT : CROWDED_AT;
+  return countKind(map, "version") > most || countKind(map, "plugin") > most || countKind(map, "project") + countKind(map, "global") > most;
+}
+
+// A state by what asks for attention: an installation, then what is missing, then what is there.
+const stateRank = (state: NodeState) => (state === "installing" ? 0 : state === "missing" ? 1 : 2);
+
+/**
+ * The map with each version in use merged into the node of its plugin (scene.Map.Merged), for a picture that has no room
+ * for a band of versions. A plugin shows the version that asks for attention most, one that installs or one that is
+ * missing, or else its global version, or else its newest; it takes the state of that version, and its other versions in
+ * use stand behind it. The rivers of a project and of the global versions run into the plugins, one for each, in the
+ * state that asks for attention most.
+ */
+export function merged(map: SceneMap): SceneMap {
+  const nodes = new Map(map.nodes.map((node) => [node.id, node]));
+  const global = new Set(map.links.filter((link) => nodes.get(link.from)?.kind === "global").map((link) => link.to));
+  // The versions of each plugin, the newest first, as the map lists them.
+  const versions = new Map<string, MapNode[]>();
+  for (const node of map.nodes) {
+    if (node.kind === "version") versions.set(node.sdk ?? "", [...(versions.get(node.sdk ?? "") ?? []), node]);
+  }
+  const result: SceneMap = { nodes: [], links: [] };
+  const plugin = new Map<string, string>();
+  for (const node of map.nodes) {
+    if (node.kind === "version") continue;
+    if (node.kind !== "plugin") {
+      result.nodes.push(node);
+      continue;
+    }
+    const of = [...(versions.get(node.sdk ?? "") ?? [])].sort(
+      (a, b) => stateRank(a.state) - stateRank(b.state) || Number(global.has(b.id)) - Number(global.has(a.id)),
+    );
+    for (const version of of) plugin.set(version.id, node.id);
+    const shown: MapNode = { ...node, inUse: of.map((version) => ({ version: version.label ?? "", state: version.state })) };
+    // A plugin that is not added stays missing.
+    if (of.length && node.state !== "missing") Object.assign(shown, { state: of[0].state, progress: of[0].progress });
+    result.nodes.push(shown);
+  }
+  const at = new Map<string, number>();
+  for (const link of map.links) {
+    const to = plugin.get(link.to);
+    if (!to || nodes.get(link.from)?.kind === "version") continue;
+    const key = link.from + "\n" + to;
+    const seen = at.get(key);
+    if (seen !== undefined) {
+      if (stateRank(link.state) < stateRank(result.links[seen].state)) result.links[seen] = { ...result.links[seen], state: link.state };
+      continue;
+    }
+    at.set(key, result.links.length);
+    result.links.push({ from: link.from, to, state: link.state });
+  }
+  return result;
+}
+
 /** The nodes of a map of a kind. */
 export function countKind(map: SceneMap, kind: NodeKind): number {
   return map.nodes.filter((node) => node.kind === kind).length;
@@ -182,8 +253,15 @@ export function mapSays(map: SceneMap): string {
   return tf("mapDescription", { projects: countKind(map, "project"), versions: countKind(map, "version"), plugins: countKind(map, "plugin") });
 }
 
-/** What a node of the map stands for. */
+/** What a node of the map stands for; of a plugin of a crowded map, the version that it shows, and how many more of its
+ * versions are in use. */
 export function nodeSays(node: MapNode): string {
+  const [shown] = node.inUse ?? [];
+  if (node.kind === "plugin" && shown) {
+    const said = nodeSays({ ...node, kind: "version", label: shown.version, state: shown.state, inUse: undefined });
+    const more = node.inUse!.length - 1;
+    return more > 0 ? tf("mapNodeMore", { node: said, count: more }) : said;
+  }
   const name = node.sdk ?? "";
   const version = node.label ?? "";
   switch (node.kind) {

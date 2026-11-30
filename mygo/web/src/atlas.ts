@@ -17,12 +17,15 @@
 // <vfox-atlas>: the map of an environment, a watershed whose water flows as the map appears, while it is watched and
 // during installations. It turns when it is dragged, lights what a node is linked to while the pointer or the keyboard is
 // on it, and opens what is pressed (it says what with the event vfox-open). The arrows move between the nodes, and Enter
-// or Space opens the one that the keyboard is on.
+// or Space opens the one that the keyboard is on. A crowded map merges its versions into its plugins and grows as tall as
+// its rows need (atlas-crowd.ts).
 
+import type { Arrangement } from "./atlas-crowd";
 import { drawAtlas, type AtlasTexts } from "./atlas-draw";
 import {
   atlasFrame,
   FLOW_RATE,
+  layOut,
   move,
   newAtlasState,
   nodeAt,
@@ -46,6 +49,8 @@ const ARROWS: Record<string, Direction> = { ArrowLeft: "left", ArrowRight: "righ
 
 export class AtlasPicture extends Picture {
   private shown: SceneMap = { nodes: [], links: [] };
+  /** The map as the picture shows it at a width and a size of text, which is worked out once for them. */
+  private laid: { source: SceneMap; width: number; text: number; map: SceneMap; crowd: Arrangement | null } | null = null;
   private memory = newAtlasState();
   /** What the picture drew last, which the pointer points at. */
   private drawnFrame: AtlasFrame | null = null;
@@ -95,22 +100,31 @@ export class AtlasPicture extends Picture {
 
   protected override reset(): void {
     super.reset();
+    this.laid = null;
     this.memory = { ...newAtlasState(), selected: selection(this.shown, "") };
     this.drawnFrame = null;
     this.announcement.textContent = "";
   }
 
   protected draw(painter: Painter, now: number, size: Size): boolean {
-    this.memory.selected = selection(this.shown, this.memory.selected);
+    if (this.laid?.source !== this.shown || this.laid.width !== size.w || this.laid.text !== this.textSize) {
+      this.laid = { source: this.shown, width: size.w, text: this.textSize, ...layOut(this.shown, size.w, this.textSize) };
+    }
+    const { map, crowd } = this.laid;
+    // A crowded map is as tall as its rows need; its new size draws it again.
+    const height = crowd ? Math.round(crowd.height) + "px" : "";
+    if (this.style.height !== height) this.style.height = height;
+    this.memory.selected = selection(map, this.memory.selected);
     this.memory.focused = this === document.activeElement;
     this.memory.focusVisible = this.focusShown;
     Object.assign(this.memory, this.view(now));
-    const frame = atlasFrame(this.shown, this.memory, this.motions, now, {
+    const frame = atlasFrame(map, this.memory, this.motions, now, {
       size,
       yaw: this.memory.yaw,
       pitch: this.memory.pitch,
       text: this.textSize,
       still: this.still,
+      crowd,
     });
     this.drawnFrame = frame;
     drawAtlas(painter, frame, size, texts());
@@ -140,7 +154,8 @@ export class AtlasPicture extends Picture {
       return;
     }
     event.preventDefault();
-    this.memory.selected = move(this.shown, selection(this.shown, this.memory.selected), direction);
+    const map = this.drawnMap();
+    this.memory.selected = move(map, selection(map, this.memory.selected), direction, this.laid?.crowd);
     this.memory.byKeys = true;
     const node = this.node(this.memory.selected);
     this.announcement.textContent = node ? nodeSays(node) : "";
@@ -148,17 +163,22 @@ export class AtlasPicture extends Picture {
     this.invalidate();
   }
 
+  /** The map as the picture drew it last, merged where it was crowded, or as it is before. */
+  private drawnMap(): SceneMap {
+    return this.drawnFrame?.map ?? this.shown;
+  }
+
   private node(id: string): MapNode | undefined {
-    return this.shown.nodes.find((node) => node.id === id);
+    return this.drawnMap().nodes.find((node) => node.id === id);
   }
 
   private under(at: { x: number; y: number }): string {
     const frame = this.drawnFrame;
-    return frame ? nodeAt(this.shown, { camera: frame.camera, text: frame.text, global: t("mapGlobal") }, at.x, at.y) : "";
+    return frame ? nodeAt(frame.map, { camera: frame.camera, text: frame.text, global: t("mapGlobal") }, at.x, at.y) : "";
   }
 
   private describe(): void {
-    const node = this === document.activeElement ? this.node(selection(this.shown, this.memory.selected)) : undefined;
+    const node = this === document.activeElement ? this.node(selection(this.drawnMap(), this.memory.selected)) : undefined;
     this.setAttribute("aria-label", mapSays(this.shown) + (node ? ", " + nodeSays(node) : ""));
   }
 }

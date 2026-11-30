@@ -150,7 +150,11 @@ func (a *App) mapCard(k kit.Ctx, m scene.Map) {
 // nodeSays says what a node of the map stands for.
 func (a *App) nodeSays(n scene.Node) string {
 	key, args := picture.NodeMessage(n)
-	return a.T(key, args...)
+	said := a.T(key, args...)
+	if more := picture.NodeMore(n); more > 0 {
+		said = a.T("mapNodeMore", "node", said, "count", more)
+	}
+	return said
 }
 
 // openNode opens the page of what a node stands for: a project, the versions of

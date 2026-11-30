@@ -50,18 +50,25 @@ func TestOnAPhoneThePicturesTakeNoLargeMasks(t *testing.T) {
 	empty := held(func(kit.Ctx) {})
 	spec := picture.AtlasSpec{ID: "atlas", Map: exampleMap(), Bands: [3]string{"Projects", "Versions", "Plugins"},
 		Global: "Global", Description: "Map of this computer"}
+	crowded := spec
+	crowded.Map = officialMap()
 	for _, mode := range picture.Modes {
 		activity := conveyorSpec(history())
 		activity.Mode = mode
-		pictures := held(func(k kit.Ctx) {
-			picture.Activity(k, activity)
-			picture.Atlas(k, spec)
-		})
-		// An atlas of 1024 × 1024 takes 1 MB, one of 4096 × 4096 16 MB.
-		if grown := pictures - empty; grown > 6<<20 {
-			t.Errorf("%s: the pictures hold %.1f MB more than an empty window", mode, float64(grown)/(1<<20))
-		} else {
-			t.Logf("%s: the pictures hold %.1f MB more than an empty window", mode, float64(grown)/(1<<20))
+		for _, shown := range []struct {
+			name string
+			spec picture.AtlasSpec
+		}{{"the map", spec}, {"a crowded map", crowded}} {
+			pictures := held(func(k kit.Ctx) {
+				picture.Activity(k, activity)
+				picture.Atlas(k, shown.spec)
+			})
+			// An atlas of 1024 × 1024 takes 1 MB, one of 4096 × 4096 16 MB.
+			if grown := pictures - empty; grown > 6<<20 {
+				t.Errorf("%s with %s: the pictures hold %.1f MB more than an empty window", mode, shown.name, float64(grown)/(1<<20))
+			} else {
+				t.Logf("%s with %s: the pictures hold %.1f MB more than an empty window", mode, shown.name, float64(grown)/(1<<20))
+			}
 		}
 	}
 }
@@ -95,6 +102,9 @@ func TestThePicturesWithoutMasksLookAsThoseWithPaths(t *testing.T) {
 		// The banks of the rivers, which are discs or bars, are soft along their
 		// whole length, which is more edge than the conveyor has.
 		alike(t, "map "+window.name, window.width, window.dark, 300, func(k kit.Ctx) { picture.Atlas(k, spec) })
+		crowded := spec
+		crowded.Map = officialMap()
+		alike(t, "crowded map "+window.name, window.width, window.dark, 300, func(k kit.Ctx) { picture.Atlas(k, crowded) })
 	}
 }
 
