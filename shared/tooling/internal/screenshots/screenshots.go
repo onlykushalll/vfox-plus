@@ -382,14 +382,25 @@ func settingsPages(s *appsession.Session, c shooter) {
 // scrollTo moves the page so that the element with the key is in view: a page that is longer than
 // the window shows its top, and the picture of what is further down needs the page moved first.
 func scrollTo(s *appsession.Session, key string) {
+	bringIntoView(s, "the element with the key "+key, func(n automation.Node) bool { return n.KeyText() == key })
+}
+
+// scrollToText moves the page so that what says the text is in view, such as the end of an item that
+// takes no press, which assistive technology, and so the scenarios, finds by what it says.
+func scrollToText(s *appsession.Session, text string) {
+	bringIntoView(s, fmt.Sprintf("the text %q", text), func(n automation.Node) bool { return n.Label == text })
+}
+
+// bringIntoView moves the page so that the first element that match takes, what names it, is in view.
+func bringIntoView(s *appsession.Session, what string, match func(automation.Node) bool) {
 	var found automation.Node
-	s.WaitUntil("the element with the key "+key, 30*time.Second, func(t automation.Tree) bool {
-		node, ok := t.Find(func(n automation.Node) bool { return n.KeyText() == key })
+	s.WaitUntil(what, 30*time.Second, func(t automation.Tree) bool {
+		node, ok := t.Find(match)
 		found = node
 		return ok
 	})
 	if err := s.Client().Act(found.ID, automation.ScrollIntoView, ""); err != nil {
-		s.Fail("scroll to %s: %v", key, err)
+		s.Fail("scroll to %s: %v", what, err)
 	}
 	s.Settle()
 }
@@ -618,8 +629,8 @@ func findings(s *appsession.Session, c shooter) {
 	c.shot(s, "terminals")
 	// The shells that the computer lacks, with where to get them.
 	s.PressKey("more")
-	s.WaitForText("winget install --id chrisant996.Clink -e")
-	scrollTo(s, "offer:clink")
+	// The command that installs the last of them, at the end of the page.
+	scrollToText(s, "winget install --id chrisant996.Clink -e")
 	c.shot(s, "terminals-more")
 }
 
