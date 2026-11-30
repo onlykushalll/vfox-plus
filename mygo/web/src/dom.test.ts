@@ -15,7 +15,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { aliasesOf, avatarClass, initial, initialScale, stableHash, tileClass, txt } from "./dom";
+import { aliasesOf, avatarClass, initial, initialScale, projectInitials, stableHash, tileClass, txt } from "./dom";
 
 describe("avatar", () => {
   it("is deterministic per name", () => {
@@ -28,6 +28,10 @@ describe("avatar", () => {
     expect(initial("constructor")).toBe("C");
     expect(initial("")).toBe("?");
     expect(initialScale("golang")).toBeLessThan(initialScale("ruby"));
+  });
+  it("shows the first letters of the name of a project", () => {
+    const names = ["polyglot-monorepo", "payments_api", "mobile app.v2", "storefront", "élan-2", "--", ""];
+    expect(names.map(projectInitials)).toEqual(["PM", "PA", "MA", "S", "É2", "?", "?"]);
   });
   it("tells the twenty official plugins apart", () => {
     const official = [

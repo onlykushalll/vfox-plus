@@ -571,10 +571,8 @@ func (a *App) installedVersionRow(k kit.Ctx, d *detailState, sdk core.InstalledS
 		})
 	}
 	titleStyle := kit.Type(kit.BodyLarge)
-	leadingIcon, leadingFill, leadingColor := "versions", float32(0), cs.OnSurfaceVariant
 	if current {
 		titleStyle = kit.Emph(kit.BodyLarge)
-		leadingIcon, leadingFill, leadingColor = "current", 1, cs.Primary
 	}
 	name := version
 	for _, tag := range tags {
@@ -583,8 +581,16 @@ func (a *App) installedVersionRow(k kit.Ctx, d *detailState, sdk core.InstalledS
 	return kit.ListItem(k, kit.ListItemSpec{
 		ID: "iv:" + version, Title: version, Name: name, Subtitle: subtitle, Position: position, Trailing: trailing,
 		// The menu alone stays beside the version; the buttons that use it go under it where there is no room beside.
-		Wrap:    a.itemWraps() && !current && task == nil,
-		Leading: func(mui.Color) { kit.Icon(k, leadingIcon, 24, leadingColor, leadingFill) },
+		Wrap: a.itemWraps() && !current && task == nil,
+		// The version in use alone has a mark: the same on every other row would
+		// say nothing of them.
+		Leading: func(mui.Color) {
+			if current {
+				kit.Icon(k, "current", 24, cs.Primary, 1)
+				return
+			}
+			mui.Box(k.Context).Size(24, 24).Shrink(0)
+		},
 		TitleWidget: func(foreground mui.Color) {
 			mui.Row(k.Context).Wrap().Gap(gapS).GapY(gapXS).AlignItems(mui.Center).Children(func() {
 				kit.Label(k, version, titleStyle, foreground, kit.Breakable())

@@ -550,10 +550,9 @@ code.key{font-size:12px;overflow-wrap:anywhere}
 .list .item.linkrow.selected .muted{color:var(--m3-on-secondary-container)}
 .list .item.linkrow:has(.rowopen:hover){border-radius:12px}
 /* ---------- projects ---------- */
-/* the tile of a project: a folder on a square of one of the colour pairs of the avatars */
-.ptile{width:40px;height:40px;flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:12px}
-.ptile.lg{width:72px;height:72px;border-radius:16px}
-.ptile.lg .ic{width:36px;height:36px}
+/* the tile of a project: its initials on a square of one of the colour pairs of the avatars */
+.ptile{width:40px;height:40px;flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:12px;font-size:14px;font-weight:700}
+.ptile.lg{width:72px;height:72px;border-radius:20px;font-size:24px}
 /* ---------- list and details: side by side from 840 dp, one at a time below ---------- */
 .listdetail{display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr);gap:0 16px;align-items:start}
 .listdetail>.listhead{grid-column:1/-1;min-width:0}

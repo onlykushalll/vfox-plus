@@ -18,6 +18,9 @@ import (
 	"errors"
 	"strconv"
 
+	mui "github.com/egoist/mygo/ui"
+
+	"github.com/version-fox/vfox-plus/mygo/core"
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
 	"github.com/version-fox/vfox-plus/mygo/state"
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
@@ -69,6 +72,17 @@ func (a *App) refreshButton(k kit.Ctx, id string, loading bool, refresh func()) 
 // avatar is the avatar of a plugin in a list.
 func avatar(k kit.Ctx, name string, size float32) {
 	kit.Avatar(k, kit.AvatarSpec{Name: name, Size: size})
+}
+
+// projectTile is the tile of a project: the first letters of its name
+// (core.ProjectMonogram) on a rounded square, in one of the colour pairs of the
+// avatars, which tells projects apart from one another and from plugins.
+func projectTile(k kit.Ctx, name string, size float32) {
+	background, foreground := kit.AvatarColors(k.Colors(), name)
+	mui.Box(k.Context).Size(size, size).Shrink(0).Radius(size * 0.3).Background(background).Center().Children(func() {
+		style := kit.Emph(kit.TitleMedium).WithSize(kit.ScaleSize(size * 0.36)).WithWeight(700)
+		kit.Line(k, core.ProjectMonogram(name), style, foreground, kit.InitialText())
+	})
 }
 
 // run queues a command in the environment that the pages show, or tells the user

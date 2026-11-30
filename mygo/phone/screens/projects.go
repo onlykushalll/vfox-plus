@@ -26,11 +26,11 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/version-fox/vfox-plus/mygo/core"
 	"github.com/version-fox/vfox-plus/mygo/phone/app"
 	"github.com/version-fox/vfox-plus/mygo/phone/i18n"
 	"github.com/version-fox/vfox-plus/mygo/phone/remote"
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
-	"github.com/version-fox/vfox-plus/mygo/ui/shapes"
 )
 
 // projectsTab is the projects tab: its title, with the button that adds a project
@@ -120,7 +120,7 @@ func (r *Root) projectRow(k kit.Ctx, project remote.Project) kit.ListItemSpec {
 	return kit.ListItemSpec{
 		ID:      project.Path,
 		Name:    sdkJoin(", ", project.Name, state),
-		Leading: func(ui.Color) { projectBadge(k, 40) },
+		Leading: func(ui.Color) { projectBadge(k, project.Name, 40) },
 		TitleWidget: func(foreground ui.Color) {
 			ui.Row(k.Context).Gap(8).GapY(4).Wrap().AlignItems(ui.Center).Children(func() {
 				kit.Label(k, project.Name, kit.Type(kit.BodyLarge), foreground, kit.Breakable())
@@ -162,11 +162,15 @@ func projectState(project remote.Project) (text string, bad bool) {
 	return strings.ReplaceAll(i18n.Text("projectTools"), "{n}", strconv.Itoa(len(project.Tools))), false
 }
 
-// projectBadge is the mark of a project, a folder on a shape, as wide as size.
-func projectBadge(k kit.Ctx, size float32) {
-	cs := k.Colors()
-	kit.Shape(k, shapes.ShapeCookie4, size, cs.SecondaryContainer, func() {
-		kit.Icon(k, "folder", size*0.6, cs.OnSecondaryContainer, 1)
+// projectBadge is the tile of a project, as on the desktop: the first letters of
+// its name (core.ProjectMonogram) on a rounded square of size, in one of the colour
+// pairs of the avatars, which tells projects apart from one another and from
+// plugins.
+func projectBadge(k kit.Ctx, name string, size float32) {
+	background, foreground := sdkTonePair(k.Colors(), sdkTone(sdkNameHash(name)))
+	ui.Box(k.Context).Size(size, size).Shrink(0).Radius(size * 0.3).Background(background).Center().Children(func() {
+		style := kit.Emph(kit.TitleMedium).WithSize(kit.ScaleSize(size * 0.36)).WithWeight(700)
+		kit.Line(k, core.ProjectMonogram(name), style, foreground, kit.InitialText())
 	})
 }
 

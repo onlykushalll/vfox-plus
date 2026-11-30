@@ -25,7 +25,7 @@ import { attentionFindings, findingRow } from "./findings";
 import { t, tf, tn } from "./i18n";
 import { activityCard, activityHeader, chosenView, mapCard, viewChoice } from "./pictures";
 import { installing, installMissing, openProject } from "./project-actions";
-import { installableTools, missingList, missingTitle, projectsWithFile, projectsWithMissing, toolInUse } from "./project-model";
+import { installableTools, missingList, missingTitle, projectsWithFile, projectsWithMissing, summarize, toolInUse, toolsInOrder } from "./project-model";
 import { update } from "./render";
 import { navigate } from "./router";
 import { isEmptyPipeline } from "./scene";
@@ -169,16 +169,17 @@ function globalRow(sdk: InstalledSdk) {
 }
 
 function projectRow(project: Project) {
+  const { named, more } = summarize(toolsInOrder(project.tools));
   return html`<button type="button" class="item" data-container data-project=${project.path} @click=${(event: Event) => openProject(project.path, event.currentTarget)}>
     ${projectTile(project.name)}
     <span class="grow">
       <b>${project.name}</b>
-      <span class="muted t-label toolsline">${project.tools.map((tool, i) => {
+      <span class="muted t-label toolsline">${named.map((tool, i) => {
         const used = toolInUse(tool);
         return html`${i ? " · " : ""}<span class=${used.missing ? "missingtool" : ""}>${used.text}${used.missing
           ? html` <span role="img" aria-label=${t("missingMark")}>✕</span>`
           : nothing}</span>`;
-      })}</span>
+      })}${more ? " +" + more : nothing}</span>
     </span>
     ${icon("chevron-right", "sm muted")}
   </button>`;

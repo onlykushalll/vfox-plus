@@ -30,7 +30,9 @@ import {
   projectsWithFile,
   projectsWithMissing,
   toolDetail,
+  summarize,
   toolInUse,
+  toolsInOrder,
   toolTask,
 } from "./project-model";
 import { LOCAL } from "./scope";
@@ -85,6 +87,14 @@ describe("the tools of a project", () => {
   it("are listed in use with the version in effect, or the one that is required and missing", () => {
     expect(toolInUse(fine)).toEqual({ text: "java 25.0.1+9-tem", missing: false });
     expect(toolInUse(other)).toEqual({ text: "nodejs 22", missing: true });
+  });
+});
+
+describe("the tools of a row", () => {
+  it("name what is missing first, and the first of many, counting the rest", () => {
+    expect(toolsInOrder([fine, absent, stranger]).map((tool) => tool.sdk)).toEqual(["golang", "python", "java"]);
+    expect(summarize([1, 2, 3, 4])).toEqual({ named: [1, 2, 3, 4], more: 0 });
+    expect(summarize([1, 2, 3, 4, 5])).toEqual({ named: [1, 2, 3], more: 2 });
   });
 });
 

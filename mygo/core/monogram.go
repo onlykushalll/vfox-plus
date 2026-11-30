@@ -28,6 +28,34 @@ var monograms = map[string]string{
 	"maven": "Mv", "nodejs": "Js", "php": "Ph", "python": "Py", "scala": "Sc", "zig": "Zg",
 }
 
+// ProjectMonogram is what the tile of a project shows: the first letters of the
+// first two words of its name, or the first letter of a name of one word, which
+// tells the projects of a list apart.
+func ProjectMonogram(name string) string {
+	words := strings.FieldsFunc(name, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	var letters []rune
+	for _, word := range words[:min(len(words), 2)] {
+		for _, r := range word {
+			letters = append(letters, unicode.ToUpper(r))
+			break
+		}
+	}
+	if len(letters) == 0 {
+		return "?"
+	}
+	return string(letters)
+}
+
+// Summarize returns the first of items that a row names and how many more it
+// counts, such as the tools of a project: up to limit, or all of them where only
+// one more would be counted.
+func Summarize(items []string, limit int) (named []string, more int) {
+	if len(items) <= limit+1 {
+		return items, 0
+	}
+	return items[:limit], len(items) - limit
+}
+
 // Monogram is what the avatar of name shows: two letters for an official plugin of
 // vfox, so that the twenty of them are told apart, and the first character of any
 // other name in upper case, or "?" for an empty one.

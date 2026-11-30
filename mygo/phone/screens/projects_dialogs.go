@@ -37,7 +37,7 @@ func (r *Root) suggestions(k kit.Ctx, folders []string, added func()) {
 		rows = append(rows, kit.ListItemSpec{
 			ID:       folder,
 			Name:     folder,
-			Leading:  func(ui.Color) { projectBadge(k, 40) },
+			Leading:  func(ui.Color) { projectBadge(k, folderName(folder), 40) },
 			Title:    folderName(folder),
 			Subtitle: folder,
 			Trailing: func() {

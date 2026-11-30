@@ -137,7 +137,7 @@ func missingTools(project remote.Project) string {
 			texts = append(texts, unbroken(tool.Sdk, tool.Required))
 		}
 	}
-	return strings.Join(texts, ", ")
+	return summary(texts, ", ")
 }
 
 // attentionProject is the item of a project that misses versions: which, and the

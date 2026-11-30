@@ -130,7 +130,7 @@ func TestTheOverviewListsTheProjectsThatNeedTheirVersions(t *testing.T) {
 func TestTheOverviewShowsTheVersionsInUseOfTheProjects(t *testing.T) {
 	fake := projectFake(t)
 	root, tt := overviewWindow(t, fake)
-	const line = "nodejs 22.21.0 · golang 1.28.1 ✕ · java 21 ✕ · bun 1.3 ✕"
+	const line = "golang 1.28.1 ✕ · java 21 ✕ · bun 1.3 ✕ · nodejs 22.21.0"
 	sdkWaitText(t, tt, line)
 	if !sdkHasText(tt, "In use") || sdkHasText(tt, "web") || sdkHasText(tt, "broken") {
 		t.Errorf("the versions in use list a project without a .vfox.toml; the frame shows %q", tt.Texts())

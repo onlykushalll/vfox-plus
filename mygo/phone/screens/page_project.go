@@ -66,7 +66,7 @@ func (r *Root) projectPage(k kit.Ctx, page app.Page) {
 func (r *Root) projectHeader(k kit.Ctx, project remote.Project) {
 	cs := k.Colors()
 	headerRow(k, func() {
-		projectBadge(k, 44)
+		projectBadge(k, project.Name, 44)
 		headerText(k, project.Name, func() {
 			ui.Row(k.Context).Gap(8).GapY(4).Wrap().AlignItems(ui.Center).Children(func() {
 				kit.Label(k, project.Name, kit.Type(kit.TitleLarge), cs.OnSurface, kit.Breakable())

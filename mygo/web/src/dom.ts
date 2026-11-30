@@ -64,6 +64,17 @@ export function shorten(text: string, characters: number): string {
   return all.slice(0, Math.max(characters - 1, 1)).join("").replace(/[-+._ ]+$/, "") + "…";
 }
 
+/** What the tile of a project shows (core.ProjectMonogram of the application): the first letters of the first two words
+ * of its name, or the first letter of a name of one word. */
+export function projectInitials(name: string): string {
+  const letters = name
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => Array.from(word)[0].toUpperCase());
+  return letters.join("") || "?";
+}
+
 /** The classes of the tile of a project, one of the three colour pairs by its name, so that projects are told apart. */
 export function tileClass(name: string): string {
   return "ptile " + TONES[stableHash(name) % 3];

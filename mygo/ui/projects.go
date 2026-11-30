@@ -180,7 +180,7 @@ func (a *App) projectItem(k kit.Ctx, view projectView, position kit.Position, se
 	text, wrong := a.projectState(view)
 	item := kit.ListItemSpec{
 		ID: "project:" + view.ref.Path, Title: view.ref.Name(), Name: view.ref.Name() + ", " + text, Position: position, Selected: selected,
-		Leading: icon(k, "projects"),
+		Leading: func(mui.Color) { projectTile(k, view.ref.Name(), 40) },
 		SubtitleWidget: func(secondary mui.Color) {
 			mui.Column(k.Context).Children(func() {
 				kit.Label(k, view.ref.Path, kit.Type(kit.BodySmall), secondary, kit.Lines(1))
@@ -216,7 +216,7 @@ func (a *App) suggestionGroup(k kit.Ctx, model *state.EnvModel, suggestions []st
 		name := state.ProjectRef{Path: folder}.Name()
 		items[i] = kit.ListItemSpec{
 			ID: "suggestion:" + folder, Title: name, Subtitle: folder, SubtitleLines: 2, Wrap: a.itemWraps(),
-			Leading: icon(k, "envContainer"),
+			Leading: func(mui.Color) { projectTile(k, name, 40) },
 			Trailing: func() {
 				kit.Button(k, kit.ButtonSpec{
 					ID: "add:" + folder, Kind: kit.TonalButton, Label: a.T("projectsAddSuggestion"),
@@ -272,9 +272,7 @@ func (a *App) projectHeader(k kit.Ctx, model *state.EnvModel, view projectView, 
 		}
 	}
 	name := func() {
-		mui.Box(k.Context).Size(56, 56).Shrink(0).Radius(20).Background(cs.PrimaryContainer).Center().Children(func() {
-			kit.Icon(k, "projects", 28, cs.OnPrimaryContainer, 0)
-		})
+		projectTile(k, view.ref.Name(), 56)
 		mui.Column(k.Context).Grow(1).Shrink(1).MinWidth(0).AlignItems(mui.Start).Gap(gapXS).Children(func() {
 			kit.Label(k, view.ref.Name(), kit.Emph(kit.HeadlineMedium), cs.OnSurface, kit.Breakable())
 			kit.Label(k, view.ref.Path, kit.Type(kit.BodySmall), cs.OnSurfaceVariant, kit.Monospace(), kit.Selectable(), kit.Breakable())

@@ -22,6 +22,7 @@ package screens
 import (
 	"cmp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -287,7 +288,7 @@ func (r *Root) inUseProject(k kit.Ctx, project remote.Project) kit.ListItemSpec 
 	return kit.ListItemSpec{
 		ID:       "project/" + project.Path,
 		Name:     project.Name,
-		Leading:  func(ui.Color) { projectBadge(k, 40) },
+		Leading:  func(ui.Color) { projectBadge(k, project.Name, 40) },
 		Title:    project.Name,
 		Subtitle: toolsInUse(project),
 		Trailing: func() { kit.Icon(k, "chevronRight", 24, k.Colors().OnSurfaceVariant, 0) },
@@ -295,19 +296,35 @@ func (r *Root) inUseProject(k kit.Ctx, project remote.Project) kit.ListItemSpec 
 	}
 }
 
-// toolsInUse names each version that a project asks for, as vfox answers it: the
-// version in effect, or the version that is missing, marked with a cross.
+// toolsInUse names the versions that a project asks for, as vfox answers it: the
+// versions that are missing first, marked with a cross, then those in effect; with
+// many, the first of them and how many more.
 func toolsInUse(project remote.Project) string {
-	texts := make([]string, 0, len(project.Tools))
+	var missing, there []string
 	for _, tool := range project.Tools {
 		if tool.Missing() {
-			texts = append(texts, unbroken(tool.Sdk, tool.Required, "✕"))
+			missing = append(missing, unbroken(tool.Sdk, tool.Required, "✕"))
 		} else {
-			texts = append(texts, unbroken(tool.Sdk, tool.Current))
+			there = append(there, unbroken(tool.Sdk, tool.Current))
 		}
 	}
 	// A line breaks after a dot between two tools, and not before it.
-	return strings.Join(texts, "\u00a0· ")
+	return summary(append(missing, there...), "\u00a0· ")
+}
+
+// toolsNamed is how many tools of a project a row names before it counts the
+// rest.
+const toolsNamed = 3
+
+// summary joins the first tools of a row that names many with separator, and counts
+// the others (core.Summarize).
+func summary(tools []string, separator string) string {
+	named, more := core.Summarize(tools, toolsNamed)
+	text := strings.Join(named, separator)
+	if more > 0 {
+		text += "\u00a0+" + strconv.Itoa(more)
+	}
+	return text
 }
 
 // unbroken joins words with spaces at which a line does not break, so that a version

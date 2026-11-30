@@ -20,7 +20,7 @@
 import { html, nothing } from "lit-html";
 import { ifDefined } from "lit-html/directives/if-defined.js";
 import type { Section } from "./api";
-import { avatarClass, initial, tileClass, txt } from "./dom";
+import { avatarClass, initial, projectInitials, tileClass, txt } from "./dom";
 import { t } from "./i18n";
 
 export function icon(name: string, cls = "") {
@@ -36,7 +36,7 @@ export function avatar(name: string, large = false) {
 
 /** The tile of a project: a folder on a square of the colour of its name. */
 export function projectTile(name: string, large = false) {
-  return html`<span class=${tileClass(name) + (large ? " lg" : "")} aria-hidden="true">${icon("folder")}</span>`;
+  return html`<span class=${tileClass(name) + (large ? " lg" : "")} aria-hidden="true">${projectInitials(name)}</span>`;
 }
 
 function wave() {

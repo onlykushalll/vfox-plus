@@ -39,3 +39,23 @@ func TestTheOfficialPluginsHaveTheirOwnLetters(t *testing.T) {
 		}
 	}
 }
+
+func TestTheTileOfAProjectShowsTheFirstLettersOfItsName(t *testing.T) {
+	for name, want := range map[string]string{
+		"polyglot-monorepo": "PM", "payments_api": "PA", "mobile app.v2": "MA", "storefront": "S", "élan-2": "É2", "--": "?", "": "?",
+	} {
+		if got := core.ProjectMonogram(name); got != want {
+			t.Errorf("%q is %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestARowNamesTheFirstOfManyThingsAndCountsTheRest(t *testing.T) {
+	items := []string{"a", "b", "c", "d", "e"}
+	for count, want := range []int{0, 0, 0, 0, 0, 2} {
+		named, more := core.Summarize(items[:count], 3)
+		if more != want || len(named)+more != count {
+			t.Errorf("%d items: %q and %d more", count, named, more)
+		}
+	}
+}

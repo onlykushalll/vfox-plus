@@ -207,17 +207,21 @@ func (a *App) inUseList(k kit.Ctx, sdks []core.InstalledSdk, projects []projectV
 		if !view.project.File || len(view.project.Tools) == 0 {
 			continue
 		}
-		tools := make([]string, len(view.project.Tools))
-		for i, tool := range view.project.Tools {
-			tools[i] = tool.Sdk + " " + tool.Current
+		// What is missing comes first, as a row of many tools names only the first
+		// of them.
+		var missing, there []string
+		for _, tool := range view.project.Tools {
 			if tool.Missing() {
-				tools[i] = tool.Sdk + " " + tool.Required + " ✕"
+				missing = append(missing, tool.Sdk+" "+tool.Required+" ✕")
+			} else {
+				there = append(there, tool.Sdk+" "+tool.Current)
 			}
 		}
-		subtitle := strings.Join(tools, " · ")
+		tools := append(missing, there...)
 		items = append(items, kit.ListItemSpec{
-			ID: "project:" + view.ref.Path, Title: view.ref.Name(), Subtitle: subtitle, Name: view.ref.Name() + ", " + subtitle,
-			Leading:  icon(k, "projects"),
+			ID: "project:" + view.ref.Path, Title: view.ref.Name(), Subtitle: summary(tools, " · "),
+			Name:     view.ref.Name() + ", " + strings.Join(tools, " · "),
+			Leading:  func(mui.Color) { projectTile(k, view.ref.Name(), 40) },
 			Trailing: func() { kit.Icon(k, "chevronRight", 24, cs.OnSurfaceVariant, 0) },
 			OnClick:  func() { a.showProject(view.ref.Path) },
 		})
@@ -225,6 +229,21 @@ func (a *App) inUseList(k kit.Ctx, sdks []core.InstalledSdk, projects []projectV
 	if len(items) > 0 {
 		kit.ListGroup(k, items...).Margin(gapS, 0, 0, 0)
 	}
+}
+
+// toolsNamed is how many tools of a project a row names before it counts the
+// rest.
+const toolsNamed = 3
+
+// summary joins the first tools of a row that names many with separator, and counts
+// the others (core.Summarize).
+func summary(tools []string, separator string) string {
+	named, more := core.Summarize(tools, toolsNamed)
+	text := strings.Join(named, separator)
+	if more > 0 {
+		text += " +" + itoa(more)
+	}
+	return text
 }
 
 // attentionSection is what needs attention: the projects that miss versions, and
@@ -244,10 +263,9 @@ func (a *App) attentionSection(k kit.Ctx, model *state.EnvModel, projects []proj
 			}
 		}
 		title := a.T("overviewMissing", "name", view.ref.Name(), "count", len(missing))
-		subtitle := strings.Join(missing, ", ")
 		item := kit.ListItemSpec{
 			ID: "missing:" + view.ref.Path, Wrap: a.pageWidth(k) < a.wrapItemWidth(),
-			Title: title, Subtitle: subtitle, Name: title + ", " + subtitle,
+			Title: title, Subtitle: summary(missing, ", "), Name: title + ", " + strings.Join(missing, ", "),
 			Leading: func(mui.Color) { kit.Icon(k, "warning", 24, k.Colors().Error, 0) },
 			OnClick: func() { a.showProject(view.ref.Path) },
 		}

@@ -125,7 +125,7 @@ func TestAProjectShowsWhatItAsksForAndPutsItRight(t *testing.T) {
 	ta.until("the project", func() bool { return ta.text("my-app: 2 versions are missing") })
 	ta.mustText("golang 1.27.0, nodejs 22")
 	ta.button("List")
-	ta.mustText("golang 1.27.0 ✕ · maven 3.9.16 · nodejs 22 ✕")
+	ta.mustText("golang 1.27.0 ✕ · nodejs 22 ✕ · maven 3.9.16")
 	ta.snapshot("overview-project")
 	ta.item("my-app: 2 versions are missing")
 	if ta.app.shell.destination != destProjects || ta.app.shell.selectedProject != folder {

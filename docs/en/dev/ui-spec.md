@@ -137,8 +137,9 @@ Settings stay reachable in every case. This is the computer's vfox; the others s
   choice of one.
 - `overviewAttention`:
   - an item for each [project](#projects) that misses versions: `overviewMissing`, the
-    missing versions (`golang 1.27.0, nodejs 22`) and, when installing puts some of them
-    right, `overviewInstall`. Tapping it opens the project;
+    missing versions (`golang 1.27.0, nodejs 22`; of more than four, the first three and how
+    many more, `+17`) and, when installing puts some of them right, `overviewInstall`.
+    Tapping it opens the project;
   - when the plugins find [SDKs of the system](#sdks-of-the-system) that vfox does not
     manage yet, `systemOverview` with their number and `systemView`, which opens their page;
   - the health of vfox and of the installed SDKs, from `vfox doctor --json` (see
@@ -167,8 +168,9 @@ Settings stay reachable in every case. This is the computer's vfox; the others s
   project, the toolchain for the global versions, a plugin for a version or a plugin, and
   for what is missing the first project that misses it. A [crowded map](design-system.md#pictures) merges the versions into their plugins. The lists hold the plugins that
   have a version in use, with their avatar and version, which open them in the toolchain
-  (`homeActiveEmpty` without any), and then each project that has a `.vfox.toml`, with the
-  version of each of its tools, a `✕` after a missing one, which opens it. Where there is
+  (`homeActiveEmpty` without any), and then each project that has a `.vfox.toml`, with its
+  [tile](#projects) and the versions of its tools, the missing ones first, each with a `✕`
+  (of more than four tools, the first three and how many more), which opens it. Where there is
   nothing to draw, the lists are shown without the choice.
 - The [terminals](#terminals) of the machine (`shellsTitle`).
 - `overviewRecent`, while nothing is queued or running: the three latest finished tasks,
@@ -274,8 +276,10 @@ shown and again when a task of the environment finishes.
 A list-detail layout, side by side from 840 dp as the [toolchain](#toolchain) is, and one
 pane at a time below, where the detail has a back button.
 
-- **List**: the header `navProjects` with `projectsAdd`; an item for each project with a
-  folder icon, its name, its path in one line and how it is: `projectsMissing` in the error
+- **List**: the header `navProjects` with `projectsAdd`; an item for each project with its
+  tile (the first letters of the first two words of its name on a rounded square, in one of
+  the colour pairs of the avatars, which tells projects apart), its name, its path in one
+  line and how it is: `projectsMissing` in the error
   colour, `projectsTools`, `projectsNoFile`, `projectsChecking` or the error. The project
   of a development container is tagged `projectsContainerTag`. Under the list,
   `projectsSuggestions`: the folders of the projects of the development containers that the
@@ -283,7 +287,7 @@ pane at a time below, where the detail has a back button.
   each with `projectsAddSuggestion`. A container has no suggestions.
 - **Empty**: `projectsEmptyTitle` / `projectsEmptyBody` on a flower shape with
   `projectsAdd`, and the suggestions under it.
-- **Detail**: a folder icon, the name, the path (selectable, monospaced), a refresh button
+- **Detail**: its tile, the name, the path (selectable, monospaced), a refresh button
   and, for an added project, a menu with `projectsRemove` (the files stay). When
   installing puts something right, the filled button `projectsInstallMissing` queues
   `vfox install --yes <plugin>@<version>` for each such tool; vfox adds a missing plugin
@@ -351,7 +355,8 @@ is tagged, with the icon `warning`, `driftTag` for one that changed and its seve
 others, and its menu starts with `findingDetails`, which shows the
 [finding](#findings).
 
-- The current version has a filled `current` icon and an emphasized label; its menu offers
+- The current version has a filled `current` icon and an emphasized label, and no other
+  row has an icon; its menu offers
   `versionUseInProject`, `versionUnuse`, `versionCopyPath`, `versionReinstall`
   (`vfox install --reinstall`), `aliasSet` (the [alias dialog](#choices-and-names)) and
   `versionUninstall`.

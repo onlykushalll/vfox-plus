@@ -86,8 +86,8 @@ vfox 运行在电脑上和它的[运行环境](environments.md)中。页面一�
   排队任务按[任务列表](#任务)的行与顺序显示，其余排队的合为 `tasksMoreQueued` 一行，点击打开列表（只多一个时直接
   列出），页眉带 `tasksAll`。没有安装时不画图，也没有模式选择。
 - `overviewAttention`（待处理）：
-  - 每个缺版本的[项目](#项目)一项：`overviewMissing`、缺少的版本（`golang 1.27.0, nodejs 22`），安装能补上其中一些时带
-    `overviewInstall`（补齐）。点击打开该项目；
+  - 每个缺版本的[项目](#项目)一项：`overviewMissing`、缺少的版本（`golang 1.27.0, nodejs 22`；超过四个时写前三个与余数
+    `+17`），安装能补上其中一些时带 `overviewInstall`（补齐）。点击打开该项目；
   - 插件找到 vfox 尚未管理的[系统里的 SDK](#系统里的-sdk) 时：带数量的 `systemOverview` 与打开其页面的 `systemView`；
   - vfox 与已安装 SDK 的健康状况，来自 `vfox doctor --json`（见 [CLI 契约](vfox-cli-contract.md#健康别名与链接版本)）。
     第一次自动询问，任务结束时、点击页眉按钮时，以及桌面端窗口重新获得焦点且报告超过一分钟时再问。vfox 未被要求忽略的结果里最严重的五条各一项
@@ -103,7 +103,8 @@ vfox 运行在电脑上和它的[运行环境](environments.md)中。页面一�
 - `overviewInUse`（在用版本）：在用内容画成环境的[地图](design-system.md#图画)或列成列表，页眉在两者间切换
   （`viewMap` 与 `viewList`，记为设置 `overviewList`；Web 界面的选择记在浏览器里，手机端应用的记在手机上）。点击地图打开节点所代表的东西：项目；全局版本打开工具链；版本或
   插件打开该插件；缺失的打开第一个缺它的项目。[拥挤的地图](design-system.md#图画)把版本并入各自的插件。列表是有使用中版本的插件（头像、版本），点击在工具链中打开（没有时显示
-  `homeActiveEmpty`）；随后是每个有 `.vfox.toml` 的项目，写出每个工具的版本，缺失的后面带 `✕`，点击打开该项目。没有可画
+  `homeActiveEmpty`）；随后是每个有 `.vfox.toml` 的项目：[方块标记](#项目)与各工具的版本，缺失的排在前面并带 `✕`（超过四个工具时写前三个
+  与余数），点击打开该项目。没有可画
   的内容时只显示列表，不提供切换。
 - 本机的[终端](#终端)（`shellsTitle`）。
 - `overviewRecent`（没有排队或运行中的任务时）：最近完成的三个任务，带 `tasksAll`。
@@ -171,12 +172,13 @@ Web 界面与手机端应用用同样的文字列出同样的终端，但没有 
 
 列表-详情布局，与[工具链](#工具链)一样从 840 dp 起并排，更窄时一次一个窗格，详情带返回按钮。
 
-- **列表**：页眉 `navProjects` 带 `projectsAdd`；每个项目一项：文件夹图标、名称、单行路径与状态：错误色的
+- **列表**：页眉 `navProjects` 带 `projectsAdd`；每个项目一项：它的方块标记（名称前两个词的首字母，圆角方块，
+  取头像的一组颜色，让项目彼此区分）、名称、单行路径与状态：错误色的
   `projectsMissing`、`projectsTools`、`projectsNoFile`、`projectsChecking` 或错误信息。开发容器的项目带
   `projectsContainerTag` 标记。列表下方是 `projectsSuggestions`：电脑创建的开发容器（对发行版则是它的 Docker 创建的）
   中尚未列出的项目文件夹，各带 `projectsAddSuggestion`。容器没有建议。
 - **空**：花形上的 `projectsEmptyTitle` / `projectsEmptyBody` 配 `projectsAdd`，下方是建议。
-- **详情**：文件夹图标、名称、路径（可选中、等宽）、刷新按钮；手动添加的项目有菜单 `projectsRemove`（文件保留）。安装能补上
+- **详情**：方块标记、名称、路径（可选中、等宽）、刷新按钮；手动添加的项目有菜单 `projectsRemove`（文件保留）。安装能补上
   缺失时，填充按钮 `projectsInstallMissing` 为每个这样的工具排队 `vfox install --yes <插件>@<版本>`；缺的插件 vfox 会自己添加。
   然后是工具的分段列表：头像、`<插件> <版本>`，以及 `projectsUses`、`projectsNotInstalled`、`projectsPluginMissing` 或
   `projectsCandidates`（部分版本号或别名对应的已安装版本）。项尾：一切正常时是勾号，安装中显示任务进度，`projectsInstall`，
@@ -221,7 +223,7 @@ fade through。完全没有插件时列表（此时是 `sdksEmptyTitle` 与它�
 问题的版本带 `warning` 图标的标签：变化了的用 `driftTag`，其余用严重程度；它的菜单第一项是 `findingDetails`，显示该
 [结果](#健康结果)。
 
-- 当前版本有填充 `current` 图标与强调标签；菜单提供
+- 当前版本有填充 `current` 图标与强调标签，其它行没有图标；菜单提供
   `versionUseInProject`、`versionUnuse`、`versionCopyPath`、`versionReinstall`
   （`vfox install --reinstall`）、`aliasSet`（[别名对话框](#选择与名称)）与 `versionUninstall`。
 - 其它版本为分割按钮：`versionUse` 设全局默认；菜单提供 `versionUseGlobally` 与

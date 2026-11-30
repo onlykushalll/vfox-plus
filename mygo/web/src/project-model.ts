@@ -65,11 +65,25 @@ export function missingTitle(project: Project): string {
   return tn("missingOne", "missingMany", missingTools(project).length, { name: project.name });
 }
 
-/** The versions that a project misses, as `nodejs 22, golang 1.27.0`. */
+/** How many tools of a project a row names before it counts the rest. */
+const TOOLS_NAMED = 3;
+
+/** The first of the items that a row names, and how many more it counts (core.Summarize of the application): up to
+ * three, or all of them where only one more would be counted. */
+export function summarize<T>(items: T[]): { named: T[]; more: number } {
+  if (items.length <= TOOLS_NAMED + 1) return { named: items, more: 0 };
+  return { named: items.slice(0, TOOLS_NAMED), more: items.length - TOOLS_NAMED };
+}
+
+/** The versions that a project misses, as `nodejs 22, golang 1.27.0`; with many, the first of them and how many more. */
 export function missingList(project: Project): string {
-  return missingTools(project)
-    .map((tool) => tool.sdk + " " + tool.required)
-    .join(t("listSeparator"));
+  const { named, more } = summarize(missingTools(project));
+  return named.map((tool) => tool.sdk + " " + tool.required).join(t("listSeparator")) + (more ? " +" + more : "");
+}
+
+/** The tools of a project in the order of the "In use" list: those that are missing first, then those in effect. */
+export function toolsInOrder(tools: ProjectTool[]): ProjectTool[] {
+  return [...tools.filter(isMissing), ...tools.filter((tool) => !isMissing(tool))];
 }
 
 /** A tool as the "In use" list says it: the version in effect, or the one that is required and missing. */
