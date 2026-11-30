@@ -60,6 +60,12 @@ export const zh = {
   // 总览的图示：安装流水线与在用内容的地图。
   viewMap: "地图",
   viewList: "列表",
+  activityView: "动画：{name}",
+  activityConveyor: "传送带",
+  activityOrbit: "轨道仪表",
+  activityLoom: "织机",
+  activityLocks: "船闸",
+  activityRhythm: "节拍",
   conveyorResolve: "解析",
   conveyorDownload: "下载",
   conveyorVerify: "校验",

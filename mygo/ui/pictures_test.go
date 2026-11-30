@@ -113,6 +113,17 @@ func TestTheOverviewShowsAnInstallationOnTheConveyor(t *testing.T) {
 		t.Errorf("the conveyor opens the tasks, got %v", ta.app.shell.destination)
 	}
 	ta.button("Back")
+	// The other modes of the picture, which the settings keep.
+	for _, mode := range []struct{ name, value string }{{"Orbit", "orbit"}, {"Loom", "loom"}, {"Locks", "locks"}, {"Rhythm", "rhythm"}} {
+		ta.button(mode.name)
+		if got := ta.app.workspace.Settings.Settings().ActivityView; got != mode.value {
+			t.Errorf("after %s the settings keep %q", mode.name, got)
+		}
+		if _, ok := ta.picture("Installing maven 3.9.16"); !ok {
+			t.Errorf("no picture in the mode %s: %q", mode.name, ta.texts())
+		}
+		ta.snapshot("overview-installing-" + mode.value)
+	}
 	process.WriteStdout("Verifying checksum ...\n")
 	process.WriteStdout("Unpacking ...\n")
 	process.WriteStdout("Install maven@3.9.16 success!\n")

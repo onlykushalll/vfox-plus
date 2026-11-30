@@ -17,6 +17,7 @@ package picture_test
 import (
 	"image"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -29,6 +30,9 @@ import (
 // grew to (docs/en/dev/memory.md#motion-and-memory). Paths for the faces of the
 // conveyor grew the atlas of a phone to 4096 × 4096, 16 MB in each.
 func TestOnAPhoneThePicturesTakeNoLargeMasks(t *testing.T) {
+	if raceDetector {
+		t.Skip("measured without the race detector, which draws many times slower")
+	}
 	picture.Maskless(t)
 	// held is what the heap holds with a window of a phone that shows what build
 	// builds, after some seconds of it.
@@ -46,15 +50,19 @@ func TestOnAPhoneThePicturesTakeNoLargeMasks(t *testing.T) {
 	empty := held(func(kit.Ctx) {})
 	spec := picture.AtlasSpec{ID: "atlas", Map: exampleMap(), Bands: [3]string{"Projects", "Versions", "Plugins"},
 		Global: "Global", Description: "Map of this computer"}
-	pictures := held(func(k kit.Ctx) {
-		picture.Conveyor(k, conveyorSpec(stages[1].pipeline))
-		picture.Atlas(k, spec)
-	})
-	// An atlas of 1024 × 1024 takes 1 MB, one of 4096 × 4096 16 MB.
-	if grown := pictures - empty; grown > 6<<20 {
-		t.Errorf("the pictures hold %.1f MB more than an empty window", float64(grown)/(1<<20))
-	} else {
-		t.Logf("the pictures hold %.1f MB more than an empty window", float64(grown)/(1<<20))
+	for _, mode := range picture.Modes {
+		activity := conveyorSpec(history())
+		activity.Mode = mode
+		pictures := held(func(k kit.Ctx) {
+			picture.Activity(k, activity)
+			picture.Atlas(k, spec)
+		})
+		// An atlas of 1024 × 1024 takes 1 MB, one of 4096 × 4096 16 MB.
+		if grown := pictures - empty; grown > 6<<20 {
+			t.Errorf("%s: the pictures hold %.1f MB more than an empty window", mode, float64(grown)/(1<<20))
+		} else {
+			t.Logf("%s: the pictures hold %.1f MB more than an empty window", mode, float64(grown)/(1<<20))
+		}
 	}
 }
 
@@ -68,11 +76,21 @@ func TestThePicturesWithoutMasksLookAsThoseWithPaths(t *testing.T) {
 		width int
 		dark  bool
 	}{{"wide", 1000, false}, {"narrow", 380, true}} {
-		for _, stage := range stages {
-			// The soft edges differ by a few levels; a face in a wrong place by many.
-			alike(t, stage.name+" "+window.name, window.width, window.dark, 1000, func(k kit.Ctx) {
-				picture.Conveyor(k, conveyorSpec(stage.pipeline))
-			})
+		for _, mode := range picture.Modes {
+			// The soft edges differ by a few levels; a face in a wrong place by
+			// many. The arcs of the orbit, bars or paths, are soft along their
+			// whole length, as the banks of the rivers are.
+			share := 1000
+			if mode == picture.ModeOrbit {
+				share = 300
+			}
+			for _, stage := range stages {
+				spec := conveyorSpec(stage.pipeline)
+				spec.Mode = mode
+				alike(t, string(mode)+" "+stage.name+" "+window.name, window.width, window.dark, share, func(k kit.Ctx) {
+					picture.Activity(k, spec)
+				})
+			}
 		}
 		// The banks of the rivers, which are discs or bars, are soft along their
 		// whole length, which is more edge than the conveyor has.
@@ -92,7 +110,7 @@ func alike(t *testing.T, name string, width int, dark bool, share int, build fun
 			}
 			d := draw(t, width, 480, dark, true, build)
 			d.advance(2 * time.Second)
-			img = d.tester.Image()
+			img = d.picture(strings.ReplaceAll("alike-"+name+"-"+how, " ", "-"))
 		})
 		return img
 	}

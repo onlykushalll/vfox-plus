@@ -81,158 +81,6 @@ var stationMorphs = sync.OnceValue(func() [3]*shapes.Morph {
 	}
 })
 
-// ConveyorSpec describes a conveyor.
-type ConveyorSpec struct {
-	// ID identifies the picture among its siblings between builds.
-	ID string
-	// Pipeline is what the conveyor shows.
-	Pipeline scene.Pipeline
-	// Stations name the stages: resolve, download, verify and unpack.
-	Stations [4]string
-	// Failed names a stage that failed.
-	Failed string
-	// Percent writes how far a download has come, from 0 to 100.
-	Percent func(int) string
-	// Queued says how many installations wait.
-	Queued func(int) string
-	// Shelf names the shelf of the versions.
-	Shelf string
-	// Description names the picture for assistive technology.
-	Description string
-	// OnClick runs when the picture is clicked.
-	OnClick func()
-	// Height is the height of the picture in dp; 300 by default, and 260 where it
-	// is narrow.
-	Height float32
-	// Sideways turns the picture sideways only, as a finger drags it, so that a
-	// swipe up or down on it scrolls what holds it.
-	Sideways bool
-}
-
-// conveyorState is what a conveyor remembers between frames.
-type conveyorState struct {
-	task    int
-	station int
-	status  string
-	// since is when the parcel reached its station, and ended when its task
-	// ended; zero for what happened before the picture was first drawn, whose
-	// motion is over.
-	since, ended time.Time
-	seen         bool
-	turn         turn
-}
-
-// frame is what one painting of the conveyor draws: the positions on their
-// springs and the time.
-type frame struct {
-	spec                  ConveyorSpec
-	parcel                scene.Parcel
-	has                   bool
-	station               int
-	failed, done, running bool
-	// The springs.
-	x, fill, lid, gone, errored, tile, yaw float32
-	on, over, bad                          [4]float32
-	// text scales the text of the picture.
-	text float32
-	// since and ended are the moments of the state; still stops what moves with
-	// the time.
-	since, ended time.Time
-	still        bool
-}
-
-// Conveyor is the picture of the installations on their way, which turns when
-// it is dragged.
-func Conveyor(k kit.Ctx, s ConveyorSpec) ui.Element {
-	k.Key(s.ID)
-	el := ui.Box(k.Context).FillWidth().Cursor(ui.CursorGrab).Focusable().FocusRing(false).Label(s.Description)
-	memory := ui.Local(el, "conveyor", func() conveyorState { return conveyorState{} })
-	parcel, has := s.Pipeline.Shown()
-	station := scene.StationResolve
-	if has {
-		station = parcel.Station()
-	}
-	now := k.Now()
-	// next is whether another parcel took the place of the one that was shown.
-	next := false
-	if has && (parcel.Task != memory.task || !memory.seen) {
-		next = memory.seen
-		*memory = conveyorState{task: parcel.Task, station: station, status: parcel.Status, seen: true, turn: memory.turn}
-		if next {
-			memory.since = now
-		}
-	}
-	if station != memory.station {
-		memory.station, memory.since = station, now
-	}
-	if parcel.Status != memory.status {
-		memory.status = parcel.Status
-		if !parcel.Active() {
-			memory.ended = now
-		}
-	}
-
-	theme := k.Theme()
-	still := theme.Still(k.Preferences().ReduceMotion)
-	spatial, effects := theme.Motion.SlowSpatial.Anim(), theme.Motion.DefaultEffects.Anim()
-	f := frame{
-		spec: s, parcel: parcel, has: has, station: station, since: memory.since, ended: memory.ended, still: still, text: textScale(k),
-		failed:  has && parcel.Status == scene.StatusFailed,
-		done:    has && parcel.Status == scene.StatusSucceeded,
-		running: has && parcel.Status == scene.StatusRunning,
-	}
-	target := queueX
-	switch {
-	case has && f.done:
-		target = stationX[3]
-	case has:
-		target = stationX[min(station, 3)]
-	}
-	progress := float32(0)
-	switch {
-	case !has:
-	case station > 1 && !f.failed:
-		progress = 1
-	case parcel.Progress != nil:
-		progress = float32(*parcel.Progress)
-	}
-	if next {
-		// Another parcel starts at the queue, closed and empty, rather than where
-		// the one before it ended.
-		el.Jump("x", float32(queueX))
-		for _, key := range []string{"fill", "lid", "gone", "errored", "tile"} {
-			el.Jump(key, 0)
-		}
-	}
-	f.x = el.AnimateTo("x", float32(target), spatial)
-	f.fill = el.AnimateTo("fill", progress, effects)
-	f.lid = el.AnimateTo("lid", kit.Flag(station >= 3 && !f.failed), theme.Motion.DefaultSpatial.Anim())
-	f.gone = el.AnimateTo("gone", kit.Flag(f.done), theme.Motion.DefaultSpatial.Anim())
-	f.errored = el.AnimateTo("errored", kit.Flag(f.failed), effects)
-	f.tile = el.AnimateTo("tile", kit.Flag(f.done), theme.Motion.FastSpatial.Anim())
-	f.yaw, _ = memory.turn.follow(k, el, turnLimits{yaw: yawRange}, s.Sideways)
-	if memory.turn.clicked(el) && s.OnClick != nil {
-		s.OnClick()
-	}
-	for i := range 4 {
-		key := string(rune('0' + i))
-		running := f.running && i == station
-		f.on[i] = el.AnimateTo("on"+key, kit.Flag(running), theme.Motion.FastSpatial.Anim())
-		f.over[i] = el.AnimateTo("over"+key, kit.Flag(has && (f.done || i < station)), theme.Motion.FastSpatial.Anim())
-		f.bad[i] = el.AnimateTo("bad"+key, kit.Flag(f.failed && i == min(station, 3)), theme.Motion.FastSpatial.Anim())
-	}
-	colours := *k.Colors()
-	present(k, el, s.Description, s.OnClick, func(p *ui.Painter, r ui.Rect) { f.draw(p, r, &colours) })
-	height := s.Height
-	if height == 0 {
-		height = 300
-		if width, _ := k.Size(); width < narrowPicture {
-			height = 260
-		}
-	}
-	return el.Height(height)
-}
-
 // since is how long ago t was, and a long time for the zero time, whose motion
 // is over.
 func elapsed(now, t time.Time) time.Duration {
@@ -250,15 +98,10 @@ func smooth(u float64) float64 {
 	return u * u * (3 - 2*u)
 }
 
-// scenePainter draws the world of a conveyor.
-type scenePainter struct {
-	f    *frame
-	p    *ui.Painter
-	r    ui.Rect
-	cam  camera
-	cs   *kit.Palette
-	now  time.Time
-	spin float64
+// conveyorPainter draws the world of a conveyor.
+type conveyorPainter struct {
+	*painting
+	cam camera
 }
 
 // view is the camera that fits the conveyor into r, as it is seen before it is
@@ -323,48 +166,24 @@ func (f *frame) view(r ui.Rect) camera {
 	return cam
 }
 
-func (f *frame) draw(p *ui.Painter, r ui.Rect, cs *kit.Palette) {
-	cam := f.view(r)
-	now := p.Now()
-	spin := 0.0
-	if !f.still && f.running {
-		spin = float64(now.UnixMilli()%100000) / 1000
-	}
-	s := &scenePainter{f: f, p: p, r: r, cam: cam, cs: cs, now: now, spin: spin}
-	p.Clip(r, kit.CornerExtraLarge, func() {
-		p.Fill(r, cs.SurfaceContainerLow, 0)
-		s.floor()
-		s.queue()
-		s.belt()
-		s.stations()
-		s.bin(false)
-		s.parcel()
-		s.bin(true)
-		s.scan()
-		s.cubes()
-		s.name()
-		s.badges()
-		s.confetti()
-	})
-	if !f.still && s.moving() {
-		p.AnimationFrameRate(30)
-	}
+// conveyor draws the conveyor.
+func (s *painting) conveyor() {
+	c := &conveyorPainter{painting: s, cam: s.f.view(s.r)}
+	c.floor()
+	c.queue()
+	c.belt()
+	c.stations()
+	c.bin(false)
+	c.parcel()
+	c.bin(true)
+	c.scan()
+	c.cubes()
+	c.name()
+	c.badges()
+	c.confetti()
 }
 
-// moving reports whether something moves with the time: what runs, and the
-// motions that end by themselves.
-func (s *scenePainter) moving() bool {
-	f := s.f
-	if f.running {
-		return true
-	}
-	if f.failed && elapsed(s.now, f.ended) < binDelay+binTime {
-		return true
-	}
-	return f.done && elapsed(s.now, f.ended) < confettiTime
-}
-
-func (s *scenePainter) floor() {
+func (s *conveyorPainter) floor() {
 	colour := s.cs.Outline.Alpha(0.16)
 	for x := -6.5; x <= 6.5; x += 0.65 {
 		for z := -2.2; z <= 1.6; z += 0.65 {
@@ -374,7 +193,7 @@ func (s *scenePainter) floor() {
 	}
 }
 
-func (s *scenePainter) belt() {
+func (s *conveyorPainter) belt() {
 	cs, cam, p := s.cs, s.cam, s.p
 	for _, x := range []float64{-4.4, -2.2, 0, 2.2, 4.15} {
 		for _, z := range []float64{0.45, -0.45} {
@@ -400,7 +219,7 @@ func (s *scenePainter) belt() {
 }
 
 // stations draws the gantries of the stations and the shelf, from the back.
-func (s *scenePainter) stations() {
+func (s *conveyorPainter) stations() {
 	type item struct {
 		depth float64
 		draw  func()
@@ -422,7 +241,7 @@ func (s *scenePainter) stations() {
 	}
 }
 
-func (s *scenePainter) gantry(k int) {
+func (s *conveyorPainter) gantry(k int) {
 	cs, cam, p := s.cs, s.cam, s.p
 	x := stationX[k]
 	on, over, bad := s.f.on[k], s.f.over[k], s.f.bad[k]
@@ -443,7 +262,7 @@ func (s *scenePainter) gantry(k int) {
 	}
 }
 
-func (s *scenePainter) shelf() {
+func (s *conveyorPainter) shelf() {
 	cs, cam, p, f := s.cs, s.cam, s.p, s.f
 	for _, z := range []float64{-0.62, 0.62} {
 		cam.draw(p, solid{x: shelfX + z, y: -0.62, z: 0.42, w: 0.13, h: 2.0, d: 0.13, colour: cs.OutlineVariant, radius: 5})
@@ -483,7 +302,7 @@ func (s *scenePainter) shelf() {
 
 // queue draws the tray of the installations that wait, with a parcel for each of
 // the first two.
-func (s *scenePainter) queue() {
+func (s *conveyorPainter) queue() {
 	cs, cam, p, f := s.cs, s.cam, s.p, s.f
 	waiting := f.spec.Pipeline.Queue
 	cam.draw(p, solid{x: queueX, y: -0.62, z: 0, w: 1.35, h: 0.8, d: 1.1, colour: cs.SurfaceContainer, radius: 12})
@@ -508,7 +327,7 @@ func (s *scenePainter) queue() {
 
 // binSlide is how far the parcel of a failure has gone into the bin, from 0 to
 // 1.
-func (s *scenePainter) binSlide() float64 {
+func (s *conveyorPainter) binSlide() float64 {
 	if !s.f.failed {
 		return 0
 	}
@@ -518,7 +337,7 @@ func (s *scenePainter) binSlide() float64 {
 	return smooth(float64(elapsed(s.now, s.f.ended)-binDelay) / float64(binTime))
 }
 
-func (s *scenePainter) bin(front bool) {
+func (s *conveyorPainter) bin(front bool) {
 	if s.binSlide() <= 0 {
 		return
 	}
@@ -538,7 +357,7 @@ func (s *scenePainter) bin(front bool) {
 
 // parcel draws the parcel with the version that installs: its download fills it,
 // it opens while it unpacks, and it goes into the bin where it failed.
-func (s *scenePainter) parcel() {
+func (s *conveyorPainter) parcel() {
 	f, cs, cam, p := s.f, s.cs, s.cam, s.p
 	if !f.has || f.gone > 0.98 {
 		return
@@ -584,7 +403,7 @@ func (s *scenePainter) parcel() {
 				if f.still {
 					amplitude = 0
 				}
-				s.liquid(float32(fw), float32(fh), level, amplitude, base)
+				s.liquid(face, level, amplitude, base)
 			}
 			// The ribs of a container.
 			for u := float32(14); u < float32(fw)-8; u += 13 {
@@ -622,7 +441,7 @@ func (s *scenePainter) parcel() {
 }
 
 // name writes what the parcel holds under it.
-func (s *scenePainter) name() {
+func (s *conveyorPainter) name() {
 	f, cs, cam, p := s.f, s.cs, s.cam, s.p
 	if !f.has || f.gone > 0.5 {
 		return
@@ -635,7 +454,7 @@ func (s *scenePainter) name() {
 }
 
 // scan is the beam that checks the parcel at the third station.
-func (s *scenePainter) scan() {
+func (s *conveyorPainter) scan() {
 	f, cs, cam, p := s.f, s.cs, s.cam, s.p
 	if !f.running || f.station != 2 || f.still {
 		return
@@ -654,7 +473,7 @@ func (s *scenePainter) scan() {
 }
 
 // cubes are what the parcel unpacks, which fly to the shelf.
-func (s *scenePainter) cubes() {
+func (s *conveyorPainter) cubes() {
 	f, cs, cam, p := s.f, s.cs, s.cam, s.p
 	if f.still || !f.has || !f.running && !f.done || f.station < 3 || f.tile > 0.99 {
 		return
@@ -679,11 +498,10 @@ func (s *scenePainter) cubes() {
 // badges are the stations' signs: a circle that turns into a cookie while its
 // stage runs, a sun once it is over and a soft burst where it failed, with the
 // name of the stage over it.
-func (s *scenePainter) badges() {
+func (s *conveyorPainter) badges() {
 	f, cs, cam, p := s.f, s.cs, s.cam, s.p
 	morphs := stationMorphs()
 	active, finished, broken := morphs[0], morphs[1], morphs[2]
-	icons := [4]string{"search", "install", "verified", "unpack"}
 	for i := range 4 {
 		on, over, bad := f.on[i], f.over[i], f.bad[i]
 		at := cam.at(stationX[i], headY, -0.04)
@@ -701,27 +519,20 @@ func (s *scenePainter) badges() {
 		default:
 			rotation = float64(on) * s.spin * 0.9
 		}
-		background := mix(mix(mix(cs.SurfaceContainerHighest, cs.Primary, on), cs.TertiaryContainer, over), cs.ErrorContainer, bad)
-		foreground := mix(mix(mix(cs.OnSurfaceVariant, cs.OnPrimary, on), cs.OnTertiaryContainer, over), cs.OnErrorContainer, bad)
+		background, foreground := s.stageColours(i)
 		p.Shadow(ui.Rect{X: at.x - size*0.45, Y: at.y - size*0.45, W: size * 0.9, H: size * 0.9}, size*0.45, 0, 3, 8, 0, black.Alpha(0.18))
 		shapeAt(p, cubics, at.x, at.y, size, rotation, background)
-		name := icons[i]
-		switch {
-		case bad > 0.5:
-			name = "error"
-		case over > 0.5:
-			name = "check"
-		}
-		icon(p, name, at.x, at.y, size*0.56, foreground)
+		icon(p, s.stageIcon(i), at.x, at.y, size*0.56, foreground)
 		if i == 1 && on > 0.05 && !f.failed {
 			s.ring(at, size*0.72, float64(f.fill), on)
 		}
-		text := f.spec.Stations[i]
+		words := f.spec.Words
+		text := words.Names[i]
 		switch {
 		case bad > 0.5:
-			text = f.spec.Failed
-		case i == 1 && on > 0.5 && f.parcel.Progress != nil && f.spec.Percent != nil:
-			text += " " + f.spec.Percent(int(math.Round(float64(f.fill)*100)))
+			text = words.Failed
+		case i == 1 && on > 0.5 && f.parcel.Progress != nil && words.Percent != nil:
+			text += " " + words.Percent(int(math.Round(float64(f.fill)*100)))
 		}
 		chip(p, text, at.x, at.y-size*0.72-12*f.text-6*on, 11*f.text,
 			mix(mix(mix(cs.SurfaceContainer, cs.PrimaryContainer, on), cs.TertiaryContainer, over), cs.ErrorContainer, bad),
@@ -730,66 +541,8 @@ func (s *scenePainter) badges() {
 	}
 }
 
-// liquid fills a face of w by h units below level with a wave of the amplitude:
-// without masks in strips with the wave along their tops, as a path would take a
-// new mask of the glyph atlas at every frame.
-func (s *scenePainter) liquid(w, h, level, amplitude float32, colour ui.Color) {
-	p := s.p
-	wave := func(u float32) point {
-		return point{u, level + float32(math.Sin(float64(u)*0.09+s.spin*6))*amplitude}
-	}
-	if maskless(p) {
-		for u := float32(0); u < w; u += waveStep {
-			top := wave(u + waveStep/2).y
-			p.Fill(ui.Rect{X: u, Y: top, W: waveStep + 0.5, H: h - top}, colour, 0)
-			segment(p, wave(u), wave(u+waveStep), 2, colour)
-		}
-		return
-	}
-	var path ui.Path
-	path.MoveTo(0, h)
-	for u := float32(0); u <= w+3; u += 3 {
-		path.LineTo(u, wave(u).y)
-	}
-	path.LineTo(w, h)
-	path.Close()
-	p.FillPath(&path, colour)
-}
-
-// ring is the wavy ring of the download around its station: without masks bars of
-// one colour mixed over the ground, for the same reason as the liquid.
-func (s *scenePainter) ring(at point, radius float32, progress float64, alpha float32) {
-	cs, p := s.cs, s.p
-	bars := maskless(p)
-	colour := mix(cs.SurfaceContainerLow, cs.Primary, min(alpha, 1))
-	var path ui.Path
-	var last point
-	steps := max(2, int(120*progress))
-	wave := 1.9 * clamp01(progress*8) * clamp01((1-progress)*8)
-	if s.f.still {
-		wave = 0
-	}
-	for i := range steps + 1 {
-		a := -math.Pi/2 + float64(i)/float64(steps)*progress*math.Pi*2
-		r := float64(radius) + math.Sin(a*13-s.spin*9)*wave
-		next := point{at.x + float32(r*math.Cos(a)), at.y + float32(r*math.Sin(a))}
-		switch {
-		case i == 0:
-			path.MoveTo(next.x, next.y)
-		case bars:
-			segment(p, last, next, 3.5, colour)
-		default:
-			path.LineTo(next.x, next.y)
-		}
-		last = next
-	}
-	if !bars {
-		p.StrokePath(&path, 3.5, cs.Primary.Alpha(min(alpha, 1)))
-	}
-}
-
 // confetti bursts over the shelf when a version lands.
-func (s *scenePainter) confetti() {
+func (s *conveyorPainter) confetti() {
 	f, cs, cam, p := s.f, s.cs, s.cam, s.p
 	since := elapsed(s.now, f.ended)
 	if f.still || !f.done || since >= confettiTime {
@@ -798,13 +551,7 @@ func (s *scenePainter) confetti() {
 	t := float64(since) / float64(time.Second)
 	colours := []ui.Color{cs.Primary, cs.PrimaryFixedDim, cs.Tertiary, cs.Secondary, cs.TertiaryContainer}
 	outlines := [][]shapes.Cubic{shapes.ShapeCookie9.Cubics, shapes.ShapeClover4.Cubics, shapes.ShapeSunny.Cubics}
-	// The same pieces for a task in every frame: a small generator seeded by its
-	// number.
-	seed := int64(f.parcel.Task)*7919 + 7
-	random := func() float64 {
-		seed = (seed*1103515245 + 12345) & (1<<31 - 1)
-		return float64(seed) / (1 << 31)
-	}
+	random := seeded(f.parcel.Task)
 	for i := range 22 {
 		angle, speed := random()*math.Pi*2, 0.8+random()*1.8
 		vy := 1.2 + random()*1.9

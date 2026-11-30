@@ -27,6 +27,30 @@ func init() {
 			"List",
 			"列表",
 		},
+		"activityView": {
+			"Animation: {name}",
+			"动画：{name}",
+		},
+		"activityConveyor": {
+			"Conveyor",
+			"传送带",
+		},
+		"activityOrbit": {
+			"Orbit",
+			"轨道仪表",
+		},
+		"activityLoom": {
+			"Loom",
+			"织机",
+		},
+		"activityLocks": {
+			"Locks",
+			"船闸",
+		},
+		"activityRhythm": {
+			"Rhythm",
+			"节拍",
+		},
 		"conveyorResolve": {
 			"Resolve",
 			"解析",

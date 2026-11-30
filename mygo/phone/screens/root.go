@@ -60,9 +60,9 @@ type Root struct {
 	// quietUntil is until when the strip says nothing of a connection that broke
 	// while the phone was paired; see sessionStrip.
 	quietUntil time.Time
-	// overviewList is the choice between the map and the lists of what is in use,
-	// nil until it is read (see prefersList).
-	overviewList *bool
+	// overview are the choices of how the overview shows, nil until they are read
+	// (see overviewChoices).
+	overview *overviewView
 
 	// mu guards redraw, done and starting, which the goroutines of the calls reach
 	// (see Attach and Do).

@@ -181,6 +181,11 @@ jobs:
         # Linux set their text in installed.
         working-directory: mygo
         run: go test ./ui -run TestTheScreensAreWithinTheBudgets -count=1
+      - name: Measure what the pictures hold on a phone
+        # What the heap holds with the pictures as a phone draws them, which the job that checks and tests the code leaves
+        # out: the race detector draws it many times slower.
+        working-directory: mygo
+        run: go test ./ui/picture -run TestOnAPhoneThePicturesTakeNoLargeMasks -count=1
       - name: Install vfox
         env:
           GH_TOKEN: ${{ github.token }}

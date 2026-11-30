@@ -418,10 +418,31 @@ func icon(p *ui.Painter, name string, x, y, size float32, col ui.Color) {
 }
 
 // shapeAt fills a shape of the library of Material 3 centred at (x, y), turned
-// by rotation radians.
+// by rotation radians as it is drawn, so that its mask is the same however it
+// turns: what turns or grows through a transform takes no new masks of the glyph
+// atlas, which grows with them and keeps what it grew to
+// (docs/en/dev/memory.md#motion-and-memory).
 func shapeAt(p *ui.Painter, cubics []shapes.Cubic, x, y, size float32, rotation float64, col ui.Color) {
 	if col.A == 0 || size <= 0 {
 		return
 	}
-	p.FillPath(kit.ShapePath(cubics, ui.Rect{X: x - size/2, Y: y - size/2, W: size, H: size}, rotation), col)
+	fill := func() {
+		p.FillPath(kit.ShapePath(cubics, ui.Rect{X: x - size/2, Y: y - size/2, W: size, H: size}, 0), col)
+	}
+	if rotation == 0 {
+		fill()
+		return
+	}
+	p.Transform(ui.Rotation(float32(math.Mod(rotation, 2*math.Pi)*180/math.Pi)), x, y, fill)
+}
+
+// scaled draws what draw draws around c scaled by k.
+func scaled(p *ui.Painter, c point, k float32, draw func()) {
+	switch {
+	case k <= 0:
+	case k == 1:
+		draw()
+	default:
+		p.Transform(ui.Scaling(k, k), c.x, c.y, draw)
+	}
 }

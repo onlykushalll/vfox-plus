@@ -150,6 +150,35 @@
   "@viewList": {
     "description": "Lists what is in use, on the overview."
   },
+  "activityView": "Animation: {name}",
+  "@activityView": {
+    "description": "Names the button that chooses how the installations are pictured on the overview.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "activityConveyor": "Conveyor",
+  "@activityConveyor": {
+    "description": "The installations on a conveyor: a way to picture them on the overview."
+  },
+  "activityOrbit": "Orbit",
+  "@activityOrbit": {
+    "description": "The installations on an orbit: a way to picture them on the overview."
+  },
+  "activityLoom": "Loom",
+  "@activityLoom": {
+    "description": "The installations woven on a loom: a way to picture them on the overview."
+  },
+  "activityLocks": "Locks",
+  "@activityLocks": {
+    "description": "The installations going through the locks of a canal: a way to picture them on the overview."
+  },
+  "activityRhythm": "Rhythm",
+  "@activityRhythm": {
+    "description": "The installations as notes of a rhythm: a way to picture them on the overview."
+  },
   "conveyorResolve": "Resolve",
   "@conveyorResolve": {
     "description": "Stage of an installation: vfox finds out what to download."

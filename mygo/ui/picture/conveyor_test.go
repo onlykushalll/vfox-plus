@@ -25,12 +25,14 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/ui/picture"
 )
 
-func conveyorSpec(pipeline scene.Pipeline) picture.ConveyorSpec {
-	return picture.ConveyorSpec{
-		ID: "conveyor", Pipeline: pipeline, Description: "Installing java@21-tem",
-		Stations: [4]string{"Resolve", "Download", "Verify", "Unpack"}, Failed: "Failed", Shelf: "Versions",
-		Percent: func(p int) string { return strconv.Itoa(p) + "%" },
-		Queued:  func(n int) string { return strconv.Itoa(n) + " queued" },
+func conveyorSpec(pipeline scene.Pipeline) picture.ActivitySpec {
+	return picture.ActivitySpec{
+		ID: "conveyor", Pipeline: pipeline, Description: "Installing java@21-tem", Shelf: "Versions",
+		Words: picture.StageWords{
+			Names: [5]string{"Resolve", "Download", "Verify", "Unpack", "Installed"}, Failed: "Failed", Cancelled: "Cancelled",
+			Percent: func(p int) string { return strconv.Itoa(p) + "%" },
+		},
+		Queued: func(n int) string { return strconv.Itoa(n) + " queued" },
 	}
 }
 
@@ -73,7 +75,7 @@ func TestTheConveyorShowsEachStage(t *testing.T) {
 			dark  bool
 		}{{"wide", 1000, false}, {"narrow", 380, true}} {
 			spec := conveyorSpec(stage.pipeline)
-			d := draw(t, window.width, 300, window.dark, false, func(k kit.Ctx) { picture.Conveyor(k, spec) })
+			d := draw(t, window.width, 300, window.dark, false, func(k kit.Ctx) { picture.Activity(k, spec) })
 			d.advance(2 * time.Second)
 			d.picture("conveyor-" + stage.name + "-" + window.name)
 		}
@@ -85,7 +87,7 @@ func TestTheConveyorShowsEachStage(t *testing.T) {
 func TestTheConveyorMovesToTheNextStageAndRests(t *testing.T) {
 	current := parcel("running", vfox.StageDownloading, 0.42)
 	pipeline := scene.Pipeline{Current: &current}
-	d := draw(t, 900, 300, false, false, func(k kit.Ctx) { picture.Conveyor(k, conveyorSpec(pipeline)) })
+	d := draw(t, 900, 300, false, false, func(k kit.Ctx) { picture.Activity(k, conveyorSpec(pipeline)) })
 	d.advance(time.Second)
 	current = parcel("running", vfox.StageUnpacking, 1)
 	d.tester.Frame()
@@ -110,7 +112,7 @@ func TestTheConveyorMovesToTheNextStageAndRests(t *testing.T) {
 // With less motion the picture is that of the stage, which does not move.
 func TestTheConveyorStandsStillWithLessMotion(t *testing.T) {
 	spec := conveyorSpec(stages[1].pipeline)
-	d := draw(t, 900, 300, false, true, func(k kit.Ctx) { picture.Conveyor(k, spec) })
+	d := draw(t, 900, 300, false, true, func(k kit.Ctx) { picture.Activity(k, spec) })
 	d.advance(100 * time.Millisecond)
 	first := d.picture("conveyor-reduced")
 	d.advance(700 * time.Millisecond)

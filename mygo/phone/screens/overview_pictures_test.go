@@ -87,7 +87,7 @@ func TestTheOverviewDrawsTheMapOrListsWhatIsInUse(t *testing.T) {
 	if _, ok := tt.Find(description); ok {
 		t.Error("the map shows beside the lists")
 	}
-	if !loadOverviewList() {
+	if !loadOverviewView().List {
 		t.Error("the choice of the lists is not kept")
 	}
 	// Another window of the same phone reads the choice.
@@ -102,7 +102,7 @@ func TestTheOverviewDrawsTheMapOrListsWhatIsInUse(t *testing.T) {
 		t.Fatalf("Click(Map): %v", err)
 	}
 	pairWaitUntil(t, tt, "the map again", func() bool { _, ok := tt.Find(description); return ok })
-	if loadOverviewList() {
+	if loadOverviewView().List {
 		t.Error("the choice of the map is not kept")
 	}
 }
@@ -162,6 +162,24 @@ func TestTheOverviewShowsTheInstallationOnTheConveyor(t *testing.T) {
 		t.Errorf("the conveyor says nothing of the installation: %q", tt.Texts())
 	}
 	pairSavePicture(t, tt, "overview-conveyor-zh")
+	// The other modes of the picture, from the choice in the header, which the
+	// phone keeps.
+	current := "传送带"
+	for _, mode := range []struct{ name, want string }{{"轨道仪表", "orbit"}, {"织机", "loom"}, {"船闸", "locks"}, {"节拍", "rhythm"}} {
+		if err := tt.Click("动画：" + current); err != nil {
+			t.Fatalf("open the choice at %s: %v", current, err)
+		}
+		current = mode.name
+		tt.Frame()
+		if err := tt.Click(mode.name); err != nil {
+			t.Fatalf("Click(%s): %v", mode.name, err)
+		}
+		tt.Frame()
+		if got := loadOverviewView().Activity; got != mode.want {
+			t.Errorf("after %s the phone keeps %q, want %q", mode.name, got, mode.want)
+		}
+		pairSavePicture(t, tt, "overview-"+mode.want+"-zh")
+	}
 }
 
 // TestAComputerWithoutPicturesHasTheLists checks an older computer, which answers

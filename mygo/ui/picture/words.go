@@ -14,10 +14,10 @@
 
 package picture
 
-// What the desktop and the phone app say beside the pictures: the stages of an
-// installation in a row of chips under the conveyor, and the messages of a
-// parcel and of a node, which both applications keep under the same keys
-// (docs/en/dev/ui-spec.md#overview).
+// What the desktop and the phone app say beside the pictures: the choice of how
+// the installations are pictured, the stages of an installation in a row of chips
+// under the picture, and the messages of a parcel and of a node, which both
+// applications keep under the same keys (docs/en/dev/ui-spec.md#overview).
 
 import (
 	"github.com/egoist/mygo/ui"
@@ -25,6 +25,26 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/core/scene"
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
 )
+
+// modeNames are the keys of the messages that name the modes of the picture of
+// the installations, which both applications keep, and their icons.
+var modeNames = map[Mode]struct{ message, icon string }{
+	ModeConveyor: {"activityConveyor", "modeConveyor"},
+	ModeOrbit:    {"activityOrbit", "modeOrbit"},
+	ModeLoom:     {"activityLoom", "modeLoom"},
+	ModeLocks:    {"activityLocks", "modeLocks"},
+	ModeRhythm:   {"activityRhythm", "modeRhythm"},
+}
+
+// ModeSegments are the buttons of the choice between the modes of the picture of
+// the installations, named by the messages that text answers.
+func ModeSegments(text func(key string) string) []kit.Segment {
+	segments := make([]kit.Segment, len(Modes))
+	for i, mode := range Modes {
+		segments[i] = kit.Segment{Value: string(mode), Label: text(modeNames[mode].message), Icon: modeNames[mode].icon}
+	}
+	return segments
+}
 
 // ParcelMessage is the key of the message that says what an installation does, or
 // did; its arguments are the name and the version of the parcel.

@@ -50,6 +50,10 @@ type ButtonGroupSpec struct {
 	// Collapse makes the group a dropdown when its segments do not fit MaxWidth even when they give up all that they can:
 	// the choice stays one choice, in the room that there is.
 	Collapse bool
+	// CollapsedName makes a group that collapses an icon button with the icon of the selected segment, which opens a menu
+	// of them all, rather than a dropdown: for the header of a section, which has no room for a field. It names the
+	// button, given the label of the selected segment.
+	CollapsedName func(selected string) string
 }
 
 // segmentFit is how the segments of a group are drawn: with their icons or without, and with so much padding at each
@@ -104,13 +108,37 @@ func (g ButtonGroupSpec) dropdown(c Ctx) ui.Element {
 	return Dropdown(c, DropdownSpec{ID: g.ID, Value: g.Selected, Choices: choices, OnSelect: g.OnSelect, Width: g.MaxWidth, Disabled: g.OnSelect == nil})
 }
 
+// menu is the group as an icon button with the icon of the selected segment, which has the choices in a menu.
+func (g ButtonGroupSpec) menu(c Ctx) ui.Element {
+	items := make([]MenuItem, len(g.Segments))
+	selected := Segment{}
+	for i, s := range g.Segments {
+		if s.Value == g.Selected {
+			selected = s
+		}
+		items[i] = MenuItem{Label: s.Label, Icon: s.Icon, Selected: s.Value == g.Selected, OnClick: func() {
+			if s.Value != g.Selected {
+				g.OnSelect(s.Value)
+			}
+		}}
+	}
+	return IconButton(c, IconButtonSpec{
+		ID: g.ID, Kind: TonalIconButton, Icon: selected.Icon, Tooltip: g.CollapsedName(selected.Label),
+		Menu: items, MenuAlignEnd: true, Disabled: g.OnSelect == nil,
+	})
+}
+
 // ButtonGroup is a connected button group with a single selection
 // (docs/en/dev/design-system.md#components): the outer corners are fully round, the
 // inner ones 8 dp; the selected button becomes fully round, and a button that is
 // pressed pinches its inner corners to 4 dp.
 func ButtonGroup(c Ctx, g ButtonGroupSpec) ui.Element {
 	fit, fits := g.fit(c)
-	if !fits && g.Collapse {
+	switch {
+	case fits || !g.Collapse:
+	case g.CollapsedName != nil:
+		return g.menu(c)
+	default:
 		return g.dropdown(c)
 	}
 	if hasKey(g.ID) {

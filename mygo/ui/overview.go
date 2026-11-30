@@ -86,7 +86,7 @@ func (a *App) overviewPage(k kit.Ctx) {
 	}).Grow(1)
 }
 
-// activitySection is what installs, on the conveyor, and the tasks that run and
+// activitySection is what installs, in its picture, and the tasks that run and
 // wait; none without either.
 func (a *App) activitySection(k kit.Ctx, active []*state.VfoxTask) {
 	pipeline := layout.NewPipeline(a.workspace.Tasks.Tasks())
@@ -95,8 +95,8 @@ func (a *App) activitySection(k kit.Ctx, active []*state.VfoxTask) {
 		return
 	}
 	mui.Column(k.Key("activity")).Children(func() {
-		a.tasksHeader(k, a.T("overviewActivity"))
-		a.conveyorCard(k, pipeline)
+		a.activityHeader(k)
+		a.activityCard(k, pipeline)
 		if len(active) > 0 {
 			a.taskList(k, active).Margin(gapM, 0, 0, 0)
 		}
@@ -117,9 +117,12 @@ func (a *App) taskSection(k kit.Ctx, id, title string, tasks []*state.VfoxTask) 
 
 // tasksHeader is the title of a group of tasks, with the way to all of them.
 func (a *App) tasksHeader(k kit.Ctx, title string) {
-	kit.GroupHeader(k, title, func() {
-		kit.Button(k, kit.ButtonSpec{ID: "all-tasks", Kind: kit.TextButton, Label: a.T("tasksAll"), OnClick: a.showTasks})
-	})
+	kit.GroupHeader(k, title, func() { a.allTasksButton(k) })
+}
+
+// allTasksButton is the way to all tasks.
+func (a *App) allTasksButton(k kit.Ctx) {
+	kit.Button(k, kit.ButtonSpec{ID: "all-tasks", Kind: kit.TextButton, Label: a.T("tasksAll"), OnClick: a.showTasks})
 }
 
 // taskList is the segmented list of tasks.

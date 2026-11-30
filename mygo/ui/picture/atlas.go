@@ -780,7 +780,7 @@ func (a *atlas) shore(p *ui.Painter, cam camera, cs *kit.Palette, land ui.Color,
 			{0.62, 0.14, 0.1, 0.52, shapes.ShapeClover4.Cubics, cs.Tertiary},
 		} {
 			c := cam.at(at.x+tree.x, tree.y, at.z+tree.z)
-			shapeAt(p, tree.cubics, c.x, c.y, nodeSize*tree.size*s, 0, tint(tree.colour))
+			scaled(p, c, s, func() { shapeAt(p, tree.cubics, c.x, c.y, nodeSize*tree.size, 0, tint(tree.colour)) })
 		}
 		a.reeds(p, cam, tint(mix(land, cs.Tertiary, 0.75)), ground{at.x + 0.7, at.z - 0.18}, n.ID)
 	}
@@ -821,15 +821,20 @@ func (a *atlas) name(n scene.Node) string {
 }
 
 // node draws a node: its shape, with its name under it, or for a version its
-// pill.
+// pill. It grows as it appears and as it is pointed at.
 func (a *atlas) node(p *ui.Painter, cs *kit.Palette, n scene.Node, at point, runes int) {
 	shown := a.looks[n.ID]
 	grown := a.appear(n)
 	if grown <= 0 {
 		return
 	}
-	size := nodeSize * (1 + 0.18*shown.grow) * grown
 	tint := func(c ui.Color) ui.Color { return c.Alpha((1 - 0.6*shown.fade) * min(grown, 1)) }
+	scaled(p, at, (1+0.18*shown.grow)*grown, func() { a.shape(p, cs, n, at, runes, tint) })
+}
+
+// shape draws a node at its place, at the size that it has once it has appeared.
+func (a *atlas) shape(p *ui.Painter, cs *kit.Palette, n scene.Node, at point, runes int, tint func(ui.Color) ui.Color) {
+	size := float32(nodeSize)
 	switch n.Kind {
 	case scene.KindGlobal:
 		p.Shadow(square(at, size*0.9), size*0.45, 0, 2, 6, 0, tint(black.Alpha(0.16)))

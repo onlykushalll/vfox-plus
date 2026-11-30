@@ -93,7 +93,7 @@ func TestADragThatLeavesThePictureGoesOn(t *testing.T) {
 		return draw(t, 900, 500, false, false, func(k kit.Ctx) {
 			spec := conveyorSpec(scene.Pipeline{})
 			spec.OnClick = func() { clicks++ }
-			picture.Conveyor(k, spec)
+			picture.Activity(k, spec)
 		})
 	}
 	flick := func(pause bool) *drawing {
@@ -132,7 +132,7 @@ func TestADragThatLeavesThePictureGoesOn(t *testing.T) {
 // The beam scans a parcel that was being verified when the picture appeared.
 func TestTheBeamScansAParcelThatWasThere(t *testing.T) {
 	spec := conveyorSpec(scene.Pipeline{Current: ptr(parcel("running", vfox.StageVerifying, 1))})
-	d := draw(t, 900, 300, false, false, func(k kit.Ctx) { picture.Conveyor(k, spec) })
+	d := draw(t, 900, 300, false, false, func(k kit.Ctx) { picture.Activity(k, spec) })
 	d.advance(3 * time.Second)
 	// Under the signs, which spin while their stage runs, only the beam moves.
 	below := func(name string) image.Image {
@@ -153,7 +153,7 @@ func TestACancelledInstallationUnpacksNothing(t *testing.T) {
 	shown := func(reduced bool) *drawing {
 		current := parcel("running", vfox.StageUnpacking, 1)
 		pipeline := scene.Pipeline{Current: &current}
-		d := draw(t, 900, 300, false, reduced, func(k kit.Ctx) { picture.Conveyor(k, conveyorSpec(pipeline)) })
+		d := draw(t, 900, 300, false, reduced, func(k kit.Ctx) { picture.Activity(k, conveyorSpec(pipeline)) })
 		d.advance(800 * time.Millisecond)
 		pipeline = scene.Pipeline{Ended: []scene.Parcel{parcel("cancelled", vfox.StageUnpacking, 1)}}
 		d.tester.Frame()

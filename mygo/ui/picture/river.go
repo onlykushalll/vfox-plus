@@ -324,13 +324,7 @@ type hues struct{ rim, water, light, deep ui.Color }
 // riverHues are the colours of the river of the plugin sdk, from the colours of its
 // avatar.
 func riverHues(cs *kit.Palette, land ui.Color, sdk string) hues {
-	accent := cs.Primary
-	switch background, _ := kit.AvatarColors(cs, sdk); background {
-	case cs.Secondary:
-		accent = cs.Secondary
-	case cs.TertiaryContainer:
-		accent = cs.Tertiary
-	}
+	accent := accentOf(cs, sdk)
 	h := hues{rim: mix(land, accent, 0.62), water: mix(land, accent, 0.36)}
 	h.light = mix(h.water, cs.Surface, 0.7)
 	h.deep = mix(h.water, accent, 0.55)

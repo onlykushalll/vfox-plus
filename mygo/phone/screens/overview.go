@@ -118,7 +118,7 @@ func recentTasks(tasks []remote.Task) []remote.Task {
 	return ended[:min(len(ended), overviewRecent)]
 }
 
-// overviewActivity is what installs, on the conveyor, and the tasks that wait or
+// overviewActivity is what installs, in its picture, and the tasks that wait or
 // run; nothing without either.
 func (r *Root) overviewActivity(k kit.Ctx, active []remote.Task) {
 	pictured, loaded := r.service.Scene().Value()
@@ -129,8 +129,8 @@ func (r *Root) overviewActivity(k kit.Ctx, active []remote.Task) {
 		return
 	}
 	ui.Column(k.Key("activity")).Children(func() {
-		r.tasksHeader(k, i18n.Text("activity"))
-		r.conveyor(k, pictured.Pipeline)
+		r.activityHeader(k)
+		r.activity(k, pictured.Pipeline)
 		if len(active) > 0 {
 			r.taskRows(k, active).Margin(12, 0, 0, 0)
 		}
@@ -149,9 +149,12 @@ func (r *Root) overviewTasks(k kit.Ctx, id, title string, tasks []remote.Task) {
 // tasksHeader is the title of a group of tasks, with the button that shows all of
 // them.
 func (r *Root) tasksHeader(k kit.Ctx, title string) {
-	kit.GroupHeader(k, title, func() {
-		kit.Button(k, kit.ButtonSpec{ID: "allTasks", Kind: kit.TextButton, Label: i18n.Text("allTasks"), OnClick: r.openTasks})
-	}).AlignItems(ui.Center)
+	kit.GroupHeader(k, title, func() { r.allTasksButton(k) }).AlignItems(ui.Center)
+}
+
+// allTasksButton is the button that shows all tasks.
+func (r *Root) allTasksButton(k kit.Ctx) {
+	kit.Button(k, kit.ButtonSpec{ID: "allTasks", Kind: kit.TextButton, Label: i18n.Text("allTasks"), OnClick: r.openTasks})
 }
 
 // taskRows is the segmented list of tasks.

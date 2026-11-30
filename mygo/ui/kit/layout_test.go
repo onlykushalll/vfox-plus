@@ -122,6 +122,36 @@ func TestAButtonGroupThatMayCollapseIsADropdownWhenItDoesNotFit(t *testing.T) {
 	}
 }
 
+// A group that collapses to a button with a menu shows the icon of the choice, named by it, and offers every choice
+// in the menu.
+func TestAButtonGroupThatCollapsesToAMenuChoosesFromIt(t *testing.T) {
+	var chosen []string
+	h := drawnAtScale(t, 400, 1, func(c Ctx) {
+		ui.Column(c.Context).Padding(16).Children(func() {
+			ButtonGroup(c, ButtonGroupSpec{
+				ID: "mode", Selected: "orbit", MaxWidth: 120, Collapse: true,
+				Segments:      []Segment{{Value: "conveyor", Label: "Conveyor", Icon: "check"}, {Value: "orbit", Label: "Orbit", Icon: "info"}},
+				OnSelect:      func(value string) { chosen = append(chosen, value) },
+				CollapsedName: func(name string) string { return "Animation: " + name },
+			})
+		})
+	})
+	if _, ok := h.node(RoleButton, "Animation: Orbit"); !ok {
+		t.Fatalf("no button of the choice: %+v", h.env.Reg.Nodes())
+	}
+	h.click("Animation: Orbit")
+	h.tester.Advance(time.Second)
+	h.click("Orbit")
+	h.tester.Advance(time.Second)
+	h.click("Animation: Orbit")
+	h.tester.Advance(time.Second)
+	h.click("Conveyor")
+	h.tester.Advance(time.Second)
+	if len(chosen) != 1 || chosen[0] != "conveyor" {
+		t.Errorf("chosen %q, want the conveyor once: the choice that holds is not chosen again", chosen)
+	}
+}
+
 // A label that is told its limit does not grow with the text scale of the system beyond it: at 200 % it is as wide as the same
 // word is at the cap of 130 %, and narrower than the one that has none. (Not a ratio of the widths: the width of a word is not
 // in proportion to the size of the font in every engine, which sets a word at 18 dp with another tracking than at 28.)

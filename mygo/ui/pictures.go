@@ -14,11 +14,13 @@
 
 package ui
 
-// The pictures of the overview: the conveyor of the installations with its
-// stages in words, and the map of what is in use
+// The pictures of the overview: that of the installations, in the mode that the
+// user chooses, with its stages in words, and the map of what is in use
 // (docs/en/dev/ui-spec.md#overview).
 
 import (
+	mui "github.com/egoist/mygo/ui"
+
 	"github.com/version-fox/vfox-plus/mygo/core"
 	"github.com/version-fox/vfox-plus/mygo/core/scene"
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
@@ -30,27 +32,49 @@ import (
 
 // The values of the choice between the map and the lists of what is in use,
 // which gives up its icons, and at last becomes a dropdown, where it would be
-// wider than viewChoiceWidth dp or than viewChoiceShare of the page.
+// wider than viewChoiceWidth dp or than viewChoiceShare of the page. The choice
+// of the picture of the installations gives up its icons too, and becomes a
+// button with a menu beyond modeChoiceShare of the page.
 const (
 	viewMap         = "map"
 	viewList        = "list"
 	viewChoiceWidth = 240
 	viewChoiceShare = 0.55
+	modeChoiceShare = 0.6
 )
 
-// conveyorCard is the conveyor of the installations and, under it, the stages
-// of the one that it shows.
-func (a *App) conveyorCard(k kit.Ctx, pipeline scene.Pipeline) {
+// activityHeader is the title of what installs, with the choice of how it is
+// pictured, which the settings keep, and the way to all tasks.
+func (a *App) activityHeader(k kit.Ctx) {
+	kit.GroupHeader(k, a.T("overviewActivity"), func() {
+		kit.ButtonGroup(k, kit.ButtonGroupSpec{
+			ID: "activity-view", Selected: string(a.activityMode()), MaxWidth: a.pageWidth(k) * modeChoiceShare, Collapse: true,
+			OnSelect: func(value string) {
+				a.updateSettings(func(s *settings.AppSettings) { s.ActivityView = value })
+			},
+			Segments:      picture.ModeSegments(func(key string) string { return a.T(key) }),
+			CollapsedName: func(name string) string { return a.T("activityView", "name", name) },
+		}).Margin(0, gapS, 0, 0)
+		a.allTasksButton(k)
+	}).AlignItems(mui.Center)
+}
+
+// activityMode is the mode of the picture of the installations.
+func (a *App) activityMode() picture.Mode {
+	return picture.ParseMode(a.workspace.Settings.Settings().ActivityView)
+}
+
+// activityCard is the picture of the installations on their way and, under it,
+// the stages of the one that it shows.
+func (a *App) activityCard(k kit.Ctx, pipeline scene.Pipeline) {
 	parcel, shown := pipeline.Shown()
 	description := a.T("conveyorQueued", "count", len(pipeline.Queue))
 	if shown {
 		description = a.parcelSays(parcel)
 	}
-	picture.Conveyor(k, picture.ConveyorSpec{
-		ID: "conveyor", Pipeline: pipeline, Description: description,
-		Stations: [4]string{a.T("conveyorResolve"), a.T("conveyorDownload"), a.T("conveyorVerify"), a.T("conveyorUnpack")},
-		Failed:   a.T("conveyorFailed"), Shelf: a.T("conveyorShelf"),
-		Percent: func(percent int) string { return a.T("conveyorPercent", "percent", percent) },
+	picture.Activity(k, picture.ActivitySpec{
+		ID: "activity", Mode: a.activityMode(), Pipeline: pipeline, Description: description,
+		Words: a.stageWords(), Shelf: a.T("conveyorShelf"),
 		Queued:  func(count int) string { return a.T("conveyorQueued", "count", count) },
 		OnClick: a.showTasks,
 	})

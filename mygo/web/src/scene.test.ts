@@ -131,7 +131,7 @@ describe("what the pictures say", () => {
   it("uses the words of the other interfaces", () => {
     for (const [language, messages] of [["en", en], ["zh", zh]] as const) {
       const shared = JSON.parse(readFileSync(new URL(`../../../shared/i18n/app_${language}.arb`, import.meta.url), "utf8")) as Record<string, string>;
-      const keys = Object.keys(messages).filter((key) => /^(conveyor|map[A-Z]|viewMap|viewList)/.test(key));
+      const keys = Object.keys(messages).filter((key) => /^(activity[A-Z]|conveyor|map[A-Z]|viewMap|viewList)/.test(key));
       expect(keys.length).toBeGreaterThan(25);
       for (const key of keys) expect((messages as Record<string, string>)[key], `${language} ${key}`).toBe(shared[key]);
     }

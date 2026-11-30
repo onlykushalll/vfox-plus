@@ -60,6 +60,12 @@ export const en = {
   // The pictures of the overview: the conveyor of the installations and the map of what is in use.
   viewMap: "Map",
   viewList: "List",
+  activityView: "Animation: {name}",
+  activityConveyor: "Conveyor",
+  activityOrbit: "Orbit",
+  activityLoom: "Loom",
+  activityLocks: "Locks",
+  activityRhythm: "Rhythm",
   conveyorResolve: "Resolve",
   conveyorDownload: "Download",
   conveyorVerify: "Verify",
