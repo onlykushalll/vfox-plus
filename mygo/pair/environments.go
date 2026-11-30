@@ -19,6 +19,7 @@ package pair
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"github.com/version-fox/vfox-plus/mygo/core/env"
@@ -33,10 +34,23 @@ type EnvironmentDTO struct {
 	Detail  string `json:"detail,omitempty"`
 	Project string `json:"project,omitempty"`
 	Running bool   `json:"running"`
-	// Starting reports that it is being started.
+	// Starting reports that it is being started, or an SSH host connected to.
 	Starting bool `json:"starting,omitempty"`
 	// Vfox is the state of vfox there, once something asked for it.
 	Vfox *VfoxDTO `json:"vfox,omitempty"`
+	// Failure is why an SSH host cannot be reached: why the latest connection to
+	// it failed, or why vfox could not be checked there since.
+	Failure *SSHFailureDTO `json:"failure,omitempty"`
+}
+
+// SSHFailureDTO is why the computer cannot reach an SSH host.
+type SSHFailureDTO struct {
+	// Reason is an env.SSHFailure.
+	Reason string `json:"reason"`
+	// Command connects to the host in a terminal of the computer.
+	Command string `json:"command,omitempty"`
+	// Message is what ssh, or the computer, said.
+	Message string `json:"message,omitempty"`
 }
 
 // EnvironmentsDTO are the environments, the machine of the application first.
@@ -62,10 +76,38 @@ func (s *Server) environmentsDTO() EnvironmentsDTO {
 				vfox := vfoxDTO(model)
 				one.Vfox = &vfox
 			}
+			if info.Kind == env.KindSSH {
+				one.Failure = sshFailureDTO(info, model)
+			}
 		}
 		dto.Environments = append(dto.Environments, one)
 	}
 	return dto
+}
+
+// sshFailureDTO is why the SSH host of info cannot be reached, or nil: the
+// failure of the latest connection while it is not connected, and of the latest
+// check of vfox while it is.
+func sshFailureDTO(info env.Info, model *state.EnvModel) *SSHFailureDTO {
+	var err error
+	switch {
+	case !info.Running:
+		err = model.StartFailure()
+	case model.Vfox.Availability() == state.VfoxBroken:
+		err = model.Vfox.Error()
+		// A host whose vfox fails is reached.
+		if !errors.As(err, new(*env.SSHError)) {
+			return nil
+		}
+	}
+	if err == nil {
+		return nil
+	}
+	var failure *env.SSHError
+	if errors.As(err, &failure) {
+		return &SSHFailureDTO{Reason: string(failure.Failure), Command: failure.Command, Message: failure.Message}
+	}
+	return &SSHFailureDTO{Reason: string(env.SSHFailed), Message: err.Error()}
 }
 
 // modelKey is the key of the model of the environment of a request.
