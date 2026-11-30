@@ -61,7 +61,9 @@
 **总览**显示 vfox 的版本与刷新按钮；**进行中**（Activity）画出正在安装的版本及 vfox 所在阶段（解析、下载、校验、解压），
 画法由页眉选择（**传送带** Conveyor、**轨道仪表** Orbit、**织机** Loom、**船闸** Locks 或**节拍** Rhythm），下面是排队与运行
 中的任务；**待处理**（Needs attention）列出缺版本的项目（带**补齐**（Install））、电脑上 vfox 尚未管理的 SDK（带**查看**
-（View），打开其页面逐个或全部链接、添加插件），以及健康检查的结果（最严重的在前，其余点**显示全部**（Show all）查看），各带能做的操作，如**重装**（Reinstall）、**纳入**
+（View），打开**电脑上的 SDK**（SDKs on the computer）页面：按 SDK 列出其他工具安装的版本，可按来源筛选，点**链接**
+（Link），插件未添加时点**添加并链接**（Add and link），也可以多选后点**链接所选**（Link N selected）；目录里还装着其他程序
+的安装，在插件添加后提供**用 vfox 安装**（Install with vfox）），以及健康检查的结果（最严重的在前，其余点**显示全部**（Show all）查看），各带能做的操作，如**重装**（Reinstall）、**纳入**
 （Adopt）或**取消链接**（Unlink），点开看改了什么；**在用版本**（In use）是项目、它们使用的版本与插件组成的河流地图，也可以
 换成**列表**（List）：每个 SDK 的全局版本与每个项目用到的版本。左右拖动地图或传送带可以转动它，点地图上的节点打开它代表的
 东西。下面的**终端**（Terminals）列出电脑上的各种 Shell 以及是否激活了 vfox；展开一个查看激活命令并点**复制**（Copy）。
@@ -84,7 +86,7 @@ in a terminal），按所选 Shell 说明。没有任务在运行时，**最近�
 
 点开一个插件进入它的页面。**添加版本**（Add version）下载版本，**链接本机已有…**（Link one on this computer…）
 把 PC 上已有的 SDK 纳入 vfox-plus，**按名称安装…**（Install by name…）安装下载列表里没有的版本。能在 PC 上查找
-SDK 的插件，会把找到的列在**本机发现**（Found on this computer）下，每个带**链接**（Link）。**版本**（Versions）页签
+SDK 的插件，会把找到的列在**本机发现**（Found on this computer）下，每个带**链接**（Link），其他工具安装的也一并列出。**版本**（Versions）页签
 列出已安装版本，带**全局**（Global）、使用它的项目、**链接**（Linked）或它所复制的版本等标签；每个版本可以**设为全局**
 （Use globally）、**重装**（Reinstall）、**命名别名**（Name alias）或**卸载**（Uninstall）。**选项**（Options）页签只在
 插件有选项时出现，包含**插件变量**（Plugin variables，每项都有**更改**（Change））、**版本文件**（Version files）、

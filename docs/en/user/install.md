@@ -2,8 +2,9 @@
 
 > [简体中文](../../zh-CN/user/install.md)
 
-Install [vfox](https://vfox.dev/guides/quick-start.html) first: vfox-plus
-drives it and cannot work without it.
+vfox-plus drives [vfox](https://vfox.dev/guides/quick-start.html) and cannot
+work without it: install vfox first, or let the application install it once it
+runs (see [When vfox is missing](using.md#when-vfox-is-missing)).
 
 ## Linux
 

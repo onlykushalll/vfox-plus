@@ -61,7 +61,9 @@ colour.
 - Shows what is in use, what needs attention and the health of your installed SDKs, at a glance: a map
   of your projects, versions and plugins drawn as a watershed, and the installations on a conveyor, an
   orbit, a loom, canal locks or a rhythm, on the desktop, in the browser and on the phone.
-- Finds the SDKs of the computer that vfox does not manage yet and links those that you choose, tells when
+- Finds the SDKs of the computer that vfox does not manage yet, those that version managers such as nvm,
+  SDKMAN! or pyenv and package managers such as Homebrew, apt or Scoop installed among them, and links those
+  that you choose, adding their plugins; tells when
   an SDK changed since vfox installed or linked it, such as after `flutter upgrade`, and lists the shells of
   the computer (PowerShell, Command Prompt, Git Bash, WSL distributions and more) with whether vfox is
   activated in each, activating it when you ask, and offers to download those that it lacks from their official
@@ -94,8 +96,9 @@ colour.
   allow it, and keeps running without its window for them, see
   [Other devices and the lightweight mode](remote.md).
 
-vfox-plus drives the vfox command line tool, which must be installed
-separately (see the [vfox installation guide](https://vfox.dev/guides/quick-start.html)).
+vfox-plus drives the vfox command line tool, which it can
+[install](using.md#when-vfox-is-missing) for you, or which you install as the
+[vfox installation guide](https://vfox.dev/guides/quick-start.html) says.
 
 ## Guides
 

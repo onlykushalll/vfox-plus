@@ -79,8 +79,11 @@ application shows, with the differences that
 run with the stage that vfox is at (resolve, download, verify, unpack), pictured in the mode that its header
 chooses (**Conveyor** 传送带, **Orbit** 轨道仪表, **Loom** 织机, **Locks** 船闸 or **Rhythm** 节拍), with the
 tasks that wait or run; **Needs attention** (待处理), the projects that miss versions, with **Install** (补齐),
-the SDKs of the computer that vfox does not manage yet, with **View** (查看), which opens their page to link
-one or all of them and add plugins, and the findings of the health check, the worst first (the rest after
+the SDKs of the computer that vfox does not manage yet, with **View** (查看), which opens **SDKs on the
+computer** (电脑上的 SDK): what other tools installed, by SDK, filtered by what installed them. Tap **Link**
+(链接), or **Add and link** (添加并链接) where the plugin is not added yet, or select several and tap **Link N
+selected** (链接所选); a folder that holds other programs too offers **Install with vfox** (用 vfox 安装) once its
+plugin is added. Then the findings of the health check, the worst first (the rest after
 **Show all**), each with what can be done about it, such as **Reinstall** (重装), **Adopt** (纳入) or **Unlink** (取消链接), and its details,
 which say what changed; and **In use** (在用版本), a map of your projects, the versions that they use and the
 plugins drawn as rivers, or the same as a **List** (列表): the global version of each SDK and the versions
@@ -116,7 +119,7 @@ Open a plugin to see its page. **Add version** (添加版本) downloads one, **L
 computer…** (链接本机已有…) takes an SDK that is already on the PC under vfox-plus, and **Install by
 name…** (按名称安装…) installs a version that the list of downloads does not show. A plugin that can
 look for the SDKs of the PC lists those that it finds under **Found on this computer** (本机发现),
-each with **Link** (链接). The tab **Versions** (版本) lists the installed versions, with the tags
+each with **Link** (链接), and those that other tools installed besides. The tab **Versions** (版本) lists the installed versions, with the tags
 **Global** (全局), the project that uses one, **Linked** (链接) or the version that one copies; each
 offers **Use globally** (设为全局), **Reinstall** (重装), **Name alias** (命名别名) and **Uninstall**
 (卸载). The tab **Options** (选项), which appears when the plugin has options, holds **Plugin

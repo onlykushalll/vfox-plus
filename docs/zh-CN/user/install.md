@@ -2,8 +2,8 @@
 
 > [English](../../en/user/install.md)
 
-先装 [vfox](https://vfox.dev/zh-hans/guides/quick-start.html)：vfox-plus 靠它干活，
-没有它不能工作。
+vfox-plus 靠 [vfox](https://vfox.dev/zh-hans/guides/quick-start.html) 干活，没有它不能工作：可以先装 vfox，也可以在
+应用运行后让它安装（见[找不到 vfox 时](using.md#找不到-vfox-时)）。
 
 ## Linux
 

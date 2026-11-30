@@ -23,9 +23,9 @@ settings and tasks.
 - Looking for them changes nothing: a distribution or a container that does not
   run starts only when you press **Start**. A distribution that you started stays
   started while vfox-plus runs, although WSL stops it when it is idle.
-- Install vfox 1.1.0 or newer in an environment to manage it, or give its path in
-  the settings of that environment. An older vfox, on the computer too, is shown
-  but not changed.
+- vfox-plus manages an environment with vfox 1.1.0 or newer: [install it](#when-vfox-is-missing)
+  from the application, or give its path in the settings of that environment. An older vfox,
+  on the computer too, is shown but not changed.
 - A project folder or an SDK directory of another environment is a path inside it.
   Where the environment sees your files (a drive that a distribution mounts, a
   folder mounted into a container), the browse button picks it for you.
@@ -65,13 +65,20 @@ settings and tasks.
 
 ## SDKs of this computer
 
-vfox-plus asks every plugin that can look (`vfox link --detect`, which changes nothing) what the computer has
-besides the versions of vfox, and lists it on **SDKs on this computer**, which **View** on the overview and the
-globe-and-magnifier icon of the toolchain open:
+**SDKs on this computer**, which **View** on the overview and the globe-and-magnifier icon of the toolchain
+open, lists by SDK what the computer has besides the versions of vfox: the installs that other tools made, such
+as nvm, fnm, Volta, SDKMAN!, asdf, mise, pyenv, conda, uv, pnpm, Homebrew, apt (and LLVM's apt packages), Snap,
+Scoop and the installers of Windows and macOS, found in the places that each plugin's
+[profile](../dev/profiles.md#installs) names without running anything, and what your plugins find
+(`vfox link --detect`, which changes nothing). Chips filter the list by what installed them.
 
-- **Link** links one; select several and **Link selected** links them one after another. Where vfox has a
-  version or an alias of that name, you are asked for another name.
-- **Plugins to add** offers the plugins whose commands are on the `PATH` but which are not added.
+- **Link** links one as a version of its plugin, which leaves its files where they are. Where the plugin is not
+  added yet, **Add and link** adds it first; the button of an SDK links all of its installs.
+- Select several, then **Link selected**, which lists what it links before it does. Where vfox cannot take a
+  name, you are asked for another one.
+- An install in a folder that holds other programs too, such as `/usr`, is not linked, which would put them all
+  on `PATH`: **Install with vfox** installs that version instead.
+- **Plugins to add** offers the plugins whose commands are on the `PATH` but of which nothing was found.
 - Plugins that cannot look, or whose look failed, offer **Link a folder**. vfox 1.1.0 on Windows cannot look
   with the java and golang plugins, so link their folders.
 - **Left out** says why vfox leaves an install out, such as a version of that name that is already installed.
@@ -123,7 +130,8 @@ understands, such as `24` for the newest Node.js 24, with **Use after install** 
 switch to it at once.
 **Link one on this computer…**, in the menu of **Add version**, takes an SDK that is on
 the machine already instead of downloading it again: for the plugins that can look for
-them, it lists what they find (`vfox link --detect`), each with **Link**, and
+them, it lists what they find (`vfox link --detect`), each with **Link**, then what other
+tools installed (see [SDKs of this computer](#sdks-of-this-computer)), and
 **Choose a folder…** links a directory you name as the version you name. A plugin with no
 installed version shows what it finds on its page.
 
@@ -510,8 +518,18 @@ cleared. When a task finishes while you look at another page, a message reports 
 ## When vfox is missing
 
 If no vfox executable is found, or the one found does not work, every page
-explains how to install vfox and offers to locate the executable or retry.
-Settings stay reachable so you can point the application at vfox yourself. A
-vfox older than 1.1.0 is read only: the pages show what it has, say how to
-upgrade it and change nothing. Other [environments](#environments) say what is
-missing in them.
+offers to install vfox, to locate the executable, to retry or to open the
+installation guide. Settings stay reachable so you can point the application at
+vfox yourself. A vfox older than 1.1.0 is read only: the pages show what it
+has, offer to update it and change nothing. Other
+[environments](#environments) say what is missing in them, and offer to install
+vfox there.
+
+**Install vfox** (or **Update vfox**) shows the latest release and where it goes
+before it does anything: vfox-plus downloads the official archive, keeps it only
+when its SHA-256 matches the one that GitHub publishes, and puts `vfox` into
+`~/.local/bin`, or `%LOCALAPPDATA%\Programs\vfox` on Windows, which needs no
+administrator. The commands of the package managers that the machine has
+(`winget`, Scoop, Homebrew, apt, dnf, yum or the AUR) are listed too, to run in a
+terminal instead. Then activate vfox in your shell under
+[Terminals](#overview).

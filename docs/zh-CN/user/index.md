@@ -57,7 +57,8 @@ vfox-plus 是 [vfox](https://vfox.dev)（跨平台版本管理器）的图形化
 - 除了电脑上的 vfox，还分别管理每个 WSL 发行版和开发容器里的 vfox（见[运行环境](using.md#运行环境)）。
 - 一眼看到在用的内容、需要处理的事项与已安装 SDK 的健康状况：画成流域的项目、版本与插件地图，以及传送带、轨道仪表、织机、
   船闸或节拍形式的安装画面，桌面、浏览器和手机上都有。
-- 找出电脑上 vfox 尚未管理的 SDK 并链接你选中的，SDK 在安装或链接后发生变化（如运行 `flutter upgrade`）时提醒你，列出电脑上
+- 找出电脑上 vfox 尚未管理的 SDK（包括 nvm、SDKMAN!、pyenv 等版本管理器和 Homebrew、apt、Scoop 等包管理器安装的）
+  并链接你选中的、添加所需插件，SDK 在安装或链接后发生变化（如运行 `flutter upgrade`）时提醒你，列出电脑上
   的各种终端（PowerShell、命令提示符、Git Bash、WSL 发行版等）是否激活了 vfox，并在你要求时激活，还提供缺少的终端的官方
   下载页面。
 - 认识你的项目：它们的 `.vfox.toml` 要求哪些版本、缺哪些，并安装或改用已安装的版本。
@@ -74,8 +75,8 @@ vfox-plus 是 [vfox](https://vfox.dev)（跨平台版本管理器）的图形化
 - 你允许的话，同一网络里的手机、网关和其他电脑可以连接它（走 HTTPS）；还可以不留窗口地在后台
   运行，见[其他设备与轻量模式](remote.md)。
 
-vfox-plus 通过 vfox 命令行工具干活，vfox 需另行安装（见
-[vfox 安装指南](https://vfox.dev/zh-hans/guides/quick-start.html)）。
+vfox-plus 通过 vfox 命令行工具干活：可以让它为你[安装](using.md#找不到-vfox-时) vfox，或按
+[vfox 安装指南](https://vfox.dev/zh-hans/guides/quick-start.html)自行安装。
 
 ## 指南
 
