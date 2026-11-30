@@ -18,6 +18,9 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+
+	"github.com/version-fox/vfox-plus/mygo/core/scene"
+	"github.com/version-fox/vfox-plus/mygo/ui/kit"
 )
 
 // Maskless has the pictures drawn without large masks, as on a phone or a GPU,
@@ -53,4 +56,16 @@ func NodeAt(s AtlasSpec, x, y, w, h float32) string {
 	crowd := s.crowd(narrow, w, 1)
 	a := &atlas{spec: s, pitch: atlasPitch, narrow: narrow, text: 1, crowd: crowd}
 	return a.nodeAt(x, y, ui.Rect{W: w, H: h})
+}
+
+// ToolText draws the pill of a plugin of a crowded map with its text scaled by
+// scale, and returns where the line of its name ends, where the pill starts and
+// ends, and where the shape of the plugin of the row before it starts, all under
+// the plugin.
+func ToolText(p *ui.Painter, cs *kit.Palette, scale float32) (name, top, bottom, next float32) {
+	a := &atlas{text: scale, crowd: &arrangement{}}
+	at := point{100, 100}
+	_, h := p.MeasureText(0, ui.Span{Text: "gjpqy", Font: kit.UIFamilies, Size: atlasCaption * scale, Weight: 600})
+	box := a.pill(p, cs, scene.StateReady, "1.2.3", a.pillAt(at), atlasCaption*scale, func(c ui.Color) ui.Color { return c })
+	return a.nameAt(at).y + h/2 - at.y, box.Y - at.y, box.Y + box.H - at.y, crowdRow*scale - crowdSize/2
 }

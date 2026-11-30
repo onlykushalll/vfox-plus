@@ -264,7 +264,8 @@ func (a *atlas) tool(p *ui.Painter, cs *kit.Palette, n scene.Node, at point, run
 }
 
 // nameAt is where the name of a plugin of a crowded map at a place is, and pillAt
-// where the pill of its version is.
+// where the pill of its version is, which starts where the line of the name ends,
+// so that no letter of the name is hidden.
 func (a *atlas) nameAt(at point) point { return point{at.x, at.y + crowdSize*0.5 + 9*a.text} }
 
-func (a *atlas) pillAt(at point) point { return point{at.x, a.nameAt(at).y + 17*a.text} }
+func (a *atlas) pillAt(at point) point { return point{at.x, a.nameAt(at).y + 20*a.text} }

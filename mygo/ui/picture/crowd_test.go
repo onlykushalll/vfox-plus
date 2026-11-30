@@ -26,6 +26,8 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/internal/testsupport"
 	"github.com/version-fox/vfox-plus/mygo/state"
 	layout "github.com/version-fox/vfox-plus/mygo/state/scene"
+	"github.com/version-fox/vfox-plus/mygo/ui/kit"
+	"github.com/version-fox/vfox-plus/mygo/ui/picture"
 )
 
 // officialMap is the map of the machine of testsupport.OfficialRunner: every
@@ -88,6 +90,28 @@ func TestACrowdedAtlasShowsEveryPluginAndProject(t *testing.T) {
 			if x, y := h.find(n.ID); x == 0 && y == 0 {
 				t.Errorf("%s: %s cannot be pointed at", window.name, n.ID)
 			}
+		}
+	}
+}
+
+// The pill of a plugin of a crowded map starts below the line of its name, whose
+// descenders show, and ends above the shape of the row before, also with large
+// text.
+func TestThePillsOfACrowdedAtlasLeaveTheNamesWhole(t *testing.T) {
+	for _, scale := range []float32{1, 1.3, 2} {
+		painted := false
+		draw(t, 300, 300, false, true, func(k kit.Ctx) {
+			mui.Box(k.Context).Fill().Draw(func(p *mui.Painter, _ mui.Rect) {
+				painted = true
+				name, top, bottom, next := picture.ToolText(p, k.Colors(), scale)
+				if top < name || bottom > next {
+					t.Errorf("text %v: the pill is at %v to %v, the name ends at %v and the next row starts at %v",
+						scale, top, bottom, name, next)
+				}
+			})
+		})
+		if !painted {
+			t.Fatalf("text %v: nothing is painted", scale)
 		}
 	}
 }

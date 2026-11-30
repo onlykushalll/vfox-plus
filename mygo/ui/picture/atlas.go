@@ -1002,7 +1002,12 @@ func (a *atlas) pill(p *ui.Painter, cs *kit.Palette, state scene.NodeState, text
 	}
 	span := ui.Span{Text: text, Font: kit.UIFamilies, Size: size, Weight: 700, Color: tint(foreground)}
 	w, h := p.MeasureText(0, span)
-	box := ui.Rect{X: at.x - (w+pillPadding)/2, Y: at.y - h/2 - 4, W: w + pillPadding, H: h + 8}
+	// The pills of a crowded map, under the names of its plugins, are lower.
+	above := float32(4)
+	if a.crowd != nil {
+		above = 2
+	}
+	box := ui.Rect{X: at.x - (w+pillPadding)/2, Y: at.y - h/2 - above, W: w + pillPadding, H: h + 2*above}
 	if a.crowd == nil {
 		p.Shadow(box, box.H/2, 0, 1, 4, 0, tint(black.Alpha(0.14)))
 	}
