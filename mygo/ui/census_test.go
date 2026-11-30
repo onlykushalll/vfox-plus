@@ -515,6 +515,20 @@ var censusScenes = []censusScene{
 		ta.chooseAddress(censusAddresses[1])
 	}},
 	{name: "vfox-missing", missing: true, reach: func(ta *testApp) {}},
+	// Installing vfox where it is missing: what is installed where, with the commands of the package managers of the
+	// machine, and what a failure says.
+	{name: "install-vfox", missing: true, modal: true, reach: func(ta *testApp) {
+		ta.serveReleases(nil)
+		ta.withPrograms("apt-get", "brew")
+		ta.openInstall()
+	}},
+	{name: "install-vfox-failed", missing: true, modal: true, reach: func(ta *testApp) {
+		ta.serveReleases(func([]byte) []byte { return []byte("other") })
+		ta.openInstall()
+		ta.button("Install")
+		ta.until("the failure", func() bool { return ta.app.model().Installer.State().Phase == state.InstallFailed })
+		ta.settle()
+	}},
 	// The switcher of the environments in the rail, and the strip of a narrow window.
 	{name: "environments-overview", environments: true, tall: true, reach: func(ta *testApp) {}},
 	{name: "environments-choice", environments: true, modal: true, reach: func(ta *testApp) {

@@ -48,12 +48,7 @@ func (a *App) unavailablePage(k kit.Ctx) {
 				}
 			}
 			message.Actions = []func(){
-				func() {
-					kit.Button(k, kit.ButtonSpec{
-						ID: "guide", Kind: kit.FilledButton, Icon: "openInNew", Label: a.T("vfoxInstallGuide"),
-						OnClick: func() { a.openURL(linkVfoxInstall) },
-					})
-				},
+				func() { a.installButton(k, model, kit.FilledButton) },
 				func() {
 					kit.Button(k, kit.ButtonSpec{
 						ID: "locate", Kind: kit.TonalButton, Icon: "folder", Label: a.T("vfoxLocate"), OnClick: a.locateVfox,
@@ -63,6 +58,12 @@ func (a *App) unavailablePage(k kit.Ctx) {
 					kit.Button(k, kit.ButtonSpec{
 						ID: "retry", Kind: kit.OutlinedButton, Icon: "retry", Label: a.T("actionRetry"),
 						OnClick: func() { go model.Vfox.Apply(model.Preference()) },
+					})
+				},
+				func() {
+					kit.Button(k, kit.ButtonSpec{
+						ID: "guide", Kind: kit.TextButton, Icon: "openInNew", Label: a.T("vfoxInstallGuide"),
+						OnClick: func() { a.openURL(linkVfoxInstall) },
 					})
 				},
 			}

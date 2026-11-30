@@ -91,16 +91,16 @@ Overview, Projects and Toolchain; Settings and the list of the tasks stay reacha
 
 - stopped: `environmentStoppedTitle` / `environmentStoppedBody` with `environmentStart`. Nothing
   starts an environment but this button and the one in the dialog;
-- no vfox: `environmentNoVfoxTitle` / `environmentNoVfoxBody`, to try again and, on the desktop,
-  to the settings;
+- no vfox: `environmentNoVfoxTitle` / `environmentNoVfoxBody`, `installVfox` (the
+  [installer](#installing-vfox)), to try again and, on the desktop, to the settings;
 - a vfox that does not work, or an environment that cannot be reached: `environmentBrokenTitle`, the
-  reason, to try again and, on the desktop, to the settings;
+  reason, `installVfox` where it was reached, to try again and, on the desktop, to the settings;
 - while vfox is checked: the loading indicator with `environmentChecking`.
 
 A vfox older than 1.1.0, on the computer too, is **read only**: the pages show what it lists, a
 banner above them says so (`environmentReadOnlyTitle`, `environmentReadOnly`) with
-`environmentUpgrade`, which opens the installation guide, and a change says why it is refused instead
-of becoming a task. Its overview has no health findings.
+`installVfoxUpdate` (the [installer](#installing-vfox)) and `environmentUpgrade`, which opens the
+installation guide, and a change says why it is refused instead of becoming a task. Its overview has no health findings.
 
 In another environment than the computer, a field that takes a directory takes a path inside it
 (`environmentPathInside`). The desktop's browse button is there when the environment sees the files of
@@ -111,12 +111,29 @@ chosen path, and says `environmentPathHidden` when the environment does not see 
 
 While vfox is being located, every page except Settings shows the loading
 indicator with `vfoxCheckingTitle`. If no executable is found it shows
-`vfoxMissingTitle` / `vfoxMissingBody` with three actions: open the
-installation guide (<https://vfox.dev/guides/quick-start.html>), choose the
-executable (`vfoxLocate`) and retry. If the executable does not report a
-version it shows `vfoxBrokenTitle` / `vfoxBrokenBody` with the same actions.
-Settings stay reachable in every case. This is the computer's vfox; the others say
-[their own state](#environments), and an older vfox than 1.1.0 is read only.
+`vfoxMissingTitle` / `vfoxMissingBody` with four actions: `installVfox` (the
+[installer](#installing-vfox)), choose the executable (`vfoxLocate`), retry and open
+the installation guide (<https://vfox.dev/guides/quick-start.html>). If the executable
+does not report a version it shows `vfoxBrokenTitle` / `vfoxBrokenBody` with the same
+actions. Settings stay reachable in every case. This is the computer's vfox; the others
+say [their own state](#environments), and an older vfox than 1.1.0 is read only.
+
+### Installing vfox
+
+`installVfox`, or `installVfoxUpdate` where vfox is too old, opens a dialog
+(`installVfoxTitle` / `installVfoxUpdateTitle`) about
+[installing the latest release](vfox-cli-contract.md#installing-vfox):
+
+- `installVfoxLooking` with a loading indicator while the release is looked for;
+- then what is installed where (`installVfoxPlan`, with `installVfoxReplaces` and
+  `installVfoxInsteadOf` where they apply), `installVfoxOrTerminal` with the commands of the
+  package managers, each with its name (`installVfoxUnsigned`) and a copy button,
+  `installVfoxRelease`, and the actions `actionCancel` and `installVfoxConfirm`;
+- `installVfoxDownloading` with the wavy progress and the percentage, then `installVfoxWriting`
+  with an indeterminate one; `actionClose` leaves it running;
+- at the end `installVfoxDone` and, on the computer, `installVfoxActivate` and
+  `installVfoxTerminals`, which opens the overview's [terminals](#terminals);
+- a failure in the colour of errors, with the commands and `actionRetry`.
 
 ## Overview
 

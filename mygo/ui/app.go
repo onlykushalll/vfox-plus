@@ -412,6 +412,7 @@ func (a *App) listenModel(model *state.EnvModel) {
 	model.Projects.AddListener(a.invalidate)
 	model.System.AddListener(a.invalidate)
 	model.Shells.AddListener(a.invalidate)
+	model.Installer.AddListener(a.invalidate)
 }
 
 // newEnv is the environment of the widgets of a window, as it is before the

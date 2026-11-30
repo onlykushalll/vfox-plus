@@ -721,6 +721,110 @@
   "@vfoxInstallGuide": {
     "description": "Opens the vfox installation documentation."
   },
+  "installVfox": "Install vfox",
+  "@installVfox": {
+    "description": "Opens the dialog that installs vfox."
+  },
+  "installVfoxUpdate": "Update vfox",
+  "@installVfoxUpdate": {
+    "description": "Opens the dialog that installs a newer vfox where it is too old."
+  },
+  "installVfoxTitle": "Install vfox",
+  "@installVfoxTitle": {
+    "description": "Title of the dialog that installs vfox."
+  },
+  "installVfoxUpdateTitle": "Update vfox",
+  "@installVfoxUpdateTitle": {
+    "description": "Title of the dialog that updates vfox."
+  },
+  "installVfoxLooking": "Looking for the latest release…",
+  "@installVfoxLooking": {
+    "description": "While the latest release of vfox is looked for."
+  },
+  "installVfoxPlan": "vfox {version} from github.com/version-fox/vfox goes to {path}, once its SHA-256 matches the one GitHub publishes.",
+  "@installVfoxPlan": {
+    "description": "What installing does.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "installVfoxReplaces": "It replaces the file there.",
+  "@installVfoxReplaces": {
+    "description": "A file is where vfox goes."
+  },
+  "installVfoxInsteadOf": "vfox+ then uses it instead of {path}.",
+  "@installVfoxInsteadOf": {
+    "description": "The vfox that the person chose is no longer used.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "installVfoxOrTerminal": "Or run in a terminal",
+  "@installVfoxOrTerminal": {
+    "description": "Above the commands of package managers."
+  },
+  "installVfoxUnsigned": "{manager} (its packages are not signed)",
+  "@installVfoxUnsigned": {
+    "description": "A package manager whose repository of vfox is not signed.",
+    "placeholders": {
+      "manager": {
+        "type": "String"
+      }
+    }
+  },
+  "installVfoxRelease": "Release page",
+  "@installVfoxRelease": {
+    "description": "Opens the release of vfox on GitHub."
+  },
+  "installVfoxConfirm": "Install",
+  "@installVfoxConfirm": {
+    "description": "Installs the release shown."
+  },
+  "installVfoxDownloading": "Downloading vfox {version}…",
+  "@installVfoxDownloading": {
+    "description": "While the release is downloaded.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "installVfoxWriting": "Installing to {path}…",
+  "@installVfoxWriting": {
+    "description": "While vfox is written.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "installVfoxDone": "vfox {version} is installed at {path}.",
+  "@installVfoxDone": {
+    "description": "After installing.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "installVfoxActivate": "Activate it in your shells to use it in a terminal.",
+  "@installVfoxActivate": {
+    "description": "What to do after installing on the computer."
+  },
+  "installVfoxTerminals": "Show terminals",
+  "@installVfoxTerminals": {
+    "description": "Goes to the overview, where shells are activated."
+  },
   "vfoxLocate": "Locate vfox…",
   "@vfoxLocate": {
     "description": "Lets the user choose the vfox executable."

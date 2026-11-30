@@ -60,21 +60,35 @@ vfox 运行在电脑上和它的[运行环境](environments.md)中。页面一�
 电脑之外、vfox 无法运行的环境在总览、项目与工具链处显示状态页，设置与任务列表照常可达：
 
 - 未运行：`environmentStoppedTitle` / `environmentStoppedBody`，配 `environmentStart`。除这个按钮和对话框里的启动按钮外，没有任何东西会启动环境；
-- 没有 vfox：`environmentNoVfoxTitle` / `environmentNoVfoxBody`，重试，桌面端还可前往设置；
-- vfox 无法运行或无法进入环境：`environmentBrokenTitle`、原因、重试，桌面端还可前往设置；
+- 没有 vfox：`environmentNoVfoxTitle` / `environmentNoVfoxBody`、`installVfox`（[安装器](#安装-vfox)），重试，桌面端还可
+  前往设置；
+- vfox 无法运行或无法进入环境：`environmentBrokenTitle`、原因，能进入环境时带 `installVfox`，重试，桌面端还可前往设置；
 - 检查 vfox 时：加载指示器配 `environmentChecking`。
 
-低于 1.1.0 的 vfox（电脑本身也一样）**只读**：页面照常显示它列出的内容，上方横幅说明（`environmentReadOnlyTitle`、`environmentReadOnly`），`environmentUpgrade` 打开安装指南；做改动时说明拒绝原因，不会变成任务。它的总览没有健康检查结果。
+低于 1.1.0 的 vfox（电脑本身也一样）**只读**：页面照常显示它列出的内容，上方横幅说明（`environmentReadOnlyTitle`、`environmentReadOnly`），带 `installVfoxUpdate`（[安装器](#安装-vfox)）与打开安装指南的 `environmentUpgrade`；做改动时说明拒绝原因，不会变成任务。它的总览没有健康检查结果。
 
 在电脑之外的环境中，选目录的输入框填写环境内部的路径（`environmentPathInside`）。当环境能看到电脑上的文件时（发行版挂载的盘、容器的挂载），桌面端提供浏览按钮并转换所选路径，环境看不到时提示 `environmentPathHidden`。
 
 ## vfox 不可用
 
 定位 vfox 时各页（设置除外）显示加载指示器与 `vfoxCheckingTitle`。找不到可执行文件
-显示 `vfoxMissingTitle` / `vfoxMissingBody`，三个动作：打开安装指南
-（<https://vfox.dev/guides/quick-start.html>）、选择可执行文件（`vfoxLocate`）、重试。
+显示 `vfoxMissingTitle` / `vfoxMissingBody`，四个动作：`installVfox`（[安装器](#安装-vfox)）、
+选择可执行文件（`vfoxLocate`）、重试、打开安装指南（<https://vfox.dev/guides/quick-start.html>）。
 可执行文件报不出版本显示 `vfoxBrokenTitle` / `vfoxBrokenBody`，动作相同。
 设置页始终可达。以上是电脑本身的 vfox；其他环境显示[各自的状态](#运行环境)，低于 1.1.0 的 vfox 只读。
+
+### 安装 vfox
+
+`installVfox`（vfox 过旧时为 `installVfoxUpdate`）打开关于[安装最新版本](vfox-cli-contract.md#安装-vfox)的对话框
+（`installVfoxTitle` / `installVfoxUpdateTitle`）：
+
+- 查找版本时：`installVfoxLooking` 配加载指示器；
+- 之后说明装什么、装到哪里（`installVfoxPlan`，适用时加 `installVfoxReplaces`、`installVfoxInsteadOf`），
+  `installVfoxOrTerminal` 下是各包管理器的命令（名称、`installVfoxUnsigned` 与复制按钮），`installVfoxRelease`，操作为
+  `actionCancel` 与 `installVfoxConfirm`；
+- `installVfoxDownloading` 配波浪进度条与百分比，然后 `installVfoxWriting` 配不确定进度条；`actionClose` 后继续进行；
+- 完成时 `installVfoxDone`，在本机上还有 `installVfoxActivate` 与 `installVfoxTerminals`（打开总览的[终端](#终端)）；
+- 失败以错误色显示原因，带命令与 `actionRetry`。
 
 ## 总览
 

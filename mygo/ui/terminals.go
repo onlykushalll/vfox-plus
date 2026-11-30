@@ -272,8 +272,9 @@ func (a *App) commandCard(k kit.Ctx, id, command string) mui.Element {
 		ID: id, Color: cs.SurfaceContainerLowest, Radius: kit.CornerMedium,
 		Children: func() {
 			mui.Row(k.Context).Padding(0, gapXS, 0, gapL).AlignItems(mui.Center).Children(func() {
+				// A command of several lines keeps away from the edges of the card.
 				kit.Label(k, command, kit.Type(kit.BodyMedium), cs.OnSurface, kit.Selectable(), kit.Monospace(), kit.Breakable()).
-					Grow(1).Shrink(1)
+					Grow(1).Shrink(1).Padding(gapS, 0)
 				kit.IconButton(k, kit.IconButtonSpec{ID: "copy", Icon: "copy", Tooltip: a.T("actionCopy"), OnClick: func() {
 					a.copy(command)
 					a.notify(a.T("actionCopied"))

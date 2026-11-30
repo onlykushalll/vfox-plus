@@ -17,8 +17,12 @@ package ui
 import (
 	"bytes"
 	"cmp"
+	"errors"
 	"image"
 	"image/png"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -38,6 +42,7 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
 	"github.com/version-fox/vfox-plus/mygo/core/shells"
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
+	"github.com/version-fox/vfox-plus/mygo/core/vfoxinstall"
 	"github.com/version-fox/vfox-plus/mygo/internal/fakemachine"
 	"github.com/version-fox/vfox-plus/mygo/internal/fakeshells"
 	"github.com/version-fox/vfox-plus/mygo/internal/testsupport"
@@ -197,6 +202,32 @@ type testApp struct {
 	// installs finds the SDKs of the machine of the application besides those of vfox; none until a test gives it a
 	// machine (useMachine).
 	installs *atomic.Pointer[findInstalls]
+	// releases serves the releases of vfox that installing it reads; no request reaches the network.
+	releases *atomic.Pointer[httptest.Server]
+	// environment is that of the machine of the application, which a test may change before the application reads it.
+	environment map[string]string
+}
+
+// releasesTransport answers what installing vfox asks for with the server of a test, and fails every other request, so that
+// no test reaches the network.
+type releasesTransport struct {
+	server *atomic.Pointer[httptest.Server]
+}
+
+func (t releasesTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	server := t.server.Load()
+	if server == nil || request.URL.String() != vfoxinstall.LatestAPI && !strings.HasPrefix(request.URL.String(), server.URL) {
+		return nil, errors.New("the tests reach no network")
+	}
+	redirected := request.Clone(request.Context())
+	if redirected.URL.String() == vfoxinstall.LatestAPI {
+		address, err := url.Parse(server.URL + "/latest")
+		if err != nil {
+			return nil, err
+		}
+		redirected.URL, redirected.Host = address, address.Host
+	}
+	return http.DefaultTransport.RoundTrip(redirected)
 }
 
 // findInstalls is state.WorkspaceOptions.FindInstalls.
@@ -244,6 +275,7 @@ func newTestAppAt(t *testing.T, home, goos string, runner *testsupport.FakeProce
 	shellsOf := testShells(goos)
 	var commands atomic.Pointer[[]vfox.CommandPath]
 	var found atomic.Pointer[findInstalls]
+	var releases atomic.Pointer[httptest.Server]
 	workspace := state.NewWorkspace(state.WorkspaceOptions{
 		Runner: runner, SettingsStore: store, Environment: environment, OS: goos, Profiles: profiletest.Registry(t, profile.CurrentPlatform()),
 		Locator:  vfox.NewVfoxLocator(map[string]string{}, func(path string) bool { return path == "/usr/bin/vfox" }),
@@ -267,6 +299,7 @@ func newTestAppAt(t *testing.T, home, goos string, runner *testsupport.FakeProce
 			}
 			return fakemachine.None(id, rules)
 		},
+		HTTPClient: &http.Client{Transport: releasesTransport{&releases}},
 	})
 	settingsDir := t.TempDir()
 	var addresses atomic.Pointer[[]string]
@@ -313,7 +346,7 @@ func newTestAppAt(t *testing.T, home, goos string, runner *testsupport.FakeProce
 	tester.SetPreferences(mui.Preferences{ReduceMotion: true, TextScale: 1})
 	return &testApp{
 		t: t, app: a, runner: runner, desktop: recording, tester: tester, web: web, settingsDir: settingsDir, addresses: &addresses,
-		shells: shellsOf, commands: &commands, installs: &found,
+		shells: shellsOf, commands: &commands, installs: &found, releases: &releases, environment: environment,
 	}
 }
 

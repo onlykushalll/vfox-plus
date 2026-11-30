@@ -342,6 +342,7 @@ func (a *App) readOnlyBanner(k kit.Ctx) mui.Element {
 						kit.Breakable())
 					kit.Label(k, a.T("environmentReadOnly"), kit.Type(kit.BodyMedium), cs.OnSecondaryContainer, kit.Breakable())
 				})
+				a.installButton(k, a.model(), kit.FilledButton)
 				kit.Button(k, kit.ButtonSpec{
 					ID: "upgrade", Kind: kit.TextButton, Icon: "openInNew", Label: a.T("environmentUpgrade"),
 					OnClick: func() { a.openURL(linkVfoxInstall) },
@@ -368,6 +369,13 @@ func (a *App) remoteUnavailablePage(k kit.Ctx, model *state.EnvModel) {
 			OnClick: func() { a.navigate(destSettings) },
 		})
 	}
+	// vfox is installed in an environment that was reached.
+	install := func(actions ...func()) []func() {
+		if model.Vfox.Connection() == nil {
+			return actions
+		}
+		return append([]func(){func() { a.installButton(k, model, kit.FilledButton) }}, actions...)
+	}
 	kit.Pane(k, func() {
 		switch model.Vfox.Availability() {
 		case state.VfoxStopped:
@@ -380,7 +388,7 @@ func (a *App) remoteUnavailablePage(k kit.Ctx, model *state.EnvModel) {
 			kit.StatusMessage(k, kit.StatusSpec{
 				Icon: "notFound", Shape: shapes.ShapeClover4,
 				Title: a.T("environmentNoVfoxTitle", "name", name), Body: a.T("environmentNoVfoxBody"),
-				Actions: []func(){retry, settingsPage},
+				Actions: install(retry, settingsPage),
 			})
 		case state.VfoxBroken:
 			body := ""
@@ -389,7 +397,7 @@ func (a *App) remoteUnavailablePage(k kit.Ctx, model *state.EnvModel) {
 			}
 			kit.StatusMessage(k, kit.StatusSpec{
 				Icon: "warning", Shape: shapes.ShapeSoftBurst, IsError: true,
-				Title: a.T("environmentBrokenTitle", "name", name), Body: body, Actions: []func(){retry, settingsPage},
+				Title: a.T("environmentBrokenTitle", "name", name), Body: body, Actions: install(retry, settingsPage),
 			})
 		default:
 			a.loadingView(k, a.T("environmentChecking"))
