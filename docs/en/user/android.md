@@ -73,7 +73,7 @@ application shows, with the differences that
 
 | Overview | Projects | Toolchain | Settings |
 | --- | --- | --- | --- |
-| ![The overview of the phone app](https://iili.io/oCCvGYN.png) | ![The projects in the phone app](https://iili.io/oCCvNCG.png) | ![The toolchain in the phone app](https://iili.io/oCCvywF.png) | ![The settings of the phone app](https://iili.io/oBPsQlS.png) |
+| ![The overview of the phone app](https://iili.io/oCYaT2p.png) | ![The projects in the phone app](https://iili.io/oCYauYN.png) | ![The toolchain in the phone app](https://iili.io/oCYalCG.png) | ![The settings of the phone app](https://iili.io/oBPsQlS.png) |
 
 Where the computer, or a distribution, a container or a host of it, has no vfox, one that does not work or one
 older than 1.1.0, the app offers **Install vfox** (安装 vfox) or **Update vfox** (更新 vfox), which the computer
@@ -140,7 +140,7 @@ tasks, nor a failure that the bar says. The message of a failure stays until you
 
 | The page of a plugin | Adding a plugin | The tasks |
 | --- | --- | --- |
-| ![The page of nodejs, with its installed versions](https://iili.io/oCCv8a2.png) | ![The dialog that adds a plugin from a source or a file](https://iili.io/oCCkmLG.png) | ![The list of the tasks](https://iili.io/oCCvZ3Q.png) |
+| ![The page of nodejs, with its installed versions](https://iili.io/oCYa7TX.png) | ![The dialog that adds a plugin from a source or a file](https://iili.io/oCCkmLG.png) | ![The list of the tasks](https://iili.io/oCYaYjn.png) |
 
 **Settings** has these sections, from the top:
 
@@ -167,7 +167,7 @@ system's settings.
 
 | The pairing page in the dark theme | The overview in the dark theme |
 | --- | --- |
-| ![The pairing page of the phone app in the dark theme](https://iili.io/oBPsjov.png) | ![The overview of the phone app in the dark theme](https://iili.io/oCCvYQa.png) |
+| ![The pairing page of the phone app in the dark theme](https://iili.io/oBPsjov.png) | ![The overview of the phone app in the dark theme](https://iili.io/oCYaxEv.png) |
 
 ## When the phone cannot reach the PC
 

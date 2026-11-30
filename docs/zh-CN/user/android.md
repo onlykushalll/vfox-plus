@@ -56,7 +56,7 @@
 
 | 总览 | 项目 | 工具链 | 设置 |
 | --- | --- | --- | --- |
-| ![手机端 App 的总览](https://iili.io/oCCvGYN.png) | ![手机端 App 的项目页](https://iili.io/oCCvNCG.png) | ![手机端 App 的工具链](https://iili.io/oCCvywF.png) | ![手机端 App 的设置](https://iili.io/oBPsQlS.png) |
+| ![手机端 App 的总览](https://iili.io/oCYaT2p.png) | ![手机端 App 的项目页](https://iili.io/oCYauYN.png) | ![手机端 App 的工具链](https://iili.io/oCYalCG.png) | ![手机端 App 的设置](https://iili.io/oBPsQlS.png) |
 
 电脑或它的发行版、容器、主机上没有 vfox、vfox 无法运行或低于 1.1.0 时，App 提供**安装 vfox**（Install vfox）或
 **更新 vfox**（Update vfox），由电脑像[桌面应用那样](using.md#找不到-vfox-时)完成（电脑上的 vfox+ 足够新时）。
@@ -102,7 +102,7 @@ SDK 的插件，会把找到的列在**本机发现**（Found on this computer�
 
 | 插件页面 | 添加插件 | 任务 |
 | --- | --- | --- |
-| ![nodejs 页面与已安装版本](https://iili.io/oCCv8a2.png) | ![从来源或文件添加插件的对话框](https://iili.io/oCCkmLG.png) | ![任务列表](https://iili.io/oCCvZ3Q.png) |
+| ![nodejs 页面与已安装版本](https://iili.io/oCYa7TX.png) | ![从来源或文件添加插件的对话框](https://iili.io/oCCkmLG.png) | ![任务列表](https://iili.io/oCYaYjn.png) |
 
 **设置**从上到下有以下几节：
 
@@ -125,7 +125,7 @@ App 跟随手机的深色主题；文字大小与动效跟随系统设置。
 
 | 深色主题的配对界面 | 深色主题的总览 |
 | --- | --- |
-| ![深色主题下手机端 App 的配对界面](https://iili.io/oBPsjov.png) | ![深色主题下手机端 App 的总览](https://iili.io/oCCvYQa.png) |
+| ![深色主题下手机端 App 的配对界面](https://iili.io/oBPsjov.png) | ![深色主题下手机端 App 的总览](https://iili.io/oCYaxEv.png) |
 
 ## 手机无法连到 PC 时
 

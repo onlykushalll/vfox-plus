@@ -52,7 +52,7 @@ colour.
 
 | The Android app | Its projects | A plugin |
 | --- | --- | --- |
-| ![The overview of the Android app](https://iili.io/oCCvGYN.png) | ![The projects in the Android app](https://iili.io/oCCvNCG.png) | ![The page of a plugin in the Android app](https://iili.io/oCCv8a2.png) |
+| ![The overview of the Android app](https://iili.io/oCYaT2p.png) | ![The projects in the Android app](https://iili.io/oCYauYN.png) | ![The page of a plugin in the Android app](https://iili.io/oCYa7TX.png) |
 
 ## What it does
 
