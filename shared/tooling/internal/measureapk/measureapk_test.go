@@ -16,13 +16,16 @@ package measureapk
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
 	"image/png"
 	"io"
+	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -1867,6 +1870,59 @@ func TestScrollToWaitsForTheStripToGo(t *testing.T) {
 				t.Errorf("the screen was swiped %d times, want %d", got, test.swipes)
 			}
 		})
+	}
+}
+
+// TestScrollToSaysThatTheScreenCannotBeReadAnyMore is a device that stops answering after a swipe: the error says that
+// the screen that it lists is the one from before.
+func TestScrollToSaysThatTheScreenCannotBeReadAnyMore(t *testing.T) {
+	d := &fakeDevice{machine: scrollMachine()}
+	s := d.session()
+	swiped := false
+	adb := s.adb
+	s.adb = func(args ...string) ([]byte, error) {
+		command := strings.Join(args, " ")
+		if swiped && strings.HasPrefix(command, "shell uiautomator dump ") {
+			return nil, fmt.Errorf("adb shell: %w", errNoAnswer)
+		}
+		swiped = swiped || strings.HasPrefix(command, "shell input swipe ")
+		return adb(args...)
+	}
+	_, err := s.scrollTo(config{shots: t.TempDir()}, sdkRow, sdkRows)
+	if !errors.Is(err, errNoAnswer) || !strings.Contains(err.Error(), "it cannot be read since") {
+		t.Errorf("scrollTo = %v, want that the screen cannot be read since", err)
+	}
+}
+
+// TestACommandOfAdbThatDoesNotEndGivesUp is a device that froze: the command fails after adbTimeout, and the network
+// report of the evidence asks it no more than once.
+func TestACommandOfAdbThatDoesNotEndGivesUp(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the adb of the test is a script")
+	}
+	directory := t.TempDir()
+	if err := os.WriteFile(filepath.Join(directory, "adb"), []byte("#!/bin/sh\necho \"$*\" >>\""+directory+"/asked\"\nexec sleep 60\n"), 0o700); err != nil { //nolint:gosec // The adb of the test.
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", directory+string(os.PathListSeparator)+os.Getenv("PATH"))
+	timeout := adbTimeout
+	adbTimeout = 200 * time.Millisecond
+	t.Cleanup(func() { adbTimeout = timeout })
+	started := time.Now()
+	if _, err := runAdb("exec-out", "screencap", "-p"); !errors.Is(err, errNoAnswer) {
+		t.Errorf("runAdb = %v, want no answer", err)
+	}
+	s := &session{adb: runAdb}
+	report := s.networkReport("vfoxplus://pair?link=" + url.QueryEscape("https://10.0.2.2:8369/auth/connect/token"))
+	if took := time.Since(started); took > 30*time.Second {
+		t.Errorf("the two took %s", took)
+	}
+	asked, err := os.ReadFile(filepath.Join(directory, "asked")) //nolint:gosec // The file that the adb of the test writes.
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Count(string(asked), "\n"); got != 2 || !strings.Contains(report, "did not answer in time") {
+		t.Errorf("adb was asked %d times, want 2:\n%s%s", got, asked, report)
 	}
 }
 

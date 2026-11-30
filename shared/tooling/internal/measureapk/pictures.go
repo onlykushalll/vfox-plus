@@ -485,9 +485,11 @@ func (s *session) showTasks(c config) error {
 // scrollSwipes swipes is kept as name-not-found.
 func (s *session) scrollTo(c config, target control, into rows) (element, error) {
 	var last screen
+	var unread error
 	deadline := s.now().Add(tabTimeout)
 	for swipes := 0; ; {
 		shot, err := s.dump()
+		unread = err
 		if err == nil {
 			last = shot
 		}
@@ -518,8 +520,13 @@ func (s *session) scrollTo(c config, target control, into rows) (element, error)
 		deadline = s.now().Add(tabTimeout)
 	}
 	s.keepDump(c.shots, target.name+"-not-found", last)
-	return element{}, fmt.Errorf("no %s in the rows %d to %d of the screen after %d swipes at most: the screen has %s",
+	err := fmt.Errorf("no %s in the rows %d to %d of the screen after %d swipes at most: the screen has %s",
 		target.what, into.top, into.bottom, scrollSwipes, labelsOf(last.elements))
+	if unread != nil {
+		// The screen that it has is the last one that could be read, which may be that of before a swipe.
+		err = fmt.Errorf("%w; it cannot be read since: %w", err, unread)
+	}
+	return element{}, err
 }
 
 // swipeBy swipes the page by distance rows: up when it is positive, which shows what is under the screen, and down when

@@ -46,6 +46,7 @@
 package measureapk
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -698,10 +699,11 @@ func (s *session) keepEvidence(dir, link string) {
 	if dir == "" {
 		return
 	}
-	_ = s.screenshotTo(filepath.Join(dir, "failure.png"))
+	// The log first: it says what a device that no longer draws its screen did.
 	if text, err := s.logText(); err == nil {
 		_ = writeFile(filepath.Join(dir, "logcat.txt"), text)
 	}
+	_ = s.screenshotTo(filepath.Join(dir, "failure.png"))
 	_ = writeFile(filepath.Join(dir, "device-network.txt"), s.networkReport(link))
 }
 
@@ -719,6 +721,10 @@ func (s *session) networkReport(link string) string {
 			fmt.Fprintf(&report, "[%v]\n", err)
 		}
 		report.WriteString("\n")
+		// A device that answers none is not asked the rest.
+		if errors.Is(err, errNoAnswer) {
+			break
+		}
 	}
 	return report.String()
 }
@@ -864,14 +870,29 @@ func (s *session) waitForTheProcess(shot screen) bool {
 	return true
 }
 
+// adbTimeout is how long a command of adb may take: more than the slowest of them does, and far less than the job
+// that runs them. An emulator of CI that froze answered none, and the job ran out of time without a word of why. It is
+// a variable so that a test need not wait.
+var adbTimeout = 2 * time.Minute
+
+// errNoAnswer is the error of a command of adb that did not end in time.
+var errNoAnswer = errors.New("the device did not answer in time")
+
 // runAdb runs adb with args and returns its standard output. Its error names the first argument
 // and the message of adb, and not the rest of the command, which can hold a pairing link.
 func runAdb(args ...string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), adbTimeout)
+	defer cancel()
 	var stdout, stderr strings.Builder
-	command := exec.Command("adb", args...)
+	command := exec.CommandContext(ctx, "adb", args...)
 	command.Stdout = &stdout
 	command.Stderr = &stderr
+	// What adb started may hold the pipes of its output after adb is killed.
+	command.WaitDelay = time.Second
 	if err := command.Run(); err != nil {
+		if ctx.Err() != nil {
+			err = fmt.Errorf("%w (%s)", errNoAnswer, adbTimeout)
+		}
 		return []byte(stdout.String()), fmt.Errorf("adb %s: %w: %s", args[0], err, strings.TrimSpace(stderr.String()))
 	}
 	return []byte(stdout.String()), nil
