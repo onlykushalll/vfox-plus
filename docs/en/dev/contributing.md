@@ -372,7 +372,7 @@ browser, `web-wide-overview`, and on a phone, `webapp-en`, `web-phone-project` a
 `web-phone-java-temurin` (`webapp-zh`, `web-phone-zh-project` and `web-phone-zh-java-temurin` in
 Simplified Chinese; see below); and the Android app, `android-overview`, `android-projects` and
 `android-sdk`. The [usage guide](../user/using.md) links `environments`, `projects` (`zh-projects`),
-`java-install-name`, `options-mirror` and `install-vfox`, and `zh-java-available`, `zh-options` and
+`system`, `java-install-name`, `options-mirror` and `install-vfox`, and `zh-java-available`, `zh-options` and
 `zh-install-vfox` in Simplified Chinese.
 The [guide to other devices](../user/remote.md) links `web-allow`, `web-remote` and `web-pair` (with the
 prefix `zh-` in Simplified Chinese), and the web interface on a phone: `web-connections-pair` and

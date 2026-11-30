@@ -9,7 +9,7 @@ says what they do.
 
 ## Environments
 
-![The environments of vfox: the computer, distributions of WSL and a development container](https://iili.io/oCC8EMb.png)
+![The environments of vfox: the computer, distributions of WSL, a development container and an SSH host](https://iili.io/oC55JB2.png)
 
 vfox-plus manages vfox on your computer and, besides it, in every distribution of
 the Windows Subsystem for Linux and every development container that it finds:
@@ -86,6 +86,8 @@ environments. Windows machines are not supported.
 
 ## SDKs of this computer
 
+![The SDKs that other tools installed on the computer, by SDK](https://iili.io/oC55Xvn.png)
+
 **SDKs on this computer**, which **View** on the overview and the globe-and-magnifier icon of the toolchain
 open, lists by SDK what the computer has besides the versions of vfox: the installs that other tools made, such
 as nvm, fnm, Volta, SDKMAN!, asdf, mise, pyenv, conda, uv, pnpm, Homebrew, apt (and LLVM's apt packages), Snap,
@@ -106,7 +108,7 @@ Scoop and the installers of Windows and macOS, found in the places that each plu
 
 ## Projects
 
-![The projects, and the versions that one of them asks for](https://iili.io/oCCUyw7.png)
+![The projects, and the versions that one of them asks for](https://iili.io/oC55G4I.png)
 
 Add the folder of a project to see the versions that its `.vfox.toml` asks for, and which
 of them vfox can use there. The folders of the projects of your development containers are
@@ -195,7 +197,7 @@ made from:
 
 | Install by name | A download mirror |
 | --- | --- |
-| ![The dialog that installs a version by its name](https://iili.io/oCCSWss.png) | ![Choosing the download mirror of Node.js](https://iili.io/oCCU9EJ.png) |
+| ![The dialog that installs a version by its name](https://iili.io/oC55nhx.png) | ![Choosing the download mirror of Node.js](https://iili.io/oC55A21.png) |
 
 The **Options** tab holds what is particular to the plugin:
 
@@ -555,3 +557,5 @@ administrator. The commands of the package managers that the machine has
 terminal instead. Then activate vfox in your shell under
 [Terminals](#overview). The web interface and the phone app
 offer the same, where the computer's vfox+ is new enough to.
+
+![What installing vfox does, with the command of the package manager](https://iili.io/oC552r7.png)

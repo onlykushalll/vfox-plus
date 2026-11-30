@@ -268,8 +268,8 @@ README 与[用户指南](../user/index.md)引用 `overview`（简体中文是 `z
 浏览器里的网页界面 `web-wide-overview`，以及手机上的 `webapp-en`、`web-phone-project` 与 `web-phone-java-temurin`
 （简体中文是 `webapp-zh`、`web-phone-zh-project` 与 `web-phone-zh-java-temurin`，见下）；还有安卓 App 的
 `android-overview`、`android-projects` 与 `android-sdk`。[使用说明](../user/using.md)引用 `environments`、`projects`
-（`zh-projects`）、`java-install-name`、`options-mirror` 与 `install-vfox`，中文版引用 `zh-java-available`、`zh-options` 与
-`zh-install-vfox`。
+（`zh-projects`）、`system`、`java-install-name`、`options-mirror` 与 `install-vfox`，中文版引用 `zh-java-available`、
+`zh-options` 与 `zh-install-vfox`。
 [其他设备指南](../user/remote.md)引用 `web-allow`、`web-remote` 与 `web-pair`（简体中文加前缀 `zh-`），以及手机上的
 网页界面：`web-connections-pair` 与 `web-connections`（简体中文是 `web-zh-connections-pair` 与 `web-zh-connections`）。
 [安卓 App 指南](../user/android.md)引用 App 的十一张图，[网关指南](../user/gateway.md)引用网关的图（见下）。其余的图
