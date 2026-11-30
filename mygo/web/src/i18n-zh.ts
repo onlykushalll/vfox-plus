@@ -155,6 +155,7 @@ export const zh = {
   systemSelectNone: "清除",
   systemLinkSelectedOne: "链接所选（{n}）",
   systemLinkSelected: "链接所选（{n}）",
+  systemLinkTitleOne: "链接 {n} 个 SDK？",
   systemLinkTitle: "链接 {n} 个 SDK？",
   systemLinkBody: "vfox 把它们链接为各自插件的版本，文件保留在原处。",
   systemLinkedOne: "已排队 {n} 个链接任务",

@@ -210,7 +210,7 @@ export async function linkSeveral(offers: Offer[]): Promise<void> {
   const lines = offers.map(({ sdk, install }) => sdk.plugin + "@" + linkName(install) + " ← " + install.path);
   const adds = additions.size ? tf("systemAddsPlugins", { names: [...additions.keys()].join(t("listSeparator")) }) : "";
   const body = [t("systemLinkBody"), adds, lines.join("\n")].filter(Boolean).join("\n\n");
-  if (!(await confirmDlg(tf("systemLinkTitle", { n: offers.length }), body, t("linkConfirm"), false))) return;
+  if (!(await confirmDlg(tn("systemLinkTitleOne", "systemLinkTitle", offers.length), body, t("linkConfirm"), false))) return;
   // A request goes to the environment that is shown, so none is made once another one is.
   const here = () => environment === state.environment;
   if (!here()) return;
@@ -331,15 +331,20 @@ function sdkGroup(sdk: OutsideSDK) {
   </section>`;
 }
 
-// The button of the list of what can be linked that selects all of it that is shown, none where all of it is selected
-// already: the toolbar of the selection clears it.
+// The button of the list of what can be linked that selects all of it that is shown, or clears it where all of it is
+// selected already; none where nothing shown can be linked.
 function selectAll(set: Set<string>, keys: string[]) {
-  if (keys.every((key) => set.has(key))) return nothing;
-  const select = () => {
-    for (const key of keys) set.add(key);
+  if (!keys.length) return nothing;
+  const all = keys.every((key) => set.has(key));
+  const toggle = () => {
+    for (const key of keys) {
+      if (all) set.delete(key);
+      else set.add(key);
+    }
     update();
   };
-  return html`<button type="button" class="btn text" id="systemSelectAll" @click=${select}>${t("systemSelectAll")}</button>`;
+  return html`<button type="button" class="btn text" id="systemSelectAll" @click=${toggle}>
+    ${t(all ? "systemSelectNone" : "systemSelectAll")}</button>`;
 }
 
 // The installs of other tools, by SDK, with the button that selects all of those that vfox may link, and what shared
@@ -406,7 +411,7 @@ async function link(found: Found): Promise<void> {
 /** Asks whether the SDKs selected are to be linked, and links them one at a time. */
 async function linkSelected(list: Found[]): Promise<void> {
   const lines = list.map((f) => f.plugin + "@" + f.version + " ← " + f.path);
-  const title = tf("systemLinkTitle", { n: list.length });
+  const title = tn("systemLinkTitleOne", "systemLinkTitle", list.length);
   if (!(await confirmDlg(title, t("systemLinkBody") + "\n\n" + lines.join("\n"), t("linkConfirm"), false))) return;
   let queued = 0;
   const failures: string[] = [];

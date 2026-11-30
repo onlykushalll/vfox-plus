@@ -155,6 +155,7 @@ export const en = {
   systemSelectNone: "Clear",
   systemLinkSelectedOne: "Link {n} selected",
   systemLinkSelected: "Link {n} selected",
+  systemLinkTitleOne: "Link {n} SDK?",
   systemLinkTitle: "Link {n} SDKs?",
   systemLinkBody: "vfox links each as a version of its plugin; their files stay where they are.",
   systemLinkedOne: "{n} link queued",

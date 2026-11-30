@@ -2784,7 +2784,7 @@
       }
     }
   },
-  "systemLinkTitle": "Link {count} SDKs?",
+  "systemLinkTitle": "{count, plural, =1{Link 1 SDK?} other{Link # SDKs?}}",
   "@systemLinkTitle": {
     "description": "Title of the question before linking several.",
     "placeholders": {
