@@ -68,6 +68,10 @@ type ListItemSpec struct {
 	SubtitleWidget func(foreground ui.Color)
 	// Trailing builds what is shown after the text.
 	Trailing func()
+	// Below builds what is under the leading content, the text and the trailing
+	// content, across the width of the item, such as a command with the button that
+	// copies it.
+	Below func()
 	// OnClick makes the item react to the pointer.
 	OnClick func()
 	// Selected highlights the item.
@@ -191,8 +195,7 @@ func ListItem(c Ctx, it ListItemSpec) ui.Element {
 			}
 		})
 	}
-	return el.Children(func() {
-		defer c.Env.Reg.EnterScope(scope)()
+	row := func() {
 		if it.Leading != nil {
 			it.Leading(iconColor)
 		}
@@ -216,6 +219,17 @@ func ListItem(c Ctx, it ListItemSpec) ui.Element {
 		ui.Row(c.Context).Grow(1).Shrink(1).MinWidth(0).Wrap().Gap(16).GapY(8).AlignItems(ui.Center).Children(func() {
 			text().Basis(c.textBasis(it))
 			it.Trailing()
+		})
+	}
+	return el.Children(func() {
+		defer c.Env.Reg.EnterScope(scope)()
+		if it.Below == nil {
+			row()
+			return
+		}
+		ui.Column(c.Context).Grow(1).Shrink(1).MinWidth(0).Gap(8).Children(func() {
+			ui.Row(c.Context).Gap(16).AlignItems(ui.Center).Children(row)
+			it.Below()
 		})
 	})
 }

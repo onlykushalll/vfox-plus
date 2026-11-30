@@ -112,7 +112,7 @@ mygo：`mygo/ui/kit/theme.go` 的 `Emph`。
 ### 预算
 
 一个屏幕的普查，网页界面由 `webheap -audit` 做，桌面应用由
-`TestTheScreensAreWithinTheBudgets` 做（[怎么做](contributing.md#审查界面)）。这个测试在十四种窗口里画 90 个场景：
+`TestTheScreensAreWithinTheBudgets` 做（[怎么做](contributing.md#审查界面)）。这个测试在十四种窗口里画 91 个场景：
 1280 dp 宽的浅色和深色，700、412 和 360 dp 宽（应用能打开的最窄窗口），系统把文字放大之后的六种：
 360 dp 宽的 130 % 和 150 %，412 dp 宽的 150 %，以及 360、700 和 1280 dp 宽的 200 %，还有三种中文窗口：360 dp 宽的 100 % 和 200 %，
 以及 1280 dp 宽。其中 34 个是对话框、菜单或提示的屏幕，还要再多画在三种窗口里：应用能打开的最矮窗口，360 × 480 dp 的 100 % 和 200 %，

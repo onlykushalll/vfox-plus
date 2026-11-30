@@ -15,8 +15,9 @@
 package ui
 
 // The shells of the environment on the overview, with whether vfox is activated
-// in each, how a person activates it, and the activation that the application
-// writes once they ask for it (docs/en/dev/ui-spec.md#overview).
+// in each, how a person activates it, the activation that the application writes
+// once they ask for it, and those that the environment lacks, with where to get
+// them (docs/en/dev/ui-spec.md#overview).
 
 import (
 	"strings"
@@ -27,9 +28,11 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
 	"github.com/version-fox/vfox-plus/mygo/state"
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
+	"github.com/version-fox/vfox-plus/mygo/ui/shapes"
 )
 
-// terminalsSection lists the shells of the environment of model.
+// terminalsSection lists the shells of the environment of model, and offers those
+// that it lacks.
 func (a *App) terminalsSection(k kit.Ctx, model *state.EnvModel) {
 	cs := k.Colors()
 	found := model.Shells
@@ -60,7 +63,94 @@ func (a *App) terminalsSection(k kit.Ctx, model *state.EnvModel) {
 		default:
 			a.terminalList(k, model, list.Shells)
 		}
+		if len(list.Available) > 0 {
+			a.moreShells(k, list.Available)
+		}
 	})
+}
+
+// moreShells is the part after the shells of the environment that offers those that
+// vfox works with and that it lacks, folded away until a person opens it.
+func (a *App) moreShells(k kit.Ctx, offers []shells.Offer) {
+	cs := k.Colors()
+	section := mui.Column(k.Key("more-shells")).Margin(gapS, 0, 0, 0)
+	open := a.pages.moreShells
+	turn := section.AnimateTo("turn", kit.Flag(open), k.Theme().Motion.FastSpatial.Anim())
+	toggle := func() { a.pages.moreShells = !a.pages.moreShells }
+	names := make([]string, len(offers))
+	for i, offer := range offers {
+		names[i] = offer.Name
+	}
+	listed := strings.Join(names, ", ")
+	position := kit.PosSingle
+	if open {
+		position = kit.PosFirst
+	}
+	section.Children(func() {
+		kit.ListItem(k, kit.ListItemSpec{
+			ID: "more", Title: a.T("shellsMore"), Name: a.T("shellsMore") + ", " + listed, Subtitle: listed, SubtitleLines: 3,
+			Position: position, OnClick: toggle,
+			Leading: func(mui.Color) {
+				kit.Shape(k, shapes.ShapeCookie9, 40, cs.SecondaryContainer, func() {
+					kit.Icon(k, "install", 22, cs.OnSecondaryContainer, 0)
+				})
+			},
+			Trailing: func() {
+				kit.IconButton(k, kit.IconButtonSpec{
+					ID: "more-toggle", Icon: "expandMore", Tooltip: a.T("shellsMore"), Rotation: 180 * turn, Selected: open, OnClick: toggle,
+				})
+			},
+		})
+		kit.Collapsible(k, "offers", open, func() {
+			mui.Column(k.Context).Gap(hairline).Margin(hairline, 0, 0, 0).Children(func() {
+				for i, offer := range offers {
+					a.offerItem(k, offer, kit.PositionOf(i+1, len(offers)+1))
+				}
+			})
+		})
+	})
+}
+
+// offerItem is a shell that the environment lacks: what to know of it, the button
+// that opens its official page, and the commands that install it, each with the
+// button that copies it.
+func (a *App) offerItem(k kit.Ctx, offer shells.Offer, position kit.Position) {
+	id := string(offer.ID)
+	item := kit.ListItemSpec{
+		ID: "offer:" + id, Title: offer.Name, Subtitle: a.offerLine(offer), SubtitleLines: 3, Position: position,
+		Wrap:    a.pageWidth(k) < a.wrapItemWidth(),
+		Leading: func(mui.Color) { avatar(k, offer.Name, 40) },
+		Trailing: func() {
+			kit.Button(k, kit.ButtonSpec{
+				ID: "download:" + id, Kind: kit.TonalButton, Icon: "openInNew", Label: a.T("shellDownload"),
+				OnClick: func() { a.openURL(offer.URL) },
+			})
+		},
+	}
+	if len(offer.Commands) > 0 {
+		item.Below = func() {
+			for i, command := range offer.Commands {
+				a.commandCard(k, "command"+itoa(i), command)
+			}
+		}
+	}
+	kit.ListItem(k, item)
+}
+
+// offerLine says what a person should know of a shell that the environment lacks,
+// before they get it.
+func (a *App) offerLine(offer shells.Offer) string {
+	var said []string
+	switch offer.ID {
+	case shells.OfferGitBash:
+		said = append(said, a.T("shellOfferGitBash"))
+	case shells.OfferClink:
+		said = append(said, a.T("shellOfferClink"))
+	}
+	for _, note := range offer.Notes {
+		said = append(said, a.shellNote(note))
+	}
+	return strings.Join(said, " · ")
 }
 
 // terminalList is the segmented list of the shells, each with what it takes to
@@ -261,6 +351,12 @@ func (a *App) shellNote(note shells.Note) string {
 		return a.T("shellNoteUnreadable", "file", note.File, "value", note.Value)
 	case shells.NoteZDotDir:
 		return a.T("shellNoteZdotdir", "file", note.File)
+	case shells.NoteMinimumVersion:
+		return a.T("shellNoteMinimumVersion", "value", note.Value)
+	case shells.NoteCommunityPackage:
+		return a.T("shellNoteCommunityPackage")
+	case shells.NoteMicrosoftRepository:
+		return a.T("shellNoteMicrosoftRepository")
 	}
 	return string(note.Kind)
 }

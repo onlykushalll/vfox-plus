@@ -175,6 +175,61 @@ func TestTheOverviewOfWindowsListsItsShells(t *testing.T) {
 	ta.mustText(`test -f ~/.bashrc && . ~/.bashrc`)
 }
 
+// The shells that are not there are offered after those that are, folded away, with
+// their official pages and the commands that install them.
+func TestTheOverviewOffersTheShellsThatAreNotThere(t *testing.T) {
+	ta := defaultApp(t)
+	ta.until("the shells", func() bool { return ta.text("More shells") })
+	ta.mustText("fish, PowerShell")
+	if ta.text("sudo apt install fish") {
+		t.Error("the shells that are not there are shown before a person asks")
+	}
+	ta.item("More shells, fish, PowerShell")
+	ta.mustText("sudo apt install fish")
+	ta.mustText("Installed from Microsoft's package repository")
+	ta.reveal(kit.RoleButton, "More shells")
+	ta.reveal(kit.RoleButton, "Download")
+	ta.snapshot("overview-more-shells")
+	ta.buttonNear("fish", "Download")
+	ta.buttonNear("PowerShell", "Download")
+	if want := []string{
+		"https://fishshell.com/", "https://learn.microsoft.com/powershell/scripting/install/install-ubuntu",
+	}; !reflect.DeepEqual(ta.desktop.opened, want) {
+		t.Errorf("the official pages are opened, got %q", ta.desktop.opened)
+	}
+	ta.buttonNear("fish", "Copy")
+	if !reflect.DeepEqual(ta.desktop.copied, []string{"sudo apt install fish"}) {
+		t.Errorf("the command is copied, got %q", ta.desktop.copied)
+	}
+	ta.mustText("Copied to the clipboard")
+	// A press folds them away again.
+	ta.button("More shells")
+	if ta.text("sudo apt install fish") {
+		t.Error("the shells stay open")
+	}
+}
+
+// Windows offers Nushell, and Clink for the Command Prompt that is without it,
+// with what vfox needs of them.
+func TestTheOverviewOfWindowsOffersTheShellsThatAreNotThere(t *testing.T) {
+	ta := newTestAppOn(t, "windows", testsupport.FixtureRunner(), windowWidth, windowHeight, settings.NewMemorySettingsStore(settings.DefaultSettings()))
+	ta.start()
+	ta.until("the shells", func() bool { return ta.text("More shells") })
+	ta.button("More shells")
+	for _, text := range []string{
+		"Nushell, Clink", "winget install Nushell.Nushell", "Version 0.106.0 or newer",
+		"For Command Prompt · Version 1.3.10 or newer", "winget install --id chrisant996.Clink -e",
+	} {
+		ta.mustText(text)
+	}
+	ta.reveal(kit.RoleButton, "Download")
+	ta.snapshot("overview-windows-more-shells")
+	ta.buttonNear("Clink", "Download")
+	if want := []string{"https://chrisant996.github.io/clink/"}; !reflect.DeepEqual(ta.desktop.opened, want) {
+		t.Errorf("the page of Clink is opened, got %q", ta.desktop.opened)
+	}
+}
+
 // The tester draws in memory, as a window does where no GPU works, and the transitions
 // that scale then only fade (kit.Env.Software).
 func TestAWindowDrawnByTheCPUTellsItsTransitionsToOnlyFade(t *testing.T) {

@@ -44,6 +44,9 @@ type pageStates struct {
 
 	// openShell is the shell whose activation the overview shows, if one is open.
 	openShell string
+	// moreShells is whether the overview shows the shells that the environment
+	// lacks, which are folded away at first.
+	moreShells bool
 	// allFindings is whether the overview shows every finding of vfox, not only
 	// the first ones.
 	allFindings bool
@@ -101,7 +104,7 @@ func (a *App) resetEnvironmentPages() {
 	p.sdksQuery, p.sdksList = "", mui.ListState{}
 	a.shell.selectedProject = ""
 	p.pluginsRequested, p.pluginsQuery, p.pluginsFilter, p.pluginsList = false, "", "", mui.ListState{}
-	p.openShell, p.systemSelected, p.systemSource, p.systemAllSources = "", nil, "", false
+	p.openShell, p.moreShells, p.systemSelected, p.systemSource, p.systemAllSources = "", false, nil, "", false
 	p.configRequested, p.configFields = false, nil
 	p.environmentReady, p.environmentText, p.environmentError = false, "", ""
 }

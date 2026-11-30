@@ -242,6 +242,11 @@ var censusScenes = []censusScene{
 		ta.reveal(kit.RoleButton, "How to activate Command Prompt")
 		ta.button("How to activate Command Prompt")
 	}},
+	// The shells that are not there, opened: Clink has the longest line under its name, and winget the longest commands.
+	{name: "overview-more-shells", goos: "windows", tall: true, reach: func(ta *testApp) {
+		ta.reveal(kit.RoleButton, "More shells")
+		ta.button("More shells")
+	}},
 	// The shells of Windows, which have the most to say, and the question before vfox+ writes an activation.
 	{name: "terminal-activate", goos: "windows", modal: true, reach: func(ta *testApp) {
 		ta.reveal(kit.RoleButton, "Activate")

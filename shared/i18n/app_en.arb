@@ -2600,6 +2600,40 @@
       }
     }
   },
+  "shellsMore": "More shells",
+  "@shellsMore": {
+    "description": "Title of the folded part of the terminals that offers the shells that vfox works with and that are not installed."
+  },
+  "shellDownload": "Download",
+  "@shellDownload": {
+    "description": "Opens the official download page of a shell that is not installed."
+  },
+  "shellOfferGitBash": "Part of Git for Windows",
+  "@shellOfferGitBash": {
+    "description": "Under Git Bash among the shells that are not installed."
+  },
+  "shellOfferClink": "For Command Prompt",
+  "@shellOfferClink": {
+    "description": "Under Clink among the shells that are not installed: Clink serves the shell cmd.exe of Windows."
+  },
+  "shellNoteMinimumVersion": "Version {value} or newer",
+  "@shellNoteMinimumVersion": {
+    "description": "The oldest version of a shell that is not installed which vfox works with.",
+    "placeholders": {
+      "value": {
+        "type": "String",
+        "example": "0.106.0"
+      }
+    }
+  },
+  "shellNoteCommunityPackage": "The community package may be older",
+  "@shellNoteCommunityPackage": {
+    "description": "About installing a shell with the package of the community of a distribution of Linux."
+  },
+  "shellNoteMicrosoftRepository": "Installed from Microsoft's package repository",
+  "@shellNoteMicrosoftRepository": {
+    "description": "About installing PowerShell on Linux, which the package repository of Microsoft provides."
+  },
   "systemTitle": "SDKs on this computer",
   "@systemTitle": {
     "description": "Title of the page of the SDKs that vfox does not manage yet."
