@@ -17,6 +17,7 @@ package vfox
 import (
 	"encoding/json"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -389,6 +390,17 @@ func ParseInstallPath(output string) (string, bool) {
 	return path, true
 }
 
+// listKeys are the keys of the configuration of vfox 1.1.0 that hold lists and
+// tables, whatever their value looks like.
+var listKeys = []string{"aliases", "diagnostics.ignore", "path.preserve"}
+
+// isList reports whether the key of the configuration holds a list or a table:
+// vfox prints them as `[…]` and `map[…]`.
+func isList(key, value string) bool {
+	return slices.Contains(listKeys, key) || strings.HasPrefix(value, "map[") ||
+		strings.HasPrefix(value, "[") && strings.HasSuffix(value, "]")
+}
+
 // ParseConfigList parses `vfox config --list`, which prints one
 // `<key> = <value>` per line.
 func ParseConfigList(output string) []core.ConfigEntry {
@@ -398,7 +410,8 @@ func ParseConfigList(output string) []core.ConfigEntry {
 		if equals <= 0 {
 			// `key =` with an empty value loses its trailing space when trimmed.
 			if trimmed := strings.TrimRight(line, " \t"); strings.HasSuffix(trimmed, " =") {
-				result = append(result, core.ConfigEntry{Key: strings.TrimSpace(trimmed[:len(trimmed)-2])})
+				key := strings.TrimSpace(trimmed[:len(trimmed)-2])
+				result = append(result, core.ConfigEntry{Key: key, List: isList(key, "")})
 			}
 			continue
 		}
@@ -406,7 +419,8 @@ func ParseConfigList(output string) []core.ConfigEntry {
 		if key == "" || strings.Contains(key, " ") {
 			continue
 		}
-		result = append(result, core.ConfigEntry{Key: key, Value: strings.TrimSpace(line[equals+3:])})
+		value := strings.TrimSpace(line[equals+3:])
+		result = append(result, core.ConfigEntry{Key: key, Value: value, List: isList(key, value)})
 	}
 	return result
 }
@@ -624,16 +638,19 @@ func compareNumericRelease(left, right []int) int {
 }
 
 // DoctorFinding is one problem, warning or notice that `vfox doctor --json`
-// reports.
+// reports. Action says what the application can do about it.
 type DoctorFinding struct {
-	ID       string   `json:"id"`
-	Severity string   `json:"severity"`
-	Sdk      string   `json:"sdk"`
-	Version  string   `json:"version"`
-	Message  string   `json:"message"`
-	Hints    []string `json:"hints"`
-	Fix      []string `json:"fix"`
-	Ignored  bool     `json:"ignored"`
+	ID       string `json:"id"`
+	Severity string `json:"severity"`
+	Sdk      string `json:"sdk"`
+	Version  string `json:"version"`
+	Message  string `json:"message"`
+	// Detail are facts that the check found: for sdk.drift each fact that is no
+	// longer what vfox recorded, as `<was> -> <now>` (see Changes).
+	Detail  map[string]string `json:"detail,omitempty"`
+	Hints   []string          `json:"hints"`
+	Fix     []string          `json:"fix"`
+	Ignored bool              `json:"ignored"`
 }
 
 // DoctorReport is the parsed output of `vfox doctor --json`.

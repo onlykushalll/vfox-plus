@@ -1,0 +1,4 @@
+Skipping 3.47.7: /opt/flutter is already linked as system
+Skipping 3.47.7-x64: a version of that name is already installed
+Found:
+  flutter@3.38.5  /home/u/development/flutter  (FLUTTER_ROOT from the environment)

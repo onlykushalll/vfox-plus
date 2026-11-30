@@ -176,6 +176,9 @@ type AvailablePlugin struct {
 type ConfigEntry struct {
 	Key   string `json:"Key"`
 	Value string `json:"Value"`
+	// List reports a list or a table, which vfox cannot set: only reset it. A
+	// computer with an older vfox+ says none.
+	List bool `json:"List,omitempty"`
 }
 
 // PluginInfo is the metadata of an installed plugin.

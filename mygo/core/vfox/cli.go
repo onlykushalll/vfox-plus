@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"maps"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -53,12 +54,16 @@ type VfoxLaunchConfig struct {
 	// from its working directory, so global queries must run somewhere that
 	// cannot contain one. The filesystem root is used by default.
 	NeutralDirectory string
+	// OS is the operating system of the machine that vfox runs on, as
+	// `runtime.GOOS` names it, for what depends on it (see
+	// ErrDetectBrokenOnWindows).
+	OS string
 }
 
 // DefaultLaunchConfig creates a launch configuration; zero values take the
 // defaults.
 func DefaultLaunchConfig() VfoxLaunchConfig {
-	return VfoxLaunchConfig{Executable: VfoxExecutableName, NeutralDirectory: neutralDirectory()}
+	return VfoxLaunchConfig{Executable: VfoxExecutableName, NeutralDirectory: neutralDirectory(), OS: runtime.GOOS}
 }
 
 // VfoxEnvironment is the complete environment of a vfox child process.
@@ -663,6 +668,10 @@ func (c *Client) AliasUnset(sdk, alias string) (VfoxCommand, error) {
 // Link uses the SDK already on the machine at path as version of sdk:
 // `vfox link <sdk>@<version> <path>`. Force repoints an already linked
 // version to a different directory.
+//
+// vfox 1.1.0 links a name that is an alias of the SDK, which then no longer
+// works: check the name against `vfox alias list <sdk>` before (see
+// state.EnvModel.Link).
 func (c *Client) Link(sdk, version, path string, force bool) (VfoxCommand, error) {
 	checkedSdk, err := checkName(sdk)
 	if err != nil {

@@ -164,6 +164,8 @@ func TestParsersMatchTheFixtures(t *testing.T) {
 			} else {
 				actual = versionDetailToJSON(detail)
 			}
+		case "detect":
+			actual = detectionToJSON(vfox.ParseDetection(c.Command[len(c.Command)-1], stdout))
 		case "finalProgress":
 			var last interface{}
 			for _, line := range core.SplitTerminalLines(core.StripANSI(stderr)) {
@@ -265,18 +267,45 @@ func availableToJSON(plugins []core.AvailablePlugin) []interface{} {
 func configToJSON(entries []core.ConfigEntry) []interface{} {
 	result := make([]interface{}, 0, len(entries))
 	for _, entry := range entries {
-		result = append(result, map[string]interface{}{"key": entry.Key, "value": entry.Value})
+		item := map[string]interface{}{"key": entry.Key, "value": entry.Value}
+		if entry.List {
+			item["list"] = true
+		}
+		result = append(result, item)
 	}
 	return result
+}
+
+func detectionToJSON(detection vfox.Detection) interface{} {
+	found := make([]interface{}, 0, len(detection.Found))
+	for _, install := range detection.Found {
+		found = append(found, map[string]interface{}{"version": install.Version, "path": install.Path, "note": install.Note})
+	}
+	skipped := make([]interface{}, 0, len(detection.Skipped))
+	for _, install := range detection.Skipped {
+		item := map[string]interface{}{"version": install.Version, "reason": install.Reason, "existing": install.Existing}
+		if install.Path != "" {
+			item["path"] = install.Path
+		}
+		skipped = append(skipped, item)
+	}
+	return map[string]interface{}{"found": found, "skipped": skipped}
 }
 
 func doctorToJSON(report vfox.DoctorReport) interface{} {
 	findings := make([]interface{}, 0, len(report.Findings))
 	for _, finding := range report.Findings {
-		findings = append(findings, map[string]interface{}{
+		item := map[string]interface{}{
 			"id": finding.ID, "severity": finding.Severity, "sdk": finding.Sdk,
 			"version": finding.Version, "message": finding.Message,
-		})
+		}
+		if finding.Detail != nil {
+			item["detail"] = finding.Detail
+		}
+		if action := finding.Action(); action != vfox.ActionNone {
+			item["action"] = action
+		}
+		findings = append(findings, item)
 	}
 	return map[string]interface{}{"ok": report.OK, "count": len(report.Findings), "findings": findings}
 }

@@ -12,21 +12,18 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// What vfox knows of the projects of a person, and of the SDKs that their
-// machine has already (see docs/en/dev/vfox-cli-contract.md#projects).
+// What vfox knows of the projects of a person (see
+// docs/en/dev/vfox-cli-contract.md#projects).
 
 package vfox
 
 import (
-	"errors"
 	"fmt"
 	"maps"
 	"slices"
 	"strings"
 
 	"github.com/BurntSushi/toml"
-
-	core "github.com/version-fox/vfox-plus/mygo/core"
 )
 
 // ProjectFile is the file of a project that names the versions that it uses.
@@ -82,82 +79,4 @@ func (c *Client) CurrentIn(directory string) ([]CurrentVersion, error) {
 		return nil, err
 	}
 	return ParseCurrent(output.Stdout), nil
-}
-
-// DetectedInstall is an SDK on the machine of vfox that a plugin found and vfox
-// can link.
-type DetectedInstall struct {
-	// Version is the name that vfox would list it under, Path the directory that
-	// holds it and Note what the plugin says about it.
-	Version, Path, Note string
-}
-
-// ErrDetectUnsupported reports that a plugin cannot find SDKs installed
-// elsewhere.
-var ErrDetectUnsupported = errors.New("the plugin cannot detect SDKs installed elsewhere")
-
-// The words of `vfox link --detect`: where its findings start, how it asks to be
-// told to link them, and how it says that a plugin cannot look.
-const (
-	detectFound   = "Found:"
-	detectConfirm = "Use the -y flag"
-	detectCannot  = "cannot detect SDKs installed elsewhere"
-)
-
-// Detect lists the SDKs on the machine of vfox that the plugin of sdk finds and
-// that vfox does not know yet, without linking any: `vfox link --detect` without
-// --yes lists them, and then ends with an error since nobody can confirm it. It
-// returns ErrDetectUnsupported for a plugin that cannot look.
-func (c *Client) Detect(sdk string) ([]DetectedInstall, error) {
-	name, err := checkName(sdk)
-	if err != nil {
-		return nil, err
-	}
-	if err := c.supported(); err != nil {
-		return nil, err
-	}
-	args := []string{"link", "--detect", name}
-	output, err := c.query(args, true)
-	if err != nil {
-		return nil, err
-	}
-	text := core.StripANSI(output.Stdout + "\n" + output.Stderr)
-	switch {
-	case output.ExitCode == 0 || strings.Contains(text, detectConfirm):
-		return ParseDetected(name, output.Stdout), nil
-	case strings.Contains(text, detectCannot):
-		return nil, ErrDetectUnsupported
-	}
-	return nil, c.failure(args, output)
-}
-
-// ParseDetected reads the findings of `vfox link --detect <sdk>`:
-//
-//	Found:
-//	  java@21  /usr/lib/jvm/java-21  (Temurin)
-func ParseDetected(sdk, output string) []DetectedInstall {
-	var found []DetectedInstall
-	listing := false
-	for _, line := range lines(output) {
-		if strings.TrimSpace(line) == detectFound {
-			listing = true
-			continue
-		}
-		entry, ok := strings.CutPrefix(strings.TrimSpace(line), sdk+"@")
-		if !listing || !ok {
-			continue
-		}
-		version, rest, ok := strings.Cut(entry, "  ")
-		if !ok {
-			continue
-		}
-		install := DetectedInstall{Version: version, Path: strings.TrimSpace(rest)}
-		if strings.HasSuffix(install.Path, ")") {
-			if i := strings.LastIndex(install.Path, "  ("); i >= 0 {
-				install.Path, install.Note = strings.TrimSpace(install.Path[:i]), install.Path[i+3:len(install.Path)-1]
-			}
-		}
-		found = append(found, install)
-	}
-	return found
 }

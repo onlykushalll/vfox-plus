@@ -576,7 +576,8 @@
           },
           {
             "key": "diagnostics.ignore",
-            "value": "[]"
+            "value": "[]",
+            "list": true
           },
           {
             "key": "path.mode",
@@ -584,11 +585,13 @@
           },
           {
             "key": "path.preserve",
-            "value": "[]"
+            "value": "[]",
+            "list": true
           },
           {
             "key": "aliases",
-            "value": "map[]"
+            "value": "map[]",
+            "list": true
           }
         ]
       }
@@ -1562,6 +1565,313 @@
           "groovy": null,
           "scala": null,
           "zig": null
+        }
+      }
+    },
+    {
+      "name": "list-system",
+      "command": [
+        "list"
+      ],
+      "exitCode": 0,
+      "expect": {
+        "list": {
+          "flutter": [
+            "system",
+            "3.47.7-x64",
+            "3.44.9-x64"
+          ],
+          "golang": [
+            "1.27.0"
+          ],
+          "java": [
+            "21.0.12.1+1-tem",
+            "17-system"
+          ],
+          "maven": [
+            "3.9.16"
+          ],
+          "mvn2": [],
+          "nodejs": [
+            "24.11.1",
+            "22.21.0"
+          ]
+        }
+      }
+    },
+    {
+      "name": "current-system",
+      "command": [
+        "current"
+      ],
+      "exitCode": 0,
+      "expect": {
+        "current": {
+          "flutter": "3.47.7-x64",
+          "golang": "1.27.0",
+          "java": "21.0.12.1+1-tem",
+          "maven": "3.9.16",
+          "mvn2": null,
+          "nodejs": "24.11.1"
+        }
+      }
+    },
+    {
+      "name": "doctor-json-system",
+      "command": [
+        "doctor",
+        "--json"
+      ],
+      "exitCode": 1,
+      "expect": {
+        "doctor": {
+          "ok": false,
+          "count": 4,
+          "findings": [
+            {
+              "id": "sdk.no-receipt",
+              "severity": "info",
+              "sdk": "flutter",
+              "version": "3.44.9-x64",
+              "message": "flutter@3.44.9-x64 was installed before vfox kept receipts, so changes made to it cannot be detected.",
+              "action": "adopt"
+            },
+            {
+              "id": "sdk.drift",
+              "severity": "warn",
+              "sdk": "flutter",
+              "version": "3.47.7-x64",
+              "message": "flutter@3.47.7-x64 has changed since vfox installed it (head: 9e4f1c0a6b7d… -> 7c1a2f9d0e8b…).",
+              "detail": {
+                "head": "9e4f1c0a6b7d8e2f3a4b5c6d7e8f9a0b1c2d3e4f -> 7c1a2f9d0e8b4a6c5d3e2f1a0b9c8d7e6f5a4b3c"
+              },
+              "action": "reinstall"
+            },
+            {
+              "id": "sdk.drift",
+              "severity": "info",
+              "sdk": "flutter",
+              "version": "system",
+              "message": "flutter@system has changed since it was linked (head: 3b62efc2a3da… -> a1b2c3d4e5f6…).",
+              "detail": {
+                "head": "3b62efc2a3da49882f43c9aa3b1d2d3f4a1c0f9e -> a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+              }
+            },
+            {
+              "id": "sdk.link-dangling",
+              "severity": "error",
+              "sdk": "java",
+              "version": "11-system",
+              "message": "java@11-system is linked to /opt/jdk-11, which no longer exists.",
+              "detail": {
+                "target": "/opt/jdk-11"
+              },
+              "action": "unlink"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "doctor-json-system-not-activated",
+      "command": [
+        "doctor",
+        "--json"
+      ],
+      "exitCode": 1,
+      "expect": {
+        "doctor": {
+          "ok": false,
+          "count": 5,
+          "findings": [
+            {
+              "id": "path.not-activated",
+              "severity": "error",
+              "sdk": "",
+              "version": "",
+              "message": "vfox is not activated in this shell, so version changes do not reach it."
+            },
+            {
+              "id": "sdk.no-receipt",
+              "severity": "info",
+              "sdk": "flutter",
+              "version": "3.44.9-x64",
+              "message": "flutter@3.44.9-x64 was installed before vfox kept receipts, so changes made to it cannot be detected.",
+              "action": "adopt"
+            },
+            {
+              "id": "sdk.drift",
+              "severity": "warn",
+              "sdk": "flutter",
+              "version": "3.47.7-x64",
+              "message": "flutter@3.47.7-x64 has changed since vfox installed it (head: 9e4f1c0a6b7d… -> 7c1a2f9d0e8b…).",
+              "detail": {
+                "head": "9e4f1c0a6b7d8e2f3a4b5c6d7e8f9a0b1c2d3e4f -> 7c1a2f9d0e8b4a6c5d3e2f1a0b9c8d7e6f5a4b3c"
+              },
+              "action": "reinstall"
+            },
+            {
+              "id": "sdk.drift",
+              "severity": "info",
+              "sdk": "flutter",
+              "version": "system",
+              "message": "flutter@system has changed since it was linked (head: 3b62efc2a3da… -> a1b2c3d4e5f6…).",
+              "detail": {
+                "head": "3b62efc2a3da49882f43c9aa3b1d2d3f4a1c0f9e -> a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+              }
+            },
+            {
+              "id": "sdk.link-dangling",
+              "severity": "error",
+              "sdk": "java",
+              "version": "11-system",
+              "message": "java@11-system is linked to /opt/jdk-11, which no longer exists.",
+              "detail": {
+                "target": "/opt/jdk-11"
+              },
+              "action": "unlink"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "detect-system-flutter",
+      "command": [
+        "link",
+        "--detect",
+        "flutter"
+      ],
+      "exitCode": 1,
+      "expect": {
+        "detect": {
+          "found": [
+            {
+              "version": "3.38.5",
+              "path": "/home/u/development/flutter",
+              "note": "FLUTTER_ROOT from the environment"
+            }
+          ],
+          "skipped": [
+            {
+              "version": "3.47.7",
+              "reason": "linked",
+              "existing": "system",
+              "path": "/opt/flutter"
+            },
+            {
+              "version": "3.47.7-x64",
+              "reason": "installed",
+              "existing": "3.47.7-x64"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "detect-system-golang",
+      "command": [
+        "link",
+        "--detect",
+        "golang"
+      ],
+      "exitCode": 1,
+      "expect": {
+        "detect": {
+          "found": [
+            {
+              "version": "1.26.4",
+              "path": "/opt/go",
+              "note": "found in /opt"
+            }
+          ],
+          "skipped": []
+        }
+      }
+    },
+    {
+      "name": "detect-system-java",
+      "command": [
+        "link",
+        "--detect",
+        "java"
+      ],
+      "exitCode": 1,
+      "expect": {
+        "detect": {
+          "found": [
+            {
+              "version": "21.0.4-ms",
+              "path": "/opt/jdk-21",
+              "note": "Microsoft JDK (LTS)"
+            }
+          ],
+          "skipped": [
+            {
+              "version": "17.0.12",
+              "reason": "linked",
+              "existing": "17-system",
+              "path": "/opt/jdk-17"
+            },
+            {
+              "version": "21.0.12.1+1-tem",
+              "reason": "installed",
+              "existing": "21.0.12.1+1-tem"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "detect-system-maven",
+      "command": [
+        "link",
+        "--detect",
+        "maven"
+      ],
+      "exitCode": 0,
+      "expect": {
+        "detect": {
+          "found": [],
+          "skipped": []
+        }
+      }
+    },
+    {
+      "name": "detect-system-mvn2",
+      "command": [
+        "link",
+        "--detect",
+        "mvn2"
+      ],
+      "exitCode": 1,
+      "expect": {
+        "error": "mvn2: the plugin cannot detect SDKs installed elsewhere"
+      }
+    },
+    {
+      "name": "detect-system-nodejs",
+      "command": [
+        "link",
+        "--detect",
+        "nodejs"
+      ],
+      "exitCode": 1,
+      "expect": {
+        "detect": {
+          "found": [
+            {
+              "version": "18.20.4",
+              "path": "/home/u/.nvm/versions/node/v18.20.4",
+              "note": "installed by nvm"
+            },
+            {
+              "version": "20.19.5",
+              "path": "/opt/node-20",
+              "note": "found in /opt"
+            }
+          ],
+          "skipped": []
         }
       }
     }

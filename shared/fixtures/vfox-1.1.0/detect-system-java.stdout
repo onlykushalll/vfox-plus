@@ -1,0 +1,4 @@
+Skipping 17.0.12: /opt/jdk-17 is already linked as 17-system
+Skipping 21.0.12.1+1-tem: a version of that name is already installed
+Found:
+  java@21.0.4-ms  /opt/jdk-21  (Microsoft JDK (LTS))

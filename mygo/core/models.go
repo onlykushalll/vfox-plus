@@ -113,6 +113,9 @@ type ConfigEntry struct {
 	Key string
 	// Current value as printed by vfox. Empty when the value is unset.
 	Value string
+	// List reports a list or a table, such as `diagnostics.ignore`, which vfox
+	// cannot set: only reset it, and edit it in the file of the configuration.
+	List bool `json:",omitempty"`
 }
 
 // UseScope is where a version selected with `vfox use` takes effect.
