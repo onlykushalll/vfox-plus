@@ -166,7 +166,9 @@ func (a *App) terminalItem(k kit.Ctx, model *state.EnvModel, s shells.Shell, pos
 			}
 		}
 		item.Trailing = func() {
-			mui.Row(k.Context).Gap(gapXS).AlignItems(mui.Center).Children(func() {
+			// With large text the button that opens the details goes under the
+			// one that activates, where the row has no room for both.
+			mui.Row(k.Context).Wrap().Gap(gapXS).AlignItems(mui.Center).Children(func() {
 				switch {
 				case s.CanActivate():
 					kit.Button(k, kit.ButtonSpec{
