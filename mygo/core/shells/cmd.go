@@ -95,7 +95,7 @@ func (m Machine) clinkActivation(shell *Shell, p windowsPlaces, clink clinkInsta
 		shell.Notes = append(shell.Notes, Note{Kind: NoteClinkNotStarted, Command: m.autorunCommand(p, clink)})
 	}
 	shell.State = StateActive
-	if shell.ActivatedIn == "" || shell.blocked() {
+	if shell.ActivatedIn == "" || shell.Blocked() {
 		shell.State = StateInactive
 		shell.Notes = append(shell.Notes, Note{Kind: NoteGlobalOnly})
 	}

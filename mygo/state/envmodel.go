@@ -28,6 +28,7 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/core/env"
 	"github.com/version-fox/vfox-plus/mygo/core/profile"
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
+	"github.com/version-fox/vfox-plus/mygo/core/shells"
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
 )
 
@@ -57,6 +58,9 @@ type EnvModel struct {
 	// System looks for the SDKs of the environment that vfox did not install, and
 	// for the plugins that could be added.
 	System *SystemController
+	// Shells are the shells of the environment and whether vfox is activated in
+	// them, looked for when they are shown (see ActivateShell).
+	Shells *AsyncResource[[]shells.Shell]
 	// Tasks runs the state-changing operations of the environment.
 	Tasks *TaskView
 	// Projects are the projects of the environment, and what vfox says of them.
@@ -142,6 +146,7 @@ func (m *EnvModel) wire() {
 	m.Doctor = NewAsyncResource(func() (vfox.DoctorReport, error) { return m.Cli.DoctorReport("", "") })
 	m.Projects = newProjectsController(m)
 	m.System = newSystemController(m)
+	m.Shells = NewAsyncResource(m.detectShells)
 	m.VfoxConfig.onSaved = m.onConfigSaved
 	m.stops = []Unsubscribe{
 		m.Tasks.OnFinished(m.onTaskFinished),
@@ -218,6 +223,7 @@ func (m *EnvModel) update(place env.Environment) {
 		m.Registry.Reset()
 		m.VfoxConfig.AsyncResource.Reset()
 		m.Doctor.Reset()
+		m.Shells.Reset()
 		m.Projects.reset()
 		m.System.reset()
 		return
@@ -451,6 +457,8 @@ func (m *EnvModel) onVfoxChanged() {
 		m.VfoxConfig.Load()
 	}
 	m.reloadDoctor()
+	// The activation of Nushell puts the vfox in use on its PATH.
+	m.RefreshShells()
 	m.Projects.reload()
 }
 
@@ -538,6 +546,7 @@ func (m *EnvModel) dispose() {
 	m.Registry.Dispose()
 	m.VfoxConfig.Dispose()
 	m.Doctor.Dispose()
+	m.Shells.Dispose()
 	m.Projects.dispose()
 	m.System.dispose()
 	m.Vfox.Dispose()

@@ -29,6 +29,7 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/core/env"
 	"github.com/version-fox/vfox-plus/mygo/core/profile"
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
+	"github.com/version-fox/vfox-plus/mygo/core/shells"
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
 )
 
@@ -72,6 +73,10 @@ type WorkspaceOptions struct {
 	// EnvModel.System): nil searches the PATH. Tests and the end-to-end build set
 	// it, so that what they show does not depend on the machine that runs them.
 	FindCommands func(environment string, names []string) ([]vfox.CommandPath, error)
+	// Shells, when set, stands for finding the shells of an environment, by its
+	// ID, and activating vfox in them (see EnvModel.Shells): nil asks the machine
+	// (package core/shells). Tests and the end-to-end build set it too.
+	Shells func(environment string) shells.Finder
 }
 
 // Workspace is the state of the application: the settings, the tasks, and a
@@ -241,7 +246,10 @@ func (w *Workspace) Discover() <-chan struct{} {
 				environments[i] = startedDistribution{e}
 			}
 		}
+		before := distributions(w.environments)
 		w.environments, w.discovering, w.discovered = environments, nil, true
+		// The shells of Windows list the distributions of WSL.
+		changed := !slices.Equal(before, distributions(environments))
 		updates := map[*EnvModel]env.Environment{}
 		for _, e := range environments {
 			if model, ok := w.models[e.Info().ID]; ok {
@@ -252,10 +260,24 @@ func (w *Workspace) Discover() <-chan struct{} {
 		for model, e := range updates {
 			model.update(e)
 		}
+		if changed {
+			w.Local.RefreshShells()
+		}
 		close(done)
 		w.NotifyListeners()
 	}()
 	return done
+}
+
+// distributions are the IDs of the distributions of WSL among environments.
+func distributions(environments []env.Environment) []string {
+	var found []string
+	for _, e := range environments {
+		if info := e.Info(); info.Kind == env.KindWSL {
+			found = append(found, info.ID)
+		}
+	}
+	return found
 }
 
 // StartEnvironment starts the environment of id, on the request of the user, then

@@ -15,6 +15,7 @@
 package shells
 
 import (
+	"context"
 	"slices"
 
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
@@ -144,6 +145,16 @@ func (n Note) blocking() bool {
 	return false
 }
 
+// Finder finds the shells of a machine and activates vfox in them, as Machine
+// does.
+type Finder interface {
+	// Detect lists the shells, the default one first (see Machine.Detect).
+	Detect(ctx context.Context) ([]Shell, error)
+	// Activate activates vfox in a shell that Detect found (see
+	// Machine.Activate).
+	Activate(ctx context.Context, shell Shell) (Result, error)
+}
+
 // Shell is a shell of a machine, or on Windows a distribution of WSL, which is an
 // environment of its own.
 type Shell struct {
@@ -210,8 +221,9 @@ func (s Shell) CanActivate() bool {
 	return s.ActivatedIn == "" || missing
 }
 
-// blocked reports whether something keeps the activation from taking effect.
-func (s Shell) blocked() bool { return slices.ContainsFunc(s.Notes, Note.blocking) }
+// Blocked reports whether something keeps the activation from taking effect, which
+// a note says.
+func (s Shell) Blocked() bool { return slices.ContainsFunc(s.Notes, Note.blocking) }
 
 // newShell is a shell of a family, called name, whose program is at path, with the
 // activation that vfox has for the family.

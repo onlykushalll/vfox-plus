@@ -140,7 +140,7 @@ func activated(shell Shell, file string) Shell {
 		return n.Kind == NoteScriptMissing || n.Kind == NoteUnreadable
 	})
 	shell.State = StateActive
-	if shell.blocked() {
+	if shell.Blocked() {
 		shell.State = StateInactive
 	}
 	return shell

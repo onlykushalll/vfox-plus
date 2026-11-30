@@ -146,7 +146,7 @@ func activating(shell string, files []startupFile) string {
 func settle(shell *Shell, activatedIn string, files []startupFile) {
 	shell.ActivatedIn = activatedIn
 	switch {
-	case activatedIn != "" && !shell.blocked():
+	case activatedIn != "" && !shell.Blocked():
 		shell.State = StateActive
 		return
 	case activatedIn == "":
