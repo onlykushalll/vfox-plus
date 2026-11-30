@@ -20,6 +20,7 @@ package remote
 import (
 	"context"
 	"errors"
+	"net/http"
 	"reflect"
 	"strings"
 	"testing"
@@ -173,7 +174,47 @@ func TestTheSystemSDKsAreReadAsTheComputerFindsThem(t *testing.T) {
 	if !reflect.DeepEqual(system.Suggestions, suggested) {
 		t.Errorf("the suggestions: %+v", system.Suggestions)
 	}
+	// By SDK: what the added plugins find, and the commands of those that are not.
+	sdks := map[string]OutsideSDK{}
+	for _, sdk := range system.Outside {
+		sdks[sdk.Plugin] = sdk
+	}
+	python := sdks["python"]
+	if python.Added || len(python.Installs) != 0 || !reflect.DeepEqual(python.Commands, suggested[0].Commands) {
+		t.Errorf("python: %+v", python)
+	}
+	installs := map[string]OutsideInstall{}
+	for _, install := range sdks["nodejs"].Installs {
+		installs[install.Path] = install
+	}
+	plugin := []InstallSource{{ID: "vfox"}}
+	linkable := OutsideInstall{Version: "18.19.0", Name: "18.19.0", Path: "/opt/node18", Sources: plugin}
+	shared := OutsideInstall{Version: "system", Path: "/usr/local", Sources: plugin, Note: "the Node.js of the system", Shared: true}
+	if !sdks["nodejs"].Added || !reflect.DeepEqual(installs[linkable.Path], linkable) || !reflect.DeepEqual(installs[shared.Path], shared) {
+		t.Errorf("nodejs: %+v", sdks["nodejs"])
+	}
 	read(client.RescanSystem)
+}
+
+// A plugin of the registry is added with the SDKs of the computer to link, by the
+// task that adds it; the computer refuses, with why, a plugin that it cannot add so.
+func TestAPluginIsAddedWithTheSDKsToLink(t *testing.T) {
+	s := startServer(t)
+	client, rec := s.paired(t)
+	links := []LinkedInstall{{Version: "1.23.4", Path: "/usr/local/go"}}
+	task, err := client.AddAndLink(t.Context(), "golang", links)
+	if err != nil {
+		t.Fatal(err)
+	}
+	strictly[Task](t, rec)
+	if task.Operation != OperationAddPlugin || task.Sdk != "golang" {
+		t.Errorf("the task is %+v", task)
+	}
+	var refused *APIError
+	_, err = client.AddAndLink(t.Context(), "no-such-plugin", links)
+	if !errors.As(err, &refused) || refused.Status != http.StatusBadRequest || refused.Message == "" {
+		t.Errorf("a plugin that is not in the registry: %v", err)
+	}
 }
 
 // The shells of the computer, with their activation and notes, and those that it

@@ -56,10 +56,18 @@ type Page struct {
 	// Name is the SDK of PageSDK and PageDownload, the folder of PageProject, and
 	// the ID of the task of PageTask and PageLog. It is empty for the other kinds.
 	Name string
+	// Search is what the list of PageDownload is searched for when it opens, such as
+	// the version of an install that vfox is to install instead of linking it. It is
+	// empty for the other kinds, and for a list that opens with every version.
+	Search string
 }
 
-// valid reports whether p has a kind, and the name that the kind needs.
+// valid reports whether p has a kind, the name that the kind needs, and a search
+// only where the kind has one.
 func (p Page) valid() bool {
+	if p.Search != "" && p.Kind != PageDownload {
+		return false
+	}
 	switch p.Kind {
 	case PageSDK, PageDownload, PageProject, PageTask, PageLog:
 		return p.Name != ""
@@ -69,25 +77,31 @@ func (p Page) valid() bool {
 	return false
 }
 
-// folderEncoding writes the folder of a project as one segment of a path. A folder
-// holds slashes, and the router of the window reads an escaped slash as a slash and
-// cleans the path that has it, so the segment must have neither.
-var folderEncoding = base64.RawURLEncoding
+// segmentEncoding writes the folder of a project, or the search of a list of
+// versions, as one segment of a path. A folder holds slashes, and the router of the
+// window reads an escaped slash as a slash and cleans the path that has it, so the
+// segment must have neither.
+var segmentEncoding = base64.RawURLEncoding
 
 // Path returns the path of the page, which the history of the window shows:
-// /sdk/<name>, /sdk/<name>/download, /plugins, /project/<folder>, /tasks,
-// /tasks/<id>, /tasks/<id>/log, /pair or /system. A name is escaped as one segment of the
-// path, and the folder of a project is encoded (see folderEncoding).
+// /sdk/<name>, /sdk/<name>/download, /sdk/<name>/download/search/<search>,
+// /plugins, /project/<folder>, /tasks, /tasks/<id>, /tasks/<id>/log, /pair or
+// /system. A name is escaped as one segment of the path, and the folder of a project
+// and the search are encoded (see segmentEncoding).
 func (p Page) Path() string {
 	switch p.Kind {
 	case PageSDK:
 		return "/sdk/" + url.PathEscape(p.Name)
 	case PageDownload:
-		return "/sdk/" + url.PathEscape(p.Name) + "/download"
+		path := "/sdk/" + url.PathEscape(p.Name) + "/download"
+		if p.Search != "" {
+			path += "/search/" + segmentEncoding.EncodeToString([]byte(p.Search))
+		}
+		return path
 	case PagePlugins:
 		return "/plugins"
 	case PageProject:
-		return "/project/" + folderEncoding.EncodeToString([]byte(p.Name))
+		return "/project/" + segmentEncoding.EncodeToString([]byte(p.Name))
 	case PageTasks:
 		return "/tasks"
 	case PageTask:
@@ -122,6 +136,8 @@ func ParsePage(path string) (Page, bool) {
 		return named(PageSDK, segments[1])
 	case len(segments) == 3 && segments[0] == "sdk" && segments[2] == "download":
 		return named(PageDownload, segments[1])
+	case len(segments) == 5 && segments[0] == "sdk" && segments[2] == "download" && segments[3] == "search":
+		return searchPage(segments[1], segments[4])
 	case len(segments) == 2 && segments[0] == "project":
 		return folderPage(segments[1])
 	case len(segments) == 2 && segments[0] == "tasks":
@@ -143,9 +159,30 @@ func named(kind PageKind, escaped string) (Page, bool) {
 
 // folderPage returns the page of the project whose folder a segment encodes.
 func folderPage(segment string) (Page, bool) {
-	folder, err := folderEncoding.DecodeString(segment)
-	if err != nil || len(folder) == 0 {
+	folder, ok := decoded(segment)
+	if !ok {
 		return Page{}, false
 	}
-	return Page{Kind: PageProject, Name: string(folder)}, true
+	return Page{Kind: PageProject, Name: folder}, true
+}
+
+// searchPage returns the page of the versions of the plugin that an escaped segment
+// names, searched for what a segment encodes.
+func searchPage(plugin, segment string) (Page, bool) {
+	page, ok := named(PageDownload, plugin)
+	search, found := decoded(segment)
+	if !ok || !found {
+		return Page{}, false
+	}
+	page.Search = search
+	return page, true
+}
+
+// decoded is what a segment of segmentEncoding encodes, which is not empty.
+func decoded(segment string) (string, bool) {
+	text, err := segmentEncoding.DecodeString(segment)
+	if err != nil || len(text) == 0 {
+		return "", false
+	}
+	return string(text), true
 }

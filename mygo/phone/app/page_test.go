@@ -30,6 +30,7 @@ func TestPagePaths(t *testing.T) {
 		{Page{Kind: PageLog, Name: "42"}, "/tasks/42/log"},
 		{Page{Kind: PagePair}, "/pair"},
 		{Page{Kind: PageSDK, Name: "a b/c"}, "/sdk/a%20b%2Fc"},
+		{Page{Kind: PageDownload, Name: "java", Search: "21.0.5-tem"}, "/sdk/java/download/search/MjEuMC41LXRlbQ"},
 	}
 	for _, tt := range tests {
 		if got := tt.page.Path(); got != tt.path {
@@ -52,6 +53,8 @@ func TestParsePageReadsWhatPathWrites(t *testing.T) {
 		{Kind: PageTask, Name: "task-7"},
 		{Kind: PageLog, Name: "task-7"},
 		{Kind: PagePair},
+		{Kind: PageDownload, Name: "nodejs", Search: "18.19.1+dfsg-6ubuntu5/.."},
+		{Kind: PageDownload, Name: "go", Search: "版本 1%"},
 	}
 	for _, page := range pages {
 		got, ok := ParsePage(page.Path())
@@ -61,11 +64,23 @@ func TestParsePageReadsWhatPathWrites(t *testing.T) {
 	}
 }
 
+// Only the list of the versions of a plugin has a search.
+func TestOnlyAListOfVersionsHasASearch(t *testing.T) {
+	for _, page := range []Page{
+		{Kind: PageSDK, Name: "go", Search: "1"}, {Kind: PageSystem, Search: "1"}, {Kind: PageProject, Name: "/work", Search: "1"},
+	} {
+		if a, _ := newPairedApp(t); a.Push(page) {
+			t.Errorf("Push(%+v) accepted a search", page)
+		}
+	}
+}
+
 func TestParsePageRejectsWhatIsNoPage(t *testing.T) {
 	for _, path := range []string{
 		"", RootPath, "sdk/go", "/sdk", "/sdk/", "/sdk/go/other", "/sdk/go/versions", "/sdk/go/versions/x",
 		"/sdk/go/download/x", "/plugins/x", "/project", "/project/", "/project/***", "/project/L3dvcmsvYXBw/x",
-		"/tasks/", "/tasks/42/logs", "/pair/x", "/nope", "/sdk/%zz",
+		"/tasks/", "/tasks/42/logs", "/pair/x", "/nope", "/sdk/%zz", "/sdk/go/download/search", "/sdk/go/download/search/",
+		"/sdk/go/download/search/***", "/sdk//download/search/MQ", "/sdk/go/download/find/MQ",
 	} {
 		if page, ok := ParsePage(path); ok {
 			t.Errorf("ParsePage(%q) = %+v, want no page", path, page)

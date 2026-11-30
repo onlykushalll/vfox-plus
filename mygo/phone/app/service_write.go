@@ -24,7 +24,7 @@ package app
 // What each call marks:
 //
 //	StartTask, AddPlugin,
-//	UploadPlugin              the list of tasks (the new task is in it)
+//	AddAndLink, UploadPlugin  the list of tasks (the new task is in it)
 //	CancelTask, RetryTask     the list, and that task and its log
 //	ClearFinished             the list, and every task and log
 //	SetSearch                 the plugin's versions (every search) and profile
@@ -36,6 +36,8 @@ package app
 //	StartEnvironment          the environments are set to the answer, and every
 //	                          resource is marked when it is the chosen one
 //	RefreshEnvironments       the environments are set to the answer
+//	Detect                    what the plugin detects and the SDKs of the system,
+//	                          even when the call fails
 //	AddProject, RemoveProject the projects are set to the answer
 //	InstallProject            the list of tasks (the new tasks are in it)
 //	WebPairing, Quit          nothing: they change no resource the phone keeps
@@ -104,6 +106,22 @@ func (s *Service) AddPlugin(ctx context.Context, source, alias string) (remote.T
 	var task remote.Task
 	err := s.change(func(c *remote.Client) (err error) {
 		task, err = c.AddPlugin(ctx, source, alias)
+		return err
+	})
+	if err == nil {
+		s.touch(func() { s.markTasksLocked(none) })
+	}
+	return task, err
+}
+
+// AddAndLink adds the plugin of the registry, which the computer then links the
+// installs as versions of, and returns the task that adds it. The computer links
+// them once vfox has added the plugin, in tasks of their own, each under the next
+// name that vfox takes where one is taken.
+func (s *Service) AddAndLink(ctx context.Context, plugin string, links []remote.LinkedInstall) (remote.Task, error) {
+	var task remote.Task
+	err := s.change(func(c *remote.Client) (err error) {
+		task, err = c.AddAndLink(ctx, plugin, links)
 		return err
 	})
 	if err == nil {
@@ -344,6 +362,21 @@ func (s *Service) RefreshShells() {
 // read.
 func (s *Service) RescanSystem() {
 	s.touch(func() { s.system.dirty, s.systemAnew = true, true })
+}
+
+// Detect has the computer look again with the plugin name, whose look failed, and
+// waits for it. What the plugin finds and the SDKs of the system, which keep it, are
+// marked out of date, whether it finds anything or fails again.
+func (s *Service) Detect(ctx context.Context, name string) error {
+	err := s.call(func(c *remote.Client) error {
+		_, err := c.Detect(ctx, name)
+		return err
+	})
+	s.touch(func() {
+		s.system.dirty = true
+		s.detections.mark(func(key string) bool { return key == name })
+	})
+	return err
 }
 
 // RefreshDoctor marks the health of vfox and of the installed SDKs out of date, so

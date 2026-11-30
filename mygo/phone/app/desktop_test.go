@@ -49,6 +49,14 @@ type uploadedPlugin struct {
 	name, content, alias string
 }
 
+// linkedPlugin is a plugin that the computer was asked to add with SDKs of the
+// environment of path.
+type linkedPlugin struct {
+	plugin string
+	links  []remote.LinkedInstall
+	path   string
+}
+
 type desktop struct {
 	t           *testing.T
 	server      *httptest.Server
@@ -72,6 +80,7 @@ type desktop struct {
 	// queries are the query of the last request of each method and path.
 	queries  map[string]string
 	uploads  []uploadedPlugin
+	linked   []linkedPlugin
 	holds    map[string]chan struct{}
 	failures map[string]int
 	subs     map[chan [2]string]bool
@@ -555,10 +564,11 @@ func (d *desktop) inventory() remote.Inventory {
 // startTask queues the task that the request names, and answers 201 with it.
 func (d *desktop) startTask(w http.ResponseWriter, r *http.Request) {
 	var request struct {
-		Operation string `json:"operation"`
-		Sdk       string `json:"sdk"`
-		Version   string `json:"version"`
-		Source    string `json:"source"`
+		Operation string                 `json:"operation"`
+		Sdk       string                 `json:"sdk"`
+		Version   string                 `json:"version"`
+		Source    string                 `json:"source"`
+		Links     []remote.LinkedInstall `json:"links"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
@@ -566,6 +576,12 @@ func (d *desktop) startTask(w http.ResponseWriter, r *http.Request) {
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	// A plugin that is added with its SDKs is added: the links are tasks of their
+	// own, which the computer queues once vfox has added it.
+	if request.Operation == "addAndLink" {
+		request.Operation = remote.OperationAddPlugin
+		d.linked = append(d.linked, linkedPlugin{plugin: request.Source, links: request.Links, path: r.URL.Path})
+	}
 	task := remote.Task{
 		ID: d.nextID, Operation: request.Operation, Sdk: request.Sdk, Version: request.Version,
 		Status: remote.TaskQueued, CommandLine: "vfox " + request.Operation, Log: []string{},
@@ -631,6 +647,13 @@ func (d *desktop) uploaded() []uploadedPlugin {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return append([]uploadedPlugin(nil), d.uploads...)
+}
+
+// linkedPlugins returns the plugins that the computer was asked to add with SDKs.
+func (d *desktop) linkedPlugins() []linkedPlugin {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return append([]linkedPlugin(nil), d.linked...)
 }
 
 // clearFinished forgets the tasks that are not queued or running.

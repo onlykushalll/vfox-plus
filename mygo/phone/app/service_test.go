@@ -625,6 +625,33 @@ func TestMutationsChangeTheComputerAndMarkWhatTheyChange(t *testing.T) {
 	}
 }
 
+// Adding a plugin with SDKs of the environment sends them to the computer, in the
+// environment that the phone shows, and lists the task that adds the plugin.
+func TestAddAndLinkSendsTheInstallsToTheChosenEnvironment(t *testing.T) {
+	d := newDesktop(t)
+	svc := paired(t, d)
+	links := []remote.LinkedInstall{{Version: "21.0.5-tem", Path: "/home/u/.sdkman/candidates/java/21.0.5-tem"}}
+	loaded(t, svc.Tasks)
+	added, err := svc.AddAndLink(t.Context(), "java", links)
+	if err != nil {
+		t.Fatalf("AddAndLink: %v", err)
+	}
+	if listed := loaded(t, svc.Tasks); !slices.ContainsFunc(listed, func(x remote.Task) bool { return x.ID == added.ID }) {
+		t.Errorf("the tasks after AddAndLink lack task %d", added.ID)
+	}
+	svc.SelectEnvironment("wsl:Ubuntu")
+	if _, err := svc.AddAndLink(t.Context(), "golang", []remote.LinkedInstall{{Version: "1.23.4", Path: "/usr/local/go"}}); err != nil {
+		t.Fatalf("AddAndLink in a distribution: %v", err)
+	}
+	want := []linkedPlugin{
+		{plugin: "java", links: links, path: "/api/tasks"},
+		{plugin: "golang", links: []remote.LinkedInstall{{Version: "1.23.4", Path: "/usr/local/go"}}, path: "/api/environments/wsl:Ubuntu/tasks"},
+	}
+	if got := d.linkedPlugins(); !reflect.DeepEqual(got, want) {
+		t.Errorf("the computer was asked for %+v, want %+v", got, want)
+	}
+}
+
 // writePluginFile writes a file of the given size in a new directory, as the picker of the system
 // leaves its copies, and returns its path. A file of the size of a large one is sparse.
 func writePluginFile(t *testing.T, name, content string, size int64) string {
