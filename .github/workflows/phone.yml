@@ -30,7 +30,7 @@
 # phone-pictures artifact: raw/ as they came, framed/ without the status bar of the emulator;
 # docs/en/dev/contributing.md#screenshots) against a machine that has every official plugin installed
 # in several versions, with projects that use them, so that the tabs show what a person has, on an
-# emulator that draws with lavapipe (see the step). The signing job rehearses what
+# emulator started with -gpu lavapipe (see the step). The signing job rehearses what
 # release.yml does to the APK after the approval, on a Windows runner as the release does and with
 # the same script (shared/scripts/sign-apk.ps1), with a key that is made for the run and is no one's:
 # the release is started by hand from main, the release key is in an environment that only main and
@@ -226,9 +226,10 @@ jobs:
           overwrite: true
       - name: Take the pictures of the user guide on an emulator
         # On a new device, so the app is installed and paired anew, with the computer of the pictures in the
-        # place of the first one; its memory is not read by anything. The device draws with lavapipe: with
-        # SwiftShader the process of the emulator ended, or froze, while the map of the 20 plugins was on
-        # screen, as it does in other projects with emulators of 37.x (Google's answer there is lavapipe).
+        # place of the first one; its memory is not read by anything. With -gpu lavapipe the device draws OpenGL
+        # ES, which the app uses, with ANGLE on SwiftShader's Vulkan, and Vulkan with lavapipe. With the OpenGL
+        # ES renderer of SwiftShader itself the process of the emulator ended, or froze, while the map of the 20
+        # plugins was on screen, as in other projects with emulators of 37.x (Google points them to lavapipe).
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ env.ANDROID_EMULATOR_API }}

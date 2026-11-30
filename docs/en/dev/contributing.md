@@ -539,8 +539,9 @@ installed, with two projects, so that the memory is measured against the same co
 show. The second one takes the pictures against `official`, the machine of every official plugin and its five
 projects, which the pictures of the desktop show, so that the tabs show what a person has. The emulator of
 the memory run draws with SwiftShader (`-gpu swiftshader_indirect`), as in the runs of `main` that the report
-compares it with. That of the pictures draws with lavapipe (`-gpu lavapipe`), Mesa's software GPU: with
-SwiftShader the process of the emulator ended, or froze, while the map of the 20 plugins was on screen. When an
+compares it with. That of the pictures is started with `-gpu lavapipe`, under which OpenGL ES, which the app
+uses, is drawn by ANGLE on SwiftShader's Vulkan, and Vulkan by Mesa's lavapipe: with SwiftShader's own OpenGL ES
+renderer the process of the emulator ended, or froze, while the map of the 20 plugins was on screen. When an
 emulator fails, the job prints what the core dumps and the kernel of the runner say of it. Each run runs
 `vfxtool phone-link` (which allows other devices and writes a pairing link for `10.0.2.2`), and then
 `vfxtool measure-apk`, the second one with `--pictures DIR`. The tool installs the APK, starts the app cold, and
