@@ -21,13 +21,18 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	core "github.com/version-fox/vfox-plus/mygo/core"
 	"github.com/version-fox/vfox-plus/mygo/core/env"
+	"github.com/version-fox/vfox-plus/mygo/core/settings"
+	"github.com/version-fox/vfox-plus/mygo/core/vfox"
+	"github.com/version-fox/vfox-plus/mygo/internal/fakemachine"
 	"github.com/version-fox/vfox-plus/mygo/internal/testsupport"
 	"github.com/version-fox/vfox-plus/mygo/pair"
+	"github.com/version-fox/vfox-plus/mygo/state"
 )
 
 func TestWebEnvironments(t *testing.T) {
@@ -149,6 +154,43 @@ func TestWebEnvironments(t *testing.T) {
 	}
 	if status, body := webPost(t, server, session, route("container:0123456789ab", "/plugins"), `{"source":"https://example.com/p.zip"}`, ""); status != http.StatusBadRequest || !strings.Contains(body, "too old") {
 		t.Errorf("outdated plugin: %d %s", status, body)
+	}
+}
+
+// Looking for the environments again checks a vfox of the machine of the application that did not work, which is how
+// another device has the application see one that was installed meanwhile: it searches for it anew.
+func TestWebRefreshChecksAVfoxOfTheComputerThatDidNotWork(t *testing.T) {
+	var installed atomic.Bool
+	runner := testsupport.FixtureRunner()
+	runner.SetMissingExecutable(true)
+	workspace := state.NewWorkspace(state.WorkspaceOptions{
+		Runner: runner, SettingsStore: settings.NewMemorySettingsStore(settings.DefaultSettings()),
+		Environment: map[string]string{"HOME": t.TempDir()}, OS: "linux", FindInstalls: fakemachine.None,
+		Locator:  vfox.NewVfoxLocator(map[string]string{}, func(path string) bool { return installed.Load() && path == "/usr/local/bin/vfox" }),
+		Discover: testsupport.Discover(),
+	})
+	t.Cleanup(workspace.Dispose)
+	workspace.Start()
+	server := webServer(t, workspace.Local)
+	session := webSession(t, server)
+	workspace.Local.Vfox.EnsureChecked()
+	if availability := workspace.Local.Vfox.Availability(); availability != state.VfoxNotFound {
+		t.Fatalf("%v", availability)
+	}
+	installed.Store(true)
+	runner.SetMissingExecutable(false)
+	if status, body := webPost(t, server, session, "/api/environments/refresh", "", ""); status != http.StatusOK {
+		t.Fatalf("%d %s", status, body)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for workspace.Local.Vfox.Availability() != state.VfoxReady {
+		if time.Now().After(deadline) {
+			t.Fatalf("%v %v", workspace.Local.Vfox.Availability(), workspace.Local.Vfox.Error())
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if executable, _ := workspace.Local.Vfox.Executable(); executable != "/usr/local/bin/vfox" {
+		t.Errorf("%q", executable)
 	}
 }
 
