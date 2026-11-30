@@ -92,6 +92,10 @@ vfox 运行在电脑上和它的[运行环境](environments.md)中。页面一�
 [重新查找运行环境](remote-protocol.md#运行环境)，从而重新检查 vfox。电脑上的 vfox+ 较旧、不能安装 vfox 时，
 页面保持原样，总览的刷新按钮让电脑重新检查 vfox。
 
+手机端应用在总览、项目与工具链处显示电脑的状态页（任务照常），带 `installVfox`、让电脑重新查找运行环境的 `retry` 与安装
+指南。它只向可用的 vfox 询问健康状况与插件找到的安装，只向能运行的 vfox 询问别名；vfox 无法运行时，`doctorCheck` 与
+总览的刷新按钮询问一次健康状况，让电脑重新检查。
+
 ### 安装 vfox
 
 `installVfox`（vfox 过旧时为 `installVfoxUpdate`）打开关于[安装最新版本](vfox-cli-contract.md#安装-vfox)的对话框
@@ -108,6 +112,11 @@ vfox 运行在电脑上和它的[运行环境](environments.md)中。页面一�
 网页界面在电脑表明能安装 vfox 后才提供安装器（`HEAD /api/vfox/installer`，旧版本 vfox+ 回答 404）；电脑之外的
 环境须在运行且进入过。它的 `installVfoxActivate` 说的是电脑上的终端（网页并不运行在电脑上）；它不知道所选的可执行
 文件，因此没有 `installVfoxInsteadOf`。对话框在窄窗口中是底部面板，命令滚动时操作按钮保持可见。
+
+手机端应用与网页界面一样在电脑能安装时提供安装器：vfox 缺失时，或电脑上、进入过的环境里 vfox 无法运行时；vfox 过旧时在
+环境条下方带 `installVfoxUpdate`。对话框每次打开都重新读取安装状态；失败且没有计划、或装完的 vfox 又失效时让电脑重新查找
+一次；关闭后安装继续进行。它按电脑的设置显示 `installVfoxInsteadOf`，在手机浏览器里打开 `installVfoxRelease`，
+`installVfoxActivate` 说的是电脑的终端，`installVfoxTerminals` 打开总览并滚动到终端。
 
 ## 总览
 

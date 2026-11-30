@@ -75,6 +75,10 @@ application shows, with the differences that
 | --- | --- | --- | --- |
 | ![The overview of the phone app](https://iili.io/oCCvGYN.png) | ![The projects in the phone app](https://iili.io/oCCvNCG.png) | ![The toolchain in the phone app](https://iili.io/oCCvywF.png) | ![The settings of the phone app](https://iili.io/oBPsQlS.png) |
 
+Where the computer, or a distribution, a container or a host of it, has no vfox, one that does not work or one
+older than 1.1.0, the app offers **Install vfox** (安装 vfox) or **Update vfox** (更新 vfox), which the computer
+carries out as [its application does](using.md#when-vfox-is-missing), where its vfox+ is new enough to.
+
 **Overview** shows the version of vfox with a refresh button; **Activity** (进行中), the installations that
 run with the stage that vfox is at (resolve, download, verify, unpack), pictured in the mode that its header
 chooses (**Conveyor** 传送带, **Orbit** 轨道仪表, **Loom** 织机, **Locks** 船闸 or **Rhythm** 节拍), with the

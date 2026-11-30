@@ -58,6 +58,9 @@
 | --- | --- | --- | --- |
 | ![手机端 App 的总览](https://iili.io/oCCvGYN.png) | ![手机端 App 的项目页](https://iili.io/oCCvNCG.png) | ![手机端 App 的工具链](https://iili.io/oCCvywF.png) | ![手机端 App 的设置](https://iili.io/oBPsQlS.png) |
 
+电脑或它的发行版、容器、主机上没有 vfox、vfox 无法运行或低于 1.1.0 时，App 提供**安装 vfox**（Install vfox）或
+**更新 vfox**（Update vfox），由电脑像[桌面应用那样](using.md#找不到-vfox-时)完成（电脑上的 vfox+ 足够新时）。
+
 **总览**显示 vfox 的版本与刷新按钮；**进行中**（Activity）画出正在安装的版本及 vfox 所在阶段（解析、下载、校验、解压），
 画法由页眉选择（**传送带** Conveyor、**轨道仪表** Orbit、**织机** Loom、**船闸** Locks 或**节拍** Rhythm），下面是排队与运行
 中的任务；**待处理**（Needs attention）列出缺版本的项目（带**补齐**（Install））、电脑上 vfox 尚未管理的 SDK（带**查看**

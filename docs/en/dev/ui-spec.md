@@ -159,6 +159,13 @@ the computer [look for the environments again](remote-protocol.md#environments),
 vfox again. For a computer with an older vfox+, which installs no vfox, its pages stay as they
 are, and the refresh button of the overview has the computer check vfox again.
 
+The phone app shows the computer's page in place of the overview, the projects and the
+toolchain (the tasks stay), with `installVfox`, `retry`, which has the computer look for the
+environments again, and the installation guide. It asks for the health and for what a plugin
+finds only of a vfox that is ready, and for aliases only of one that runs; where vfox does
+not run, `doctorCheck` and the refresh button of the overview ask for its health once, which
+has the computer check it again.
+
 ### Installing vfox
 
 `installVfox`, or `installVfoxUpdate` where vfox is too old, opens a dialog
@@ -182,6 +189,14 @@ the computer where it runs and was reached. Its `installVfoxActivate` names the 
 computer, where it is not run, and it has no `installVfoxInsteadOf`, as it is told of no chosen
 executable. Its dialog, a sheet at the bottom of a narrow window, keeps its actions in view while
 the commands scroll.
+
+The phone app offers the installer as the web interface does, where vfox is missing, or broken
+on the computer or in an environment that was reached, with `installVfoxUpdate` under the strip
+of an outdated vfox. Its dialog reads the installer anew each time it opens, has the computer
+look again, once, after a failure without a plan or after an install that vfox did not outlive,
+and leaves an install running when closed. It shows `installVfoxInsteadOf` from the computer's
+settings, opens `installVfoxRelease` in the phone's browser, names the computer's terminals in
+`installVfoxActivate`, and `installVfoxTerminals` shows the overview scrolled to them.
 
 ## Overview
 

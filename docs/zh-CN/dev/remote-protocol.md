@@ -481,14 +481,16 @@ vfox 得到上传内容的一份副本，放在该环境中 vfox 临时目录下
   *设置 → 这台手机* 里的 *断开连接* 会在手机上忘掉电脑与会话。API 没有结束电脑上会话的调用，所以手机不要求电脑结束它。
 - **事件。** 应用在前台时，手机带着会话保持 `GET /api/events` 打开，读取其中的 `event:` 行。每种类型把它所指的资源标记为过期：
   `hello`（全部，并且手机已配对）、`task`（任务）、所选运行环境的 `inventory`（清单、SDK 的版本、配置档案、别名与插件信息，
-  以及健康检查）、`vfox`（运行环境列表，以及所选环境的清单与健康检查）、`environments`（运行环境列表）与 `web`（其他设备的连接方式）。
+  以及健康检查）、`vfox`（运行环境列表，以及所选环境的清单与健康检查）、`environments`（运行环境列表）、`installer`
+  （该环境[安装 vfox](#安装-vfox) 的进展，以及所选环境的设置）与 `web`（其他设备的连接方式）。
   事件除了运行环境外不带数据：屏幕下次读取时才重新加载资源。应用进入后台时流结束；回到前台时手机重新连接，并把一切重新加载。
   流断开后三秒重试一次。应答 `401` 表示电脑不再接受这个会话，手机会要求人重新配对。
 - **运行环境。** 手机一次显示一个运行环境，应用启动时和重新配对后是电脑本身。关于 vfox 的调用走所选环境的路由，任务列出所有环境的；
   vfox 过旧时，手机在请求电脑之前就拒绝改动。
 - **调用。** 手机读取 `GET /api/inventory`、`GET /api/doctor`、SDK 的 `info`、`versions`、`profile` 与 `aliases` 路由、
-  `GET /api/tasks` 与 `GET /api/tasks/<id>` 及其 `/log`、`GET /api/environments`，以及 `GET /api/settings` 与 `GET /api/web`。它用本文档的其他路由改变电脑：
-  `POST /api/tasks` 启动任务，如安装、使用或卸载（见[任务](#任务)）；`POST /api/plugins` 添加插件，来源是一个地址，或是人用系统选择器选的文件（至多 32 MiB 的 `.zip` 或 `.lua`，按[插件](#插件)所述的表单发送，并声明其长度）；`PUT /api/sdks/<name>/search` 与
+  `GET /api/tasks` 与 `GET /api/tasks/<id>` 及其 `/log`、`GET /api/environments`、`GET` 与 `HEAD /api/vfox/installer`
+  （见[安装 vfox](#安装-vfox)），以及 `GET /api/settings` 与 `GET /api/web`。它用本文档的其他路由改变电脑：
+  `POST /api/vfox/installer` 安装 vfox；`POST /api/tasks` 启动任务，如安装、使用或卸载（见[任务](#任务)）；`POST /api/plugins` 添加插件，来源是一个地址，或是人用系统选择器选的文件（至多 32 MiB 的 `.zip` 或 `.lua`，按[插件](#插件)所述的表单发送，并声明其长度）；`PUT /api/sdks/<name>/search` 与
   `PUT /api/sdks/<name>/variables` 设置 SDK 的搜索与环境变量；`PUT` 与 `DELETE /api/config` 设置与重置一个 vfox 键；
   `PUT /api/settings` 与 `PUT /api/web` 修改设置与其他设备的连接方式；`POST /api/web/pairing` 为另一台设备制作配对链接，
   手机以文字和二维码展示它；`POST /api/quit` 退出电脑上的应用，须经人确认。一次调用最多等待 150 秒，比服务器等 vfox 两分钟后应答 `504` 的时间更长。

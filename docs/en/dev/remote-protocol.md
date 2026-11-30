@@ -614,7 +614,8 @@ It keeps one computer.
   (everything, and the phone is paired), `task` (the tasks), `inventory` of the chosen environment
   (the inventory, the doctor, and the versions, profiles, aliases and plugin information of the
   SDKs), `vfox` (the environments, and of the chosen one the inventory and the doctor),
-  `environments` (the environments) and `web` (how other devices connect). The events carry no data
+  `environments` (the environments), `installer` (where [installing vfox](#installing-vfox) stands in that
+  environment, and the settings of the chosen one) and `web` (how other devices connect). The events carry no data
   but the environment: a resource is loaded again when the screen reads it next. The stream ends
   when the app goes to the background; when the app comes back, the phone connects again and loads
   everything anew. A broken stream is tried again after three seconds. An answer of `401` means that
@@ -625,8 +626,9 @@ It keeps one computer.
   before it asks the computer.
 - **Calls.** The phone reads `GET /api/inventory`, `GET /api/doctor`, the `info`, `versions`,
   `profile` and `aliases` routes of an SDK, `GET /api/tasks` with `GET /api/tasks/<id>` and its
-  `/log`, `GET /api/environments`, and `GET /api/settings` and `GET /api/web`. It changes the
-  computer with the other routes of this document: `POST /api/tasks` starts a task, such as an install, a use or an uninstall (see
+  `/log`, `GET /api/environments`, `GET` and `HEAD /api/vfox/installer` (see
+  [Installing vfox](#installing-vfox)), and `GET /api/settings` and `GET /api/web`. It changes the
+  computer with the other routes of this document: `POST /api/vfox/installer` installs vfox; `POST /api/tasks` starts a task, such as an install, a use or an uninstall (see
   [Tasks](#tasks)); `POST /api/plugins` adds a plugin, from a source URL or from the file that the person chose with the picker of the system (a `.zip` or a `.lua` of at most 32 MiB, sent as the form that [Plugins](#plugins) describes, with its length declared); `PUT /api/sdks/<name>/search` and
   `PUT /api/sdks/<name>/variables` set an SDK's search and environment variables; `PUT` and
   `DELETE /api/config` set and reset a vfox key; `PUT /api/settings` and `PUT /api/web` change the

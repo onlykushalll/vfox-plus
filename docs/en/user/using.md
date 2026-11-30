@@ -553,4 +553,5 @@ when its SHA-256 matches the one that GitHub publishes, and puts `vfox` into
 administrator. The commands of the package managers that the machine has
 (`winget`, Scoop, Homebrew, apt, dnf, yum or the AUR) are listed too, to run in a
 terminal instead. Then activate vfox in your shell under
-[Terminals](#overview).
+[Terminals](#overview). The web interface and the phone app
+offer the same, where the computer's vfox+ is new enough to.
