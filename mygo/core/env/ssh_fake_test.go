@@ -1,0 +1,241 @@
+// Copyright 2026 Han Li and contributors
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//   http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//go:build !windows
+
+package env
+
+// A stand-in for the OpenSSH client, which the test binary becomes: it reads the
+// options as ssh does, and has a login shell of this machine run the command, as
+// an SSH server has the login shell of the user run it.
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"maps"
+	"os"
+	"os/exec"
+	"slices"
+	"strings"
+	"syscall"
+	"testing"
+
+	core "github.com/version-fox/vfox-plus/mygo/core"
+)
+
+const (
+	// fakeSSHVariable makes the test binary the stand-in.
+	fakeSSHVariable = "VFOX_PLUS_FAKE_SSH"
+	// fakeSSHShell is the login shell of the host, a command and its option that
+	// takes a command line, separated by spaces; empty reads the command as every
+	// login shell would (see strictShell).
+	fakeSSHShell = "VFOX_PLUS_FAKE_SSH_SHELL"
+	// fakeSSHLog, when set, is a file that gets the arguments of each call.
+	fakeSSHLog = "VFOX_PLUS_FAKE_SSH_LOG"
+)
+
+func TestMain(m *testing.M) {
+	if os.Getenv(fakeSSHVariable) != "" {
+		// Not os.Exit, which has a binary of a run that measures coverage say, on the
+		// standard error that the tests read, that it has nowhere to write it.
+		syscall.Exit(fakeSSH(os.Args[1:]))
+	}
+	os.Exit(m.Run())
+}
+
+// fakeSSHRunner runs ssh as the stand-in, and every other program as it is.
+type fakeSSHRunner struct{ shell, log string }
+
+func (r fakeSSHRunner) rewrite(executable string, options core.ProcessOptions) (string, core.ProcessOptions) {
+	if executable != "ssh" {
+		return executable, options
+	}
+	environment := maps.Clone(options.Environment)
+	environment[fakeSSHVariable], environment[fakeSSHShell], environment[fakeSSHLog] = "1", r.shell, r.log
+	// A stand-in that the race detector watches ends at once.
+	environment["GORACE"] = "atexit_sleep_ms=0"
+	options.Environment = environment
+	binary, err := os.Executable()
+	if err != nil {
+		panic(err)
+	}
+	return binary, options
+}
+
+func (r fakeSSHRunner) Run(executable string, args []string, options core.ProcessOptions) (core.ProcessOutput, error) {
+	executable, options = r.rewrite(executable, options)
+	return core.OsProcessRunner{}.Run(executable, args, options)
+}
+
+func (r fakeSSHRunner) Start(executable string, args []string, options core.ProcessOptions, listener core.ProcessListener) (core.RunningProcess, error) {
+	executable, options = r.rewrite(executable, options)
+	return core.OsProcessRunner{}.Start(executable, args, options, listener)
+}
+
+// fakeSSH is ssh with the arguments args.
+func fakeSSH(args []string) int {
+	if log := os.Getenv(fakeSSHLog); log != "" {
+		line, _ := json.Marshal(args)
+		file, err := os.OpenFile(log, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600) //nolint:gosec // The log of the test.
+		if err == nil {
+			_, _ = file.Write(append(line, '\n'))
+			_ = file.Close()
+		}
+	}
+	destination := ""
+	var command []string
+	for i := 0; i < len(args) && destination == ""; i++ {
+		switch args[i] {
+		case "-T", "-x", "-a":
+		case "-o", "-p", "-i":
+			i++
+		case "--":
+			destination, command = args[i+1], args[i+2:]
+		default:
+			fmt.Fprintf(os.Stderr, "unknown option %q\r\n", args[i])
+			return 255
+		}
+	}
+	if destination == "" {
+		fmt.Fprint(os.Stderr, "usage: ssh destination command\r\n")
+		return 255
+	}
+	line := strings.Join(command, " ")
+	host := destination[strings.LastIndexByte(destination, '@')+1:]
+	fail := func(code int, lines ...string) int {
+		for _, one := range lines {
+			fmt.Fprintf(os.Stderr, "%s\r\n", one)
+		}
+		return code
+	}
+	switch host {
+	case "auth.test":
+		return fail(255, destination+": Permission denied (publickey,password).")
+	case "unknown.test":
+		return fail(255, "No ED25519 host key is known for unknown.test and you have requested strict checking.",
+			"Host key verification failed.")
+	case "changed.test":
+		return fail(255, "@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@",
+			"@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @", "IT IS POSSIBLE THAT SOMEONE IS DOING SOMETHING NASTY!",
+			"Offending ED25519 key in /home/me/.ssh/known_hosts:3",
+			"Host key for changed.test has changed and you have requested strict checking.", "Host key verification failed.")
+	case "unreachable.test":
+		return fail(255, "ssh: connect to host unreachable.test port 22: Connection refused")
+	case "silent.test":
+		return 255
+	case "windows.test":
+		if line == "cmd /c ver" {
+			fmt.Print("\r\nMicrosoft Windows [Version 10.0.26100.1]\r\n")
+			return 0
+		}
+		return fail(1, "'sh' is not recognized as an internal or external command,", "operable program or batch file.")
+	case "appliance.test":
+		return fail(1, "% Unknown command or computer name, or unable to find computer address")
+	case "noisy.test":
+		// What the startup files of the login shell print, without ending the line.
+		fmt.Print("Welcome to noisy.test")
+		fmt.Fprint(os.Stderr, "a warning of a startup file")
+	}
+	var words []string
+	if shell := os.Getenv(fakeSSHShell); shell != "" {
+		words = append(strings.Fields(shell), line)
+	} else {
+		var err error
+		if words, err = strictShell(line); err != nil {
+			return fail(1, "login shell: "+err.Error())
+		}
+	}
+	child := exec.Command(words[0], words[1:]...) //nolint:gosec // The commands of the tests.
+	child.Env = slices.DeleteFunc(os.Environ(), func(entry string) bool { return strings.HasPrefix(entry, "VFOX_PLUS_FAKE_SSH") })
+	if home := os.Getenv("HOME"); home != "" {
+		child.Dir = home
+	}
+	// The streams go through the stand-in, so that ending it closes them, while
+	// what runs on the host goes on, as behind a real ssh.
+	child.Stdin = struct{ io.Reader }{os.Stdin}
+	child.Stdout = struct{ io.Writer }{os.Stdout}
+	child.Stderr = struct{ io.Writer }{os.Stderr}
+	err := child.Run()
+	var exit *exec.ExitError
+	switch {
+	case err == nil:
+		return 0
+	case errors.As(err, &exit):
+		if exit.ExitCode() < 0 {
+			// A server tells of a command that a signal ended, and ssh exits so.
+			return 255
+		}
+		return exit.ExitCode()
+	}
+	return fail(127, err.Error())
+}
+
+// strictShell splits command as every login shell does: sh, bash, zsh, fish and
+// csh read words of letters, digits and a few marks, and quoted text without the
+// characters that one of them reads there, in the same way, and refuse a long
+// word. Anything else is an error.
+func strictShell(command string) ([]string, error) {
+	var words []string
+	var word strings.Builder
+	started := false
+	finish := func() error {
+		if !started {
+			return nil
+		}
+		if word.Len() > 1024 {
+			return errors.New("word too long")
+		}
+		words = append(words, word.String())
+		word.Reset()
+		started = false
+		return nil
+	}
+	for i := 0; i < len(command); i++ {
+		switch c := command[i]; {
+		case c == ' ':
+			if err := finish(); err != nil {
+				return nil, err
+			}
+		case c == '\'':
+			end := strings.IndexByte(command[i+1:], '\'')
+			if end < 0 {
+				return nil, errors.New("unmatched quote")
+			}
+			quoted := command[i+1 : i+1+end]
+			// csh reads `!` and a line break within quotes, and fish a backslash
+			// before another or before the quote that ends.
+			if strings.ContainsFunc(quoted, func(r rune) bool { return r < 0x20 || r >= 0x7f || r == '!' }) ||
+				strings.Contains(quoted, `\\`) || strings.HasSuffix(quoted, `\`) {
+				return nil, fmt.Errorf("a quoted word that shells read differently: %q", quoted)
+			}
+			word.WriteString(quoted)
+			started = true
+			i += end + 1
+		case c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || strings.IndexByte("-_./", c) >= 0:
+			word.WriteByte(c)
+			started = true
+		default:
+			return nil, fmt.Errorf("a character that shells read differently: %q", c)
+		}
+	}
+	if err := finish(); err != nil {
+		return nil, err
+	}
+	if len(words) == 0 {
+		return nil, errors.New("no command")
+	}
+	return words, nil
+}

@@ -45,8 +45,9 @@ var _ core.Files = remoteFiles{}
 const (
 	isDirectoryScript = `[ -d "$1" ]`
 	// treeScript prints a tar archive, in base64 so that it passes as text, of
-	// the entries of the directory $1 that exist, following links.
-	treeScript = `cd -- "$1" || exit 3; shift; n=$#; while [ "$n" -gt 0 ]; do e=$1; shift; if [ -e "$e" ]; then set -- "$@" "$e"; fi; n=$((n-1)); done; [ "$#" -gt 0 ] || exit 0; tar -chf - "$@" | base64`
+	// the entries of the directory $1 that exist, following links, without the
+	// files of macOS that hold the attributes of others.
+	treeScript = `cd -- "$1" || exit 3; shift; n=$#; while [ "$n" -gt 0 ]; do e=$1; shift; if [ -e "$e" ]; then set -- "$@" "$e"; fi; n=$((n-1)); done; [ "$#" -gt 0 ] || exit 0; COPYFILE_DISABLE=1 tar -chf - "$@" | base64`
 	// copyScript writes its input into the file $2 of a new directory of $1,
 	// and prints the directory.
 	copyScript   = `umask 077; mkdir -p -- "$1" && d=$(mktemp -d "$1/$3XXXXXX") && cat >"$d/$2" && printf '%s' "$d"`

@@ -106,6 +106,8 @@ type AppSettings struct {
 	// WSL or a development container, by their ID (see core/env). Environments
 	// with nothing set have no entry.
 	Environments map[string]EnvironmentSettings
+	// The SSH hosts that the user added, in the order that they were added.
+	SSHHosts []SSHHost
 	// Whether the navigation rail shows labels next to the icons.
 	RailExpanded bool
 	// Whether the overview lists what is in use rather than drawing its map.
@@ -283,7 +285,7 @@ var knownKeys = map[string]bool{
 	"webInterface": true, "lightweight": true, "webRemote": true, "webPort": true,
 	"webCertificate": true, "webKey": true, "webPublicAddress": true,
 	"remoteAccess": true, "searches": true, "updateMirror": true, "environments": true,
-	"projects": true,
+	"projects": true, "sshHosts": true,
 }
 
 // Clone returns a copy that shares no map with s, so that it can be modified.
@@ -299,6 +301,7 @@ func (s AppSettings) Clone() AppSettings {
 		}
 		s.Environments = environments
 	}
+	s.SSHHosts = slices.Clone(s.SSHHosts)
 	s.Searches = maps.Clone(s.Searches)
 	s.Unknown = maps.Clone(s.Unknown)
 	return s
@@ -367,6 +370,7 @@ func SettingsFromJSON(data interface{}) AppSettings {
 			}
 		}
 	}
+	settings.SSHHosts = readSSHHosts(object["sshHosts"])
 	if searches, ok := object["searches"].(map[string]interface{}); ok {
 		for plugin, value := range searches {
 			if text, ok := value.(string); ok && text != "" {
@@ -468,6 +472,11 @@ func settingsJSON(settings AppSettings) string {
 			fmt.Fprintf(&out, ",%q:%s", "environments", environments)
 		}
 	}
+	if len(settings.SSHHosts) > 0 {
+		if hosts, err := json.Marshal(settings.SSHHosts); err == nil {
+			fmt.Fprintf(&out, ",%q:%s", "sshHosts", hosts)
+		}
+	}
 	fmt.Fprintf(&out, ",%q:%v", "railExpanded", settings.RailExpanded)
 	fmt.Fprintf(&out, ",%q:%v", "overviewList", settings.OverviewList)
 	if settings.ActivityView != "" {
@@ -545,7 +554,8 @@ func (s AppSettings) Equal(other AppSettings) bool {
 			return false
 		}
 	}
-	if !slices.Equal(s.Projects, other.Projects) || !maps.EqualFunc(s.Environments, other.Environments, EnvironmentSettings.Equal) {
+	if !slices.Equal(s.Projects, other.Projects) || !maps.EqualFunc(s.Environments, other.Environments, EnvironmentSettings.Equal) ||
+		!slices.Equal(s.SSHHosts, other.SSHHosts) {
 		return false
 	}
 	for key, value := range s.Searches {

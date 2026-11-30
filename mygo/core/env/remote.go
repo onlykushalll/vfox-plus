@@ -66,6 +66,21 @@ type transport struct {
 	// docker.
 	program string
 	prefix  []string
+	// compose, when set, makes the arguments of the program that run argv
+	// inside, instead of prefix and argv, such as those of ssh, which sends one
+	// command that the login shell of the host reads.
+	compose func(argv []string) []string
+	// framed reports that what a command writes to standard output follows the
+	// line outputMarker: what comes before it, such as what the startup files of
+	// a login shell print, is dropped.
+	framed bool
+	// failure, when set, says why the program ended without the command, where
+	// the wrapper did not run (ran is false), or took the command with it, such
+	// as a connection that was lost; nil leaves the output to the caller.
+	failure func(output core.ProcessOutput, ran bool) error
+	// slots, when set, holds a token for each command that connects to the
+	// environment, so that no more than its capacity connect at once.
+	slots chan struct{}
 	// before, when set, is asked before each command whether it may run.
 	before func(ctx context.Context) error
 }
@@ -82,7 +97,24 @@ func (t transport) allowed(ctx context.Context) error {
 
 // arguments are the arguments of the program that run argv inside.
 func (t transport) arguments(argv ...string) []string {
+	if t.compose != nil {
+		return t.compose(argv)
+	}
 	return append(slices.Clone(t.prefix), argv...)
+}
+
+// enter waits for a slot of the transport, until ctx is done, and returns what
+// frees it.
+func (t transport) enter(ctx context.Context) (func(), error) {
+	if t.slots == nil {
+		return func() {}, nil
+	}
+	select {
+	case t.slots <- struct{}{}:
+		return sync.OnceFunc(func() { <-t.slots }), nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 func (t transport) options(input []byte) core.ProcessOptions {
@@ -150,6 +182,18 @@ func changes(native, wanted map[string]string) []string {
 	return lines
 }
 
+// outputMarker is the line that precedes, on standard output, what a command of
+// a framed transport writes there.
+const outputMarker = "vfox-plus-output\n"
+
+// cutOutput drops what comes before the output of a command of a framed
+// transport and reports whether the marker was found. The marker may follow other
+// text on its line, which a startup file printed without ending it.
+func cutOutput(stdout []byte) (rest []byte, found bool) {
+	_, rest, found = bytes.Cut(stdout, []byte(outputMarker))
+	return rest, found
+}
+
 // cutMarker finds the line of the wrapper in what a command wrote to standard
 // error, and returns the process that it names and what follows it: what comes
 // before is of the program that reaches into the environment, such as a warning
@@ -177,6 +221,11 @@ func cutMarker(stderr []byte) (process int, rest []byte, found bool) {
 func (r *remoteRunner) result(executable string, output core.ProcessOutput) (core.ProcessOutput, error) {
 	_, rest, found := cutMarker([]byte(output.Stderr))
 	if !found {
+		if r.transport.failure != nil {
+			if err := r.transport.failure(output, false); err != nil {
+				return core.ProcessOutput{}, err
+			}
+		}
 		message := strings.TrimSpace(output.Stderr)
 		if message == "" {
 			message = strings.TrimSpace(output.Stdout)
@@ -187,6 +236,16 @@ func (r *remoteRunner) result(executable string, output core.ProcessOutput) (cor
 		return core.ProcessOutput{}, &UnreachableError{Message: message}
 	}
 	output.Stderr = string(rest)
+	if r.transport.framed {
+		if rest, found := cutOutput([]byte(output.Stdout)); found {
+			output.Stdout = string(rest)
+		}
+	}
+	if r.transport.failure != nil {
+		if err := r.transport.failure(output, true); err != nil {
+			return core.ProcessOutput{}, err
+		}
+	}
 	// The shell says so with these codes that it could not run the command; vfox
 	// exits with neither.
 	if output.ExitCode == 126 || output.ExitCode == 127 {
@@ -204,6 +263,11 @@ func (r *remoteRunner) Run(executable string, args []string, options core.Proces
 	if err := r.transport.allowed(context.Background()); err != nil {
 		return core.ProcessOutput{}, err
 	}
+	leave, err := r.transport.enter(context.Background())
+	if err != nil {
+		return core.ProcessOutput{}, err
+	}
+	defer leave()
 	arguments, input := r.command(executable, args, options)
 	output, err := r.transport.runner.Run(r.transport.program, arguments, r.transport.options(input))
 	if err != nil {
@@ -217,6 +281,11 @@ func (r *remoteRunner) runContext(ctx context.Context, executable string, args [
 	if err := r.transport.allowed(ctx); err != nil {
 		return core.ProcessOutput{}, err
 	}
+	leave, err := r.transport.enter(ctx)
+	if err != nil {
+		return core.ProcessOutput{}, err
+	}
+	defer leave()
 	arguments, input := r.command(executable, args, options)
 	output, err := collect(ctx, r.transport.runner, r.transport.program, arguments, r.transport.options(input))
 	if err != nil {
@@ -240,9 +309,16 @@ func (r *remoteRunner) Start(executable string, args []string, options core.Proc
 	if grace <= 0 {
 		grace = killGrace
 	}
-	process := &remoteProcess{transport: r.transport, listener: listener, grace: grace}
+	// A command that runs for long, such as an installation, holds its slot only
+	// until it has connected.
+	leave, err := r.transport.enter(context.Background())
+	if err != nil {
+		return nil, err
+	}
+	process := &remoteProcess{transport: r.transport, listener: listener, grace: grace, leave: leave}
 	running, err := r.transport.runner.Start(r.transport.program, arguments, r.transport.options(input), process)
 	if err != nil {
+		leave()
 		return nil, err
 	}
 	process.mu.Lock()
@@ -269,13 +345,44 @@ type remoteProcess struct {
 	preamble []byte
 	// forward reports that the standard error goes to the listener as it comes.
 	forward bool
-	killed  bool
-	timer   *time.Timer
-	done    bool
+	// pending is the standard output of a framed transport before outputMarker,
+	// and output reports that the standard output goes to the listener as it
+	// comes.
+	pending []byte
+	output  bool
+	// leave frees the slot of the transport that the command holds.
+	leave  func()
+	killed bool
+	timer  *time.Timer
+	done   bool
 }
 
 // Stdout implements core.ProcessListener, for the program.
-func (p *remoteProcess) Stdout(chunk []byte) { p.listener.Stdout(chunk) }
+func (p *remoteProcess) Stdout(chunk []byte) {
+	if !p.transport.framed {
+		p.listener.Stdout(chunk)
+		return
+	}
+	p.mu.Lock()
+	if !p.output {
+		p.pending = append(p.pending, chunk...)
+		rest, found := cutOutput(p.pending)
+		switch {
+		case found:
+			chunk = rest
+		case len(p.pending) > maxPreamble:
+			chunk = p.pending
+		default:
+			p.mu.Unlock()
+			return
+		}
+		p.output, p.pending = true, nil
+	}
+	p.mu.Unlock()
+	if len(chunk) > 0 {
+		p.listener.Stdout(chunk)
+	}
+}
 
 // Stderr implements core.ProcessListener, for the program.
 func (p *remoteProcess) Stderr(chunk []byte) {
@@ -299,6 +406,8 @@ func (p *remoteProcess) Stderr(chunk []byte) {
 	p.forward, p.preamble = true, nil
 	signal := p.killed && p.process > 0
 	p.mu.Unlock()
+	// The command is connected.
+	p.leave()
 	if signal {
 		p.signal(process)
 	}
@@ -313,15 +422,19 @@ func (p *remoteProcess) Wait() int {
 	running := p.running
 	p.mu.Unlock()
 	code := running.Wait()
+	p.leave()
 	p.mu.Lock()
 	p.done = true
 	if p.timer != nil {
 		p.timer.Stop()
 	}
 	// Without the line of the wrapper, what the program said is the reason.
-	preamble := p.preamble
-	p.preamble, p.forward = nil, true
+	preamble, pending := p.preamble, p.pending
+	p.preamble, p.forward, p.pending, p.output = nil, true, nil, true
 	p.mu.Unlock()
+	if len(pending) > 0 {
+		p.listener.Stdout(pending)
+	}
 	if len(preamble) > 0 {
 		p.listener.Stderr(preamble)
 	}

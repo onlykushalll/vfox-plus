@@ -13,11 +13,12 @@
 // limitations under the License.
 
 // Package env is the places other than the machine of the application that vfox
-// runs in: the distributions of the Windows Subsystem for Linux and the
-// development containers of Docker (see docs/en/dev/environments.md).
+// runs in: the distributions of the Windows Subsystem for Linux, the development
+// containers of Docker and the SSH hosts that the user added (see
+// docs/en/dev/environments.md).
 //
 // Discovering them, and looking into one that runs, changes nothing: only
-// Environment.Start, which the user asks for, starts one.
+// Environment.Start, which the user asks for, starts one, or connects to a host.
 package env
 
 import (
@@ -41,6 +42,8 @@ const (
 	KindWSL Kind = "wsl"
 	// KindContainer is a development container.
 	KindContainer Kind = "container"
+	// KindSSH is a machine that the user added, reached over SSH.
+	KindSSH Kind = "ssh"
 )
 
 // LocalID is the ID of the machine of the application.
@@ -48,26 +51,28 @@ const LocalID = settings.LocalEnvironment
 
 // Info is what discovery says about an environment, without looking inside it.
 type Info struct {
-	// ID names the environment across restarts: LocalID, `wsl:<distribution>`
-	// or `container:<hash>`, which a rebuilt container of the same project keeps.
+	// ID names the environment across restarts: LocalID, `wsl:<distribution>`,
+	// `container:<hash>`, which a rebuilt container of the same project keeps, or
+	// `ssh:<hash>`, which a host keeps while it is edited.
 	ID   string
 	Kind Kind
-	// Name is what people call it: the distribution, or the folder of the project
-	// of a container.
+	// Name is what people call it: the distribution, the folder of the project
+	// of a container, or the name of an SSH host.
 	Name string
 	// Detail says more about it: the image of a container, or the distribution
-	// whose Docker runs it.
+	// whose Docker runs it; the destination of an SSH host, with its port.
 	Detail string
 	// Via is the distribution whose Docker runs a container, empty for the Docker
 	// of the machine of the application.
 	Via string
-	// Running reports whether commands can run in it.
+	// Running reports whether commands can run in it: of an SSH host, whether the
+	// user connected to it.
 	Running bool
 	// Project is the folder of the project of a development container, on the
 	// machine that created it.
 	Project string
 	// Instance changes when the environment is made again under the same ID: the
-	// ID of the container.
+	// ID of the container, or the machine that an SSH host names.
 	Instance string
 }
 
@@ -112,11 +117,21 @@ type Connection struct {
 
 // Keep marks an environment that the user started in the application, so that
 // the commands that follow start it again after it stopped on its own, as a
-// distribution of WSL does when nothing runs in it. It does nothing for one that
-// stays running.
+// distribution of WSL does when nothing runs in it, and that an SSH host stays
+// connected. It does nothing for one that stays running.
 func Keep(e Environment) {
 	if kept, ok := e.(interface{ keep() }); ok {
 		kept.keep()
+	}
+}
+
+// Close marks an environment that the application forgot, such as an SSH host
+// that the user removed or changed, so that nothing reaches it any more: it and
+// its connections fail with ErrForgotten. It does nothing for one that discovery
+// finds.
+func Close(e Environment) {
+	if closed, ok := e.(interface{ close() }); ok {
+		closed.close()
 	}
 }
 
@@ -124,8 +139,12 @@ func Keep(e Environment) {
 // changes.
 var ErrNotRunning = errors.New("the environment is not running")
 
+// ErrForgotten reports that an environment was removed or changed (see Close).
+var ErrForgotten = errors.New("the environment was removed or changed in the settings")
+
 // UnreachableError reports that the program that reaches into an environment,
-// such as wsl.exe or docker, failed before it ran anything there.
+// such as wsl.exe or docker, failed before it ran anything there. An SSHError is
+// one too.
 type UnreachableError struct {
 	// Message is what the program said.
 	Message string
@@ -144,6 +163,9 @@ type Host struct {
 	// Registered reports whether Windows has a distribution of WSL registered;
 	// nil asks the registry of Windows (see wslRegistered).
 	Registered func() bool
+	// Exists reports whether a file of the machine is there, such as the ssh of
+	// Windows; nil looks at the file system.
+	Exists func(path string) bool
 }
 
 // The longest that discovery and a look into an environment may take: an engine

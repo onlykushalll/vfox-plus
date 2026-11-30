@@ -34,7 +34,9 @@ import (
 	core "github.com/version-fox/vfox-plus/mygo/core"
 )
 
-// shells are the shells that a distribution or a container has as sh.
+// shells are the shells that a distribution or a container has as sh, and the
+// SSH hosts whose login shells those of the machine stand for (see
+// sshTransports).
 func shells(t *testing.T) map[string]transport {
 	t.Helper()
 	system := map[string]string{}
@@ -62,6 +64,9 @@ func shells(t *testing.T) map[string]transport {
 		}
 		environment["PATH"] = directory + ":" + system["PATH"]
 		found[shell] = transport{runner: core.OsProcessRunner{}, environment: environment, directory: "/", program: "env", prefix: []string{}}
+	}
+	for name, transport := range sshTransports(t, system) {
+		found[name] = transport
 	}
 	return found
 }

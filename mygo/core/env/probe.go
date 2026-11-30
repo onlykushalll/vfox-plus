@@ -29,10 +29,18 @@ import (
 )
 
 // probeScript prints, each ended by a zero byte, the system, the machine, the
-// line of the user in the password database, and the environment.
+// line of the user in the password database, and the environment: that of a
+// process where /proc has it, and else, as on macOS, the variables that awk sees,
+// which the shell prints with their values.
 const probeScript = `printf '%s\0%s\0' "$(uname -s)" "$(uname -m)"; u=$(id -u); ` +
 	`p=$(getent passwd "$u" 2>/dev/null || awk -F: -v u="$u" '$3 == u' /etc/passwd 2>/dev/null); ` +
-	`printf '%s\0' "$p"; exec cat /proc/self/environ`
+	`printf '%s\0' "$p"; if [ -r ` + procEnvironment + ` ]; then exec cat ` + procEnvironment + `; fi; ` +
+	`set -f; for vfox_plus_name in $(awk 'BEGIN { for (name in ENVIRON) print name }'); do ` +
+	`case $vfox_plus_name in *[!A-Za-z0-9_]*|[0-9]*) continue ;; esac; ` +
+	`eval "vfox_plus_value=\${$vfox_plus_name}"; printf '%s=%s\0' "$vfox_plus_name" "$vfox_plus_value"; done`
+
+// procEnvironment is the environment of a process on Linux.
+const procEnvironment = "/proc/self/environ"
 
 // locateScript prints the first of its arguments that is an executable file.
 const locateScript = `for c in "$@"; do if [ -f "$c" ] && [ -x "$c" ]; then printf '%s\n' "$c"; exit 0; fi; done; exit 3`
@@ -89,13 +97,20 @@ func parseProbe(output string) (look, error) {
 	return found, nil
 }
 
+// unknownSystemError reports a system that vfox-plus does not know.
+type unknownSystemError struct{ system string }
+
+func (e *unknownSystemError) Error() string {
+	return fmt.Sprintf("vfox-plus does not know the system %q", e.system)
+}
+
 // platformOf is the platform that `uname -s` and `uname -m` name.
 func platformOf(system, machine string) (profile.Platform, error) {
 	os := strings.ToLower(strings.TrimSpace(system))
 	switch os {
 	case "linux", "darwin", "freebsd":
 	default:
-		return profile.Platform{}, fmt.Errorf("vfox-plus does not know the system %q", system)
+		return profile.Platform{}, &unknownSystemError{system}
 	}
 	arch := strings.TrimSpace(machine)
 	switch arch {
