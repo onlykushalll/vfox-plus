@@ -216,7 +216,7 @@ vfox 变化时用 `vfxtool capture` 重抓夹具，按
 **桌面应用。** `vfxtool sandbox screenshots` 可复现地把图渲染到
 `dist/sandbox/mygo/screenshots/`：Metacity 加 Yaru 主题画出 Ubuntu 26.04 GNOME
 X11 会话的标题栏，
-Ubuntu 默认壁纸而非裸 X 的黑色。它对着假 vfox 把端到端构建启动十遍，经 mygo 的自动化插件
+Ubuntu 默认壁纸而非裸 X 的黑色。它对着假 vfox 把端到端构建启动十一遍，经 mygo 的自动化插件
 把它带到每个页面，页面沉降后用 ImageMagick 截取屏幕：
 
 | 运行 | 拍什么 |
@@ -226,6 +226,7 @@ Ubuntu 默认壁纸而非裸 X 的黑色。它对着假 vfox 把端到端构建�
 | `VFOX_PLUS_FAKE_INVENTORY=profiles`，添加两个项目 | 项目页，以及带“在用版本”地图的总览（双主题、双语言）：`projects`、`overview`、`dark-overview`、`zh-overview`、`zh-projects` |
 | `VFOX_PLUS_FAKE_INVENTORY=profiles` 加 `VFOX_PLUS_E2E_ENVIRONMENTS` | 电脑之外的两个 WSL 发行版和一个开发容器：某个发行版的总览 `environment`，全部环境的列表 `environments` |
 | `VFOX_PLUS_FAKE_INVENTORY=profiles` | 一台同时装着 Java、Flutter 与 Node.js 的机器，以及 vfox-plus 为这些插件提供的功能：`java-installed`、`java-available`、`java-choose`、`java-temurin`、`java-install-name`、`java-all`、`flutter-available`、`options`、`options-mirror`、`options-aliases`、`alias-set`、`link-manual`、`zh-options`、`zh-java-available` |
+| `VFOX_PLUS_FAKE_INVENTORY=system` 加 `VFOX_PLUS_E2E_SHELLS=windows` 与 `VFOX_PLUS_E2E_COMMANDS` | 一台有自带 SDK 的机器：带健康检查结果与 Windows 终端的总览 `system-overview`、有改动版本的详情 `finding-drift`，以及本机 SDK 页 `system` |
 | `VFOX_PLUS_FAKE_INVENTORY=python` | 一台装着 Python 与其他插件的机器，以及 Python 的选项与 GraalPy 构建的筛选：`python-options`、`python-install-method` 与 `python-graalpy-community`，深色主题下为 `dark-python-options` |
 | `VFOX_PLUS_E2E_WINDOW=412x800` | 窄布局（窗口窄于 600 dp）：`compact-overview`、`compact-detail` |
 | 上面两个一起 | 窄布局下 Java 的发行版：`compact-java` |
@@ -244,7 +245,7 @@ Ubuntu 默认壁纸而非裸 X 的黑色。它对着假 vfox 把端到端构建�
 这个文件夹已经存在时，命令拒绝启动。
 
 要多拍一张，就在 `shared/tooling/internal/screenshots/screenshots.go` 里该运行的函数
-（`pages`、`installing`、`projects`、`environments`、`profiles`、`pythonPages`、`compactPages`、`compactProfiles` 或 `webInterface`）加一句
+（`pages`、`installing`、`projects`、`environments`、`profiles`、`pythonPages`、`systemPages`、`compactPages`、`compactProfiles` 或 `webInterface`）加一句
 `c.shot(s, "名称")`。它之前的步骤像用屏幕阅读器的人一样点击、等待，靠用户看到的名字
 （按钮的标签，或组件给它的 key）找控件，所以改了名的按钮会让场景失败，而不是拍出一张错的图。
 
@@ -426,10 +427,10 @@ key），替换文档中的链接。curl 以 56 退出是连接断了：重试�
 比窗口还高的页面（设置、插件的选项、插件和 Java 发行版的列表：`censusWindow.heightFor`）画在和它一样高的窗口里，
 折叠线以下的内容也算在内；页面仍然比窗口高时，普查就超预算（`Census.Taller`；带着一个比任何窗口能显示的行数都多的列表的页面，
 Node.js 的版本，按它显示出来的行算）。其中六种窗口用系统文字缩放的 130 %、150 % 和 200 %，三种显示中文（场景用英文走到它的屏幕，
-再在那里切换语言）。十四种窗口共 546 个屏幕。以对话框或菜单结尾的场景（`modal`）还要多画在三种窗口里，那是应用能打开的最矮窗口：场景先在够高的窗口里走到
+再在那里切换语言）。十四种窗口共 1126 个屏幕。以对话框或菜单结尾的场景（`modal`）还要多画在三种窗口里，那是应用能打开的最矮窗口：场景先在够高的窗口里走到
 它的屏幕，再把窗口缩矮（`censusWindow.shrunk`），场景要打开的菜单（`open`）则是从它滚动到了的按钮上打开的，就像人做的那样。会滚动的列表
-（`toEnd`）还要在末尾再画一遍，比它矮的窗口里的对话框内容也滚到末尾、再滚回一个窗口的高度，各画一遍。一共 600 个屏幕、79 个末尾和 48 个中间位置，约两分钟：每个屏幕的每一帧都由软件渲染器绘制，开竞态检测要慢三倍，而普查并不需要它，
-所以单元测试在竞态下跳过普查，CI 和沙箱单独用一步来跑。新增一个场景要多画十四次，新增一种窗口要多画二十五次，
+（`toEnd`）还要在末尾再画一遍，比它矮的窗口里的对话框内容也滚到末尾、再滚回一个窗口的高度，各画一遍。一共 1228 个屏幕、127 个末尾和 96 个中间位置，约四分钟：每个屏幕的每一帧都由软件渲染器绘制，开竞态检测要慢三倍，而普查并不需要它，
+所以单元测试在竞态下跳过普查，CI 和沙箱单独用一步来跑。新增一个场景要多画十四次，新增一种窗口要多画八十一次，
 加之前先掂量；也别指望再开线程，渲染器已经在用多个核了。这台电脑有哪些地址，由测试告诉网页界面
 （`pair.HostOptions.Addresses`）：一个 IPv4 和一个 IPv6，都取自专门留作文档示例的地址段，所以配对的屏幕在每台机器上都一样。
 

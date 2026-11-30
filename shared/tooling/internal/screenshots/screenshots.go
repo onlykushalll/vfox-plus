@@ -115,6 +115,10 @@ var runs = []run{
 	{name: "profiles", env: []string{"VFOX_PLUS_FAKE_INVENTORY=profiles"}, scenario: profiles},
 	// Python has a profile too: its options, and the filter of the GraalPy builds, on a machine that has it.
 	{name: "python", env: []string{"VFOX_PLUS_FAKE_INVENTORY=python"}, scenario: pythonPages},
+	// A machine with SDKs of its own besides those of vfox, with the shells of Windows and commands of plugins that are
+	// not added.
+	{name: "system", env: []string{"VFOX_PLUS_FAKE_INVENTORY=system", "VFOX_PLUS_E2E_SHELLS=windows",
+		"VFOX_PLUS_E2E_COMMANDS=clang=/usr/bin/clang,cmake=/usr/bin/cmake"}, scenario: systemPages},
 	// The compact layout is that of a window less than 600 dp wide.
 	{name: "compact pages", env: []string{"VFOX_PLUS_E2E_WINDOW=412x800"}, scenario: compactPages},
 	{name: "compact profiles", env: []string{"VFOX_PLUS_E2E_WINDOW=412x800", "VFOX_PLUS_FAKE_INVENTORY=profiles"}, scenario: compactProfiles},
@@ -393,6 +397,23 @@ func environments(s *appsession.Session, c shooter) {
 	s.PressKey("switcher")
 	s.WaitForText("Environments")
 	c.shot(s, "environments")
+}
+
+// systemPages shows the overview of a machine with SDKs of its own, which says how many vfox does not manage and
+// what the doctor finds, what a finding says changed since vfox linked the version, and the page that links the SDKs.
+func systemPages(s *appsession.Session, c shooter) {
+	s.WaitForText("5 SDKs not managed by vfox")
+	s.WaitForText("flutter@system changed")
+	c.shot(s, "system-overview")
+	s.ClickItem("flutter@system changed")
+	s.WaitForText("What changed")
+	c.shot(s, "finding-drift")
+	s.ClickButton("Close")
+	s.WaitForTextGone("What changed")
+	s.ClickButton("View")
+	s.WaitForText("Ready to link")
+	s.WaitForTextGone("Looking with the plugins…")
+	c.shot(s, "system")
 }
 
 // profiles shows what vfox-plus offers for the plugins that it knows: the

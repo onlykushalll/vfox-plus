@@ -304,7 +304,7 @@ account, and linked.
 into `dist/sandbox/mygo/screenshots/`, reproducibly: with the title bar of an
 Ubuntu 26.04 GNOME session on X11, drawn by Metacity with the Yaru theme, over the default wallpaper of
 Ubuntu instead of the black of a bare X server. It starts the end-to-end build
-ten times against the fake vfox, drives it to every page through the automation plugin
+eleven times against the fake vfox, drives it to every page through the automation plugin
 of mygo, and captures the screen with ImageMagick when the page has settled:
 
 | Run | What it shows |
@@ -314,6 +314,7 @@ of mygo, and captures the screen with ImageMagick when the page has settled:
 | `VFOX_PLUS_FAKE_INVENTORY=profiles`, with two projects added | the projects, and the overview with the map of what is in use, in both themes and languages: `projects`, `overview`, `dark-overview`, `zh-overview`, `zh-projects` |
 | `VFOX_PLUS_FAKE_INVENTORY=profiles` and `VFOX_PLUS_E2E_ENVIRONMENTS` | two distributions of WSL and a development container beside the computer: the overview of one distribution, `environment`, and the list of them all, `environments` |
 | `VFOX_PLUS_FAKE_INVENTORY=profiles` | a machine that has Java and Flutter installed next to Node.js, and what vfox-plus offers for these plugins: `java-installed`, `java-available`, `java-choose`, `java-temurin`, `java-install-name`, `java-all`, `flutter-available`, `options`, `options-mirror`, `options-aliases`, `alias-set`, `link-manual`, `zh-options`, `zh-java-available` |
+| `VFOX_PLUS_FAKE_INVENTORY=system`, with `VFOX_PLUS_E2E_SHELLS=windows` and `VFOX_PLUS_E2E_COMMANDS` | a machine with SDKs of its own: the overview, with the findings of the doctor and the shells of Windows, `system-overview`; what a version that changed says, `finding-drift`; and the SDKs of the computer, `system` |
 | `VFOX_PLUS_FAKE_INVENTORY=python` | a machine that has Python installed next to the others, and the options of Python with the filter of the GraalPy builds: `python-options`, `python-install-method` and `python-graalpy-community`, and in the dark theme `dark-python-options` |
 | `VFOX_PLUS_E2E_WINDOW=412x800` | the compact layout, where the window is narrower than 600 dp: `compact-overview`, `compact-detail` |
 | both of the above | the distributions of Java in the compact layout: `compact-java` |
@@ -339,7 +340,7 @@ while that folder is there already.
 
 To take another picture, add a `c.shot(s, "name")` to the function of the run in
 `shared/tooling/internal/screenshots/screenshots.go` (`pages`, `installing`, `projects`,
-`environments`, `profiles`, `pythonPages`, `compactPages`, `compactProfiles` or `webInterface`). The steps before it click and wait the way a
+`environments`, `profiles`, `pythonPages`, `systemPages`, `compactPages`, `compactProfiles` or `webInterface`). The steps before it click and wait the way a
 person with a screen reader does, through the names that the user sees (the label
 of a button, the key that a component gave it), so a renamed button fails the
 scenario instead of taking a wrong picture.
@@ -602,15 +603,15 @@ of a plugin, the lists of the plugins and of the distributions of Java: `censusW
 counts as well, and the census is over a budget when a page is still taller than its window (`Census.Taller`; a page that has a
 list with more rows than any window shows, the versions of Node.js, is counted by the rows that it shows). Six of the windows
 have the text scale of the system at 130, 150 and 200 %, and three show the Chinese text (a scene goes to its screen in
-English, and the language is changed there). Fourteen windows make 546 screens. The scenes that end in a dialog or a menu (`modal`) are drawn in three windows more, the
+English, and the language is changed there). Fourteen windows make 1126 screens. The scenes that end in a dialog or a menu (`modal`) are drawn in three windows more, the
 shortest that the application opens in: the scene goes to its screen in a window as tall as it needs, the window is made
 shorter (`censusWindow.shrunk`), and a menu that the scene opens (`open`) is opened from a button that it has scrolled to, as a
 person does. The lists that scroll (`toEnd`) are drawn at their end as well, and so is the content of a dialog in a window that is
-shorter than it, and to the middle of what it scrolled. That is 600 screens, 79 ends and 48 middles, which take
-about two minutes: every frame of every screen is drawn by a software
+shorter than it, and to the middle of what it scrolled. That is 1228 screens, 127 ends and 96 middles, which take
+about four minutes: every frame of every screen is drawn by a software
 renderer, and three times slower under the race detector, which the census does not need, so
 the unit tests skip it there and CI and the sandbox take it in a step of its own. A new scene
-costs fourteen drawings and a new window twenty-five, so weigh them; they are not worth a thread
+costs fourteen drawings and a new window eighty-one, so weigh them; they are not worth a thread
 more, as the renderer uses the cores already. The addresses that a computer has are told to
 the web interface by the test (`pair.HostOptions.Addresses`), an IPv4 and an IPv6 one of the
 ranges that are kept for documentation, so that the screen of the pairing is the same on every machine.
