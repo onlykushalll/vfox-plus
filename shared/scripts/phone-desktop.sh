@@ -18,7 +18,7 @@
 # display, against the fake vfox. The one that runs before, which holds the port,
 # is stopped first.
 #
-#   phone-desktop.sh MACHINE
+#   phone-desktop.sh MACHINE [NAME]
 #
 # MACHINE is the machine that the fake vfox plays (VFOX_PLUS_FAKE_INVENTORY) and
 # whose projects the application lists (vfxtool demo-projects): profiles, with
@@ -30,18 +30,19 @@
 #
 # It reads $RUNNER_TEMP/vfxtool and $RUNNER_TEMP/vfox-plus-e2e, runs in the root
 # of the repository, and keeps the files of the machine in
-# $RUNNER_TEMP/phone-e2e/MACHINE: its home, desktop.log, and loopback-link.txt,
-# the link that the application writes when it starts, which `vfxtool phone-link`
-# pairs with. The link works once, and for five minutes.
+# $RUNNER_TEMP/phone-e2e/NAME, which is MACHINE where no NAME is given: its home,
+# desktop.log, and loopback-link.txt, the link that the application writes when it
+# starts, which `vfxtool phone-link` pairs with. The link works once, and for five
+# minutes.
 set -euo pipefail
 
-if [ "$#" -ne 1 ]; then
-  echo "usage: $0 profiles|official" >&2
+if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then
+  echo "usage: $0 profiles|official [NAME]" >&2
   exit 2
 fi
 
 machine=$1
-dir="$RUNNER_TEMP/phone-e2e/$machine"
+dir="$RUNNER_TEMP/phone-e2e/${2:-$machine}"
 home="$dir/home"
 # The folders of the projects have the same paths for every machine: the pictures
 # show them.

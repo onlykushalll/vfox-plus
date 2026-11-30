@@ -347,8 +347,8 @@ of sentences and the corrections of the keyboard on Android). It needs no debugg
 a link opened on the phone does. The desktop application that CI measures against runs against the fake
 vfox as a machine that has Node.js, Java and Flutter installed (`VFOX_PLUS_FAKE_INVENTORY=profiles`, with
 two projects), so the tabs that the paired line is measured on hold SDKs and plugins, as a person's do. It is
-the same computer whatever the pictures of the guide show: those are taken in a run of their own, against a
-machine with every official plugin ([Screenshots](contributing.md#screenshots)). To run it yourself, start the
+the same computer whatever the pictures of the guide show: those are taken apart, in a run started by hand,
+against a machine with every official plugin ([Screenshots](contributing.md#screenshots)). To run it yourself, start the
 end-to-end build of the desktop application with `VFOX_PLUS_E2E_ADDRESSES=10.0.2.2`, write its pairing link for
 the emulator with `vfxtool phone-link` (see [the packaging page](packaging-android.md#continuous-integration)),
 and run:

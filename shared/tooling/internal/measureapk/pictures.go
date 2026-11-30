@@ -20,15 +20,15 @@ package measureapk
 // that asks to trust the computer, the four tabs (the overview scrolled to the map of what is in use),
 // the page of an SDK, the dialog that adds a plugin, the overview in the dark theme and the list of tasks.
 //
-// The computer is the end-to-end build of the desktop application against the fake vfox, as a machine that
-// has every official plugin installed in several versions and projects that use them, so the pictures show
-// what a person who uses the app has. The app is in English, which both guides use, and the pictures are of
-// the screen as it comes, 1080 by 2400, with the status bar of the emulator: the real time, and what the
-// system draws there, which is not the same from one run to the next (the demo mode of Android, which would
-// fix it, throws a NullPointerException in System UI at every `enter` and `exit` of the image of CI, and
-// leaves some of what listens to it out of the demo mode, at random). `vfxtool frame-phone --top` cuts the
-// status bar off when it gives the pictures the shape of a phone display, so that what the guide shows is the
-// app.
+// The computer is the end-to-end build of the desktop application against the fake vfox, for the guide as a
+// machine that has every official plugin installed in several versions and projects that use them, so the pictures
+// show what a person who uses the app has (a run of phone.yml started by hand; pull requests take them against a
+// small machine, which tries the same steps). The app is in English, which both guides use, and the pictures are
+// of the screen as it comes, 1080 by 2400, with the status bar of the emulator: the real time, and what the system
+// draws there, which is not the same from one run to the next (the demo mode of Android, which would fix it,
+// throws a NullPointerException in System UI at every `enter` and `exit` of the image of CI, and leaves some of
+// what listens to it out of the demo mode, at random). `vfxtool frame-phone --top` cuts the status bar off when it
+// gives the pictures the shape of a phone display, so that what the guide shows is the app.
 
 import (
 	"bytes"

@@ -18,19 +18,20 @@
 # the address 10.0.2.2 (the one at which the emulator reaches this runner), and drives the paired
 # session the way a person does: the pairing link comes in through the deep link, the tabs are
 # visited with screenshots, and the app's log is checked for errors. It does this twice, each time
-# on an emulator of its own, where the app is installed anew, and against a computer of its own: the
-# desktop application against the fake vfox, which shared/scripts/phone-desktop.sh starts. The first
-# run measures the memory of the app cold (the median of five starts) and paired, for memory.yml
-# (vfxtool measure-apk), against a machine that has Node.js, Java and Flutter installed, and plugins
-# to offer, and it presses the key back with the dialog of the pairing open, which must close the
-# dialog and leave the app in front (--check-back-key: nothing but an emulator sees an app leave), and
-# reads what the field of the pairing link asks of the keyboard, which must be the keyboard of
-# addresses with no capitalization and no corrections (--check-input-type: nothing but an emulator
-# sees what a keyboard is told). The second one takes the pictures of the user guide (the
-# phone-pictures artifact: raw/ as they came, framed/ without the status bar of the emulator;
-# docs/en/dev/contributing.md#screenshots) against a machine that has every official plugin installed
-# in several versions, with projects that use them, so that the tabs show what a person has, on an
-# emulator started with -gpu lavapipe (see the step). The signing job rehearses what
+# with the app installed anew and against a computer of its own: the desktop application against the
+# fake vfox, which shared/scripts/phone-desktop.sh starts. The first run measures the memory of the
+# app cold (the median of five starts) and paired, for memory.yml (vfxtool measure-apk), against a
+# machine that has Node.js, Java and Flutter installed, and plugins to offer, and it presses the key
+# back with the dialog of the pairing open, which must close the dialog and leave the app in front
+# (--check-back-key: nothing but an emulator sees an app leave), and reads what the field of the
+# pairing link asks of the keyboard, which must be the keyboard of addresses with no capitalization and
+# no corrections (--check-input-type: nothing but an emulator sees what a keyboard is told). The second
+# one takes pictures of the app (the phone-pictures artifact: raw/ as they came, framed/ without the
+# status bar of the emulator; docs/en/dev/contributing.md#screenshots): on a pull request and a push,
+# on the same emulator, against the same kind of machine. A run started by hand takes those of the user
+# guide instead, against a machine that has every official plugin installed in several versions, with
+# projects that use them, so that the tabs show what a person has, on an emulator of its own (see the
+# step): the software GPUs of CI do not draw its map reliably. The signing job rehearses what
 # release.yml does to the APK after the approval, on a Windows runner as the release does and with
 # the same script (shared/scripts/sign-apk.ps1), with a key that is made for the run and is no one's:
 # the release is started by hand from main, the release key is in an environment that only main and
@@ -191,13 +192,16 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Measure the memory of the app on an emulator
+      - name: Measure the memory of the app on an emulator, and take pictures
         # The memory run, against the computer that the job started, drawn by SwiftShader as in the runs of
         # main, which the report compares it with. The memory of the first screen goes to memory-android (the
         # one line memory.txt the report reads: the median of five cold starts, because one start of an
         # emulator reads anything from 29 to 49 MB of PSS, and the five readings and the whole report of each
         # are beside it), the paired one to memory-paired.txt beside memory.txt (the evidence step copies it
         # into phone-e2e-android), and the screenshots of the tabs to shots.
+        # Then, but on a run started by hand, the app is uninstalled, a new computer of the same machine takes
+        # the place of the first one, and the pictures are taken against it into phone-pictures/raw; the memory
+        # of that run is not read by anything.
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ env.ANDROID_EMULATOR_API }}
@@ -212,27 +216,34 @@ jobs:
           # a secret, never printed.
           script: |
             ${{ runner.temp }}/vfxtool phone-link --loopback-link-file ${{ runner.temp }}/phone-e2e/profiles/loopback-link.txt --host 10.0.2.2 --output ${{ runner.temp }}/phone-e2e/profiles/pairing-link.txt --wait 180 && ${{ runner.temp }}/vfxtool measure-apk --apk ${{ env.APK }} --output ${{ runner.temp }}/memory-android --cold-runs 5 --screenshot ${{ runner.temp }}/screenshot-android.png --pair-link-file ${{ runner.temp }}/phone-e2e/profiles/pairing-link.txt --shots ${{ runner.temp }}/phone-e2e/shots --check-back-key --check-input-type
+            if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then adb uninstall dev.vfox.vfoxplus && shared/scripts/phone-desktop.sh profiles pictures && ${{ runner.temp }}/vfxtool phone-link --loopback-link-file ${{ runner.temp }}/phone-e2e/pictures/loopback-link.txt --host 10.0.2.2 --output ${{ runner.temp }}/phone-e2e/pictures/pairing-link.txt --wait 180 && ${{ runner.temp }}/vfxtool measure-apk --apk ${{ env.APK }} --output ${{ runner.temp }}/phone-e2e/pictures/memory --pair-link-file ${{ runner.temp }}/phone-e2e/pictures/pairing-link.txt --shots ${{ runner.temp }}/phone-e2e/pictures/shots --pictures ${{ runner.temp }}/phone-pictures/raw; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        # The memory is reported also when the pictures after it failed.
+        if: ${{ !cancelled() }}
         with:
           name: memory-android
           path: ${{ runner.temp }}/memory-android/memory.txt
           if-no-files-found: error
           overwrite: true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
         with:
           name: screenshot-android
           path: ${{ runner.temp }}/screenshot-android.png
           if-no-files-found: error
           overwrite: true
       - name: Take the pictures of the user guide on an emulator
-        # On a new device, so the app is installed and paired anew, with the computer of the pictures in the
-        # place of the first one; its memory is not read by anything. With -gpu lavapipe the device draws OpenGL
-        # ES, which the app uses, with ANGLE on SwiftShader's Vulkan, and Vulkan with lavapipe. With the OpenGL
-        # ES renderer of SwiftShader itself the process of the emulator ended, or froze, while the map of the 20
-        # plugins was on screen, as in other projects with emulators of 37.x (Google points them to lavapipe).
-        # It runs AOSP's system image: on that of the Google APIs, the work of its apps after the first boot,
-        # beside that slower drawing, once kept a thread of system_server from being suspended in time, and
-        # Android restarted under the app.
+        # Only on a run started by hand. On a new device, so the app is installed and paired anew, with the
+        # computer of the machine of every official plugin in the place of the first one; its memory is not
+        # read by anything. With -gpu lavapipe the device draws OpenGL ES, which the app uses, with ANGLE on
+        # SwiftShader's Vulkan, and Vulkan with lavapipe. With the OpenGL ES renderer of SwiftShader itself the
+        # process of the emulator ended, or froze, while the map of the 20 plugins was on screen, as in other
+        # projects with emulators of 37.x (Google points them to lavapipe). It runs AOSP's system image: on
+        # that of the Google APIs, the work of its apps after the first boot, beside that slower drawing, once
+        # kept a thread of system_server from being suspended in time, and Android restarted under the app.
+        # The drawing stays so slow that a run can still fail, where the system says that processes do not
+        # answer, and is then started again; so a pull request is not held to it.
+        if: github.event_name == 'workflow_dispatch'
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ env.ANDROID_EMULATOR_API }}
@@ -266,6 +277,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/phone-e2e"
           {
             computer=official
+            [ -s "$RUNNER_TEMP/phone-e2e/$computer/pairing-link.txt" ] || computer=pictures
             [ -s "$RUNNER_TEMP/phone-e2e/$computer/pairing-link.txt" ] || computer=profiles
             link="$RUNNER_TEMP/phone-e2e/$computer/pairing-link.txt"
             if [ -s "$link" ]; then
@@ -287,8 +299,10 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/evidence"
           cp -r "$RUNNER_TEMP/phone-e2e/shots" "$RUNNER_TEMP/evidence/" 2>/dev/null || true
-          cp -r "$RUNNER_TEMP/phone-e2e/official/shots" "$RUNNER_TEMP/evidence/shots-of-the-pictures" 2>/dev/null || true
-          for computer in profiles official; do
+          for computer in pictures official; do
+            cp -r "$RUNNER_TEMP/phone-e2e/$computer/shots" "$RUNNER_TEMP/evidence/shots-of-the-pictures" 2>/dev/null || true
+          done
+          for computer in profiles pictures official; do
             cp "$RUNNER_TEMP/phone-e2e/$computer/desktop.log" "$RUNNER_TEMP/evidence/desktop-$computer.log" 2>/dev/null || true
           done
           cp "$RUNNER_TEMP/phone-e2e/desktop-listening.txt" "$RUNNER_TEMP/evidence/" 2>/dev/null || true
@@ -306,7 +320,7 @@ jobs:
           path: ${{ runner.temp }}/evidence/*
           if-no-files-found: warn
           overwrite: true
-      - name: Frame the pictures of the user guide
+      - name: Frame the pictures
         # vfxtool frame-phone cuts the status bar off each picture (--top 118: its height on this emulator, a
         # Pixel 6 of 1080 by 2400, which shows the real time, and what the system draws there is not the same from
         # one run to the next) and gives it the corners of a phone display and a border (the pictures of the
@@ -334,9 +348,9 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          # The pictures of the user guide of the phone app, as the app draws them on the emulator, in
-          # English: framed/ is what the guide links once it is on the image host, raw/ the screens as
-          # they came.
+          # The pictures of the phone app, as the app draws them on the emulator, in English: framed/ is
+          # what the guide links once it is on the image host (those of a run started by hand), raw/ the
+          # screens as they came.
           name: phone-pictures
           path: ${{ runner.temp }}/phone-pictures/*
           if-no-files-found: warn

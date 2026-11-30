@@ -94,7 +94,7 @@ emulator, which take a lot of a computer, can stay in CI.
 | [`memory.yml`](../../../.github/workflows/memory.yml) | the end of the `mygo` or `phone` workflow, on pull requests | One comment on the pull request with the memory of the application, and the difference from `main` (see [Memory in pull requests](memory.md#memory-in-pull-requests)) |
 | [`mygo.yml`](../../../.github/workflows/mygo.yml) | `mygo/`, `shared/` | Formatting and lint (golangci-lint, with and without the end-to-end build tag), unit tests with the race detector and the coverage gates, the licenses of the Go modules, end-to-end scenarios that drive the built application against captured output and against the real vfox, the real vfox in [development containers, in a distribution of WSL and on hosts over SSH](environments.md#tests), the [activation of each shell](vfox-cli-contract.md#activating-a-shell) and the [health check](vfox-cli-contract.md#health-aliases-and-linked-versions) with the real vfox on Linux, macOS and Windows, the Docker image of the gateway built and run against the application, the memory measurement, the census of the screens of the desktop on Linux, on Windows (Server 2025 and 2022, and 11 on ARM) and on macOS (26 and 15, and 15 on Intel), release build with a smoke test, `.deb` and `.tar.gz` for amd64 validated with lintian and installed into a clean Ubuntu container, the classic snap packed from that `.deb` on core26 and started, and the arm64 `.deb` and `.tar.gz` validated with lintian and by the machine type of their program, as no arm64 machine installs them, unsigned `.msix` and `.msixbundle` for Windows 11 (x64 and arm64) validated with `vfxtool validate-msix` on Linux, and validated plus installed/uninstalled on Windows Server 2025 (x64) and Windows 11 on ARM (arm64) |
 | [`sandboxes.yml`](../../../.github/workflows/sandboxes.yml) | `mygo/sandbox/`, `mygo/versions.env`, `shared/sandbox/`, `shared/tooling/` | Builds the Docker sandbox and runs its parts in it (`vfxtool sandbox check`, `e2e` and `package`, and the four groups of the census), each in a job of its own |
-| [`phone.yml`](../../../.github/workflows/phone.yml) | `mygo/`, `shared/` | Builds the APK and the AAB of the [phone app](#the-phone-app) for the x86_64 emulator, signed with the debug key, and drives it on an emulator against the fake vfox: it pairs the app with the desktop application through the deep link, visits its four tabs and measures it cold (the median of five starts) and paired (see [The phone app](memory.md#the-phone-app)), then, in a run of their own against a machine with every official plugin, takes the pictures of its guide ([Screenshots](#screenshots)). A job on a Windows runner rehearses the signing of the APK of the release ([Signing status](packaging-android.md#signing-status)) |
+| [`phone.yml`](../../../.github/workflows/phone.yml) | `mygo/`, `shared/` | Builds the APK and the AAB of the [phone app](#the-phone-app) for the x86_64 emulator, signed with the debug key, and drives it on an emulator against the fake vfox: it pairs the app with the desktop application through the deep link, visits its four tabs and measures it cold (the median of five starts) and paired (see [The phone app](memory.md#the-phone-app)), then takes pictures of it in a run of their own, and in a run started by hand those of its guide, against a machine with every official plugin ([Screenshots](#screenshots)). A job on a Windows runner rehearses the signing of the APK of the release ([Signing status](packaging-android.md#signing-status)) |
 | [`devcontainer.yml`](../../../.github/workflows/devcontainer.yml) | `.devcontainer/`, `mygo/versions.env`, `mygo/phone/versions.env` | Builds the [dev container](environment.md#the-dev-container), starts it the way an editor does and uses it: the tools against the pinned versions, lint, the end-to-end scenarios in the virtual display, the build of the phone app, and the checks that use Docker |
 | [`release.yml`](../../../.github/workflows/release.yml) | by hand, from `main`, or a `v*` tag | Sets the version and commits it to `main`, tags `v<version>`, packages and publishes the GitHub release that the self-update check reads, with the phone app's APK and the Linux arm64 packages |
 
@@ -525,26 +525,29 @@ unshare -rn sh -c 'ip link set lo up && ip addr add 192.168.1.20/32 dev lo &&
 (The build of the application is the one above, run from the root of the repository, which the
 command needs for the fixtures of the fake vfox; `--chrome` names the Chrome as it does for `webheap`.)
 
-**Android.** The `emulator` job of [`phone.yml`](../../../.github/workflows/phone.yml) takes the
-pictures of the [guide to the phone app](../user/android.md). It drives the app twice, each time
-on an emulator of its own, where it is installed anew, and against a computer of its own: the end-to-end
-build of the desktop application against the fake vfox, which
-[`shared/scripts/phone-desktop.sh`](../../../shared/scripts/phone-desktop.sh) starts as the pictures of the
-desktop are taken, with a home of its own, a copy of `vfxtool` named `vfox` first on the `PATH`,
-`VFOX_PLUS_FIXTURES`, `VFOX_PLUS_FAKE_INVENTORY` and the projects of that machine,
-which `vfxtool demo-projects` makes and lists in the settings of that home. `VFOX_PLUS_E2E_ADDRESSES=10.0.2.2`
-is the address at which the emulator reaches the runner. The first run measures the memory of the app (see
-[The phone app](memory.md#the-phone-app)) against `profiles`, a machine that has Node.js, Java and Flutter
-installed, with two projects, so that the memory is measured against the same computer whatever the pictures
-show. The second one takes the pictures against `official`, the machine of every official plugin and its five
-projects, which the pictures of the desktop show, so that the tabs show what a person has. The emulator of
-the memory run draws with SwiftShader (`-gpu swiftshader_indirect`), as in the runs of `main` that the report
-compares it with. That of the pictures is started with `-gpu lavapipe`, under which OpenGL ES, which the app
-uses, is drawn by ANGLE on SwiftShader's Vulkan, and Vulkan by Mesa's lavapipe: with SwiftShader's own OpenGL ES
-renderer the process of the emulator ended, or froze, while the map of the 20 plugins was on screen. It runs
-AOSP's system image (`default`), which has none of Google's apps to compete with that slower drawing after the
-first boot, with navigation by gestures. When an emulator fails, the job prints what the core dumps and the
-kernel of the runner say of it. Each run runs
+**Android.** The pictures of the [guide to the phone app](../user/android.md) come from a run of the
+`emulator` job of [`phone.yml`](../../../.github/workflows/phone.yml) that is started by hand (*Run
+workflow* on its page, or `gh workflow run phone.yml --ref BRANCH`); on pull requests and pushes the job takes
+the same pictures of a small machine, which tries the same steps. It drives the app twice, each time installed
+anew and against a computer of its own: the end-to-end build of the desktop application against the fake vfox,
+which [`shared/scripts/phone-desktop.sh`](../../../shared/scripts/phone-desktop.sh) starts as the pictures of
+the desktop are taken, with a home of its own, a copy of `vfxtool` named `vfox` first on the `PATH`,
+`VFOX_PLUS_FIXTURES`, `VFOX_PLUS_FAKE_INVENTORY` and the projects of that machine, which `vfxtool
+demo-projects` makes and lists in the settings of that home. `VFOX_PLUS_E2E_ADDRESSES=10.0.2.2` is the address
+at which the emulator reaches the runner. The first run measures the memory of the app (see [The phone
+app](memory.md#the-phone-app)) against `profiles`, a machine that has Node.js, Java and Flutter installed, with
+two projects, so that the memory is measured against the same computer whatever the pictures show. The second
+one takes the pictures: on a pull request or a push, on the same emulator against `profiles` again; in a run
+started by hand, against `official`, the machine of every official plugin and its five projects, which the
+pictures of the desktop show, so that the tabs show what a person has, on an emulator of its own. The emulator
+of the memory run draws with SwiftShader (`-gpu swiftshader_indirect`), as in the runs of `main` that the
+report compares it with. That of the guide's pictures is started with `-gpu lavapipe`, under which OpenGL ES,
+which the app uses, is drawn by ANGLE on SwiftShader's Vulkan, and Vulkan by Mesa's lavapipe: with
+SwiftShader's own OpenGL ES renderer the process of the emulator ended, or froze, while the map of the 20
+plugins was on screen. It runs AOSP's system image (`default`), which has none of Google's apps to compete with
+that slower drawing after the first boot, with navigation by gestures. The drawing is still slow enough that
+such a run can fail where the system says that processes do not answer: start it again. When an emulator fails,
+the job prints what the core dumps and the kernel of the runner say of it. Each run runs
 `vfxtool phone-link` (which allows other devices and writes a pairing link for `10.0.2.2`), and then
 `vfxtool measure-apk`, the second one with `--pictures DIR`. The tool installs the APK, starts the app cold, and
 pairs it through the deep link `vfoxplus://pair?link=…`: it taps *Trust and pair*, visits the four tabs, and

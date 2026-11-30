@@ -204,9 +204,10 @@ tooling and to the pinned versions:
   must close the dialog and leave the app in front, `--check-back-key`), reads what the field of the pairing link asks of the
   keyboard (addresses, no capitalization, no corrections, `--check-input-type`), then pairs it through the deep link, visits the four tabs with a
   screenshot of each, measures the paired session, and fails when the log of the app has an error. The second
-  run, against a machine with every official plugin, pairs the app in the same way and takes the pictures of
-  the [guide to the phone app](../user/android.md) on the way
-  (`--pictures`, see [Screenshots](contributing.md#screenshots)).
+  run pairs the app in the same way and takes pictures on the way (`--pictures`, see
+  [Screenshots](contributing.md#screenshots)): on a pull request or a push against the small machine again, and
+  in a run started by hand, against a machine with every official plugin on an emulator of its own, those of the
+  [guide to the phone app](../user/android.md).
 - When the dialog of the
   pairing says that the computer did not answer, which an emulator whose network is not up yet
   can cause, the tool closes it and opens the link again, three attempts in all, and says so in its
@@ -214,7 +215,8 @@ tooling and to the pinned versions:
   network. The cold measurement of the first run is the artifact `memory-android`. The screenshots, the log of
   the app, the evidence of a failure, the measurement of the paired session and the five readings
   of the cold starts, with the whole `dumpsys meminfo` report of each, are the artifact
-  `phone-e2e-android`, and the pictures of the guide are the artifact `phone-pictures`.
+  `phone-e2e-android`, and the pictures are the artifact `phone-pictures` (the guide takes those of a run
+  started by hand).
 - The `signing` job rehearses the signing of the release on a Windows runner, with the script
   of the release and a key that it makes ([Signing status](#signing-status)). It runs when
   `shared/scripts/sign-apk.ps1` changes too.
