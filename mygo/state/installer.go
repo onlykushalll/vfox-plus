@@ -130,9 +130,10 @@ func (i *VfoxInstaller) State() InstallState {
 // change, and would never be told of a failure that every read looked past, which
 // it would have looked for without end. The result closes once the work ends.
 func (i *VfoxInstaller) Plan(again bool) <-chan struct{} {
-	return i.start(func(current InstallState, planned time.Time) bool {
-		return again || current.Phase == InstallIdle || current.Phase == InstallPlanned && time.Since(planned) > planLife
-	}, InstallState{Phase: InstallPlanning}, func(ctx context.Context) {
+	return i.start(func(current InstallState, planned time.Time) (InstallState, bool) {
+		wanted := again || current.Phase == InstallIdle || current.Phase == InstallPlanned && time.Since(planned) > planLife
+		return InstallState{Phase: InstallPlanning}, wanted && !current.Phase.Busy()
+	}, func(ctx context.Context) {
 		plan, err := i.plan(ctx)
 		if err != nil {
 			i.set(InstallState{Phase: InstallFailed, Err: err})
@@ -152,37 +153,45 @@ var ErrNotPlanned = errors.New("the release to install is not the one that was p
 // Install installs the release of the plan, which must be of version, in the
 // background. The result closes once the work ends.
 func (i *VfoxInstaller) Install(version string) (<-chan struct{}, error) {
-	i.mu.Lock()
-	current := i.state
-	i.mu.Unlock()
-	if current.Phase.Busy() {
-		return nil, errors.New("vfox is being installed already")
+	var plan *InstallPlan
+	var refusal error
+	done := i.start(func(current InstallState, _ time.Time) (InstallState, bool) {
+		switch {
+		case current.Phase == InstallDownloading || current.Phase == InstallWriting:
+			refusal = errors.New("vfox is being installed already")
+		case current.Plan == nil || current.Plan.Version != version || current.Phase != InstallPlanned && current.Phase != InstallFailed:
+			// Such as while the latest release is looked for again.
+			refusal = ErrNotPlanned
+		default:
+			plan = current.Plan
+			return InstallState{Phase: InstallDownloading, Plan: plan, Progress: -1}, true
+		}
+		return current, false
+	}, func(ctx context.Context) {
+		if err := i.install(ctx, plan); err != nil {
+			i.set(InstallState{Phase: InstallFailed, Plan: plan, Err: err})
+			return
+		}
+		i.set(InstallState{Phase: InstallDone, Plan: plan, Progress: 1})
+	})
+	if refusal != nil {
+		return nil, refusal
 	}
-	if current.Plan == nil || current.Plan.Version != version || current.Phase != InstallPlanned && current.Phase != InstallFailed {
-		return nil, ErrNotPlanned
-	}
-	plan := current.Plan
-	return i.start(func(InstallState, time.Time) bool { return true }, InstallState{Phase: InstallDownloading, Plan: plan, Progress: -1},
-		func(ctx context.Context) {
-			if err := i.install(ctx, plan); err != nil {
-				i.set(InstallState{Phase: InstallFailed, Plan: plan, Err: err})
-				return
-			}
-			i.set(InstallState{Phase: InstallDone, Plan: plan, Progress: 1})
-		}), nil
+	return done, nil
 }
 
-// start runs work in the background, in the state that wanted says and may
-// answers, unless work runs.
-func (i *VfoxInstaller) start(may func(InstallState, time.Time) bool, wanted InstallState, work func(context.Context)) <-chan struct{} {
+// start runs work in the background, in the state that next makes of the one that
+// there is, which it takes with the state, unless next declines, as it does while
+// work runs. The result closes once the work that runs ends.
+func (i *VfoxInstaller) start(next func(InstallState, time.Time) (InstallState, bool), work func(context.Context)) <-chan struct{} {
 	i.mu.Lock()
-	if i.state.Phase.Busy() {
-		done := i.done
+	wanted, ok := next(i.state, i.planned)
+	if !ok {
+		done, busy := i.done, i.state.Phase.Busy()
 		i.mu.Unlock()
-		return done
-	}
-	if !may(i.state, i.planned) {
-		i.mu.Unlock()
+		if busy {
+			return done
+		}
 		return closed()
 	}
 	done := make(chan struct{})

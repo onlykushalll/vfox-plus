@@ -18,6 +18,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -25,6 +26,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	core "github.com/version-fox/vfox-plus/mygo/core"
@@ -221,6 +223,33 @@ func TestADownloadThatDoesNotMatchIsNotInstalled(t *testing.T) {
 	<-m.Installer.Plan(true)
 	if got := m.Installer.State(); got.Phase != state.InstallPlanned || got.Err != nil {
 		t.Errorf("%+v", got)
+	}
+}
+
+// While the latest release is looked for again, nothing is installed, which the
+// caller is told: the release may be another.
+func TestNothingIsInstalledWhileTheReleaseIsLookedForAgain(t *testing.T) {
+	releases := testsupport.VfoxReleases(t, runtime.GOARCH, []byte("#!/bin/sh\n"), nil)
+	looking := make(chan struct{})
+	var held atomic.Bool
+	source := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if held.Load() {
+			<-looking
+		}
+		releases.Config.Handler.ServeHTTP(writer, request)
+	}))
+	t.Cleanup(source.Close)
+	m := installerApp(t, t.TempDir(), "", source).Local
+	<-m.Installer.Plan(false)
+	held.Store(true)
+	again := m.Installer.Plan(true)
+	if _, err := m.Installer.Install("1.1.0"); !errors.Is(err, state.ErrNotPlanned) {
+		t.Errorf("installing while looking: %v", err)
+	}
+	close(looking)
+	<-again
+	if got := m.Installer.State(); got.Phase != state.InstallPlanned {
+		t.Errorf("%+v %v", got, got.Err)
 	}
 }
 
