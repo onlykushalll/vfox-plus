@@ -75,7 +75,8 @@ type WorkspaceOptions struct {
 	SSH func(settings.SSHHost) env.Environment
 	// FindCommands, when set, stands for the search of the commands on the PATH of
 	// an environment, by its ID, for the plugins that could be added (see
-	// EnvModel.System): nil searches the PATH. Tests and the end-to-end build set
+	// EnvModel.System) and the package managers that installing vfox names (see
+	// VfoxInstaller): nil searches the PATH. Tests and the end-to-end build set
 	// it, so that what they show does not depend on the machine that runs them.
 	FindCommands func(environment string, names []string) ([]vfox.CommandPath, error)
 	// FindInstalls, when set, stands for looking for the SDKs of an environment

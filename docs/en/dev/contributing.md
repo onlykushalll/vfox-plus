@@ -340,8 +340,8 @@ told environments that are not there, too: `VFOX_PLUS_E2E_ENVIRONMENTS`, a JSON 
 [`mygo/environments_e2e.go`](../../../mygo/environments_e2e.go)), makes each of them run the fake vfox on
 this computer, as it does the SSH hosts of its settings; one of the kind `ssh` can say why it cannot be
 connected to (`Failure`). So that no picture depends on the programs of the machine, it finds no command on the PATH
-for the plugins that could be added, but those that `VFOX_PLUS_E2E_COMMANDS` lists, such as
-`python3=/usr/bin/python3,go=/usr/local/go/bin/go`
+for the plugins that could be added or the package managers that installing vfox names, but those that
+`VFOX_PLUS_E2E_COMMANDS` lists, such as `python3=/usr/bin/python3,go=/usr/local/go/bin/go`
 ([`mygo/commands_e2e.go`](../../../mygo/commands_e2e.go)); and it plays the shells of the system that
 `VFOX_PLUS_E2E_SHELLS` names (`linux`, `windows` or `darwin`; that of the machine without it) rather than those that
 the machine has ([`mygo/commands_shells_e2e.go`](../../../mygo/commands_shells_e2e.go)); it looks for no SDKs

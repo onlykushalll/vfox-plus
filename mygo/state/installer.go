@@ -269,22 +269,18 @@ func (i *VfoxInstaller) plan(ctx context.Context) (*InstallPlan, error) {
 		Version: picked.Version, Page: picked.Page, Path: directory + separator + vfox.ExecutableName(goos),
 		directory: directory, goos: goos, release: picked,
 	}
+	found, err := i.model.commandsOn(ctx, connection, goos, withHomebrew(goos, environment), vfoxinstall.Programs(goos))
+	if err != nil {
+		return nil, err
+	}
 	has := map[string]bool{}
-	searched := withHomebrew(goos, environment)
+	for _, command := range found {
+		has[command.Name] = true
+	}
 	if connection == nil {
-		for _, command := range vfox.FindCommands(goos, searched, vfoxinstall.Programs(goos), nil) {
-			has[command.Name] = true
-		}
 		_, err := os.Stat(plan.Path)
 		plan.Replaces = !errors.Is(err, fs.ErrNotExist)
 	} else {
-		found, err := env.FindCommands(ctx, connection, searched, vfoxinstall.Programs(goos))
-		if err != nil {
-			return nil, err
-		}
-		for _, command := range found {
-			has[command.Name] = true
-		}
 		output, err := connection.Runner.Run("sh", []string{"-c", `[ -e "$1" ] && echo there; true`, "vfox-plus", plan.Path},
 			core.ProcessOptions{WorkingDirectory: "/", Environment: connection.Environment})
 		if err != nil {

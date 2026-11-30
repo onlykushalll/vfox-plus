@@ -20,6 +20,7 @@
 package state
 
 import (
+	"context"
 	"errors"
 	"log"
 	"maps"
@@ -769,15 +770,28 @@ func (m *EnvModel) findCommands(names []string) ([]vfox.CommandPath, error) {
 	if err != nil {
 		return nil, err
 	}
-	environment := vfox.VfoxEnvironment(m.Cli.LaunchConfig(), false)
-	if m.Local() {
+	var connection *env.Connection
+	if !m.Local() {
+		if connection = m.Vfox.Connection(); connection == nil {
+			return nil, &env.UnreachableError{Message: "The environment is not connected."}
+		}
+	}
+	return m.commandsOn(m.workspace.context, connection, goos, vfox.VfoxEnvironment(m.Cli.LaunchConfig(), false), names)
+}
+
+// commandsOn looks for the commands of names on the PATH of environment, on the
+// machine of the application, or through connection in another environment, or
+// asks what stands for the search (see WorkspaceOptions.FindCommands).
+func (m *EnvModel) commandsOn(ctx context.Context, connection *env.Connection, goos string, environment map[string]string, names []string) (
+	[]vfox.CommandPath, error,
+) {
+	if find := m.workspace.options.FindCommands; find != nil {
+		return find(m.id, names)
+	}
+	if connection == nil {
 		return vfox.FindCommands(goos, environment, names, nil), nil
 	}
-	connection := m.Vfox.Connection()
-	if connection == nil {
-		return nil, &env.UnreachableError{Message: "The environment is not connected."}
-	}
-	return env.FindCommands(m.workspace.context, connection, environment, names)
+	return env.FindCommands(ctx, connection, environment, names)
 }
 
 // findInstalls looks for the SDKs of the environment besides those of vfox in

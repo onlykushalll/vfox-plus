@@ -15,12 +15,11 @@
 package ui
 
 import (
-	"os"
-	"path/filepath"
 	"runtime"
 	"testing"
 
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
+	"github.com/version-fox/vfox-plus/mygo/core/vfox"
 	"github.com/version-fox/vfox-plus/mygo/internal/testsupport"
 	"github.com/version-fox/vfox-plus/mygo/state"
 )
@@ -36,17 +35,14 @@ func (ta *testApp) serveReleases(digested func([]byte) []byte) {
 // a host of Windows is none, and no folder of the user is known to install vfox into.
 func (ta *testApp) withHome(home string) { ta.environment["HOME"] = home }
 
-// withPrograms puts programs of the names onto the PATH of the machine of the application, such as those of package
+// withPrograms has programs of the names on the PATH of the machine of the application, such as those of package
 // managers.
 func (ta *testApp) withPrograms(names ...string) {
-	ta.t.Helper()
-	directory := ta.t.TempDir()
+	var commands []vfox.CommandPath
 	for _, name := range names {
-		if err := os.WriteFile(filepath.Join(directory, name), []byte("#!/bin/sh\n"), 0o700); err != nil { //nolint:gosec // A program of the test.
-			ta.t.Fatal(err)
-		}
+		commands = append(commands, vfox.CommandPath{Name: name, Path: "/usr/bin/" + name})
 	}
-	ta.environment["PATH"] = directory
+	ta.commands.Store(&commands)
 }
 
 // missingApp is the application on a machine without vfox, which a release server answers.

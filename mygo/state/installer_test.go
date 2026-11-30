@@ -99,13 +99,15 @@ func (s scripted) Connect(ctx context.Context) (*env.Connection, error) {
 }
 
 // installerApp is a workspace on a machine whose home is home, that finds vfox
-// only in its home, and reads the releases of server.
+// only in its home and no package manager, whatever the machine that runs the
+// test has, and reads the releases of server.
 func installerApp(t *testing.T, home, path string, server *httptest.Server) *state.Workspace {
 	t.Helper()
 	environment := map[string]string{"HOME": home, "PATH": path}
 	workspace := state.NewWorkspace(state.WorkspaceOptions{
 		Runner: onDisk{testsupport.FixtureRunner()}, SettingsStore: settings.NewMemorySettingsStore(settings.DefaultSettings()),
 		Environment: environment, OS: "linux", FindInstalls: fakemachine.None,
+		FindCommands: func(string, []string) ([]vfox.CommandPath, error) { return nil, nil },
 		Locator: vfox.NewVfoxLocatorFor("linux", environment, func(candidate string) bool {
 			return strings.HasPrefix(candidate, home+"/") && vfox.IsExecutableFile(candidate)
 		}),
