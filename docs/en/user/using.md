@@ -14,8 +14,9 @@ says what they do.
 vfox-plus manages vfox on your computer and, besides it, in every distribution of
 the Windows Subsystem for Linux and every development container that it finds:
 those that VS Code and the dev container tools made with Docker on the computer,
-or with Docker inside a running distribution. Each has its own plugins, SDKs,
-settings and tasks.
+or with Docker inside a running distribution. It also manages vfox on the
+[SSH hosts](#ssh-hosts) that you add. Each has its own plugins, SDKs, settings and
+tasks.
 
 - When there is more than one, a switcher at the top of the side rail (on narrow
   windows and phones, a strip above the pages) names the one that you see, and
@@ -30,6 +31,26 @@ settings and tasks.
   Where the environment sees your files (a drive that a distribution mounts, a
   folder mounted into a container), the browse button picks it for you.
 - The list of tasks shows the tasks of every environment, which run side by side.
+
+### SSH hosts
+
+Add a Linux or macOS machine that you reach over SSH with **Add SSH host**, in the
+**SSH hosts** section of the settings of the desktop application or in its list of
+environments. Windows machines are not supported.
+
+- The **destination** is a name of your `~/.ssh/config` (offered as you type), a host
+  or `user@host`; the name, the port and the identity file are optional.
+- vfox-plus signs in with the OpenSSH client of your computer, and its keys, agent
+  and configuration. It never asks for a password: set up a key or an agent, and
+  check that `ssh <destination>` signs in without asking.
+- It trusts only the host keys that you accepted: connect once to a new host in a
+  terminal, and compare the fingerprint that ssh shows with the host's.
+- Nothing connects until you press **Connect**, and a host stays connected until you
+  quit vfox-plus. When it cannot connect, the page says why and what to do, with the
+  command to copy.
+- Install vfox 1.1.0 or newer on the host to manage it, as in any environment.
+- The web interface and the phone app list your hosts and connect to them; only the
+  desktop application adds, edits and removes them.
 
 ## Overview
 

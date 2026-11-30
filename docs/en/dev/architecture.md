@@ -226,13 +226,13 @@ cope with.
 
 Read-only queries run concurrently and are cheap (about 10 ms each); only
 `vfox search` and `vfox available` may touch the network. In the other
-[environments](environments.md), the same commands run through `wsl.exe` or
-`docker exec`.
+[environments](environments.md), the same commands run through `wsl.exe`,
+`docker exec` or `ssh`.
 
 On Windows the application is a program of the window subsystem
 (`-H=windowsgui`), and starts every process with no console window
 (`core.HideConsole`): otherwise a console would flash on the screen for each
-`vfox`, `wsl.exe`, `docker.exe` or `cloudflared` that it runs.
+`vfox`, `wsl.exe`, `docker.exe`, `ssh.exe` or `cloudflared` that it runs.
 
 ## Settings
 
@@ -252,6 +252,7 @@ Settings of the GUI itself are stored as JSON:
 | `vfoxExecutable`   | string          | absent       | Path of vfox on the computer; absent means "detect".       |
 | `extraEnvironment` | object          | `{}`         | Extra environment variables for vfox on the computer, e.g. mirrors. |
 | `environments`     | object          | absent       | The `vfoxExecutable` and `extraEnvironment` of the other [environments](environments.md), by their ID: `{"wsl:Ubuntu": {"extraEnvironment": {}}}`. |
+| `sshHosts`         | array           | absent       | The [SSH hosts](environments.md#ssh-hosts) that the person added, in that order: `[{"id": "ssh:0123456789ab", "name": "Build box", "destination": "ci@build.example.com", "port": 2222, "identityFile": "~/.ssh/build"}]`, where `port` and `identityFile` may be absent. An entry that is not valid is left out. |
 | `railExpanded`     | boolean         | `false`      | Whether the navigation rail shows its labels.              |
 | `overviewList`     | boolean         | `false`      | Whether the overview lists what is in use rather than drawing its [map](ui-spec.md#overview). |
 | `lightweight`      | boolean         | `false`      | Closing the window leaves the application running without it, while other devices may connect. |
@@ -276,6 +277,8 @@ locations that a desktop launcher's `PATH` often lacks:
 - on Linux: `/usr/local/bin`, `/usr/bin`, `~/.local/bin`, `~/bin`,
   `~/.linuxbrew/bin`, `/home/linuxbrew/.linuxbrew/bin` and `/snap/bin`, looking
   for `vfox`;
+- on macOS, such as an [SSH host](environments.md#ssh-hosts): those of Linux and
+  `/opt/homebrew/bin`;
 - on Windows: `%ProgramFiles%/vfox`, `%LOCALAPPDATA%/Programs/vfox`,
   `%LOCALAPPDATA%/Microsoft/WindowsApps`, `~/scoop/shims` and `~/.vfox/bin`,
   looking for `vfox.exe` (`PATH` is split at `;`).

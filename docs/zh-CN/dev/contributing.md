@@ -69,7 +69,7 @@ git 都忽略它们（开发容器创建时两个都已运行过）。APK 与 AA
 | --- | --- | --- |
 | [`repository.yml`](../../../.github/workflows/repository.yml) | 每次变更 | 许可证头（SkyWalking Eyes）、工作流（actionlint）、vfxtool（`gofmt`、`go vet`、`go test`）、文档语言与链接（`vfxtool docs-check`）、Markdown（markdownlint）、共享 JSON、无二进制文件，以及对本仓库一个插件运行[插件仓库调用的工作流](profiles.md) |
 | [`memory.yml`](../../../.github/workflows/memory.yml) | `mygo` 或 `phone` 工作流结束、Pull Request | 在 Pull Request 下评论应用内存及与 `main` 的差异（见[内存评论](memory.md#pull-request-中的内存)） |
-| [`mygo.yml`](../../../.github/workflows/mygo.yml) | `mygo/`、`shared/` | 格式化与 lint（golangci-lint，含端到端构建标签）、带竞态检测的单元测试与覆盖率门禁、Go 模块许可证、驱动构建好的应用的端到端场景（夹具与真实 vfox）、真实 vfox 在[开发容器与 WSL 发行版](environments.md#测试)中的集成测试、在 Linux、macOS 与 Windows 上用真实 vfox 执行[各 Shell 的激活](vfox-cli-contract.md#激活-shell)与[健康检查](vfox-cli-contract.md#健康别名与链接版本)、构建并对着应用运行的网关 Docker 镜像、内存测量、在 Linux、Windows（Server 2025 与 2022，以及 ARM 版 11）和 macOS（26 与 15，以及 Intel 上的 15）上取桌面应用各屏幕的普查、发布构建与冒烟测试、amd64 的 `.deb` 与 `.tar.gz`（lintian 校验并装入干净 Ubuntu 容器），由这个 `.deb` 打包的 core26 classic snap（装好并启动），arm64 的 `.deb` 与 `.tar.gz`（lintian 校验，并核对程序的机器类型；没有 arm64 机器装它们），以及 Windows 11 未签名 `.msix` 和 `.msixbundle`（x64 与 arm64，Linux 上 `vfxtool validate-msix` 校验，Windows Server 2025（x64）与 ARM 版 Windows 11（arm64）上校验并安装/卸载） |
+| [`mygo.yml`](../../../.github/workflows/mygo.yml) | `mygo/`、`shared/` | 格式化与 lint（golangci-lint，含端到端构建标签）、带竞态检测的单元测试与覆盖率门禁、Go 模块许可证、驱动构建好的应用的端到端场景（夹具与真实 vfox）、真实 vfox 在[开发容器、WSL 发行版与 SSH 主机](environments.md#测试)中的集成测试、在 Linux、macOS 与 Windows 上用真实 vfox 执行[各 Shell 的激活](vfox-cli-contract.md#激活-shell)与[健康检查](vfox-cli-contract.md#健康别名与链接版本)、构建并对着应用运行的网关 Docker 镜像、内存测量、在 Linux、Windows（Server 2025 与 2022，以及 ARM 版 11）和 macOS（26 与 15，以及 Intel 上的 15）上取桌面应用各屏幕的普查、发布构建与冒烟测试、amd64 的 `.deb` 与 `.tar.gz`（lintian 校验并装入干净 Ubuntu 容器），由这个 `.deb` 打包的 core26 classic snap（装好并启动），arm64 的 `.deb` 与 `.tar.gz`（lintian 校验，并核对程序的机器类型；没有 arm64 机器装它们），以及 Windows 11 未签名 `.msix` 和 `.msixbundle`（x64 与 arm64，Linux 上 `vfxtool validate-msix` 校验，Windows Server 2025（x64）与 ARM 版 Windows 11（arm64）上校验并安装/卸载） |
 | [`sandboxes.yml`](../../../.github/workflows/sandboxes.yml) | `mygo/sandbox/`、`mygo/versions.env`、`shared/sandbox/`、`shared/tooling/` | 构建 Docker 沙箱并在其中分别跑各部分（`vfxtool sandbox check`、`e2e`、`package` 与普查的四组），每部分一个任务 |
 | [`phone.yml`](../../../.github/workflows/phone.yml) | `mygo/`、`shared/` | 为 x86_64 模拟器构建[手机端应用](#手机端应用)的 APK 与 AAB（用 debug 密钥签名），并在模拟器上对着假 vfox 驱动它：经深链与桌面应用配对，逐个访问四个标签页，冷启动测五次取中位数、配对后测一次（见[手机端应用](memory.md#手机端应用)），再在单独的一次运行里对着装满官方插件的机器拍下它的指南用的图（[截图](#截图)）。Windows 运行器上的一个任务演练发布用的 APK 的签名（见[签名状态](packaging-android.md#签名状态)） |
 | [`devcontainer.yml`](../../../.github/workflows/devcontainer.yml) | `.devcontainer/`、`mygo/versions.env`、`mygo/phone/versions.env` | 构建[开发容器](environment.md#开发容器)，像编辑器那样启动并使用它：对照固定版本的工具、lint、虚拟显示里的端到端场景、手机端应用的构建，以及用到 Docker 的检查 |
@@ -245,7 +245,7 @@ Ubuntu 默认壁纸而非裸 X 的黑色。它对着假 vfox 把端到端构建�
 显示的是 `192.168.1.20`：家用网络常见的那种地址，每次运行都一样，也不属于任何一台机器；没有网络、因而没有
 自己地址的沙箱，也就有了一个可以给手机配对的地址。它也可以被告知实际不存在的运行环境：`VFOX_PLUS_E2E_ENVIRONMENTS`
 是一个 JSON 数组（见 [`mygo/environments_e2e.go`](../../../mygo/environments_e2e.go)），其中每个环境都在这台电脑上
-运行假 vfox。为了让图片不依赖机器上的程序，它在 PATH 上不查找任何用于推荐插件的命令，只认 `VFOX_PLUS_E2E_COMMANDS`
+运行假 vfox，设置里的 SSH 主机也一样；`ssh` 类型的环境可以说明无法连接的原因（`Failure`）。为了让图片不依赖机器上的程序，它在 PATH 上不查找任何用于推荐插件的命令，只认 `VFOX_PLUS_E2E_COMMANDS`
 列出的命令，如 `python3=/usr/bin/python3,go=/usr/local/go/bin/go`
 （[`mygo/commands_e2e.go`](../../../mygo/commands_e2e.go)）；它扮演 `VFOX_PLUS_E2E_SHELLS` 指定系统（`linux`、`windows` 或
 `darwin`，不设时为本机系统）的 Shell，而不是机器上实际有的（[`mygo/commands_shells_e2e.go`](../../../mygo/commands_shells_e2e.go)）；它不查找其他工具安装的 SDK，只有设置了
@@ -449,10 +449,10 @@ key），替换文档中的链接。curl 以 56 退出是连接断了：重试�
 比窗口还高的页面（设置、插件的选项、插件和 Java 发行版的列表：`censusWindow.heightFor`）画在和它一样高的窗口里，
 折叠线以下的内容也算在内；页面仍然比窗口高时，普查就超预算（`Census.Taller`；带着一个比任何窗口能显示的行数都多的列表的页面，
 Node.js 的版本，按它显示出来的行算）。其中六种窗口用系统文字缩放的 130 %、150 % 和 200 %，三种显示中文（场景用英文走到它的屏幕，
-再在那里切换语言）。十四种窗口共 1266 个屏幕。以对话框或菜单结尾的场景（`modal`）还要多画在三种窗口里，那是应用能打开的最矮窗口：场景先在够高的窗口里走到
+再在那里切换语言）。十四种窗口共 1504 个屏幕。以对话框或菜单结尾的场景（`modal`）还要多画在三种窗口里，那是应用能打开的最矮窗口：场景先在够高的窗口里走到
 它的屏幕，再把窗口缩矮（`censusWindow.shrunk`），场景要打开的菜单（`open`）则是从它滚动到了的按钮上打开的，就像人做的那样。会滚动的列表
-（`toEnd`）还要在末尾再画一遍，比它矮的窗口里的对话框内容也滚到末尾、再滚回一个窗口的高度，各画一遍。一共 1368 个屏幕、127 个末尾和 96 个中间位置，约五分钟：每个屏幕的每一帧都由软件渲染器绘制，开竞态检测要慢三倍，而普查并不需要它，
-所以单元测试在竞态下跳过普查，CI 和沙箱单独用一步来跑。新增一个场景要多画十四次，新增一种窗口要多画九十次，
+（`toEnd`）还要在末尾再画一遍，比它矮的窗口里的对话框内容也滚到末尾、再滚回一个窗口的高度，各画一遍。一共 1633 个屏幕、196 个末尾和 123 个中间位置，约五分钟：每个屏幕的每一帧都由软件渲染器绘制，开竞态检测要慢三倍，而普查并不需要它，
+所以单元测试在竞态下跳过普查，CI 和沙箱单独用一步来跑。新增一个场景要多画十四次，新增一种窗口要多画一百零八次，
 加之前先掂量；也别指望再开线程，渲染器已经在用多个核了。这台电脑有哪些地址，由测试告诉网页界面
 （`pair.HostOptions.Addresses`）：一个 IPv4 和一个 IPv6，都取自专门留作文档示例的地址段，所以配对的屏幕在每台机器上都一样。
 

@@ -69,23 +69,34 @@ specification mentions installing from a sync service), and so without the sessi
 ## Environments
 
 vfox runs on the computer and in the [environments](environments.md) that it reaches: distributions
-of WSL and development containers. The routes about vfox below are those of the computer. Every
+of WSL, development containers and the [SSH hosts](environments.md#ssh-hosts) that a person added in
+the desktop application. These routes list SSH hosts and connect to them; only the desktop
+application adds, edits and removes them. The routes about vfox below are those of the computer. Every
 other environment has them under `/api/environments/<id>/`, with its ID URL-encoded.
 
 | Method and path | Meaning |
 | --- | --- |
-| `GET /api/environments` | The environments, the computer first, then those that the last [discovery](environments.md#discovery) found: `{environments, discovering}`. |
+| `GET /api/environments` | The environments, the computer first, then those that the last [discovery](environments.md#discovery) found, then the SSH hosts: `{environments, discovering}`. |
 | `POST /api/environments/refresh` | Look for them again (same-origin) and answer the list; `504` when that takes more than two minutes. A vfox that did not work, of the computer too, is checked again, in the background. |
-| `POST /api/environments/<id>/start` | Start an environment that does not run (same-origin), and answer the list once it runs. A failure answers `502` with `{"error": "…"}`; the computer and an unknown ID `404`. |
+| `POST /api/environments/<id>/start` | Start an environment that does not run, or connect to an SSH host (same-origin), and answer the list once it runs. A failure answers `502` with `{"error": "…"}`; the computer and an unknown ID `404`. |
 | `/api/environments/<id>/inventory`, `…/sdks/<name>/…`, `…/projects`, `…/projects/install`, `…/scene`, `…/system`, `…/shells`, `…/doctor`, `…/tasks`, `…/tasks/…`, `…/plugins`, `…/settings`, `…/config` | The route of that name below, of the environment. An unknown ID answers `404`. |
 
 An environment is
-`{id, kind, name, detail?, project?, running, starting?, vfox?}`, such as
+`{id, kind, name, detail?, project?, running, starting?, vfox?, failure?}`, such as
 `{"id": "wsl:Ubuntu", "kind": "wsl", "name": "Ubuntu", "running": true, "vfox": {…}}`: `kind` is
-`local`, `wsl` or `container`; the computer has an empty `name`, which a client calls *This computer*;
-`detail` is the image of a container, after the distribution whose Docker runs it; `project` is the
-folder of its project; and `vfox`, as in the [inventory](#inventory), is there once something asked
-for the vfox of the environment.
+`local`, `wsl`, `container` or `ssh`; the computer has an empty `name`, which a client calls *This
+computer*; `detail` is the image of a container, after the distribution whose Docker runs it, or the
+destination of an SSH host, with its port; `project` is the folder of its project; `running` of an
+SSH host says that it is connected, and `starting` that it is being connected to; and `vfox`, as in
+the [inventory](#inventory), is there once something asked for the vfox of the environment.
+
+`failure`, `{reason, command?, message?}`, is why the computer cannot reach an SSH host: why the
+latest connection to it failed while it is not connected, or why vfox could not be checked there
+since. `reason` is a [failure of SSH](environments.md#connecting) (`authentication`,
+`unknownHostKey`, `changedHostKey`, `unreachable`, `unsupported`, `noClient` or `failed`; a client
+takes one that it does not know as `failed`), `command` connects to the host in a terminal of the
+computer, and `message` is what ssh, or the host, said. The `error` of a failed start of an SSH host
+says the same in English, for a client that does not know `failure`.
 
 The inventory of another environment connects to it first. One that cannot run vfox, because it does
 not run, has no vfox or one that does not work, answers empty sections with `complete: true`, and

@@ -49,16 +49,18 @@ Chromium 系浏览器据此提示把 Web 界面安装为应用。它无需会话
 
 ## 运行环境
 
-vfox 运行在电脑上，以及电脑能进入的[运行环境](environments.md)中：WSL 发行版与开发容器。下文关于 vfox 的路由都是电脑本身的。每个其他运行环境在 `/api/environments/<id>/` 下有这些路由，ID 做 URL 编码。
+vfox 运行在电脑上，以及电脑能进入的[运行环境](environments.md)中：WSL 发行版、开发容器，以及用户在桌面应用中添加的 [SSH 主机](environments.md#ssh-主机)。这些路由列出并连接 SSH 主机；只有桌面应用能添加、编辑和移除它们。下文关于 vfox 的路由都是电脑本身的。每个其他运行环境在 `/api/environments/<id>/` 下有这些路由，ID 做 URL 编码。
 
 | 方法与路径 | 含义 |
 | --- | --- |
-| `GET /api/environments` | 运行环境列表，电脑本身在前，其后是上一次[发现](environments.md#发现)找到的环境：`{environments, discovering}`。 |
+| `GET /api/environments` | 运行环境列表，电脑本身在前，其后是上一次[发现](environments.md#发现)找到的环境，最后是 SSH 主机：`{environments, discovering}`。 |
 | `POST /api/environments/refresh` | 重新查找（需同源）并返回列表；超过两分钟返回 `504`。无法工作的 vfox（包括电脑本身的）会在后台重新检查。 |
-| `POST /api/environments/<id>/start` | 启动未运行的环境（需同源），运行后返回列表。失败返回 `502` 与 `{"error": "…"}`；电脑本身和未知 ID 返回 `404`。 |
+| `POST /api/environments/<id>/start` | 启动未运行的环境，或连接 SSH 主机（需同源），运行后返回列表。失败返回 `502` 与 `{"error": "…"}`；电脑本身和未知 ID 返回 `404`。 |
 | `/api/environments/<id>/inventory`、`…/sdks/<name>/…`、`…/projects`、`…/projects/install`、`…/scene`、`…/system`、`…/shells`、`…/doctor`、`…/tasks`、`…/tasks/…`、`…/plugins`、`…/settings`、`…/config` | 该环境中与下文同名路由相同的路由。未知 ID 返回 `404`。 |
 
-一个运行环境为 `{id, kind, name, detail?, project?, running, starting?, vfox?}`，例如 `{"id": "wsl:Ubuntu", "kind": "wsl", "name": "Ubuntu", "running": true, "vfox": {…}}`：`kind` 为 `local`、`wsl` 或 `container`；电脑本身的 `name` 为空，客户端称之为*这台电脑*；`detail` 是容器的镜像，前面带运行它的 Docker 所在发行版；`project` 是其项目文件夹；`vfox` 与[总览](#总览)中的相同，在有请求问过该环境的 vfox 后才出现。
+一个运行环境为 `{id, kind, name, detail?, project?, running, starting?, vfox?, failure?}`，例如 `{"id": "wsl:Ubuntu", "kind": "wsl", "name": "Ubuntu", "running": true, "vfox": {…}}`：`kind` 为 `local`、`wsl`、`container` 或 `ssh`；电脑本身的 `name` 为空，客户端称之为*这台电脑*；`detail` 是容器的镜像（前面带运行它的 Docker 所在发行版），或 SSH 主机带端口的目标；`project` 是其项目文件夹；SSH 主机的 `running` 表示已连接，`starting` 表示正在连接；`vfox` 与[总览](#总览)中的相同，在有请求问过该环境的 vfox 后才出现。
+
+`failure`（`{reason, command?, message?}`）说明电脑为何无法访问某个 SSH 主机：未连接时是最近一次连接失败的原因，连接后是此后无法检查 vfox 的原因。`reason` 是一种 [SSH 失败类型](environments.md#连接)（`authentication`、`unknownHostKey`、`changedHostKey`、`unreachable`、`unsupported`、`noClient` 或 `failed`；客户端把不认识的值当作 `failed`），`command` 在电脑的终端里连接该主机，`message` 是 ssh 或主机的原话。SSH 主机启动失败时返回的 `error` 用英文说明同样的内容，供不认识 `failure` 的客户端使用。
 
 其他运行环境的清单会先连接该环境。无法运行 vfox 的环境（未运行、没有 vfox 或 vfox 无法工作）返回空的各节与 `complete: true`，原因在 `vfox` 中。vfox [过旧](environments.md#运行环境中的-vfox)时（电脑本身也一样），`POST …/tasks` 与 `POST …/plugins` 返回 `400` 与原因，其他需要旧版所缺功能的请求按 vfox 失败返回其错误（`502`）。
 

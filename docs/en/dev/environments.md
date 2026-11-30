@@ -3,11 +3,12 @@
 > [简体中文](../../zh-CN/dev/environments.md)
 
 vfox keeps its plugins, SDK versions and configuration on the machine that it runs on, and a
-developer may have several such machines in one computer: the computer itself, the distributions of
-the Windows Subsystem for Linux (WSL) and development containers. vfox-plus calls each of them an
-**environment** and manages vfox in each on its own. [`mygo/core/env`](../../../mygo/core/env) finds
-the environments and runs vfox in them, `state.Workspace` holds the state of each, and every
-interface shows one environment at a time, besides the tasks of all.
+developer may have several such machines: the computer itself, the distributions of the Windows
+Subsystem for Linux (WSL) and the development containers on it, and machines that it reaches over
+SSH. vfox-plus calls each of them an **environment** and manages vfox in each on its own.
+[`mygo/core/env`](../../../mygo/core/env) finds the environments and runs vfox in them,
+`state.Workspace` holds the state of each, and every interface shows one environment at a time,
+besides the tasks of all.
 
 ```mermaid
 ---
@@ -32,7 +33,7 @@ config:
 ---
 flowchart LR
     accTitle: How the application runs vfox in each environment
-    accDescr: The application runs vfox of the computer as a child process. It reaches into a distribution of WSL through wsl.exe and into a development container through docker exec, and runs vfox there through a shell wrapper.
+    accDescr: The application runs vfox of the computer as a child process. It reaches into a distribution of WSL through wsl.exe, into a development container through docker exec and into a host through ssh, and runs vfox there through a shell wrapper.
     app(["<b>vfox-plus</b><br/>state.Workspace"])
     local(["<b>vfox</b><br/>of the computer"])
     subgraph wsl["<b>Distribution of WSL</b>"]
@@ -43,16 +44,22 @@ flowchart LR
         direction LR
         c1(["sh wrapper"]) --> c2(["vfox"])
     end
+    subgraph host["<b>SSH host</b>"]
+        direction LR
+        h1(["sh wrapper"]) --> h2(["vfox"])
+    end
     app -->|"child process"| local
     app -->|"wsl.exe --exec"| w1
     app -->|"docker exec"| c1
+    app -->|"ssh"| h1
 
     classDef own fill:#FFE9D0,stroke:#F28C1B,color:#3B2200,stroke-width:1.5px
     classDef tool fill:#D9F2EA,stroke:#13836B,color:#06332A,stroke-width:1.5px
     class app own
-    class local,w1,w2,c1,c2 tool
+    class local,w1,w2,c1,c2,h1,h2 tool
     style wsl fill:#F4F2FF,stroke:#B9B3F5,stroke-width:1.5px,rx:16,ry:16
     style box fill:#F4F2FF,stroke:#B9B3F5,stroke-width:1.5px,rx:16,ry:16
+    style host fill:#F4F2FF,stroke:#B9B3F5,stroke-width:1.5px,rx:16,ry:16
     linkStyle default stroke-width:2px
 ```
 
@@ -63,6 +70,7 @@ flowchart LR
 | The computer | `local` | *This computer* | always, first |
 | A distribution of WSL | `wsl:<distribution>` | the distribution | on Windows, when the user has one |
 | A development container | `container:<hash>` | the folder of its project | when a Docker has one |
+| An [SSH host](#ssh-hosts) | `ssh:<random>` | what the person calls it | once the person added it, after those that discovery finds |
 
 The hash of a container is the first 12 hexadecimal digits of the SHA-256 of the distribution whose
 Docker runs it (nothing for the Docker of the computer), the folder of its project and its
@@ -72,13 +80,14 @@ the container (`env.Info.Instance`) tells.
 
 ## Discovery
 
-`env.Discover` lists the environments and changes none: it starts no distribution and no container,
-installs nothing and writes nothing. It runs when the application starts, when a person asks for it
-(*Refresh*; the dialog of the environments of the desktop and of the web interface also looks again
-as it opens) and before and after a person starts an environment. It takes at most 30 seconds. What
-cannot be listed is logged and the rest is listed all the same, so that an engine that fails does not
-hide the others. The end-to-end build lists the computer only (`environments_e2e.go`), so that its
-scenarios do not depend on the machine that runs them.
+`env.Discover` lists the distributions of WSL and the development containers and changes none: it
+starts no distribution and no container, installs nothing and writes nothing. It runs when the
+application starts, when a person asks for it (*Refresh*; the dialog of the environments of the
+desktop and of the web interface also looks again as it opens) and before and after a person starts a
+distribution or a container. It takes at most 30 seconds. What cannot be listed is logged and the
+rest is listed all the same, so that an engine that fails does not hide the others. The end-to-end
+build lists the computer only and plays the SSH hosts of its settings without ssh
+(`environments_e2e.go`), so that its scenarios do not depend on the machine that runs them.
 
 ### Windows Subsystem for Linux
 
@@ -132,13 +141,79 @@ started to look.
   holds it, without regard to case on Windows; a path of a container of a distribution is first
   translated into one of the distribution. A path that no mount holds is not visible inside.
 
+## SSH hosts
+
+A person adds machines that the computer reaches over SSH, in the settings of the desktop
+application ([`sshHosts`](architecture.md#settings)): a destination — a name of `~/.ssh/config`, a
+host or `user@host` —, a name (by default the host of the destination), and optionally a port and an
+identity file. Linux and macOS hosts are supported; Windows and other systems are not. Only the
+computer adds, edits and removes them: the [web interface and the phone app](remote-protocol.md#environments)
+list them and connect to them. The dialog that adds one suggests the names of the `Host` lines of
+`~/.ssh/config` and the files that it includes, without the patterns and negations
+(`env.SSHConfigAliases`); the configuration of the system is not read.
+
+Discovery does not look for them, and nothing connects to one before the person asks to
+(*Connect*): until then, the host is `stopped`. A host stays connected until the application ends,
+also after it is renamed. Removing it, or changing its destination, port or identity file, forgets
+the connection (`env.ErrForgotten`); removing it forgets its settings too.
+
+### Connecting
+
+The application runs the OpenSSH client of the computer — on Windows
+`%SystemRoot%\System32\OpenSSH\ssh.exe` where it is installed, else `ssh.exe` of `PATH` —, with a
+connection of its own for each command (a `ControlMaster` of the configuration is shared):
+
+```text
+ssh -T -x -a -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15
+    -o ServerAliveCountMax=3 -o StrictHostKeyChecking=yes -o LogLevel=INFO
+    -o RemoteCommand=none -o ClearAllForwardings=yes -o PermitLocalCommand=no
+    [-p <port>] [-i <file> -o IdentitiesOnly=yes] -- <destination> <command>
+```
+
+- It never asks anything: `BatchMode=yes`, `SSH_ASKPASS_REQUIRE=never` and no `SSH_ASKPASS`, so
+  that it signs in with a key of the configuration or of the agent, or fails.
+- It never trusts a host that it does not know: a key that is unknown or changed is refused, and the
+  person is told to connect once in a terminal, where ssh asks, with the command to do so. The
+  application never turns host key checking off.
+- The destination cannot be taken for an option or run anything: it holds only letters, digits and
+  the marks of a user and a host, it does not start with `-`, and it follows `--`. A port is in
+  1–65535, and an identity file holds no `%` or `${`, which ssh would replace.
+- What the configuration of ssh would do besides running the command (forwarding ports, a command of
+  its own, a terminal) is turned off; the rest of it applies, such as `ProxyJump`.
+- At most 8 commands of a host connect at once, below the 10 unauthenticated connections after which
+  a server drops more (`MaxStartups`); a command that runs for long holds its place only until it has
+  connected.
+
+The command is `sh -c 'eval "$(printf %b "$@")"' vfox-plus '…'`, which the login shell of the user —
+sh, Bash, Zsh, fish, csh or tcsh — passes on as it is: the script is in single-quoted words of at
+most 512 characters, with quotes, backslashes, `!`, line breaks and everything but printable ASCII
+written as octal escapes. The script writes the line `vfox-plus-output` to standard output, after
+whatever the startup files of the login shell printed, and becomes the [wrapper](#running-commands).
+
+A host that cannot be connected to says why, with the command that connects to it in a terminal of
+the computer and what ssh said (`env.SSHError`):
+
+| Failure | When | What the person is told |
+| --- | --- | --- |
+| `authentication` | the host refused to sign in | to set up a key or an agent |
+| `unknownHostKey` | the key of the host is not known yet | to connect once in a terminal to check and accept it |
+| `changedHostKey` | the key changed, or was revoked | to verify it, as someone may be in the way |
+| `unreachable` | there is no connection, or it broke | to check the address, the network and the SSH server |
+| `unsupported` | the host runs neither Linux nor macOS | which systems are supported |
+| `noClient` | the computer has no ssh | to install the OpenSSH client |
+| `failed` | ssh failed otherwise | what ssh said |
+
+A server of Windows runs the command with `cmd` or PowerShell, which know no `sh`; a command that
+fails there is followed by `cmd /c ver`, which says that it is Windows.
+
 ## Looking inside
 
 `Environment.Connect` looks into a running environment, changing nothing, in at most 30 seconds:
 
 1. A script prints the system and the machine (`uname`), the entry of the user in the password
-   database and the environment of a process (`/proc/self/environ`). The system has to be Linux,
-   macOS or FreeBSD. `HOME` and `SHELL` come from the password database when the environment lacks
+   database and the environment of a process (`/proc/self/environ`, or, where there is none, as on
+   macOS, the variables that `awk` sees). The system has to be Linux, macOS or FreeBSD, and Linux or
+   macOS over SSH. `HOME` and `SHELL` come from the password database when the environment lacks
    them.
 2. vfox is looked for where [vfox is located](architecture.md#locating-vfox) on the computer, with
    the `PATH` of the environment. A person can set the path of vfox of each environment instead.
@@ -150,8 +225,9 @@ vfox; the folder to work in; and how paths of the computer relate to its own.
 ## Running commands
 
 A command runs without a command line that a shell would parse. The runner runs the program that
-reaches into the environment (`wsl.exe --distribution <name> --exec`, or
-`docker --context <context> exec --interactive --workdir / --user <user> <container>`) with
+reaches into the environment (`wsl.exe --distribution <name> --exec`,
+`docker --context <context> exec --interactive --workdir / --user <user> <container>`, or
+[ssh](#connecting), which sends the same command to the login shell) with
 
 ```text
 sh -c '<wrapper>' vfox-plus <directory> <yes|no> <program> <argument>…
@@ -166,20 +242,22 @@ The wrapper, a script of one line that never changes:
    machine can read, and need no quoting;
 4. replaces itself with the program, which reads the rest of the input when there is one.
 
-So the arguments reach vfox as they are. What comes before the line of the wrapper is of `wsl.exe` or
-of `docker`, such as a warning, and is dropped. Without that line, the program that reaches in failed
-before anything ran inside (`env.UnreachableError`, with what it said), and the exit codes 126 and 127
-mean that the program could not be started (`core.ProcessStartError`). Cancelling a command sends it
-`SIGTERM` inside the environment (`kill -TERM <pid>`), since neither `wsl.exe` nor `docker exec`
-passes signals on ([moby#9098](https://github.com/moby/moby/issues/9098)), and ends the program that
-reaches in too if the command still runs 10 seconds later.
+So the arguments reach vfox as they are. What comes before the line of the wrapper is of `wsl.exe`,
+`docker` or ssh, such as a warning, and is dropped. Without that line, the program that reaches in
+failed before anything ran inside (`env.UnreachableError`, with what it said), and the exit codes
+126 and 127 mean that the program could not be started (`core.ProcessStartError`). Cancelling a
+command sends it `SIGTERM` inside the environment (`kill -TERM <pid>`, over ssh with another
+connection), since neither `wsl.exe`, `docker exec` nor ssh passes signals on
+([moby#9098](https://github.com/moby/moby/issues/9098)), and ends the program that reaches in too if
+the command still runs 10 seconds later.
 
 ## Files
 
 Besides running vfox, the application asks whether a folder exists, reads the files of an installed
 plugin (its own profile and its Lua) and copies in the plugin files that vfox is to add:
 `core.Files`. In an environment, shell scripts do this, and their arguments are never part of them. A
-folder is read as a tar archive in base64, of at most 32 MiB and 2000 files. A copy is written into a
+folder is read as a tar archive in base64, of at most 32 MiB and 2000 files, without the files in
+which macOS keeps attributes (`COPYFILE_DISABLE=1`). A copy is written into a
 new directory of vfox's temporary directory (`mktemp -d`, for the user only), which is the only thing
 that is removed afterwards. A plugin file of the computer, at most 32 MiB, is copied in before vfox
 adds it. To [activate a shell](vfox-cli-contract.md#activating-on-request) that a person asks for, the
@@ -196,13 +274,16 @@ Besides `unknown` and `checking`, the state of vfox in an environment is one of:
 | --- | --- | --- |
 | `ready` | vfox 1.1.0 or newer works | everything |
 | `outdated` | vfox is older than 1.1.0, on the computer too | reading only: the client refuses every change, and the commands that the old vfox does not know, with `vfox.OutdatedError` |
-| `stopped` | the environment does not run | *Start*, which only a person asks for |
+| `stopped` | the environment does not run, or an SSH host is not connected | *Start*, or *Connect*, which only a person asks for |
 | `notFound` | there is no vfox in the environment | to try again, and the path of vfox in the settings |
 | `broken` | the environment cannot be reached, or vfox does not work | the reason, and to try again |
 
 A new discovery connects anew to an environment that started, stopped or was made again, and checks
 again vfox that did not work in a running one: looking again is how a person asks to check a vfox
-that they installed or repaired.
+that they installed or repaired. Connecting to an SSH host needs no discovery: it checks vfox once
+the host answers.
+
+An SSH host suggests no folders of projects, and its shells start as login shells.
 
 ## Settings and tasks
 
@@ -217,10 +298,11 @@ that they installed or repaired.
 
 ## Tests
 
-The tests of `core/env` run on every system but Windows against stand-ins of `wsl.exe` and `docker`,
-with the wrapper and the scripts run by real shells. Two integration tests run the real vfox in real
-environments, where it adds a plugin, installs a version, uses it in a project of the computer and is
-cancelled:
+The tests of `core/env` run on every system but Windows against stand-ins of `wsl.exe`, `docker`
+and `ssh`, with the wrapper and the scripts run by real shells, and the command of ssh by the login
+shells that the machine has among sh, Bash, Zsh, fish, tcsh, csh and BusyBox. Three integration
+tests run the real vfox in real environments, where it adds a plugin, installs a version, uses it in
+a project of the computer and is cancelled:
 
 - with Docker, on Linux:
   `VFOX_PLUS_TEST_DOCKER_VFOX=<vfox 1.1.0 for Linux> go test -run TestDevelopmentContainersOfDocker -v ./core/env/`.
@@ -229,8 +311,14 @@ cancelled:
 - with WSL, on Windows:
   `VFOX_PLUS_TEST_WSL_DISTRIBUTION=<name> go test -run TestDistributionsOfWSL -v ./core/env/`, for a
   distribution made for the test, with vfox at `/usr/local/bin/vfox`, which the test terminates.
+- with an OpenSSH server on this machine, on Linux:
+  `VFOX_PLUS_TEST_SSH_HOSTS=<user@127.0.0.1,…> VFOX_PLUS_TEST_SSH_PORT=<port> VFOX_PLUS_TEST_SSH_KEY=<key>
+  VFOX_PLUS_TEST_SSH_KNOWN_HOSTS=<file> go test -run TestSSHHosts -v ./core/env/`, for hosts made for
+  the test, with vfox on their `PATH`; the test reads no configuration of ssh but its own, and also
+  checks how an unknown and a changed host key, a refused key and a closed port are told apart.
 
-CI runs both ([`mygo.yml`](../../../.github/workflows/mygo.yml)): containers of Alpine and Debian on
-Linux, and distributions imported from the root file system of Alpine on Windows Server 2025, where the
+CI runs all three ([`mygo.yml`](../../../.github/workflows/mygo.yml)): containers of Alpine and Debian
+on Linux; distributions imported from the root file system of Alpine on Windows Server 2025, where the
 test of WSL runs a second time in the context of the installed [MSIX package](packaging-windows.md), as
-the application runs on Windows.
+the application runs on Windows; and, on Linux, an SSH server of its own on localhost, with a user for
+each of Bash, fish and tcsh as its login shell, whose startup files print before every command.

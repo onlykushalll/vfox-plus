@@ -52,14 +52,14 @@
 
 vfox 运行在电脑上和它的[运行环境](environments.md)中。页面一次显示一个环境，起初是电脑本身；总览、项目、工具链与设置属于它，任务属于全部环境。电脑有多个运行环境时，以及显示电脑之外的环境时，界面提供切换：
 
-- 带导航栏的窗口上，桌面与网页界面在栏的菜单按钮下方有一个**切换器**：种类图标（`envLocal`、`envWsl`、`envContainer`）与健康标记、名称（电脑本身为*这台电脑*，`environmentLocal`）和几个字的状态：可用 vfox 的版本、`environmentShortOutdated`、`environmentShortNoVfox`、`environmentShortBroken`、`environmentStopped`、`environmentStarting` 或 `environmentChecking`。tooltip 为 `environmentSwitch`。
-- 窄窗口与手机端应用在页面上方有一条**环境条**：名称与状态（vfox 可用或只读时改为说明它是什么：`environmentKindWsl`、`environmentKindContainer`，附镜像或发行版）和切换按钮。
-- 两者都打开运行环境**对话框**（`environmentTitle`）：列出各环境的种类、名称、说明与带标记的状态，当前显示的打勾，未运行的带 `environmentStart`；选择一个即显示它的页面。查找时有提示（`environmentDiscovering`），有*刷新*按钮；桌面与网页界面打开对话框时会重新查找。网页界面在浏览器里记住所选环境。
-- 网页界面或手机应用显示的环境在电脑查找之后不再列出时（例如容器被删除），改为显示电脑，并用 snackbar 说明（`envGone`）；盖在页面上的内容一并关闭。桌面应用仍保留它及其任务。
+- 带导航栏的窗口上，桌面与网页界面在栏的菜单按钮下方有一个**切换器**：种类图标（`envLocal`、`envWsl`、`envContainer`、`envSsh`）与健康标记、名称（电脑本身为*这台电脑*，`environmentLocal`）和几个字的状态：可用 vfox 的版本、`environmentShortOutdated`、`environmentShortNoVfox`、`environmentShortBroken`、`environmentStopped`、`environmentStarting` 或 `environmentChecking`；[SSH 主机](#ssh-主机)还有 `environmentNotConnected`、`environmentConnecting` 或无法访问的原因。tooltip 为 `environmentSwitch`。
+- 窄窗口与手机端应用在页面上方有一条**环境条**：名称与状态（vfox 可用或只读时改为说明它是什么：`environmentKindWsl`、`environmentKindContainer` 或 `environmentKindSsh`，附镜像、发行版或目标）和切换按钮。
+- 两者都打开运行环境**对话框**（`environmentTitle`）：列出各环境的种类、名称、说明与带标记的状态，当前显示的打勾，未运行的带 `environmentStart`，未连接的 SSH 主机带 `environmentConnect`（`envConnect`）；选择一个即显示它的页面。查找时有提示（`environmentDiscovering`），有*刷新*按钮，桌面端还有 `sshAdd`；桌面与网页界面打开对话框时会重新查找。网页界面在浏览器里记住所选环境。
+- 网页界面或手机应用显示的环境在电脑查找之后不再列出时（例如容器或 SSH 主机被删除），改为显示电脑，并用 snackbar 说明（`envGone`）；盖在页面上的内容一并关闭。桌面应用仍保留它及其任务，但用户移除正在显示的 SSH 主机后改为显示电脑。
 
 电脑之外、vfox 无法运行的环境在总览、项目与工具链处显示状态页，设置与任务列表照常可达：
 
-- 未运行：`environmentStoppedTitle` / `environmentStoppedBody`，配 `environmentStart`。除这个按钮和对话框里的启动按钮外，没有任何东西会启动环境；
+- 未运行：`environmentStoppedTitle` / `environmentStoppedBody`，配 `environmentStart`。除这个按钮和对话框里的启动按钮外，没有任何东西会启动环境，除*连接*按钮外也没有任何东西会连接 [SSH 主机](#ssh-主机)；
 - 没有 vfox：`environmentNoVfoxTitle` / `environmentNoVfoxBody`、`installVfox`（[安装器](#安装-vfox)），重试，桌面端还可
   前往设置；
 - vfox 无法运行或无法进入环境：`environmentBrokenTitle`、原因，能进入环境时带 `installVfox`，重试，桌面端还可前往设置；
@@ -68,6 +68,16 @@ vfox 运行在电脑上和它的[运行环境](environments.md)中。页面一�
 低于 1.1.0 的 vfox（电脑本身也一样）**只读**：页面照常显示它列出的内容，上方横幅说明（`environmentReadOnlyTitle`、`environmentReadOnly`），带 `installVfoxUpdate`（[安装器](#安装-vfox)）与打开安装指南的 `environmentUpgrade`；做改动时说明拒绝原因，不会变成任务。它的总览没有健康检查结果。
 
 在电脑之外的环境中，选目录的输入框填写环境内部的路径（`environmentPathInside`）。当环境能看到电脑上的文件时（发行版挂载的盘、容器的挂载），桌面端提供浏览按钮并转换所选路径，环境看不到时提示 `environmentPathHidden`。
+
+### SSH 主机
+
+桌面应用添加、编辑和移除 [SSH 主机](environments.md#ssh-主机)；网页界面与手机应用列出并连接它们。
+
+- 桌面应用的设置在**其他设备**下面有 **SSH 主机**分区（`sshTitle`）：分段列表列出各主机，带名称首字母头像、名称、带端口的目标和菜单（`sshMore`：`sshEdit` 与 `sshRemove`），其后是 `sshAdd`，没有主机时说明可以添加什么（`sshAddHelp`）。
+- 添加（`sshAdd`）或编辑（`sshEditTitle`）主机的对话框填写目标（`sshDestination`，提示 `user@host`），其下是 `~/.ssh/config` 中包含已输入内容的名字筹码（`sshDestinationSuggestions`，最多 8 个）；名称（`sshName`，留空时为目标中的主机名）；端口（`sshPort`，默认 22）；身份文件（`sshIdentityFile`，带浏览按钮）。字段有误时在该字段说明（`sshDestinationInvalid`、`sshNameInvalid`、`sshPortInvalid`、`sshIdentityInvalid`）。添加后用 snackbar 说明（`sshAdded`），其操作显示并连接该主机。
+- 移除主机前先确认（`sshRemoveTitle`、`sshRemoveBody`）。
+- 未连接的主机在原本显示 vfox 内容的页面处显示 `environmentNotConnectedTitle` / `environmentNotConnectedBody`，配 `environmentConnect`；无法连接、或连接后无法访问的主机显示 `sshFailureTitle` 和该怎么办（`sshFailureAuthentication`、`sshFailureUnknownHostKey`、`sshFailureChangedHostKey`、`sshFailureUnreachable`、`sshFailureUnsupported`、`sshFailureNoClient` 或 `sshFailureFailed`）、有用时在终端中连接它的命令（带复制按钮；无法访问、系统不受支持或没有 ssh 时不显示）、显示 ssh 原话的 `sshDetails`，以及 `environmentConnect`，已连接时是重试按钮。桌面端两种页面都有 `sshEdit`。网页界面与手机应用用各自的文字说同样的内容，密钥和终端指电脑上的。
+- 没有这类页面说明原因时连接失败（例如连接的不是正在显示的主机，或从设置页发起），用 snackbar 告知（`environmentConnectFailed`，附几个字的失败原因 `sshShort…`）。
 
 ## vfox 不可用
 
@@ -433,6 +443,7 @@ fade through。完全没有插件时列表（此时是 `sdksEmptyTitle` 与它�
   *退出 vfox+*（`webQuit`，先确认）结束应用，因为关闭窗口不再退出它。没有窗口时，应用在托盘里有一个
   图标（`trayToolTip` 说明它是什么），菜单有*打开 vfox+*（`trayOpen`）和*退出 vfox+*（`webQuit`，不再确认：没有窗口可以问）。图标是应用图标的狐狸，不带底板；见
   [架构](architecture.md#托盘)。
+- **SSH 主机**（桌面端）：用户添加、编辑和移除的[主机](#ssh-主机)。
 - **vfox**：可执行文件及其来源（`settingsExecutableDetected`、
   `settingsExecutableCustom` 或 `settingsExecutableMissing`）与版本、浏览按钮，自定义
   可执行文件配 `settingsExecutableDetect`；额外环境变量 `KEY=VALUE` 行，校验

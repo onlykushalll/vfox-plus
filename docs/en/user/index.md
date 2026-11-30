@@ -56,8 +56,9 @@ colour.
 
 ## What it does
 
-- Manages vfox in every distribution of WSL and every development container
-  besides the computer's, each on its own (see [Environments](using.md#environments)).
+- Manages vfox in every distribution of WSL, every development container and the
+  SSH hosts that you add, besides the computer's, each on its own (see
+  [Environments](using.md#environments)).
 - Shows what is in use, what needs attention and the health of your installed SDKs, at a glance: a map
   of your projects, versions and plugins drawn as a watershed, and the installations on a conveyor, an
   orbit, a loom, canal locks or a rhythm, on the desktop, in the browser and on the phone.

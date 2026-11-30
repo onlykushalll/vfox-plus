@@ -575,10 +575,10 @@ Linux 的包管理器按 `/etc/os-release`（否则 `/usr/lib/os-release`）的 
 
 - **执行策略**：`Restricted` 或 `AllSigned` 下 PowerShell 不运行任何 profile。
   `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser` 允许用户自己的 profile。
-- **Bash 的登录文件**：Git Bash 与 macOS 的终端以及 WSL 发行版把 Bash 当作登录 shell 启动，读取 `~/.bash_profile`、
+- **Bash 的登录文件**：Git Bash 与 macOS 的终端、WSL 发行版和 [SSH 主机](environments.md#ssh-主机)把 Bash 当作登录 shell 启动，读取 `~/.bash_profile`、
   `~/.bash_login`、`~/.profile` 中第一个存在的，只有该文件加载 `~/.bashrc` 时才会读它。三者都不存在时，Git for Windows
   会写一个加载它的 `~/.bash_profile`，macOS 不会。否则 `~/.bashrc` 里的命令到不了这些终端，要在登录文件里加
-  `test -f ~/.bashrc && . ~/.bashrc`。WSL 里没有登录文件时按会加载处理。
+  `test -f ~/.bashrc && . ~/.bashrc`。WSL 与经 SSH 的 Linux 主机上没有登录文件时按会加载处理。
 - **Git Bash**：vfox 1.1.0 把 Git Bash 的原生终端（mintty）当作非交互环境，在那里什么都不问，所以要写明版本
   （`vfox use nodejs@24.11.1`）；[1.1.0 之后已修复](https://github.com/version-fox/vfox/pull/763)。
 - **Clink**：没有注入它的 `AutoRun` 时，新开的 cmd 窗口不会启动它（`clink autorun install`）。

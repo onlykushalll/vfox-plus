@@ -745,14 +745,14 @@ What a person should know besides, as notes that the interfaces say:
 - **Execution policy**: under `Restricted` or `AllSigned`, PowerShell runs no
   profile. `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser`
   allows the profile of the user.
-- **Login file of Bash**: terminals of Git Bash and of macOS, and the
-  distributions of WSL, start Bash as a login shell, which reads the first of
-  `~/.bash_profile`, `~/.bash_login` and `~/.profile`, and `~/.bashrc` only when that
-  file loads it. Git for Windows writes a `~/.bash_profile` that does so when
+- **Login file of Bash**: terminals of Git Bash and of macOS, the distributions of
+  WSL and [SSH hosts](environments.md#ssh-hosts) start Bash as a login shell, which
+  reads the first of `~/.bash_profile`, `~/.bash_login` and `~/.profile`, and
+  `~/.bashrc` only when that file loads it. Git for Windows writes a `~/.bash_profile` that does so when
   none of the three exists; macOS does not. Otherwise the line in `~/.bashrc` does
   not reach those terminals until the login file has
-  `test -f ~/.bashrc && . ~/.bashrc`. In WSL without a login file the shell counts
-  as loading it.
+  `test -f ~/.bashrc && . ~/.bashrc`. In WSL and on a Linux host over SSH, without a
+  login file the shell counts as loading it.
 - **Git Bash**: vfox 1.1.0 takes the native terminal of Git Bash (mintty) to be
   non-interactive and asks nothing there, so a version has to be named
   (`vfox use nodejs@24.11.1`); it is

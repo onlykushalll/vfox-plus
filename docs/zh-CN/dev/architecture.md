@@ -181,10 +181,10 @@ GUI 从不直接读写 vfox 文件，一切走命令行，见
 自身不变式。契约还列出解析器必须容忍的现行 vfox 输出 quirks。
 
 只读查询并发跑且便宜（每次约 10 ms）；只有 `vfox search` 和 `vfox available`
-可能联网。在其他[运行环境](environments.md)中，同样的命令经 `wsl.exe` 或 `docker exec` 运行。
+可能联网。在其他[运行环境](environments.md)中，同样的命令经 `wsl.exe`、`docker exec` 或 `ssh` 运行。
 
 在 Windows 上，应用是窗口子系统的程序（`-H=windowsgui`），启动任何进程都不带控制台窗口（`core.HideConsole`）：
-否则每运行一次 `vfox`、`wsl.exe`、`docker.exe` 或 `cloudflared`，屏幕上就会闪现一个控制台。
+否则每运行一次 `vfox`、`wsl.exe`、`docker.exe`、`ssh.exe` 或 `cloudflared`，屏幕上就会闪现一个控制台。
 
 ## 设置
 
@@ -204,6 +204,7 @@ GUI 自身设置存为 JSON：
 | `vfoxExecutable` | string | 无 | 电脑上的 vfox 路径；无表示自动探测。 |
 | `extraEnvironment` | object | `{}` | 给电脑上 vfox 的额外环境变量，如镜像。 |
 | `environments` | object | 无 | 其他[运行环境](environments.md)的 `vfoxExecutable` 与 `extraEnvironment`，以环境 ID 为键：`{"wsl:Ubuntu": {"extraEnvironment": {}}}`。 |
+| `sshHosts` | array | 无 | 用户添加的 [SSH 主机](environments.md#ssh-主机)，按添加顺序：`[{"id": "ssh:0123456789ab", "name": "Build box", "destination": "ci@build.example.com", "port": 2222, "identityFile": "~/.ssh/build"}]`，其中 `port` 和 `identityFile` 可以没有。无效的条目忽略。 |
 | `railExpanded` | boolean | `false` | 导航栏是否显示标签。 |
 | `overviewList` | boolean | `false` | 总览是否用列表显示正在使用的内容，而不画[地图](ui-spec.md#总览)。 |
 | `lightweight` | boolean | `false` | 其他设备可以连接时，关闭窗口后应用不退出，继续无窗口运行。 |
@@ -226,6 +227,7 @@ vfox 配置（代理、仓库、存储目录等）**不是**这些设置的一�
 
 - Linux：`/usr/local/bin`、`/usr/bin`、`~/.local/bin`、`~/bin`、
   `~/.linuxbrew/bin`、`/home/linuxbrew/.linuxbrew/bin` 和 `/snap/bin`，找 `vfox`；
+- macOS（例如 [SSH 主机](environments.md#ssh-主机)）：Linux 的各处以及 `/opt/homebrew/bin`；
 - Windows：`%ProgramFiles%/vfox`、`%LOCALAPPDATA%/Programs/vfox`、
   `%LOCALAPPDATA%/Microsoft/WindowsApps`、`~/scoop/shims` 和 `~/.vfox/bin`，找
   `vfox.exe`（`PATH` 按 `;` 分隔）。

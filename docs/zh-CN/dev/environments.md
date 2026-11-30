@@ -2,7 +2,7 @@
 
 > [English](../../en/dev/environments.md)
 
-vfox 把插件、SDK 版本和配置保存在它运行的那台机器上，而开发者的一台电脑里可能有好几台这样的机器：电脑本身、适用于 Linux 的 Windows 子系统（WSL）里的各个发行版，以及开发容器。vfox-plus 把每一个称为一个**运行环境**，各自独立管理其中的 vfox。[`mygo/core/env`](../../../mygo/core/env) 查找运行环境并在其中运行 vfox，`state.Workspace` 保存每个环境的状态，各界面一次显示一个环境，任务列表则包含所有环境的任务。
+vfox 把插件、SDK 版本和配置保存在它运行的那台机器上，而开发者可能有好几台这样的机器：电脑本身、电脑上适用于 Linux 的 Windows 子系统（WSL）里的各个发行版和开发容器，以及电脑经 SSH 访问的机器。vfox-plus 把每一个称为一个**运行环境**，各自独立管理其中的 vfox。[`mygo/core/env`](../../../mygo/core/env) 查找运行环境并在其中运行 vfox，`state.Workspace` 保存每个环境的状态，各界面一次显示一个环境，任务列表则包含所有环境的任务。
 
 ```mermaid
 ---
@@ -27,7 +27,7 @@ config:
 ---
 flowchart LR
     accTitle: 应用如何在各运行环境中运行 vfox
-    accDescr: 应用以子进程运行电脑上的 vfox；通过 wsl.exe 进入 WSL 发行版，通过 docker exec 进入开发容器，在其中经一个 shell 包装脚本运行 vfox。
+    accDescr: 应用以子进程运行电脑上的 vfox；通过 wsl.exe 进入 WSL 发行版，通过 docker exec 进入开发容器，通过 ssh 进入主机，在其中经一个 shell 包装脚本运行 vfox。
     app(["<b>vfox-plus</b><br/>state.Workspace"])
     local(["电脑上的<br/><b>vfox</b>"])
     subgraph wsl["<b>WSL 发行版</b>"]
@@ -38,16 +38,22 @@ flowchart LR
         direction LR
         c1(["sh 包装脚本"]) --> c2(["vfox"])
     end
+    subgraph host["<b>SSH 主机</b>"]
+        direction LR
+        h1(["sh 包装脚本"]) --> h2(["vfox"])
+    end
     app -->|"子进程"| local
     app -->|"wsl.exe --exec"| w1
     app -->|"docker exec"| c1
+    app -->|"ssh"| h1
 
     classDef own fill:#FFE9D0,stroke:#F28C1B,color:#3B2200,stroke-width:1.5px
     classDef tool fill:#D9F2EA,stroke:#13836B,color:#06332A,stroke-width:1.5px
     class app own
-    class local,w1,w2,c1,c2 tool
+    class local,w1,w2,c1,c2,h1,h2 tool
     style wsl fill:#F4F2FF,stroke:#B9B3F5,stroke-width:1.5px,rx:16,ry:16
     style box fill:#F4F2FF,stroke:#B9B3F5,stroke-width:1.5px,rx:16,ry:16
+    style host fill:#F4F2FF,stroke:#B9B3F5,stroke-width:1.5px,rx:16,ry:16
     linkStyle default stroke-width:2px
 ```
 
@@ -58,12 +64,13 @@ flowchart LR
 | 电脑本身 | `local` | *这台电脑* | 总是列出，排在最前 |
 | WSL 发行版 | `wsl:<发行版>` | 发行版名 | Windows 上，用户装有发行版时 |
 | 开发容器 | `container:<哈希>` | 项目所在文件夹名 | 某个 Docker 中有它时 |
+| [SSH 主机](#ssh-主机) | `ssh:<随机值>` | 用户起的名字 | 用户添加后，排在发现的环境之后 |
 
 容器的哈希是下列内容 SHA-256 的前 12 个十六进制数字：运行它的 Docker 所在发行版（电脑本身的 Docker 则为空）、项目文件夹和配置文件（标签 `devcontainer.local_folder` 与 `devcontainer.config_file`）。因此项目的容器重新构建后，设置和任务仍然保留；容器 ID（`env.Info.Instance`）表明它换过了。
 
 ## 发现
 
-`env.Discover` 列出运行环境，不改动任何东西：不启动发行版和容器，不安装、不写入。应用启动时、用户要求时（*刷新*；桌面和网页端的环境对话框打开时也会重新查找）、以及用户启动某个环境前后会执行发现，最长 30 秒。列不出的部分记入日志，其余照常列出，因此一个出错的引擎不会让其他环境消失。端到端构建只列出电脑本身（`environments_e2e.go`），使场景不依赖运行它的机器。
+`env.Discover` 列出 WSL 发行版和开发容器，不改动任何东西：不启动发行版和容器，不安装、不写入。应用启动时、用户要求时（*刷新*；桌面和网页端的环境对话框打开时也会重新查找）、以及用户启动某个环境前后会执行发现，最长 30 秒。列不出的部分记入日志，其余照常列出，因此一个出错的引擎不会让其他环境消失。端到端构建只列出电脑本身，并且不经 ssh 扮演其设置中的 SSH 主机（`environments_e2e.go`），使场景不依赖运行它的机器。
 
 ### WSL
 
@@ -86,18 +93,57 @@ flowchart LR
 - 命令按开发容器工具的方式运行：用户取标签 `devcontainer.metadata` 中最后一个 `remoteUser`，否则最后一个 `containerUser`，否则镜像的用户；带上标签中的 `remoteEnv`，替换其中的[变量](https://containers.dev/implementors/json_reference/#variables-in-devcontainerjson)，值为 `null` 的删除该变量；工作目录是项目挂载到的文件夹，否则是用户主目录。
 - 电脑上的路径经容器的挂载转换，取包含它的最深一层挂载，Windows 上不区分大小写；发行版里容器的路径先转换成发行版里的路径。没有任何挂载包含的路径在容器内不可见。
 
+## SSH 主机
+
+用户在桌面应用的设置中添加电脑经 SSH 访问的机器（[`sshHosts`](architecture.md#设置)）：目标（`~/.ssh/config` 里的名字、主机名或 `user@host`）、名称（默认取目标中的主机名），以及可选的端口和身份文件。支持 Linux 和 macOS 主机，不支持 Windows 等其他系统。只有电脑上能添加、编辑和移除主机，[网页端和手机应用](remote-protocol.md#运行环境)只能列出并连接它们。添加主机的对话框会推荐 `~/.ssh/config` 及其 `Include` 的文件中 `Host` 行里的名字，不含通配符和否定模式（`env.SSHConfigAliases`）；不读取系统的配置。
+
+发现不会查找 SSH 主机，用户要求（*连接*）之前不会连接任何主机，在此之前主机处于 `stopped` 状态。连接过的主机一直保持连接直到应用退出，改名后也一样。移除主机或改动它的目标、端口或身份文件会忘掉这个连接（`env.ErrForgotten`）；移除主机时它的设置也一并删除。
+
+### 连接
+
+应用运行电脑上的 OpenSSH 客户端（Windows 上装有 `%SystemRoot%\System32\OpenSSH\ssh.exe` 时用它，否则用 `PATH` 中的 `ssh.exe`），每条命令单独建立连接（配置里共享连接的 `ControlMaster` 照常生效）：
+
+```text
+ssh -T -x -a -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15
+    -o ServerAliveCountMax=3 -o StrictHostKeyChecking=yes -o LogLevel=INFO
+    -o RemoteCommand=none -o ClearAllForwardings=yes -o PermitLocalCommand=no
+    [-p <端口>] [-i <文件> -o IdentitiesOnly=yes] -- <目标> <命令>
+```
+
+- 从不提问：`BatchMode=yes`、`SSH_ASKPASS_REQUIRE=never` 且不设 `SSH_ASKPASS`，因此要么用配置或代理中的密钥登录，要么失败。
+- 从不信任不认识的主机：主机密钥未知或已变更时拒绝连接，并告诉用户先在终端里连接一次（ssh 会在那里询问），同时给出命令。应用从不关闭主机密钥检查。
+- 目标不会被当作选项，也无法借它执行任何东西：只含字母、数字以及用户名和主机名里的符号，不以 `-` 开头，且放在 `--` 之后。端口范围是 1–65535；身份文件不含 ssh 会替换的 `%` 或 `${`。
+- ssh 配置里除了运行命令之外的行为（端口转发、它自己的命令、终端）被关闭；其余配置（如 `ProxyJump`）照常生效。
+- 同一主机最多 8 条命令同时建立连接，低于服务器开始丢弃连接的 10 个未认证连接上限（`MaxStartups`）；长时间运行的命令只在连接建立前占用名额。
+
+命令是 `sh -c 'eval "$(printf %b "$@")"' vfox-plus '…'`，用户的登录 shell（sh、Bash、Zsh、fish、csh 或 tcsh）会原样传递它：脚本放在每个最多 512 字符的单引号词里，引号、反斜杠、`!`、换行以及可打印 ASCII 之外的一切都写成八进制转义。脚本在登录 shell 启动文件打印的内容之后向标准输出写一行 `vfox-plus-output`，然后变成[包装脚本](#运行命令)。
+
+无法连接的主机会说明原因，并给出在电脑终端里连接它的命令和 ssh 的原话（`env.SSHError`）：
+
+| 失败类型 | 何时 | 告诉用户 |
+| --- | --- | --- |
+| `authentication` | 主机拒绝登录 | 配置密钥或代理 |
+| `unknownHostKey` | 主机密钥尚未知 | 在终端里连接一次，核对并接受它 |
+| `changedHostKey` | 密钥已变更或被吊销 | 核实它：可能有人在中间截获 |
+| `unreachable` | 无法建立连接，或连接中断 | 检查地址、网络和 SSH 服务器 |
+| `unsupported` | 主机运行的不是 Linux 或 macOS | 支持哪些系统 |
+| `noClient` | 电脑上没有 ssh | 安装 OpenSSH 客户端 |
+| `failed` | ssh 以其他方式失败 | ssh 的原话 |
+
+Windows 服务器用 `cmd` 或 PowerShell 运行命令，它们没有 `sh`；在其上失败的命令之后会再运行 `cmd /c ver`，由它表明那是 Windows。
+
 ## 查看内部
 
 `Environment.Connect` 查看运行中的环境，不做改动，最长 30 秒：
 
-1. 一段脚本打印系统和机器类型（`uname`）、用户在密码数据库中的条目，以及进程的环境变量（`/proc/self/environ`）。系统须为 Linux、macOS 或 FreeBSD。环境变量里缺少 `HOME` 和 `SHELL` 时取自密码数据库。
+1. 一段脚本打印系统和机器类型（`uname`）、用户在密码数据库中的条目，以及进程的环境变量（`/proc/self/environ`；没有它时，如 macOS，取 `awk` 看到的变量）。系统须为 Linux、macOS 或 FreeBSD，经 SSH 时须为 Linux 或 macOS。环境变量里缺少 `HOME` 和 `SHELL` 时取自密码数据库。
 2. 按[在电脑上查找 vfox](architecture.md#查找-vfox) 的位置查找 vfox，使用该环境的 `PATH`。用户也可以为每个环境单独指定 vfox 路径。
 
 结果是 `env.Connection`：平台（决定使用[插件配置档案](profiles.md)的哪些部分）、该环境的进程运行器和文件接口、环境变量、vfox、工作目录，以及电脑上的路径与它内部路径的对应关系。
 
 ## 运行命令
 
-命令运行时没有任何由 shell 解析的命令行。运行器执行进入环境的程序（`wsl.exe --distribution <名称> --exec`，或 `docker --context <上下文> exec --interactive --workdir / --user <用户> <容器>`），参数为
+命令运行时没有任何由 shell 解析的命令行。运行器执行进入环境的程序（`wsl.exe --distribution <名称> --exec`、`docker --context <上下文> exec --interactive --workdir / --user <用户> <容器>`，或把同一条命令交给登录 shell 的 [ssh](#连接)），参数为
 
 ```text
 sh -c '<包装脚本>' vfox-plus <目录> <yes|no> <程序> <参数>…
@@ -110,11 +156,11 @@ sh -c '<包装脚本>' vfox-plus <目录> <yes|no> <程序> <参数>…
 3. 从输入读取环境变量的改动，每行一个 `NAME=value` 或 `-NAME`，到空行为止，因此令牌之类的值不会出现在本机其他用户可见的命令行上，也无需引号转义；
 4. 用目标程序替换自身，若有剩余输入则交给它读取。
 
-于是参数原样传给 vfox。包装脚本那一行之前的内容来自 `wsl.exe` 或 `docker`（例如警告），会丢弃。没有这一行说明进入环境的程序在内部运行任何东西之前就失败了（`env.UnreachableError`，附它的信息）；退出码 126、127 表示目标程序无法启动（`core.ProcessStartError`）。取消命令时在环境内向它发送 `SIGTERM`（`kill -TERM <pid>`），因为 `wsl.exe` 和 `docker exec` 都不转发信号（[moby#9098](https://github.com/moby/moby/issues/9098)）；若 10 秒后命令仍在运行，再结束进入环境的程序。
+于是参数原样传给 vfox。包装脚本那一行之前的内容来自 `wsl.exe`、`docker` 或 ssh（例如警告），会丢弃。没有这一行说明进入环境的程序在内部运行任何东西之前就失败了（`env.UnreachableError`，附它的信息）；退出码 126、127 表示目标程序无法启动（`core.ProcessStartError`）。取消命令时在环境内向它发送 `SIGTERM`（`kill -TERM <pid>`，经 SSH 时另开一个连接发送），因为 `wsl.exe`、`docker exec` 和 ssh 都不转发信号（[moby#9098](https://github.com/moby/moby/issues/9098)）；若 10 秒后命令仍在运行，再结束进入环境的程序。
 
 ## 文件
 
-除了运行 vfox，应用还要判断文件夹是否存在、读取已安装插件的文件（它自带的配置档案和 Lua 代码）、以及复制 vfox 要添加的插件文件：即 `core.Files`。在运行环境中这些由 shell 脚本完成，参数从不拼进脚本。文件夹以 base64 的 tar 包读出，最多 32 MiB、2000 个文件。复制的文件写进 vfox 临时目录下新建的目录（`mktemp -d`，仅用户可读），之后只删除这个目录。电脑上的插件文件（最大 32 MiB）会先复制进去，再让 vfox 添加。用户要求[激活某个 shell](vfox-cli-contract.md#按需激活) 时，应用在启动文件末尾追加内容，文件及其文件夹缺失时创建，仅用户可读。环境里的 [shell 也由一个脚本查找](vfox-cli-contract.md#查找-shell)。
+除了运行 vfox，应用还要判断文件夹是否存在、读取已安装插件的文件（它自带的配置档案和 Lua 代码）、以及复制 vfox 要添加的插件文件：即 `core.Files`。在运行环境中这些由 shell 脚本完成，参数从不拼进脚本。文件夹以 base64 的 tar 包读出，最多 32 MiB、2000 个文件，不含 macOS 用来保存文件属性的附加文件（`COPYFILE_DISABLE=1`）。复制的文件写进 vfox 临时目录下新建的目录（`mktemp -d`，仅用户可读），之后只删除这个目录。电脑上的插件文件（最大 32 MiB）会先复制进去，再让 vfox 添加。用户要求[激活某个 shell](vfox-cli-contract.md#按需激活) 时，应用在启动文件末尾追加内容，文件及其文件夹缺失时创建，仅用户可读。环境里的 [shell 也由一个脚本查找](vfox-cli-contract.md#查找-shell)。
 
 ## 运行环境中的 vfox
 
@@ -124,11 +170,13 @@ sh -c '<包装脚本>' vfox-plus <目录> <yes|no> <程序> <参数>…
 | --- | --- | --- |
 | `ready` | vfox 1.1.0 或更新版本可用 | 全部功能 |
 | `outdated` | vfox 低于 1.1.0，电脑本身也一样 | 只读：客户端拒绝一切改动以及旧版 vfox 不认识的命令，返回 `vfox.OutdatedError` |
-| `stopped` | 环境未运行 | *启动*，只由用户发起 |
+| `stopped` | 环境未运行，或 SSH 主机未连接 | *启动*或*连接*，只由用户发起 |
 | `notFound` | 环境中没有 vfox | 重试，以及在设置中填写 vfox 路径 |
 | `broken` | 无法进入环境，或 vfox 无法运行 | 原因，以及重试 |
 
-新的一次发现会让启动过、停止过或重建过的环境重新连接，并对运行中环境里原本不可用的 vfox 重新检查：用户装好或修好 vfox 后，重新查找一次就是让应用复查的方式。
+新的一次发现会让启动过、停止过或重建过的环境重新连接，并对运行中环境里原本不可用的 vfox 重新检查：用户装好或修好 vfox 后，重新查找一次就是让应用复查的方式。连接 SSH 主机不需要发现：主机应答后即检查其中的 vfox。
+
+SSH 主机不推荐项目文件夹，它的 shell 以登录 shell 启动。
 
 ## 设置与任务
 
@@ -138,11 +186,10 @@ sh -c '<包装脚本>' vfox-plus <目录> <yes|no> <程序> <参数>…
 
 ## 测试
 
-`core/env` 的测试在 Windows 之外的系统上针对模拟的 `wsl.exe` 和 `docker` 运行，包装脚本和各脚本由真实的 shell 执行。两项集成测试在真实环境中运行真实的 vfox：添加插件、安装版本、在电脑上的项目里使用它，并取消一条命令：
+`core/env` 的测试在 Windows 之外的系统上针对模拟的 `wsl.exe`、`docker` 和 `ssh` 运行，包装脚本和各脚本由真实的 shell 执行，ssh 的命令则由机器上装有的登录 shell（sh、Bash、Zsh、fish、tcsh、csh 和 BusyBox）执行。三项集成测试在真实环境中运行真实的 vfox：添加插件、安装版本、在电脑上的项目里使用它，并取消一条命令：
 
 - Docker（Linux 上）：`VFOX_PLUS_TEST_DOCKER_VFOX=<Linux 版 vfox 1.1.0> go test -run TestDevelopmentContainersOfDocker -v ./core/env/`。为 `VFOX_PLUS_TEST_DOCKER_IMAGES` 中的每个镜像创建一个带 `dev.vfox.vfox-plus.test` 标签的容器，测试后删除。
 - WSL（Windows 上）：`VFOX_PLUS_TEST_WSL_DISTRIBUTION=<名称> go test -run TestDistributionsOfWSL -v ./core/env/`，需要一个专为测试准备、在 `/usr/local/bin/vfox` 装有 vfox 的发行版，测试会终止它。
+- 本机的 OpenSSH 服务器（Linux 上）：`VFOX_PLUS_TEST_SSH_HOSTS=<user@127.0.0.1,…> VFOX_PLUS_TEST_SSH_PORT=<端口> VFOX_PLUS_TEST_SSH_KEY=<密钥> VFOX_PLUS_TEST_SSH_KNOWN_HOSTS=<文件> go test -run TestSSHHosts -v ./core/env/`，需要专为测试准备、`PATH` 上有 vfox 的主机；测试只读取它自己写的 ssh 配置，还会检查能否区分未知和已变更的主机密钥、被拒绝的密钥和关闭的端口。
 
-CI 两项都运行（[`mygo.yml`](../../../.github/workflows/mygo.yml)）：Linux 上用 Alpine 和 Debian 容器；Windows Server 2025 上用
-Alpine 根文件系统导入的发行版，WSL 测试还会在已安装的 [MSIX 包](packaging-windows.md)上下文中再跑一遍，与应用在 Windows 上的
-运行方式一样。
+CI 三项都运行（[`mygo.yml`](../../../.github/workflows/mygo.yml)）：Linux 上用 Alpine 和 Debian 容器；Windows Server 2025 上用 Alpine 根文件系统导入的发行版，WSL 测试还会在已安装的 [MSIX 包](packaging-windows.md)上下文中再跑一遍，与应用在 Windows 上的运行方式一样；在 Linux 上还启动一个只监听 localhost 的 SSH 服务器，分别为以 Bash、fish 和 tcsh 为登录 shell 的用户，它们的启动文件在每条命令前打印内容。

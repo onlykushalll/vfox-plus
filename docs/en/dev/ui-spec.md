@@ -68,29 +68,33 @@ interfaces offer the choice of another one on a computer with more than one envi
 they show another one than the computer:
 
 - On a window with a navigation rail, the desktop and the web interface have a **switcher** under
-  the menu button of the rail: the icon of the kind (`envLocal`, `envWsl`, `envContainer`) with a mark
-  of its health, the name (*This computer* for the computer, `environmentLocal`) and a few words on
-  its state: the version of a vfox that works, `environmentShortOutdated`, `environmentShortNoVfox`,
-  `environmentShortBroken`, `environmentStopped`, `environmentStarting` or `environmentChecking`. Its
-  tooltip is `environmentSwitch`.
+  the menu button of the rail: the icon of the kind (`envLocal`, `envWsl`, `envContainer`, `envSsh`)
+  with a mark of its health, the name (*This computer* for the computer, `environmentLocal`) and a few
+  words on its state: the version of a vfox that works, `environmentShortOutdated`,
+  `environmentShortNoVfox`, `environmentShortBroken`, `environmentStopped`, `environmentStarting` or
+  `environmentChecking`, and of an [SSH host](#ssh-hosts) `environmentNotConnected`,
+  `environmentConnecting` or why it cannot be reached. Its tooltip is `environmentSwitch`.
 - On a narrow window and in the phone app, a **strip** above the pages names the environment, with
   its state, or what it is where vfox works or is only read (`environmentKindWsl`,
-  `environmentKindContainer`, with the image or the distribution), and a button that switches.
+  `environmentKindContainer` or `environmentKindSsh`, with the image, the distribution or the
+  destination), and a button that switches.
 - Both open the **dialog** of the environments (`environmentTitle`): a list of them with their kind,
   name, what they are and their state with its mark, a check mark on the one that is shown, and
-  `environmentStart` on each that does not run; choosing one shows its pages. It says while the
-  computer looks for them (`environmentDiscovering`) and has *Refresh*. The desktop and the web
+  `environmentStart` on each that does not run, or `environmentConnect` (`envConnect`) on an SSH host
+  that is not connected; choosing one shows its pages. It says while the computer looks for them
+  (`environmentDiscovering`) and has *Refresh*, and on the desktop `sshAdd`. The desktop and the web
   interface look again as they open it. The web interface remembers the choice in the browser.
 - Where the environment that the web interface or the phone app shows is listed no longer once the
-  computer has looked, such as a container that was removed, they show the computer instead, and a
-  snack bar says so (`envGone`). What was open over the pages closes. The desktop keeps it, with its
-  tasks.
+  computer has looked, such as a container or an SSH host that was removed, they show the computer
+  instead, and a snack bar says so (`envGone`). What was open over the pages closes. The desktop keeps
+  it, with its tasks, but shows the computer once the person removes the SSH host that it shows.
 
 An environment other than the computer whose vfox cannot run shows a status in place of its
 Overview, Projects and Toolchain; Settings and the list of the tasks stay reachable:
 
 - stopped: `environmentStoppedTitle` / `environmentStoppedBody` with `environmentStart`. Nothing
-  starts an environment but this button and the one in the dialog;
+  starts an environment but this button and the one in the dialog, nor connects to an
+  [SSH host](#ssh-hosts) but its *Connect* buttons;
 - no vfox: `environmentNoVfoxTitle` / `environmentNoVfoxBody`, `installVfox` (the
   [installer](#installing-vfox)), to try again and, on the desktop, to the settings;
 - a vfox that does not work, or an environment that cannot be reached: `environmentBrokenTitle`, the
@@ -106,6 +110,36 @@ In another environment than the computer, a field that takes a directory takes a
 (`environmentPathInside`). The desktop's browse button is there when the environment sees the files of
 the computer (the drives that a distribution mounts, the mounts of a container), translates the
 chosen path, and says `environmentPathHidden` when the environment does not see it.
+
+### SSH hosts
+
+The desktop application adds, edits and removes the [SSH hosts](environments.md#ssh-hosts); the web
+interface and the phone app list them and connect to them.
+
+- The settings of the desktop have a section **SSH hosts** (`sshTitle`) under **Other devices**: a
+  segmented list of the hosts, each with an avatar of the initials of its name, its name, its
+  destination with its port, and a menu (`sshMore`) with `sshEdit` and `sshRemove`, followed by
+  `sshAdd`, which says what a host may be (`sshAddHelp`) while there is none.
+- The dialog that adds a host (`sshAdd`) or edits one (`sshEditTitle`) takes the destination
+  (`sshDestination`, hint `user@host`), under it chips of the names of `~/.ssh/config`
+  (`sshDestinationSuggestions`) that hold what is typed, at most 8; the name (`sshName`, the host of
+  the destination while empty); the port (`sshPort`, 22 by default); and the identity file
+  (`sshIdentityFile`), with a browse button. A field says what is wrong with it
+  (`sshDestinationInvalid`, `sshNameInvalid`, `sshPortInvalid`, `sshIdentityInvalid`). After one is
+  added, a snack bar says so (`sshAdded`), with an action that shows it and connects to it.
+- Removing a host asks first (`sshRemoveTitle`, `sshRemoveBody`).
+- In place of the pages about vfox, a host that is not connected shows `environmentNotConnectedTitle`
+  / `environmentNotConnectedBody` with `environmentConnect`; one that cannot be connected to, or
+  reached once connected, shows `sshFailureTitle` and what to do (`sshFailureAuthentication`,
+  `sshFailureUnknownHostKey`, `sshFailureChangedHostKey`, `sshFailureUnreachable`,
+  `sshFailureUnsupported`, `sshFailureNoClient` or `sshFailureFailed`), the command that connects to
+  it in a terminal, with a copy button, where it helps (not for a host that is unreachable or
+  unsupported, or without ssh), `sshDetails`, which shows what ssh said, and `environmentConnect`, or
+  a button to try again while it is connected. On the desktop both have `sshEdit`. The web interface
+  and the phone app say the same in their words, with the keys and the terminal of the computer.
+- A connection that fails where no such page says why, such as of another host than the one shown or
+  from the settings, is told in a snack bar (`environmentConnectFailed`, with the failure in a few
+  words, `sshShort…`).
 
 ## vfox unavailable
 
@@ -675,6 +709,7 @@ Grouped in segmented lists:
   *Open vfox+* (`trayOpen`) and *Quit vfox+* (`webQuit`, without a confirmation: there is no window
   to ask in). The icon is the fox of the application
   icon without its plate; see [the architecture](architecture.md#the-tray).
+- **SSH hosts**, on the desktop: the [hosts](#ssh-hosts) that the person adds, edits and removes.
 - **vfox**: the executable with its origin (`settingsExecutableDetected`,
   `settingsExecutableCustom` or `settingsExecutableMissing`) and version, a
   browse button and, for a custom executable, `settingsExecutableDetect`; the
