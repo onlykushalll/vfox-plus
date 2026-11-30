@@ -22,6 +22,7 @@ import (
 
 	"github.com/version-fox/vfox-plus/mygo/core"
 	"github.com/version-fox/vfox-plus/mygo/core/env"
+	"github.com/version-fox/vfox-plus/mygo/core/settings"
 )
 
 // discoverEnvironments looks for the places that vfox runs in besides this
@@ -30,4 +31,11 @@ import (
 func discoverEnvironments(environment map[string]string) func(context.Context) ([]env.Environment, []error) {
 	host := env.Host{Runner: core.OsProcessRunner{}, Environment: environment, OS: runtime.GOOS}
 	return func(ctx context.Context) ([]env.Environment, []error) { return env.Discover(ctx, host) }
+}
+
+// sshHosts makes the environments of the SSH hosts that the user added, which the
+// ssh of this machine reaches once the user connects to them.
+func sshHosts(environment map[string]string) func(settings.SSHHost) env.Environment {
+	host := env.Host{Runner: core.OsProcessRunner{}, Environment: environment, OS: runtime.GOOS}
+	return func(spec settings.SSHHost) env.Environment { return env.NewSSHHost(host, spec) }
 }

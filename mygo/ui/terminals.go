@@ -367,17 +367,18 @@ func (a *App) commandCard(k kit.Ctx, id, command string) mui.Element {
 	return kit.Card(k, kit.CardSpec{
 		ID: id, Color: cs.SurfaceContainerLowest, Radius: kit.CornerMedium,
 		Children: func() {
-			mui.Row(k.Context).Padding(0, gapXS, 0, gapL).AlignItems(mui.Center).Children(func() {
+			// A word of a command, such as the destination of ssh, may be longer than the room.
+			mui.Row(k.Context).MinWidth(0).Padding(0, gapXS, 0, gapL).AlignItems(mui.Center).Children(func() {
 				// A command of several lines keeps away from the edges of the card.
 				kit.Label(k, command, kit.Type(kit.BodyMedium), cs.OnSurface, kit.Selectable(), kit.Monospace(), kit.Breakable()).
-					Grow(1).Shrink(1).Padding(gapS, 0)
+					Grow(1).Shrink(1).MinWidth(0).Padding(gapS, 0)
 				kit.IconButton(k, kit.IconButtonSpec{ID: "copy", Icon: "copy", Tooltip: a.T("actionCopy"), OnClick: func() {
 					a.copy(command)
 					a.notify(a.T("actionCopied"))
 				}})
 			})
 		},
-	})
+	}).MinWidth(0)
 }
 
 // askActivate asks whether vfox is to be activated in the shell, saying what

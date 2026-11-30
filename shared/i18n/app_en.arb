@@ -2404,6 +2404,224 @@
   "@environmentShortBroken": {
     "description": "State under the name of an environment in the navigation rail: its vfox fails or it cannot be reached."
   },
+  "environmentKindSsh": "SSH host",
+  "@environmentKindSsh": {
+    "description": "Kind of an environment: a machine that the user added, reached over SSH."
+  },
+  "environmentNotConnected": "Not connected",
+  "@environmentNotConnected": {
+    "description": "State of an SSH host that the user did not connect to."
+  },
+  "environmentConnect": "Connect",
+  "@environmentConnect": {
+    "description": "Button that connects to an SSH host."
+  },
+  "environmentConnecting": "Connecting…",
+  "@environmentConnecting": {
+    "description": "State of an SSH host that is being connected to."
+  },
+  "environmentConnectFailed": "Cannot connect to {name}: {reason}",
+  "@environmentConnectFailed": {
+    "description": "Message when an SSH host could not be connected to.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "build box"
+      },
+      "reason": {
+        "type": "String",
+        "example": "Sign-in failed"
+      }
+    }
+  },
+  "environmentNotConnectedTitle": "{name} is not connected",
+  "@environmentNotConnectedTitle": {
+    "description": "Title of the page of an SSH host that the user did not connect to.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "build box"
+      }
+    }
+  },
+  "environmentNotConnectedBody": "vfox+ connects only when you ask, with your SSH keys or agent.",
+  "@environmentNotConnectedBody": {
+    "description": "Explanation on the page of an SSH host that the user did not connect to."
+  },
+  "sshShortAuthentication": "Sign-in failed",
+  "@sshShortAuthentication": {
+    "description": "State of an SSH host that refused to sign the user in."
+  },
+  "sshShortUnknownHostKey": "Unknown host key",
+  "@sshShortUnknownHostKey": {
+    "description": "State of an SSH host whose key is not known yet."
+  },
+  "sshShortChangedHostKey": "Host key changed",
+  "@sshShortChangedHostKey": {
+    "description": "State of an SSH host whose key is not the known one."
+  },
+  "sshShortUnreachable": "Unreachable",
+  "@sshShortUnreachable": {
+    "description": "State of an SSH host that cannot be reached."
+  },
+  "sshShortUnsupported": "Unsupported system",
+  "@sshShortUnsupported": {
+    "description": "State of an SSH host that runs neither Linux nor macOS."
+  },
+  "sshShortNoClient": "ssh not found",
+  "@sshShortNoClient": {
+    "description": "State of an SSH host while the computer has no OpenSSH client."
+  },
+  "sshShortFailed": "Connection failed",
+  "@sshShortFailed": {
+    "description": "State of an SSH host that ssh failed to connect to."
+  },
+  "sshFailureTitle": "Cannot connect to {name}",
+  "@sshFailureTitle": {
+    "description": "Title of the page of an SSH host that cannot be connected to.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "build box"
+      }
+    }
+  },
+  "sshFailureAuthentication": "The host refused to sign you in. Set up an SSH key or agent, and try it in a terminal:",
+  "@sshFailureAuthentication": {
+    "description": "Why an SSH host refused to sign the user in, before the command to try it."
+  },
+  "sshFailureUnknownHostKey": "Its host key is not known yet. Connect once in a terminal to check and accept it:",
+  "@sshFailureUnknownHostKey": {
+    "description": "Why an SSH host with an unknown key is not connected to, before the command to connect with."
+  },
+  "sshFailureChangedHostKey": "Its host key changed: someone may be in the way, or it was reinstalled. Check it in a terminal:",
+  "@sshFailureChangedHostKey": {
+    "description": "Why an SSH host whose key changed is not connected to, before the command to check it with."
+  },
+  "sshFailureUnreachable": "Check its address, the network and that an SSH server runs there.",
+  "@sshFailureUnreachable": {
+    "description": "Why an SSH host cannot be reached."
+  },
+  "sshFailureUnsupported": "vfox+ manages Linux and macOS over SSH, not Windows or other systems.",
+  "@sshFailureUnsupported": {
+    "description": "Why an SSH host of another system cannot be managed."
+  },
+  "sshFailureNoClient": "Install the OpenSSH client on this computer, then try again.",
+  "@sshFailureNoClient": {
+    "description": "What to do while the computer has no OpenSSH client."
+  },
+  "sshFailureFailed": "ssh failed. The details say why.",
+  "@sshFailureFailed": {
+    "description": "Why an SSH host cannot be connected to, when ssh failed otherwise."
+  },
+  "sshDetails": "Details",
+  "@sshDetails": {
+    "description": "Button that shows what ssh said about a failed connection."
+  },
+  "sshTitle": "SSH hosts",
+  "@sshTitle": {
+    "description": "Heading of the SSH hosts in the settings."
+  },
+  "sshAdd": "Add SSH host",
+  "@sshAdd": {
+    "description": "Adds a machine that vfox+ reaches over SSH."
+  },
+  "sshAddHelp": "Linux and macOS machines",
+  "@sshAddHelp": {
+    "description": "Which machines can be added as SSH hosts, under the item that adds one."
+  },
+  "sshMore": "Actions for {name}",
+  "@sshMore": {
+    "description": "Tooltip of the menu of an SSH host in the settings.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "build box"
+      }
+    }
+  },
+  "sshEdit": "Edit",
+  "@sshEdit": {
+    "description": "Item of the menu of an SSH host that edits it, and button that edits it."
+  },
+  "sshRemove": "Remove",
+  "@sshRemove": {
+    "description": "Item of the menu of an SSH host that removes it, and the confirmation of that."
+  },
+  "sshEditTitle": "Edit {name}",
+  "@sshEditTitle": {
+    "description": "Title of the dialog that edits an SSH host.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "build box"
+      }
+    }
+  },
+  "sshDestination": "Destination",
+  "@sshDestination": {
+    "description": "Field of what ssh connects to."
+  },
+  "sshDestinationInvalid": "Use a host, user@host or a name of ~/.ssh/config",
+  "@sshDestinationInvalid": {
+    "description": "Problem of a destination that ssh cannot be given."
+  },
+  "sshDestinationSuggestions": "In ~/.ssh/config",
+  "@sshDestinationSuggestions": {
+    "description": "Label of the hosts of the configuration of ssh that are suggested."
+  },
+  "sshName": "Name",
+  "@sshName": {
+    "description": "Field of the name of an SSH host."
+  },
+  "sshNameInvalid": "Use a shorter name",
+  "@sshNameInvalid": {
+    "description": "Problem of a name of an SSH host that is too long."
+  },
+  "sshPort": "Port",
+  "@sshPort": {
+    "description": "Field of the port of an SSH host."
+  },
+  "sshPortInvalid": "Use a port from 1 to 65535",
+  "@sshPortInvalid": {
+    "description": "Problem of the port of an SSH host."
+  },
+  "sshIdentityFile": "Identity file",
+  "@sshIdentityFile": {
+    "description": "Field of the private key that ssh signs in to a host with."
+  },
+  "sshIdentityInvalid": "Use a full path or one starting with ~, without % or variables",
+  "@sshIdentityInvalid": {
+    "description": "Problem of the identity file of an SSH host."
+  },
+  "sshIdentityChoose": "Choose the identity file",
+  "@sshIdentityChoose": {
+    "description": "Title of the chooser of the identity file of an SSH host."
+  },
+  "sshRemoveTitle": "Remove {name}?",
+  "@sshRemoveTitle": {
+    "description": "Title of the confirmation to remove an SSH host.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "build box"
+      }
+    }
+  },
+  "sshRemoveBody": "vfox+ forgets the host and its settings. Nothing changes on the host.",
+  "@sshRemoveBody": {
+    "description": "What removing an SSH host does."
+  },
+  "sshAdded": "{name} added",
+  "@sshAdded": {
+    "description": "Message after an SSH host was added.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "build box"
+      }
+    }
+  },
   "shellCommandPrompt": "Command Prompt",
   "@shellCommandPrompt": {
     "description": "The shell cmd.exe of Windows."

@@ -15,11 +15,11 @@
 package ui
 
 // The environments that vfox runs in (the machine of the application, the
-// distributions of WSL and the development containers): the one that the pages
-// show, the switcher of the navigation rail and the strip of a narrow window, the
-// dialog that chooses another one and starts one, what a page says of a vfox that
-// is read only or cannot run there, and the paths that the user chooses for one
-// (docs/en/dev/ui-spec.md#environments).
+// distributions of WSL, the development containers and the SSH hosts): the one
+// that the pages show, the switcher of the navigation rail and the strip of a
+// narrow window, the dialog that chooses another one and starts or connects to
+// one, what a page says of a vfox that is read only or cannot run there, and the
+// paths that the user chooses for one (docs/en/dev/ui-spec.md#environments).
 
 import (
 	"context"
@@ -110,13 +110,15 @@ func environmentIcon(kind env.Kind) string {
 		return "envWsl"
 	case env.KindContainer:
 		return "envContainer"
+	case env.KindSSH:
+		return "envSsh"
 	}
 	return "envLocal"
 }
 
 // environmentAbout says what an environment is: its kind, with the image of a
-// container or the distribution whose Docker runs it. It is empty for the machine
-// of the application.
+// container or the distribution whose Docker runs it, or the destination of an SSH
+// host. It is empty for the machine of the application.
 func (a *App) environmentAbout(info env.Info) string {
 	var parts []string
 	switch info.Kind {
@@ -124,6 +126,8 @@ func (a *App) environmentAbout(info env.Info) string {
 		parts = append(parts, a.T("environmentKindWsl"))
 	case env.KindContainer:
 		parts = append(parts, a.T("environmentKindContainer"))
+	case env.KindSSH:
+		parts = append(parts, a.T("environmentKindSsh"))
 	}
 	if info.Detail != "" {
 		parts = append(parts, info.Detail)
@@ -135,6 +139,7 @@ func (a *App) environmentAbout(info env.Info) string {
 // is nil while nothing did.
 func (a *App) environmentState(info env.Info, model *state.EnvModel) (string, kit.Health) {
 	local := info.ID == env.LocalID
+	ssh := info.Kind == env.KindSSH
 	availability, version := state.VfoxUnknown, ""
 	if model != nil {
 		availability = model.Vfox.Availability()
@@ -142,7 +147,12 @@ func (a *App) environmentState(info env.Info, model *state.EnvModel) (string, ki
 	}
 	switch {
 	case model != nil && model.Starting():
-		return a.T("environmentStarting"), kit.HealthUnknown
+		return a.startingText(info), kit.HealthUnknown
+	case ssh && !info.Running:
+		if model != nil && model.StartFailure() != nil {
+			return a.sshShortError(model.StartFailure()), kit.HealthError
+		}
+		return a.T("environmentNotConnected"), kit.HealthOff
 	case !local && !info.Running:
 		return a.T("environmentStopped"), kit.HealthOff
 	}
@@ -154,6 +164,9 @@ func (a *App) environmentState(info env.Info, model *state.EnvModel) (string, ki
 	case state.VfoxNotFound:
 		return a.T("environmentNoVfox"), kit.HealthError
 	case state.VfoxBroken:
+		if failure := sshFailureOf(model.Vfox.Error()); failure != nil {
+			return a.sshShortFailure(failure.Failure), kit.HealthError
+		}
 		return a.T("environmentBroken"), kit.HealthError
 	case state.VfoxStopped:
 		return a.T("environmentStopped"), kit.HealthOff
@@ -164,6 +177,23 @@ func (a *App) environmentState(info env.Info, model *state.EnvModel) (string, ki
 		return "", kit.HealthUnknown
 	}
 	return a.T("environmentRunning"), kit.HealthUnknown
+}
+
+// startingText says that an environment is being started, or an SSH host
+// connected to.
+func (a *App) startingText(info env.Info) string {
+	if info.Kind == env.KindSSH {
+		return a.T("environmentConnecting")
+	}
+	return a.T("environmentStarting")
+}
+
+// sshShortError is why connecting to an SSH host failed, in a few words.
+func (a *App) sshShortError(err error) string {
+	if failure := sshFailureOf(err); failure != nil {
+		return a.sshShortFailure(failure.Failure)
+	}
+	return a.T("sshShortFailed")
 }
 
 // environmentsShown reports whether the choice of the environment has a place: for
@@ -185,7 +215,9 @@ func (a *App) environmentSwitcher() *kit.NavSwitcher {
 		case state.VfoxNotFound:
 			text = a.T("environmentShortNoVfox")
 		case state.VfoxBroken:
-			text = a.T("environmentShortBroken")
+			if sshFailureOf(model.Vfox.Error()) == nil {
+				text = a.T("environmentShortBroken")
+			}
 		}
 	}
 	return &kit.NavSwitcher{
@@ -245,6 +277,15 @@ func (a *App) openEnvironments() {
 			Actions: []func(){
 				func() {
 					kit.Button(k, kit.ButtonSpec{
+						ID: "environments-add-ssh", Kind: kit.TextButton, Icon: "add", Label: a.T("sshAdd"),
+						OnClick: func() {
+							closeDialog()
+							a.addSSHHost()
+						},
+					})
+				},
+				func() {
+					kit.Button(k, kit.ButtonSpec{
 						ID: "environments-refresh", Kind: kit.TextButton, Icon: "refresh", Label: a.T("actionRefresh"),
 						Disabled: discovering, OnClick: func() { a.workspace.Discover() },
 					})
@@ -258,7 +299,8 @@ func (a *App) openEnvironments() {
 }
 
 // environmentChoice is an environment of the dialog: what it is and how it is, with
-// the button that starts one that does not run. Choosing it shows its pages.
+// the button that starts one that does not run, or connects to it. Choosing it
+// shows its pages.
 func (a *App) environmentChoice(k kit.Ctx, info env.Info, position kit.Position, closeDialog func()) {
 	chosen := info.ID == a.model().ID()
 	text, health := a.environmentState(info, a.existingModel(info.ID))
@@ -280,23 +322,26 @@ func (a *App) environmentChoice(k kit.Ctx, info env.Info, position kit.Position,
 	})
 }
 
-// startButton starts an environment that does not run, which only the user asks
-// for.
+// startButton starts an environment that does not run, or connects to an SSH
+// host, which only the user asks for.
 func (a *App) startButton(k kit.Ctx, info env.Info, id string) {
 	model := a.existingModel(info.ID)
 	starting := model != nil && model.Starting()
-	label := a.T("environmentStart")
+	label, iconName := a.T("environmentStart"), "envStart"
+	if info.Kind == env.KindSSH {
+		label, iconName = a.T("environmentConnect"), "envConnect"
+	}
 	if starting {
-		label = a.T("environmentStarting")
+		label = a.startingText(info)
 	}
 	kit.Button(k, kit.ButtonSpec{
-		ID: id, Kind: kit.FilledButton, Icon: "envStart", Label: label, Disabled: starting,
+		ID: id, Kind: kit.FilledButton, Icon: iconName, Label: label, Disabled: starting,
 		OnClick: func() { a.startEnvironment(info) },
 	})
 }
 
-// startEnvironment starts the environment of info, on the request of the user, and
-// says when it cannot.
+// startEnvironment starts the environment of info, or connects to it, on the
+// request of the user, and says when it cannot.
 func (a *App) startEnvironment(info env.Info) {
 	model, ok := a.workspace.Model(info.ID)
 	if !ok || model.Starting() {
@@ -306,9 +351,23 @@ func (a *App) startEnvironment(info env.Info) {
 	result := a.workspace.StartEnvironment(info.ID)
 	go func() {
 		if err := <-result; err != nil {
-			a.post(func() { a.notify(a.T("environmentStartFailed", "name", name, "error", describeError(err))) })
+			a.post(func() {
+				switch {
+				case info.Kind != env.KindSSH:
+					a.notify(a.T("environmentStartFailed", "name", name, "error", describeError(err)))
+				case !a.explains(info.ID):
+					// The page of the host says why, and what to do.
+					a.notify(a.T("environmentConnectFailed", "name", name, "reason", a.sshShortError(err)))
+				}
+			})
 		}
 	}()
+}
+
+// explains reports whether the page that is shown is one that says why the
+// environment of id cannot run vfox.
+func (a *App) explains(id string) bool {
+	return a.model().ID() == id && a.shell.destination != destSettings && a.shell.destination != destTasks
 }
 
 // taskPlace names the environment of a task, for a machine with more than one; it
@@ -377,6 +436,9 @@ func (a *App) remoteUnavailablePage(k kit.Ctx, model *state.EnvModel) {
 		return append([]func(){func() { a.installButton(k, model, kit.FilledButton) }}, actions...)
 	}
 	kit.Pane(k, func() {
+		if info.Kind == env.KindSSH && a.sshStatus(k, model, info) {
+			return
+		}
 		switch model.Vfox.Availability() {
 		case state.VfoxStopped:
 			kit.StatusMessage(k, kit.StatusSpec{

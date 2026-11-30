@@ -27,12 +27,13 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/core"
 	"github.com/version-fox/vfox-plus/mygo/core/env"
 	"github.com/version-fox/vfox-plus/mygo/core/profile"
+	"github.com/version-fox/vfox-plus/mygo/core/settings"
 )
 
 // discoverEnvironments plays the environments that the variable
 // VFOX_PLUS_E2E_ENVIRONMENTS lists, for the scenarios and the pictures of the
 // documentation: a JSON array of fakeEnvironment. Without it, which is how the
-// scenarios run, the end-to-end build sees this machine only, whatever
+// scenarios run, the end-to-end build discovers this machine only, whatever
 // distributions and containers the machine that runs them has.
 func discoverEnvironments(environment map[string]string) func(context.Context) ([]env.Environment, []error) {
 	list := environment["VFOX_PLUS_E2E_ENVIRONMENTS"]
@@ -51,17 +52,34 @@ func discoverEnvironments(environment map[string]string) func(context.Context) (
 	return func(context.Context) ([]env.Environment, []error) { return found, nil }
 }
 
+// sshHosts plays the SSH hosts of the settings as discoverEnvironments plays
+// environments: each connects, without ssh, to the vfox of the end-to-end
+// scenarios on this machine.
+func sshHosts(environment map[string]string) func(settings.SSHHost) env.Environment {
+	return func(spec settings.SSHHost) env.Environment {
+		return &fakeEnvironment{
+			Kind: string(env.KindSSH), Name: spec.Name, Detail: spec.Address(), id: spec.ID, application: environment,
+		}
+	}
+}
+
 // fakeEnvironment is an environment that runs the vfox of the end-to-end
 // scenarios (VFOX_PLUS_E2E_VFOX) on the machine of the application.
 type fakeEnvironment struct {
-	// Kind is `wsl` or `container`, Name and Detail what discovery says about
-	// it, Project the folder of the project of a container.
+	// Kind is `wsl`, `container` or `ssh`, Name and Detail what discovery says
+	// about it, Project the folder of the project of a container.
 	Kind, Name, Detail, Project string
 	// Running reports whether commands can run in it, until it is started.
 	Running bool
+	// Failure, when set, is why an SSH host cannot be connected to (an
+	// env.SSHFailure).
+	Failure string
 	// Inventory is the VFOX_PLUS_FAKE_INVENTORY of its fake vfox.
 	Inventory string
 
+	// id names an SSH host of the settings; the others are named after what they
+	// are.
+	id          string
 	application map[string]string
 	mu          sync.Mutex
 }
@@ -70,9 +88,32 @@ type fakeEnvironment struct {
 func (f *fakeEnvironment) Info() env.Info {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	id := f.id
+	if id == "" {
+		id = f.Kind + ":" + f.Name
+	}
 	return env.Info{
-		ID: f.Kind + ":" + f.Name, Kind: env.Kind(f.Kind), Name: f.Name, Detail: f.Detail, Project: f.Project,
-		Running: f.Running,
+		ID: id, Kind: env.Kind(f.Kind), Name: f.Name, Detail: f.Detail, Project: f.Project, Running: f.Running,
+	}
+}
+
+// failure is why an SSH host cannot be connected to, or nil.
+func (f *fakeEnvironment) failure() error {
+	if f.Failure == "" {
+		return nil
+	}
+	return &env.SSHError{
+		Failure: env.SSHFailure(f.Failure), Host: f.Detail, Command: "ssh " + f.Detail,
+		Message: "Host key verification failed.",
+	}
+}
+
+// Keep keeps a connected host so (see env.Keep).
+func (f *fakeEnvironment) Keep() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.Kind == string(env.KindSSH) {
+		f.Running = true
 	}
 }
 
@@ -80,6 +121,9 @@ func (f *fakeEnvironment) Info() env.Info {
 func (f *fakeEnvironment) Connect(context.Context) (*env.Connection, error) {
 	if !f.Info().Running {
 		return nil, env.ErrNotRunning
+	}
+	if err := f.failure(); err != nil {
+		return nil, err
 	}
 	environment := maps.Clone(f.application)
 	environment["VFOX_PLUS_FAKE_INVENTORY"] = f.Inventory
@@ -91,6 +135,9 @@ func (f *fakeEnvironment) Connect(context.Context) (*env.Connection, error) {
 
 // Start implements env.Environment.
 func (f *fakeEnvironment) Start(context.Context) error {
+	if err := f.failure(); err != nil {
+		return err
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.Running = true

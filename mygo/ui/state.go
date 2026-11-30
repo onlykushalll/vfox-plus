@@ -42,6 +42,9 @@ type pageStates struct {
 	// it closes.
 	dock *dockNews
 
+	// sshDetails is the SSH host whose page shows what ssh said, if one does.
+	sshDetails string
+
 	// openShell is the shell whose activation the overview shows, if one is open.
 	openShell string
 	// moreShells is whether the overview shows the shells that the environment
@@ -104,7 +107,7 @@ func (a *App) resetEnvironmentPages() {
 	p.sdksQuery, p.sdksList = "", mui.ListState{}
 	a.shell.selectedProject = ""
 	p.pluginsRequested, p.pluginsQuery, p.pluginsFilter, p.pluginsList = false, "", "", mui.ListState{}
-	p.openShell, p.moreShells, p.systemSelected, p.systemSource, p.systemAllSources = "", false, nil, "", false
+	p.openShell, p.moreShells, p.systemSelected, p.systemSource, p.systemAllSources, p.sshDetails = "", false, nil, "", false, ""
 	p.configRequested, p.configFields = false, nil
 	p.environmentReady, p.environmentText, p.environmentError = false, "", ""
 }

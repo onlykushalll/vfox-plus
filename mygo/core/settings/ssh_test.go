@@ -93,7 +93,7 @@ func TestTheAddressOfAnSSHHost(t *testing.T) {
 func TestSettingsKeepTheSSHHosts(t *testing.T) {
 	parsed := settings.SettingsFromJSON(decode(t, `{"sshHosts":[
 		{"id":"ssh:aaaaaaaaaaaa","name":"Build box","destination":"me@build","port":2222,"identityFile":"~/.ssh/build"},
-		{"id":"ssh:bbbbbbbbbbbb","destination":"db"},
+		{"id":"ssh:bbbbbbbbbbbb","destination":"me@db"},
 		{"id":"ssh:aaaaaaaaaaaa","name":"again","destination":"other"},
 		{"id":"wsl:Ubuntu","name":"not ssh","destination":"x"},
 		{"id":"ssh:cccccccccccc","name":"option","destination":"-oProxyCommand=sh"},
@@ -105,7 +105,7 @@ func TestSettingsKeepTheSSHHosts(t *testing.T) {
 	],"environments":{"ssh:aaaaaaaaaaaa":{"vfoxExecutable":"/opt/vfox"}}}`))
 	want := []settings.SSHHost{
 		{ID: "ssh:aaaaaaaaaaaa", Name: "Build box", Destination: "me@build", Port: 2222, IdentityFile: "~/.ssh/build"},
-		{ID: "ssh:bbbbbbbbbbbb", Name: "db", Destination: "db"},
+		{ID: "ssh:bbbbbbbbbbbb", Name: "db", Destination: "me@db"},
 	}
 	if !reflect.DeepEqual(parsed.SSHHosts, want) {
 		t.Fatalf("got %+v", parsed.SSHHosts)
@@ -114,14 +114,14 @@ func TestSettingsKeepTheSSHHosts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if text := string(raw); !strings.Contains(text, `"sshHosts":[{"id":"ssh:aaaaaaaaaaaa","name":"Build box","destination":"me@build","port":2222,"identityFile":"~/.ssh/build"},{"id":"ssh:bbbbbbbbbbbb","name":"db","destination":"db"}]`) ||
+	if text := string(raw); !strings.Contains(text, `"sshHosts":[{"id":"ssh:aaaaaaaaaaaa","name":"Build box","destination":"me@build","port":2222,"identityFile":"~/.ssh/build"},{"id":"ssh:bbbbbbbbbbbb","name":"db","destination":"me@db"}]`) ||
 		strings.Index(text, `"environments"`) > strings.Index(text, `"sshHosts"`) {
 		t.Errorf("written %s", text)
 	}
 	if got := settings.SettingsFromJSON(decode(t, string(raw))); !got.Equal(parsed) {
 		t.Errorf("read again %+v", got.SSHHosts)
 	}
-	if got, ok := parsed.SSHHost("ssh:bbbbbbbbbbbb"); !ok || got.Destination != "db" {
+	if got, ok := parsed.SSHHost("ssh:bbbbbbbbbbbb"); !ok || got.Destination != "me@db" {
 		t.Errorf("the second host: %+v %v", got, ok)
 	}
 	if _, ok := parsed.SSHHost("ssh:missing"); ok {

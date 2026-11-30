@@ -160,6 +160,8 @@ type censusScene struct {
 	// environments gives the machine a stopped development container and a distribution of WSL with a vfox that is too old,
 	// which the screens of the environments need.
 	environments bool
+	// ssh gives the settings two SSH hosts, which the screens of the SSH hosts need.
+	ssh bool
 	// projects gives the machine a vfox whose project misses versions, which the screens of the projects need.
 	projects bool
 	// system gives the machine SDKs of its own, plugins that find them, commands of plugins that are not added and
@@ -550,6 +552,57 @@ var censusScenes = []censusScene{
 	{name: "environment-stopped", environments: true, reach: func(ta *testApp) { ta.show(boxID) }},
 	{name: "environment-outdated", environments: true, tall: true, reach: func(ta *testApp) { ta.show(ubuntuID) }},
 	{name: "environment-settings", environments: true, tall: true, reach: func(ta *testApp) { ta.show(ubuntuID); ta.button("Settings") }},
+	// The SSH hosts: the choice of the environments with them, what a host that is not connected or cannot be says, and the
+	// settings that add, edit and remove them.
+	{name: "ssh-choice", environments: true, ssh: true, modal: true, reach: func(ta *testApp) {
+		ta.app.openEnvironments()
+		ta.settle()
+	}},
+	{name: "ssh-not-connected", ssh: true, reach: func(ta *testApp) { ta.show(testData.ID) }},
+	{name: "ssh-failure", ssh: true, tall: true, reach: func(ta *testApp) { ta.failSSH(env.SSHChangedHostKey) }},
+	{name: "ssh-failure-details", ssh: true, tall: true, reach: func(ta *testApp) {
+		ta.failSSH(env.SSHUnknownHostKey)
+		ta.reveal(kit.RoleButton, "Details")
+		ta.button("Details")
+	}},
+	{name: "ssh-settings", ssh: true, tall: true, reach: func(ta *testApp) { ta.button("Settings") }},
+	{name: "ssh-add", modal: true, reach: func(ta *testApp) {
+		ta.sshConfig("Host build staging\nHost data-warehouse-replica.internal.example.com\n")
+		ta.app.addSSHHost()
+		ta.until("the suggestions", func() bool { return ta.text("In ~/.ssh/config") })
+		ta.fill(ta.field("Port"), "0", true)
+	}},
+	{name: "ssh-edit", ssh: true, modal: true, reach: func(ta *testApp) {
+		ta.app.editSSHHost(testData)
+		ta.settle()
+		ta.fill(ta.field("Identity file"), "keys/data", true)
+	}},
+	{name: "ssh-menu", ssh: true, modal: true, reach: func(ta *testApp) { ta.button("Settings") },
+		open: pressing(kit.RoleButton, "Actions for Data warehouse")},
+	{name: "ssh-remove", ssh: true, modal: true, reach: func(ta *testApp) { ta.app.confirmRemoveSSHHost(testData); ta.settle() }},
+}
+
+// failSSH shows the host of testData, and connects to it, which fails as failure
+// says.
+func (ta *testApp) failSSH(failure env.SSHFailure) {
+	ta.t.Helper()
+	ta.ssh.fail(testData.Destination, failure)
+	ta.show(testData.ID)
+	ta.button("Connect")
+	ta.until("the failure", func() bool { return ta.text("Cannot connect to " + testData.Name) })
+	ta.settle()
+}
+
+// sshConfig writes the configuration of ssh of the home of the application.
+func (ta *testApp) sshConfig(content string) {
+	ta.t.Helper()
+	directory := filepath.Join(ta.app.environment["HOME"], ".ssh")
+	if err := os.MkdirAll(directory, 0o700); err != nil {
+		ta.t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(directory, "config"), []byte(content), 0o600); err != nil {
+		ta.t.Fatal(err)
+	}
 }
 
 // detectedOutput is what `vfox link --detect` prints of the installs, which it does not link without being told to.
@@ -665,6 +718,9 @@ func censusApp(t *testing.T, scene censusScene, window censusWindow) *testApp {
 	if scene.environments {
 		places = newTestEnvironments(t).places()
 	}
+	if scene.ssh {
+		preferences.SSHHosts = []settings.SSHHost{testBuild, testData}
+	}
 	ta := newTestAppOn(t, goos, runner, window.width, window.height, settings.NewMemorySettingsStore(preferences), places...)
 	ta.endless = scene.endless
 	ta.setAddresses(censusAddresses...)
@@ -715,7 +771,7 @@ func takeScene(t *testing.T, scene censusScene, window censusWindow) *testApp {
 }
 
 // pressing is what opens a menu: the scene scrolls to the button, as a person does, and presses it.
-func pressing(role kit.Role, name string) func(ta *testApp) {
+func pressing(role kit.Role, name string) func(ta *testApp) { //nolint:unparam // Every menu opens from a button so far; a scene says what it presses.
 	return func(ta *testApp) {
 		ta.t.Helper()
 		ta.reveal(role, name)

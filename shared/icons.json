@@ -92,7 +92,10 @@
     "envLocal": "computer",
     "envWsl": "terminal",
     "envContainer": "package_2",
+    "envSsh": "dns",
     "envSwitch": "unfold_more",
-    "envStart": "play_arrow"
+    "envStart": "play_arrow",
+    "envConnect": "cable",
+    "edit": "edit"
   }
 }

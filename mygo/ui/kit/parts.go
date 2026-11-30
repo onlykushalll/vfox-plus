@@ -129,6 +129,9 @@ type StatusSpec struct {
 	Title string
 	// Body explains it.
 	Body string
+	// Extra, when set, builds what follows the body, such as a command to copy,
+	// across the width of the message.
+	Extra func()
 	// Actions build the buttons that resolve it.
 	Actions []func()
 }
@@ -146,13 +149,17 @@ func StatusMessage(c Ctx, m StatusSpec) ui.Element {
 		background, foreground = cs.ErrorContainer, cs.OnErrorContainer
 	}
 	return ui.Column(c.Context).Fill().Center().Padding(32).Children(func() {
-		ui.Column(c.Context).MaxWidth(504).AlignItems(ui.Center).Gap(8).Children(func() {
+		// As wide as the room, and no wider: a name or a path in the message may be longer than it, and breaks.
+		ui.Column(c.Context).FillWidth().MaxWidth(504).MinWidth(0).AlignItems(ui.Center).Gap(8).Children(func() {
 			Shape(c, shape, 112, background, func() {
 				Icon(c, m.Icon, 48, foreground, 1)
 			}).Margin(0, 0, 16, 0)
-			Label(c, m.Title, Emph(TitleLarge), cs.OnSurface, Centered())
+			Label(c, m.Title, Emph(TitleLarge), cs.OnSurface, Centered(), Breakable())
 			if m.Body != "" {
-				Label(c, m.Body, Type(BodyMedium), cs.OnSurfaceVariant, Centered())
+				Label(c, m.Body, Type(BodyMedium), cs.OnSurfaceVariant, Centered(), Breakable())
+			}
+			if m.Extra != nil {
+				ui.Column(c.Context).AlignSelf(ui.Stretch).MinWidth(0).Gap(8).Margin(8, 0, 0, 0).Children(m.Extra)
 			}
 			if len(m.Actions) > 0 {
 				ui.Row(c.Context).Gap(8).Wrap().Justify(ui.Center).Margin(16, 0, 0, 0).Children(func() {

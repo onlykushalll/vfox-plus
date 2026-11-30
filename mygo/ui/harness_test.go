@@ -207,6 +207,8 @@ type testApp struct {
 	releases *atomic.Pointer[httptest.Server]
 	// environment is that of the machine of the application, which a test may change before the application reads it.
 	environment map[string]string
+	// ssh makes the environments of the SSH hosts of the settings.
+	ssh *testSSHHosts
 }
 
 // releasesTransport answers what installing vfox asks for with the server of a test, and fails every other request, so that
@@ -277,10 +279,12 @@ func newTestAppAt(t *testing.T, home, goos string, runner *testsupport.FakeProce
 	var commands atomic.Pointer[[]vfox.CommandPath]
 	var found atomic.Pointer[findInstalls]
 	var releases atomic.Pointer[httptest.Server]
+	hosts := newTestSSHHosts(t)
 	workspace := state.NewWorkspace(state.WorkspaceOptions{
 		Runner: runner, SettingsStore: store, Environment: environment, OS: goos, Profiles: profiletest.Registry(t, profile.CurrentPlatform()),
 		Locator:  vfox.NewVfoxLocator(map[string]string{}, func(path string) bool { return path == "/usr/bin/vfox" }),
 		Discover: testsupport.Discover(environments...),
+		SSH:      hosts.make,
 		Shells:   shellsOf,
 		// What the plugins that could be added are suggested for does not depend on the machine that runs the tests.
 		FindCommands: func(id string, names []string) ([]vfox.CommandPath, error) {
@@ -347,7 +351,7 @@ func newTestAppAt(t *testing.T, home, goos string, runner *testsupport.FakeProce
 	tester.SetPreferences(mui.Preferences{ReduceMotion: true, TextScale: 1})
 	return &testApp{
 		t: t, app: a, runner: runner, desktop: recording, tester: tester, web: web, settingsDir: settingsDir, addresses: &addresses,
-		shells: shellsOf, commands: &commands, installs: &found, releases: &releases, environment: environment,
+		shells: shellsOf, commands: &commands, installs: &found, releases: &releases, environment: environment, ssh: hosts,
 	}
 }
 

@@ -74,6 +74,7 @@ func (a *App) settingsPage(k kit.Ctx) {
 				mui.Column(k.Context).Padding(0, gapXL, gapXXL, gapXL).Children(func() {
 					a.appearanceSection(k)
 					a.webSection(k)
+					a.sshSection(k)
 					a.vfoxSection(k)
 					a.updateSection(k)
 					a.configSection(k)

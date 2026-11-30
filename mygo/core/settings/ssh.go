@@ -81,6 +81,12 @@ func (h SSHHost) Address() string {
 	return user + host + ":" + strconv.Itoa(h.Port)
 }
 
+// HostName is the host of a destination, without its user: what a host that has
+// no name is called.
+func HostName(destination string) string {
+	return destination[strings.LastIndexByte(destination, '@')+1:]
+}
+
 // SameMachine reports whether h and other connect to the same machine in the same
 // way: their names may differ.
 func (h SSHHost) SameMachine(other SSHHost) bool {
@@ -199,7 +205,7 @@ func readSSHHosts(value interface{}) []SSHHost {
 			host.Port = int(port)
 		}
 		if host.Name == "" {
-			host.Name = host.Destination
+			host.Name = HostName(host.Destination)
 		}
 		if host.Valid() && !slices.ContainsFunc(hosts, func(h SSHHost) bool { return h.ID == host.ID }) {
 			hosts = append(hosts, host)

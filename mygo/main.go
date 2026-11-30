@@ -77,6 +77,7 @@ func main() {
 		ProfilesDir:   profile.ProfilesDir(settingsPath),
 		Catalog:       onlineProfiles(),
 		Discover:      discoverEnvironments(environment),
+		SSH:           sshHosts(environment),
 		FindCommands:  findCommands(environment),
 		FindInstalls:  findInstalls(environment),
 		VfoxReleases:  vfoxReleases(environment),
