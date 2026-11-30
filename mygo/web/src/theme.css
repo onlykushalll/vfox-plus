@@ -388,7 +388,8 @@ pre.log{background:#111;color:#e8e8e8;border-radius:12px;padding:12px;max-height
 .dialog.sheet h2 .ic{width:28px;height:28px;color:var(--m3-secondary)}
 .dialog p{margin:0 0 8px}
 .dialog .chiplabel{margin:0 4px 8px 0}
-#sheetBody{overflow-y:auto;min-height:0;flex:1;padding:2px}
+/* The room around what scrolls is that of the ring of the keyboard focus, which would be cut at its edges. */
+#sheetBody{overflow-y:auto;min-height:0;flex:1;padding:4px}
 .choices{max-height:46vh;overflow-y:auto;border-radius:20px}
 .choices .item{text-align:left;font:inherit}
 .choices .item>.lead{width:24px;flex:none}
