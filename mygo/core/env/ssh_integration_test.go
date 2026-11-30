@@ -1,0 +1,223 @@
+// Copyright 2026 Han Li and contributors
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//   http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//go:build linux
+
+package env_test
+
+// The real vfox on real hosts over SSH, which the OpenSSH client of this machine
+// reaches: with VFOX_PLUS_TEST_SSH_HOSTS set to destinations separated by commas,
+// each of which has the vfox of the tests, as CI sets them up on localhost
+// (.github/workflows/mygo.yml). Their server, on this machine, listens on the
+// port VFOX_PLUS_TEST_SSH_PORT, accepts the key of VFOX_PLUS_TEST_SSH_KEY, and
+// has the key that the file VFOX_PLUS_TEST_SSH_KNOWN_HOSTS lists. The test reads
+// no configuration of ssh but the one that it writes, installs a version in the
+// home of each host and writes a project in a directory of /tmp, so it is for
+// hosts made for it.
+
+import (
+	"context"
+	"errors"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+
+	core "github.com/version-fox/vfox-plus/mygo/core"
+	"github.com/version-fox/vfox-plus/mygo/core/env"
+	"github.com/version-fox/vfox-plus/mygo/core/settings"
+)
+
+// sshWithConfig runs ssh with the configuration of the test in place of those of
+// the user who runs it and of the system.
+type sshWithConfig struct{ config string }
+
+func (r sshWithConfig) arguments(executable string, args []string) []string {
+	if executable == "ssh" {
+		return append([]string{"-F", r.config}, args...)
+	}
+	return args
+}
+
+func (r sshWithConfig) Run(executable string, args []string, options core.ProcessOptions) (core.ProcessOutput, error) {
+	return core.OsProcessRunner{}.Run(executable, r.arguments(executable, args), options)
+}
+
+func (r sshWithConfig) Start(executable string, args []string, options core.ProcessOptions, listener core.ProcessListener) (core.RunningProcess, error) {
+	return core.OsProcessRunner{}.Start(executable, r.arguments(executable, args), options, listener)
+}
+
+// sshConfig writes a configuration of ssh that knows the keys of hosts that the
+// file knownHosts lists, and no others, and that uses no agent.
+func sshConfig(t *testing.T, knownHosts string) string {
+	t.Helper()
+	config := filepath.Join(t.TempDir(), "config")
+	text := "Host *\n  UserKnownHostsFile \"" + knownHosts + "\"\n  GlobalKnownHostsFile /dev/null\n  IdentityAgent none\n"
+	if err := os.WriteFile(config, []byte(text), 0o600); err != nil { //nolint:gosec // G703: the configuration of the test.
+		t.Fatal(err)
+	}
+	return config
+}
+
+// sshKey makes a key in directory and returns the file that holds it and its
+// public half, as a line of known hosts names it.
+func sshKey(t *testing.T, directory, name string) (file, public string) {
+	t.Helper()
+	file = filepath.Join(directory, name)
+	generate := exec.Command("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", file) //nolint:gosec // The ssh-keygen of the test.
+	if output, err := generate.CombinedOutput(); err != nil {
+		t.Fatalf("ssh-keygen: %v: %s", err, output)
+	}
+	text, err := os.ReadFile(file + ".pub") //nolint:gosec // The key that the test made.
+	if err != nil {
+		t.Fatal(err)
+	}
+	fields := strings.Fields(string(text))
+	return file, fields[0] + " " + fields[1]
+}
+
+func TestSSHHosts(t *testing.T) {
+	destinations := os.Getenv("VFOX_PLUS_TEST_SSH_HOSTS")
+	if destinations == "" {
+		t.Skip("set VFOX_PLUS_TEST_SSH_HOSTS to hosts with vfox to test with a real SSH server")
+	}
+	port, err := strconv.Atoi(os.Getenv("VFOX_PLUS_TEST_SSH_PORT"))
+	key, knownHosts := os.Getenv("VFOX_PLUS_TEST_SSH_KEY"), os.Getenv("VFOX_PLUS_TEST_SSH_KNOWN_HOSTS")
+	if err != nil || key == "" || knownHosts == "" {
+		t.Fatalf("set VFOX_PLUS_TEST_SSH_PORT, VFOX_PLUS_TEST_SSH_KEY and VFOX_PLUS_TEST_SSH_KNOWN_HOSTS: port %v", err)
+	}
+	config := sshConfig(t, knownHosts)
+	machine := func(config string) env.Host {
+		return env.Host{Runner: sshWithConfig{config}, Environment: hostEnvironment(), OS: "linux"}
+	}
+	specs := []settings.SSHHost{}
+	for i, destination := range strings.Split(destinations, ",") {
+		specs = append(specs, settings.SSHHost{
+			ID: "ssh:" + strconv.Itoa(i), Name: destination, Destination: destination, Port: port, IdentityFile: key,
+		})
+	}
+
+	for _, spec := range specs {
+		t.Run(spec.Destination, func(t *testing.T) {
+			ctx := context.Background()
+			host := env.NewSSHHost(machine(config), spec)
+			if _, err := host.Connect(ctx); !errors.Is(err, env.ErrNotRunning) {
+				t.Errorf("before the user connected: %v", err)
+			}
+			if err := host.Start(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if !host.Info().Running {
+				t.Error("the host that connected does not run")
+			}
+			connection, err := host.Connect(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			home := connection.Environment["HOME"]
+			if connection.Platform.OS != "linux" || connection.Executable == "" || home == "" || connection.Directory != home {
+				t.Fatalf("connection %+v", connection)
+			}
+
+			// The project is a directory with a space, which the user of the host may
+			// write.
+			project, err := os.MkdirTemp("/tmp", "vfox-plus ssh ")
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				if err := os.RemoveAll(project); err != nil {
+					t.Error(err)
+				}
+			})
+			if err := os.Chmod(project, 0o777); err != nil { //nolint:gosec // The user of the host writes it.
+				t.Fatal(err)
+			}
+			// The server of the SDK runs in a directory that the next host makes anew.
+			t.Cleanup(func() { run(t, connection, `rm -rf "$1"`, serverDirectory) })
+			exerciseVfox(t, environmentTest{
+				connection: connection,
+				copy: func(local, inside string) {
+					t.Helper()
+					scp := exec.Command("scp", "-q", "-B", "-F", config, "-P", strconv.Itoa(port), "-i", key, //nolint:gosec // The scp of the test.
+						"-o", "IdentitiesOnly=yes", local, spec.Destination+":"+inside)
+					if output, err := scp.CombinedOutput(); err != nil {
+						t.Fatalf("scp: %v: %s", err, output)
+					}
+				},
+				project: project, inside: project,
+			})
+		})
+	}
+
+	// Why the computer cannot connect to a host is told apart from what the real
+	// ssh says.
+	t.Run("failures", func(t *testing.T) {
+		directory := t.TempDir()
+		stranger, _ := sshKey(t, directory, "stranger")
+		_, another := sshKey(t, directory, "another")
+		write := func(name, text string) string {
+			file := filepath.Join(directory, name)
+			if err := os.WriteFile(file, []byte(text), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			return file
+		}
+		spec := specs[0]
+		_, address, found := strings.Cut(spec.Destination, "@")
+		if !found {
+			address = spec.Destination
+		}
+		if port != 22 {
+			address = "[" + address + "]:" + strconv.Itoa(port)
+		}
+		listener, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		closed := listener.Addr().(*net.TCPAddr).Port
+		if err := listener.Close(); err != nil {
+			t.Fatal(err)
+		}
+		refused, elsewhere := spec, spec
+		refused.IdentityFile = stranger
+		elsewhere.Port = closed
+		for name, c := range map[string]struct {
+			config string
+			spec   settings.SSHHost
+			want   env.SSHFailure
+		}{
+			"an unknown host key":   {sshConfig(t, write("none", "")), spec, env.SSHUnknownHostKey},
+			"a changed host key":    {sshConfig(t, write("changed", address+" "+another+"\n")), spec, env.SSHChangedHostKey},
+			"a key that is refused": {config, refused, env.SSHAuthentication},
+			"a port that is closed": {config, elsewhere, env.SSHUnreachable},
+		} {
+			t.Run(name, func(t *testing.T) {
+				host := env.NewSSHHost(machine(c.config), c.spec)
+				err := host.Start(context.Background())
+				var failure *env.SSHError
+				if !errors.As(err, &failure) {
+					t.Fatalf("got %v", err)
+				}
+				t.Log(failure)
+				if failure.Failure != c.want || !strings.HasSuffix(failure.Command, " "+c.spec.Destination) || host.Info().Running {
+					t.Errorf("failure %q, command %q, running %v", failure.Failure, failure.Command, host.Info().Running)
+				}
+			})
+		}
+	})
+}

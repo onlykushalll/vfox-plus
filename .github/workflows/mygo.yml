@@ -13,16 +13,16 @@
 # limitations under the License.
 
 # The application: formatting, golangci-lint and the unit tests (with
-# coverage gates), the real vfox in development containers of Docker and in a
-# distribution of WSL, the activation of vfox in each shell on Linux, macOS and
-# Windows, the end-to-end scenarios that drive the built application
-# (against captured output and against the real vfox, and its icon in the tray
-# against a stand-in for the host of the tray icons on Linux, against the GNOME
-# Shell of Ubuntu in a container, and against the taskbar on Windows), the Docker
-# image of the gateway (built, and run against the application as the people who use
-# it run it: it is not published), the Linux packages and the Windows MSIX bundle, and
-# the census of the screens of the desktop in the text engine of each platform (Linux, Windows
-# on x64 and on ARM, macOS).
+# coverage gates), the real vfox in development containers of Docker, in a
+# distribution of WSL and on hosts over SSH, the activation of vfox in each shell
+# on Linux, macOS and Windows, the end-to-end scenarios that drive the built
+# application (against captured output and against the real vfox, and its icon in
+# the tray against a stand-in for the host of the tray icons on Linux, against
+# the GNOME Shell of Ubuntu in a container, and against the taskbar on Windows),
+# the Docker image of the gateway (built, and run against the application as the
+# people who use it run it: it is not published), the Linux packages and the
+# Windows MSIX bundle, and the census of the screens of the desktop in the text
+# engine of each platform (Linux, Windows on x64 and on ARM, macOS).
 # shared/tooling/internal/runtask runs the same steps locally; keep them in sync.
 # The tool versions are in mygo/versions.env.
 name: mygo
@@ -462,6 +462,84 @@ jobs:
           if (-not (Select-String -Path "$work\output.txt" -Pattern '--- PASS: TestDistributionsOfWSL' -Quiet)) {
             throw "the test in the package did not run"
           }
+
+  ssh:
+    name: Run vfox on hosts over SSH
+    # The real ssh and a real OpenSSH server, which the job starts on localhost with keys that it makes, and the
+    # real vfox, on a host of each of three users, whose login shells are Bash, fish and tcsh and print a line
+    # before every command: the application connects to each, looks into it, runs vfox in it and cancels it, and
+    # says why it cannot connect to a host whose key is unknown or changed, that refuses the key or that does not
+    # answer (see mygo/core/env/ssh_integration_test.go). Forks do not run CI.
+    if: github.repository == 'version-fox/vfox-plus'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Read the pinned versions
+        run: grep -hE '^[A-Z0-9_]+=' mygo/versions.env >> "$GITHUB_ENV"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: mygo/go.sum
+      - name: Install the OpenSSH server and the shells
+        uses: ./.github/actions/install-linux-packages
+        with:
+          packages: openssh-server fish tcsh
+      - name: Install vfox
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          archive="vfox_${VFOX_VERSION}_linux_x86_64"
+          shared/scripts/download-release-asset.sh \
+            version-fox/vfox "v$VFOX_VERSION" "$archive.tar.gz" \
+            "$RUNNER_TEMP/$archive.tar.gz" "$VFOX_SHA256"
+          tar -xzf "$RUNNER_TEMP/$archive.tar.gz" -C "$RUNNER_TEMP"
+          sudo install -m 755 "$RUNNER_TEMP/$archive/vfox" /usr/local/bin/vfox
+      - name: Make the users and start an SSH server on localhost
+        # A server of its own, not the one of the system, which only the key that the job makes signs in to.
+        run: |
+          ssh="$RUNNER_TEMP/ssh"
+          mkdir -p "$ssh"
+          ssh-keygen -q -t ed25519 -N '' -f "$ssh/host_key"
+          ssh-keygen -q -t ed25519 -N '' -f "$ssh/key"
+          printf '[127.0.0.1]:2222 %s\n' "$(cut -d ' ' -f 1,2 "$ssh/host_key.pub")" > "$ssh/known_hosts"
+          for shell in bash fish tcsh; do
+            user="vfox-plus-$shell"
+            sudo useradd --create-home --shell "$(command -v "$shell")" "$user"
+            # A user without a password, whose account the server would refuse as a locked one.
+            sudo usermod --password '*' "$user"
+            sudo install -d -m 700 -o "$user" -g "$user" "/home/$user/.ssh"
+            sudo install -m 600 -o "$user" -g "$user" "$ssh/key.pub" "/home/$user/.ssh/authorized_keys"
+          done
+          # The startup files print before every command, which the application must tell apart from its output.
+          greeting='echo "Welcome to the host"'
+          sudo sed -i "1i $greeting" /home/vfox-plus-bash/.bashrc
+          sudo install -d -o vfox-plus-fish -g vfox-plus-fish /home/vfox-plus-fish/.config /home/vfox-plus-fish/.config/fish
+          echo "$greeting" | sudo -u vfox-plus-fish tee /home/vfox-plus-fish/.config/fish/config.fish > /dev/null
+          echo "$greeting" | sudo -u vfox-plus-tcsh tee /home/vfox-plus-tcsh/.tcshrc > /dev/null
+          printf '%s\n' 'Port 2222' 'ListenAddress 127.0.0.1' "HostKey $ssh/host_key" "PidFile $ssh/sshd.pid" \
+            'UsePAM no' 'PasswordAuthentication no' 'KbdInteractiveAuthentication no' 'Subsystem sftp internal-sftp' \
+            > "$ssh/sshd_config"
+          # The directory that the server needs to separate its privileges, which the service of the system makes.
+          sudo mkdir -p /run/sshd
+          sudo /usr/sbin/sshd -f "$ssh/sshd_config" -E "$ssh/sshd.log"
+          for _ in $(seq 50); do
+            if ssh-keyscan -p 2222 127.0.0.1 > /dev/null 2>&1; then exit 0; fi
+            sleep 0.2
+          done
+          echo "the SSH server does not answer" >&2
+          exit 1
+      - name: Test the application with the hosts
+        working-directory: mygo
+        env:
+          VFOX_PLUS_TEST_SSH_HOSTS: vfox-plus-bash@127.0.0.1,vfox-plus-fish@127.0.0.1,vfox-plus-tcsh@127.0.0.1
+          VFOX_PLUS_TEST_SSH_PORT: "2222"
+        run: |
+          VFOX_PLUS_TEST_SSH_KEY="$RUNNER_TEMP/ssh/key" VFOX_PLUS_TEST_SSH_KNOWN_HOSTS="$RUNNER_TEMP/ssh/known_hosts" \
+            go test -run TestSSHHosts -count=1 -v ./core/env/
+      - name: Show what the SSH server said
+        if: failure()
+        run: sudo cat "$RUNNER_TEMP/ssh/sshd.log" || true
 
   activations:
     name: Activate vfox in each shell (${{ matrix.os }})
