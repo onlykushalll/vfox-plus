@@ -34,19 +34,42 @@ settings and tasks.
 ## Overview
 
 - The vfox version and where its executable was found, with a refresh button.
-- **Activity**: while there is any, an installation travels on a conveyor from station to station as vfox
-  reaches its stages (resolve, download, verify, unpack) to the shelf of versions, with the tasks that are
-  running or waiting under it.
-- **Needs attention**: the projects that miss versions, with **Install** for those that
-  installing puts right, and the health of vfox and the installed SDKs, with **Check
-  health**, **Adopt** and **Reinstall** where `vfox doctor` finds drift or old installs.
-- **In use**: a map of your projects and the global versions, the versions that they use and the
-  plugins, which a drag turns; or, from **List**, the plugins that have a version in use and your projects
-  with the version of each of their tools. A press on a node or a row opens it.
-- How to use the versions in a terminal: choose your shell (Bash, Zsh, fish,
-  PowerShell, Nushell or Clink; yours comes first) for the line to add to its
-  startup file, or the command to run, with a copy button.
+- **Activity**: while there is any, the installations that run, with the stage that vfox is at (resolve,
+  download, verify, unpack) and how far the download has come, and the tasks that are running or waiting
+  under them. The header chooses how they are pictured: a **Conveyor**, which carries each from station to
+  station to the shelf of versions, an **Orbit** of the stages, a **Loom** that weaves a row for each,
+  canal **Locks** that fill stage by stage, or a **Rhythm** of notes.
+- **Needs attention**: the projects that miss versions, with **Install** for those that installing puts
+  right; how many [SDKs of this computer](#sdks-of-this-computer) vfox does not manage yet, with **View**;
+  and the health of vfox and the installed SDKs. Each finding says what it is, such as that
+  `flutter@3.47.7-x64` changed, which `flutter upgrade` does to a version that vfox installed, and offers
+  what can be done about it: **Reinstall**, **Adopt**, **Unlink**, **Install**, **Add plugin** or
+  **Remove alias**, asking before anything is removed (vfox removes the old copy before it reinstalls). Press
+  one for what changed and what vfox suggests. **Check health** asks vfox again.
+- **In use**: a map of what is in use drawn as a watershed, with your plugins as springs, the versions that
+  are used as pools and your projects and the global versions as islands, joined by rivers, which a drag
+  turns; or, from **List**, the plugins that have a version in use and your projects with the version of
+  each of their tools. A press on a node or a row opens it.
+- **Terminals**: the shells of the computer, such as PowerShell 7, Windows PowerShell, Command Prompt, Git
+  Bash, Nushell and the distributions of WSL on Windows, and Bash, Zsh, fish, Nushell and PowerShell on
+  Linux and macOS, with whether vfox is activated in each. Open one for the line to add to its startup file,
+  or the command to run, with a copy button, and for what keeps vfox from it, such as the execution policy
+  of PowerShell. **Activate** writes it for you once you agree, naming the file that changes; Clink is set up
+  by hand. A distribution of WSL opens its [environment](#environments), with shells of its own.
 - **Recent tasks**, when nothing is running.
+
+## SDKs of this computer
+
+vfox-plus asks every plugin that can look (`vfox link --detect`, which changes nothing) what the computer has
+besides the versions of vfox, and lists it on **SDKs on this computer**, which **View** on the overview and the
+globe-and-magnifier icon of the toolchain open:
+
+- **Link** links one; select several and **Link selected** links them one after another. Where vfox has a
+  version or an alias of that name, you are asked for another name.
+- **Plugins to add** offers the plugins whose commands are on the `PATH` but which are not added.
+- Plugins that cannot look, or whose look failed, offer **Link a folder**. vfox 1.1.0 on Windows cannot look
+  with the java and golang plugins, so link their folders.
+- **Left out** says why vfox leaves an install out, such as a version of that name that is already installed.
 
 ## Projects
 
@@ -67,8 +90,9 @@ suggested folders only.
 
 ## Toolchain
 
-A list of your installed plugins with their current version, with **Update all plugins**
-and **Add plugin**, which opens the registry. Pick a plugin to see its detail: description,
+A list of your installed plugins with their current version, with **Update all plugins**,
+**Add plugin**, which opens the registry, and the icon that opens the
+[SDKs of this computer](#sdks-of-this-computer). Pick a plugin to see its detail: description,
 homepage, **Add version**, and, for the plugins that the application knows (see
 [Java, Node.js, Flutter, Gradle, Go and Python](#java-nodejs-flutter-gradle-go-and-python)),
 two tabs, **Versions** and **Options**.
@@ -78,8 +102,10 @@ On a wide window the detail is always open, the plugin in use until you pick ano
 used: **Global**, **In** *project*, **Linked**, **Copy of** a version, and `@alias`. The
 current version is marked; the others offer to become the global default. Each version can
 also be pinned to a project (in its own directory), have its install path
-copied, be reinstalled with a fresh copy, be named an alias, or be uninstalled.
-Linked versions show the folder that they point at; uninstalling one removes the link only.
+copied, be reinstalled with a fresh copy (after a confirmation), be named an alias, or be
+uninstalled. Linked versions show the folder that they point at; uninstalling one removes the
+link only. A version that the health check finds wrong is tagged, such as **Changed**, and its
+menu has **Details**.
 Aliases work wherever a version does; the **Options** tab lists, names and removes them.
 Removing the plugin itself deletes all its versions, after a confirmation.
 
@@ -470,9 +496,10 @@ cleared. When a task finishes while you look at another page, a message reports 
   own) and extra environment variables such as download mirrors.
 - **vfox configuration**: proxy, registry, storage directory, legacy version
   files, caches and timeouts, diagnostics (`diagnostics.onUse`) and PATH order
-  (`path.mode` baseline by default, `path.preserve`) — switches, menus and
-  text fields; clearing a field resets it. Aliases (`vfox alias`) and linked
-  versions (`vfox link`) are read from vfox itself.
+  (`path.mode` baseline by default) — switches, menus and text fields; clearing a field resets
+  it. `path.preserve` and `diagnostics.ignore` hold lists, which `vfox config` cannot set: edit
+  them in `config.yaml`, or reset them. Aliases (`vfox alias`) and linked versions
+  (`vfox link`) are read from vfox itself.
 - **About**: version, source code and dependency licenses.
 
 ## When vfox is missing

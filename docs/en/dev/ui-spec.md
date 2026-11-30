@@ -124,26 +124,35 @@ Settings stay reachable in every case. This is the computer's vfox; the others s
   a refresh button that lists the plugins and asks about the projects again.
 - `overviewActivity`, while an installation is queued or runs, or has ended since the
   application started, or other tasks are queued or run: the
-  [conveyor](design-system.md#pictures) of the installations of every environment, which
-  opens the [list of the tasks](#tasks), with the stages of the installation that it shows
-  as a row of chips under it (resolve, download with its percentage, verify, unpack and
-  installed, with those that are over, the current one and the one that failed or was
+  [picture](design-system.md#pictures) of the installations of every environment in the
+  mode that the person chose at the header (`activityConveyor`, `activityOrbit`,
+  `activityLoom`, `activityLocks` or `activityRhythm`; `activityView` names the choice),
+  which opens the [list of the tasks](#tasks), with the stages of the installation that it
+  shows as a row of chips under it (resolve, download with its percentage, verify, unpack
+  and installed, with those that are over, the current one and the one that failed or was
   cancelled marked), and the tasks that are queued or running as rows of the list of the
-  tasks, with `tasksAll` at the header. Without an installation there is no conveyor.
+  tasks, with `tasksAll` at the header. Without an installation there is no picture and no
+  choice of one.
 - `overviewAttention`:
   - an item for each [project](#projects) that misses versions: `overviewMissing`, the
     missing versions (`golang 1.27.0, nodejs 22`) and, when installing puts some of them
     right, `overviewInstall`. Tapping it opens the project;
+  - when the plugins find [SDKs of the system](#sdks-of-the-system) that vfox does not
+    manage yet, `systemOverview` with their number and `systemView`, which opens their page;
   - the health of vfox and of the installed SDKs, from `vfox doctor --json` (see
     [the CLI contract](vfox-cli-contract.md#health-aliases-and-linked-versions)). vfox is
-    asked by itself the first time, again when a task finishes, and by the button of the
-    header. There is an item for each of the first five findings: its message,
-    `<plugin>@<version> · <severity>` and, for `sdk.no-receipt`, `doctorAdopt`
-    (`vfox doctor --adopt <plugin>@<version>`), for `sdk.drift`, `versionReinstall`;
+    asked by itself the first time, again when a task finishes, by the button of the header
+    and, on the desktop, when the window gets the focus again and the report is older than a
+    minute. There is an item for each of the first five findings: the avatar of its plugin (the
+    icon `health` for one about no plugin), what it is in a few words in the language of the
+    application (`findingTitle…`, with `<plugin>@<version>`; the message of vfox for a check
+    that the application does not know), its severity (`findingSeverityError`,
+    `findingSeverityWarning`, `findingSeverityNotice`) and, at its end, what the application
+    can do about it, when it can (see [findings](#findings)). A press shows its details.
     `doctorProblems` counts them all. What vfox finds about the process that asked, that
-    its shell is not activated, is not among them (the card below shows how to activate a
-    terminal). A failure to ask shows its message with `doctorCheck`;
-  - with nothing to report, one item, `doctorNoProblems`, with `doctorCheck`.
+    its shell is not activated, is not among them (the [terminals](#terminals) below show where
+    vfox is activated). A failure to ask shows its message with `doctorCheck`;
+  - with nothing else to report, one item, `doctorNoProblems`, with `doctorCheck`.
 
   A vfox that is [read only](#environments) has no health check: the group is then there
   only when a project misses versions.
@@ -156,21 +165,96 @@ Settings stay reachable in every case. This is the computer's vfox; the others s
   (`homeActiveEmpty` without any), and then each project that has a `.vfox.toml`, with the
   version of each of its tools, a `✕` after a missing one, which opens it. Where there is
   nothing to draw, the lists are shown without the choice.
-- A card that says how a terminal comes to use these versions (`homeShellTitle`):
-  a dropdown of the shells of the machine, the one that `SHELL` names first, or the
-  usual one of the system (PowerShell on Windows, Zsh on macOS, Bash elsewhere;
-  see [the CLI contract](vfox-cli-contract.md#activating-a-shell)), and for the
-  chosen shell an instruction, the command with a copy button and, for Clink, a
-  button that opens its script (`homeShellGetScript`). The instruction is
-  `homeShellBody` for a line of a startup file (`~/.bashrc`, `~/.zshrc`,
-  `~/.config/fish/config.fish`, `$PROFILE`), `homeShellOnce` for Nushell, whose
-  command is run once, and `homeShellScript` for Clink. The choice is not
-  remembered.
+- The [terminals](#terminals) of the machine (`shellsTitle`).
 - `overviewRecent`, while nothing is queued or running: the three latest finished tasks,
   with `tasksAll`.
 
 The page has no counts of what the lists hold and no shortcut to a page that the
 navigation reaches.
+
+### Terminals
+
+The shells of the environment, as the application
+[finds them](vfox-cli-contract.md#finding-shells), the default one first, in a segmented
+list with a refresh button at its header: looking happens when the overview first shows
+them, again after the vfox in use or the distributions of WSL change, and, on the desktop,
+when the window gets the focus and the list is older than a minute. A shell shows an avatar
+of its name, its name and version (`shellCommandPrompt` for cmd, `<distribution> (WSL)`),
+and whether vfox is activated: `shellStateActive`, `shellStateInactive`,
+`shellStateNotNeeded`, `shellStateUnknown`, `shellStateNotRunning` or `shellStateWsl`; the
+default shell is tagged `shellDefault`, and one that something keeps from reading its
+activation `shellNeedsStep`.
+
+- At its end, a filled mark (`current`) where vfox is activated, or `shellActivate` where
+  the application can activate it, then a button that opens it (`shellDetails`).
+- An open shell shows its program, the file that activates vfox (`shellActivatedIn`) or the
+  instruction and command of its [activation](vfox-cli-contract.md#activating-a-shell)
+  with a copy button (`homeShellBody` for a line of a startup file, `homeShellOnce` for
+  Nushell, `homeShellScript` and `homeShellGetScript` for Clink), and its notes
+  (`shellNote…`), each with its command to copy.
+- `shellActivate` asks first (`shellActivateTitle`, naming the file in `shellActivateFile`
+  or the command that runs once in `shellActivateOnce`), then
+  [writes the activation](vfox-cli-contract.md#activating-on-request) and says whether
+  new windows use the versions (`shellActivated`), whether something still keeps them from
+  it (`shellActivatedBlocked`, with the shell open), or why it failed
+  (`shellActivateFailed`).
+- A distribution of WSL opens its [environment](#environments), whose overview lists its
+  own shells.
+
+The web interface and the phone app list the same shells with the same words, without
+`shellActivate`: they copy the commands. The phone app shows a card with the activations of
+the [inventory](remote-protocol.md#inventory) for a computer whose vfox+ does not list
+shells.
+
+### Findings
+
+What the application can do about a finding, the same in every interface
+([`vfox.DoctorFinding.Action`](vfox-cli-contract.md#health-aliases-and-linked-versions)):
+`versionReinstall` for an installed version that changed or lost its commands, `doctorAdopt`
+for one without a record, `findingUnlink` for a link whose folder is gone, `overviewInstall`
+for an installation that did not finish, `systemAddPlugin` for versions whose plugin is
+missing, `findingUnsetAlias` for an alias that names nothing, and nothing for the rest, a
+linked SDK that changed among them. What removes something asks first: reinstalling
+(`findingReinstallTitle`, `findingReinstallBody`: vfox removes the old copy first, so a
+download that fails leaves no version), unlinking (`findingUnlinkTitle`) and removing an
+alias (`findingUnsetAliasTitle`).
+
+The details of a finding, a dialog titled `<plugin>@<version>` with the icon `health`, show
+vfox's message, for a version that changed `findingChanges` (each fact, such as the commit
+of a Flutter checkout, as it was and is: `findingChange`), and `findingHints` with the hints
+and the commands that vfox suggests, each with a copy button; the button of what the
+application can do stands beside `actionClose`.
+
+## SDKs of the system
+
+The SDKs that the environment has besides those that vfox installed: what every added
+plugin finds (`vfox link --detect`, which links nothing; see
+[the CLI contract](vfox-cli-contract.md#sdks-on-the-machine)), and the plugins that could be
+added, because commands that their [profiles](profiles.md) name are on the PATH. The page
+`systemTitle` / `systemSubtitle`, which `systemView` on the overview and the icon `detect`
+of the toolchain open, has a back button to the toolchain, a refresh button (a loading
+indicator while plugins look) and, when SDKs are selected, `systemLinkSelected`. A few
+plugins look at once; the page says which do (`systemScanning…`), and fills as they end.
+
+- `systemFound`: each SDK that vfox can link, with its plugin and version, its folder and
+  the plugin's note, and `detectLink`, which queues `vfox link`. A press selects it (its
+  avatar turns into a check mark), `systemSelectAll` / `systemSelectNone` select all or
+  none, and `systemLinkSelected` asks (`systemLinkTitle`, with the list) and links them one
+  at a time. A name that vfox cannot take (an installed version, a linked one, an alias)
+  opens the [link dialog](#choices-and-names) with the reason (`linkProblem…`), the folder
+  and the name `<version>-system`.
+- `systemNone` when the plugins find nothing, and `systemNoPlugins` with `navAddPlugin`
+  when there is no plugin.
+- `systemSuggestions`: each plugin that could be added, with the commands that were found
+  (`systemSuggestion`) and `systemAddPlugin`.
+- `systemFailed`: the plugins whose look failed, with the reason
+  (`detectBrokenOnWindows` for what vfox 1.1.0 cannot run on Windows), a retry and
+  `systemLinkFolder`; `systemUnsupported`: the plugins that cannot look, with
+  `systemLinkFolder`.
+- `systemSkipped`: what vfox leaves out, with why (`systemSkippedInstalled`,
+  `systemSkippedLinked`, `systemSkippedAlias` or vfox's sentence).
+
+A vfox that is read only is not asked.
 
 ## Projects
 
@@ -230,7 +314,8 @@ has a back button.
 ### List
 
 - Header `navToolchain` with a refresh button, *Update all plugins* (`pluginsUpdateAll`,
-  a loading indicator while it runs) and `navAddPlugin`, which opens the
+  a loading indicator while it runs), the icon button `systemTitle` (icon `detect`), which
+  opens the [SDKs of the system](#sdks-of-the-system), and `navAddPlugin`, which opens the
   [plugin registry](#plugin-registry), and a search bar (`sdksSearchHint`) that filters
   by name.
 - A segmented list of the installed plugins: avatar, name, current version
@@ -256,7 +341,10 @@ has a back button.
 **Versions** lists the installed versions, newest first, each with tags that say how it is
 used: `versionGlobal` for the current one, `versionInProject` for each project that uses
 it, `versionLinked` (the second line ends with the folder that it points at),
-`versionCopyOf`, and `@<alias>` for each alias.
+`versionCopyOf`, and `@<alias>` for each alias. A version that the health check finds wrong
+is tagged, with the icon `warning`, `driftTag` for one that changed and its severity for the
+others, and its menu starts with `findingDetails`, which shows the
+[finding](#findings).
 
 - The current version has a filled `current` icon and an emphasized label; its menu offers
   `versionUseInProject`, `versionUnuse`, `versionCopyPath`, `versionReinstall`
@@ -363,6 +451,9 @@ are its chips):
   versions that will be deleted), destructive confirmation `sdkRemoveConfirm`.
 - Uninstalling: `versionUninstallTitle` with `versionUninstallBody`, or
   `versionUninstallCurrentBody` for the current version.
+- Reinstalling a version: `findingReinstallTitle` with `findingReinstallBody`, destructive
+  confirmation `versionReinstall`. A linked version, which vfox does not own, is not
+  offered it.
 - Using in a project: `useProjectTitle` / `useProjectBody`, a directory field
   with a browse button; the directory must exist (`useProjectInvalid`).
 
@@ -515,9 +606,10 @@ Grouped in segmented lists:
   (among them `diagnostics.onUse`), a menu for `legacyVersionFile.strategy` and for
   `path.mode` (`pathModeLegacy`, `pathModeBaseline`, `pathModeAggressive`), text fields
   (saved on Enter or when leaving the field; clearing a field resets the key) for the
-  rest, `path.preserve` and `diagnostics.ignore` among them, which hold lists in JSON,
-  and `configOther` for keys the GUI does not know. `aliases` is not edited here: the
-  aliases of a plugin are in its options.
+  rest, and `configOther` for keys the GUI does not know. A key that holds a list or a
+  table, such as `path.preserve` or `diagnostics.ignore`, which `vfox config` cannot set,
+  is shown as vfox prints it, with `configListReadOnly` and, when it is not empty,
+  `actionReset`. `aliases` is not edited here: the aliases of a plugin are in its options.
 - **About**: application name, version and license, links to the source code
   and the vfox documentation, and the open-source licenses of the dependencies,
   including the bundled Material Symbols icons (Apache-2.0, Google).
@@ -569,9 +661,12 @@ interface language is a preference of the phone's own, which changes only its sc
 system's languages, or is one of English and Simplified Chinese.
 
 The overview draws the same [pictures](design-system.md#pictures) as the desktop's, from the computer's
-[scene](remote-protocol.md#scene): the conveyor of the installations with its stages under its activity, and
-the map of what is in use or the lists, which the phone chooses between and keeps. A finger turns a picture
-sideways only, so that a swipe up or down on it scrolls the page. A computer with an older vfox+ answers no
-scene, and the overview then has the rows of the tasks and the lists alone.
+[scene](remote-protocol.md#scene): the installations in the mode that the phone chooses and keeps, with their
+stages under it, and the map of what is in use or the lists, which the phone chooses between and keeps too. A
+finger turns a picture sideways only, so that a swipe up or down on it scrolls the page. A computer with an
+older vfox+ answers no scene, and the overview then has the rows of the tasks and the lists alone.
+
+The overview lists the [findings](#findings), the [SDKs of the system](#sdks-of-the-system), whose page the
+icon `detect` of the toolchain opens too, and the [terminals](#terminals) of the computer.
 
 Its components, colours, shapes and springs are the desktop's; see [the design system](design-system.md#phone-app).

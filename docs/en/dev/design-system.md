@@ -146,11 +146,11 @@ person to understand, to judge or to act; what the layout already says is not sa
 ### Budgets
 
 The census of a screen is taken by `webheap -audit` for the web interface, and by `TestTheScreensAreWithinTheBudgets` for the desktop application
-([how to take them](contributing.md#auditing-the-interface)). The test draws 72 scenes in
+([how to take them](contributing.md#auditing-the-interface)). The test draws 81 scenes in
 fourteen windows: 1280 dp wide in the light and in the dark theme, 700, 412 and 360 dp wide (the
 narrowest that the application opens in), with the text that the system makes larger, 130 % and
 150 % at 360 dp, 150 % at 412 dp, and 200 % at 360, 700 and 1280 dp, and in Chinese, 360 dp wide at
-100 % and at 200 %, and 1280 dp wide. The 30 screens that are a dialog, a menu or a tooltip are drawn in three windows more, the
+100 % and at 200 %, and 1280 dp wide. The 34 screens that are a dialog, a menu or a tooltip are drawn in three windows more, the
 shortest that the application opens in, 360 by 480 dp, at 100 % and at 200 %, and a window as short and 1280 dp wide: the
 screen is reached in a window as tall as it needs, and the window is made shorter, as a person makes it, and a menu is opened
 from a button that has been scrolled to. What a dialog has below its fold is counted there, too: its content is scrolled to its end,
@@ -370,42 +370,62 @@ A frame has 8.3 ms at 120 Hz, and every client keeps within it:
 The [overview](ui-spec.md#overview) draws two pictures, on the desktop and in the phone app with the
 painter of mygo (`mygo/ui/picture`) and in the web interface on a canvas, from the same scene
 (`mygo/core/scene`, which `mygo/state/scene` lays out and [`/api/scene`](remote-protocol.md#scene)
-answers). They are soft solids and shapes of Material 3 Expressive seen from above at an angle, in the
-colour roles of the scheme, so that they follow the seed colour and the dark theme. A drag turns either
-of them around its vertical axis, and the map from above too; a turned view goes on for a moment when it
-is let go, on a spring, and a drag opens nothing. The phone app, and the web interface on a touch screen,
-turn them sideways only, so that a vertical swipe scrolls the page.
+answers): the installations on their way, and a map of what is in use. They are soft solids and shapes
+of Material 3 Expressive in the colour roles of the scheme, so that they follow the seed colour and the
+dark theme. A drag turns the conveyor around its vertical axis, and the map around it and from above; a
+turned view goes on for a moment when it is let go, on a spring, and a drag opens nothing. The phone
+app, and the web interface on a touch screen, turn them sideways only, so that a vertical swipe scrolls
+the page.
 
-**The conveyor** carries the installation that runs from station to station as vfox says
-that it reaches them: resolve, download, verify and unpack. The sign of a station is a
-circle that morphs into a nine-sided cookie while its stage runs, into a sun once it is
-over, and into a soft burst where it failed, with the name of the stage over it; a wavy
-ring around the sign of the download shows how far it is. The parcel carries the avatar of
-the plugin, fills with the download, is checked by a beam, opens as it unpacks, and what
-it holds flies to the shelf, where the version lands with confetti; where it failed, it
-shakes and slides into a bin. Its name and version are under it. Installations that wait
-stand at the start of the belt, and the shelf holds the versions installed before. On a
-narrow window the view follows the parcel.
+**The activity** pictures the installation that runs, or else the one that ended last, at the stage that
+vfox said it reached (resolve, download, verify, unpack and done), with how far its download has come
+and how many installations wait. The person chooses one of five modes in the header of the activity, with
+a connected button group or, where there is no room for it, a tonal icon button with a menu, and the
+choice is kept: by the desktop in its settings (`activityView`), by the phone app on the phone and by the
+web interface in the browser. A press opens the list of the tasks.
 
-**The map** lays an environment out in three planes: the projects and the global versions
-on top, the versions that they use in the middle and the plugins at the bottom, each linked
-to what it uses. A plane with more than six nodes stands them in rows, in a zigzag from
-side to side. What is missing is drawn in the error colour with dashed links, what
-installs in the tertiary colour with a spinner. Pointing at a node, or moving to it with
-the arrows of the keyboard (left and right through the nodes of a plane from one side to
-the other, up and down to the nearest node of the next), lights the nodes that it uses and
-those that use it and fades the others; a press, Enter or Space opens it. The map is
-turned between 13° and 54° from above and 57° to either side, and shrinks as far as it
-takes to stay whole.
+- **Conveyor**, the first: the parcel goes from station to station. The sign of a station is a circle
+  that morphs into a nine-sided cookie while its stage runs, into a sun once it is over, and into a soft
+  burst where it failed, with the name of the stage over it; a wavy ring around the sign of the download
+  shows how far it is. The parcel carries the avatar of the plugin, fills with the download, is checked
+  by a beam, opens as it unpacks, and what it holds flies to the shelf, where the version lands with
+  confetti; where it failed, it shakes and slides into a bin. Installations that wait stand at the start
+  of the belt, and the shelf holds the versions installed before. On a narrow window the view follows the
+  parcel.
+- **Orbit**: the stages are the arcs of a ring that turns so that the one that runs is on top; the shape
+  in its middle morphs while it works, with the wavy ring of the download around it, and the
+  installations that wait go round on an ellipse.
+- **Loom**: each installation weaves a row across the warp, the one that runs with its shuttle as far as
+  it has come; the rows of those that ended keep what became of them, whole where it succeeded, broken
+  where it failed, short where it was cancelled.
+- **Locks**, in the language of the map: the installation is a boat that goes through four locks, one for
+  each stage, whose water rises as the stage goes on, in the download as far as it has come; each gate
+  lowers as the stage is over, and the boat ends in the reservoir of the versions. Where it failed, it
+  sinks.
+- **Rhythm**: a lane for each stage, down which notes fall to a line, where they burst into shapes. Notes
+  fall in the lane of the stage that runs, faster while it downloads, and one more for each line that
+  vfox says, which is written under the lanes.
 
-Motion follows the [springs](#motion). Frames are drawn only while something moves, 30 a
-second for what moves for as long as an installation runs; with less motion the pictures
-stand still and show each stage as it is reached.
+**The map** is a watershed: the plugins are springs at the back, the versions that are used pools on the
+way, and the projects and the global versions islands at the front, joined by rivers. A missing version
+is a dry bed, and a version that installs fills its bed as far as its installation has come, in the
+tertiary colour, with a spinner. A band with more than six nodes stands them in rows, in a zigzag from
+side to side. Pointing at a node, or moving to it with the arrows of the keyboard (left and right through
+the nodes of a band from one side to the other, up and down to the nearest node of the next), lights the
+nodes that it uses and those that use it and fades the others; a press, Enter or Space opens it. The map
+starts facing straight on, is turned between 21° and 62° from above (a narrow window looks further down)
+and 52° to either side, and shrinks as far as it takes to stay whole.
+
+Motion follows the [springs](#motion), and frames are drawn only while something moves: 30 a second for
+what the activity moves while an installation runs or ends, and 24 a second while the water of the map
+flows, which it does for 6 s after it flowed in over 1.4 s as the map appears, while the pointer or the
+keyboard is on the map, and while something installs. A page at rest draws nothing, and with less motion
+the pictures stand still and show each stage as it is reached.
 
 The text of a picture grows with the text of the system (in the web interface, with the font
 size of the root element of the page) up to 130 %, beyond which names would meet one
 another. What the pictures say is beside them in text that grows without
-limit: the stages under the conveyor, and the lists of what is in use. A picture takes
+limit: the stages under the activity, and the lists of what is in use. A picture takes
 the keyboard focus, with its ring, and its accessible name says what it shows, which for
 the map includes the node that the keyboard is on.
 

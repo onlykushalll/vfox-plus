@@ -77,7 +77,7 @@ other environment has them under `/api/environments/<id>/`, with its ID URL-enco
 | `GET /api/environments` | The environments, the computer first, then those that the last [discovery](environments.md#discovery) found: `{environments, discovering}`. |
 | `POST /api/environments/refresh` | Look for them again (same-origin) and answer the list; `504` when that takes more than two minutes. |
 | `POST /api/environments/<id>/start` | Start an environment that does not run (same-origin), and answer the list once it runs. A failure answers `502` with `{"error": "…"}`; the computer and an unknown ID `404`. |
-| `/api/environments/<id>/inventory`, `…/sdks/<name>/…`, `…/projects`, `…/projects/install`, `…/scene`, `…/system`, `…/doctor`, `…/tasks`, `…/tasks/…`, `…/plugins`, `…/settings`, `…/config` | The route of that name below, of the environment. An unknown ID answers `404`. |
+| `/api/environments/<id>/inventory`, `…/sdks/<name>/…`, `…/projects`, `…/projects/install`, `…/scene`, `…/system`, `…/shells`, `…/doctor`, `…/tasks`, `…/tasks/…`, `…/plugins`, `…/settings`, `…/config` | The route of that name below, of the environment. An unknown ID answers `404`. |
 
 An environment is
 `{id, kind, name, detail?, project?, running, starting?, vfox?}`, such as
@@ -322,6 +322,41 @@ The application keeps what it found until something changes it: a task that chan
 plugins that it touched as out of date, and the next request looks with them again; a change of the vfox executable,
 of its configuration or of the settings of the environment forgets everything.
 
+## Shells
+
+`GET /api/shells` (session) answers the shells of the environment and whether vfox is activated in each, as the
+application finds them (see [finding shells](vfox-cli-contract.md#finding-shells) and
+[activation state](vfox-cli-contract.md#activation-state)). The route only reads: the application alone activates
+vfox in a shell, on its own machine, once the person agrees, so another device shows how to activate one and copies
+the command. As the [SDKs of the system](#sdks-of-the-system), it does not wait for the look: it starts one when
+nothing is known, and answers what is known now; the [events](#events) say `shells` when that changes.
+`?refresh=true` looks again.
+
+```json
+{"vfox": {"availability": "ready", "version": "1.1.0", "activations": []}, "loading": false, "loaded": true,
+ "shells": [
+  {"id": "pwsh:c:\\program files\\powershell\\7\\pwsh.exe", "family": "powershell", "name": "PowerShell 7",
+   "path": "C:\\Program Files\\PowerShell\\7\\pwsh.exe", "version": "7.5.4", "default": true, "vfoxShell": "pwsh",
+   "kind": "startup", "file": "C:\\Users\\u\\Documents\\PowerShell\\Microsoft.PowerShell_profile.ps1",
+   "command": "Invoke-Expression \"$(vfox activate pwsh)\"", "state": "active",
+   "activatedIn": "C:\\Users\\u\\Documents\\PowerShell\\Microsoft.PowerShell_profile.ps1"},
+  {"id": "wsl:Ubuntu", "family": "wsl", "name": "Ubuntu", "state": "unknown", "environment": "wsl:Ubuntu"}]}
+```
+
+- `vfox` is as in the [inventory](#inventory). The shells of another environment than the computer are looked for
+  only while its vfox answers; the computer's are looked for whatever its vfox.
+- `loading` is true while a look runs, and `loaded` once one found the shells; `error` says why the latest look failed,
+  while `shells` keeps what was found before.
+- A shell is `{id, family, name, path?, version?, default?, vfoxShell?, kind?, file?, command?, url?, state,
+  activatedIn?, notes?, environment?}`: `family` is `powershell`, `windowsPowershell`, `cmd`, `gitBash`, `bash`,
+  `zsh`, `fish`, `nushell` or `wsl`; `state` is one of the [activation states](vfox-cli-contract.md#activation-state);
+  `kind`, `file`, `command` and `url` say how to activate it, as an activation of the [inventory](#inventory) does;
+  `activatedIn` is the file that activates vfox, also where the shell does not read it; a distribution of WSL names its
+  `environment`.
+- A note is `{kind, file?, command?, value?}`, with `kind` `executionPolicy`, `loginFile`, `mintty`, `globalOnly`,
+  `clinkNotStarted`, `scriptMissing`, `unreadable` or `zdotdir`; the client says it in its language. The kinds
+  `executionPolicy`, `loginFile`, `clinkNotStarted` and `scriptMissing` keep an activation from taking effect.
+
 ## Health
 
 `GET /api/doctor[?sdk=<name>[&version=<version>]]` (session) answers the health of vfox and of the installed SDKs,
@@ -446,12 +481,13 @@ changes. Methods other than `GET` answer `405`.
 ## Events
 
 `GET /api/events` (session) is a server-sent-events stream. Messages are
-`event: <kind>` with a JSON payload, `{}` but for `inventory`, `vfox`, `projects` and `system` of another
+`event: <kind>` with a JSON payload, `{}` but for `inventory`, `vfox`, `projects`, `system` and `shells` of another
 environment than the computer, which name it: `{"environment": "<id>"}`. The
 client refetches what changed. Kinds: `hello` (after connecting), `task`,
 `inventory`, `vfox`, `projects` (the projects of an environment, or what vfox says of one, changed),
 `system` (what is known of the [SDKs of the system](#sdks-of-the-system) changed, which happens as each plugin
-ends its look, and when something puts what was found out of date), `environments` (the list of environments, or
+ends its look, and when something puts what was found out of date), `shells` (what is known of the
+[shells](#shells) changed), `environments` (the list of environments, or
 whether they are being looked for, changed) and `web` (the connections of other devices, or the seed of the
 [theme](#theme), changed). A
 `: ping` heartbeat comment every 25 seconds keeps proxies from closing idle

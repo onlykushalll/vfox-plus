@@ -56,7 +56,7 @@ vfox 运行在电脑上，以及电脑能进入的[运行环境](environments.md
 | `GET /api/environments` | 运行环境列表，电脑本身在前，其后是上一次[发现](environments.md#发现)找到的环境：`{environments, discovering}`。 |
 | `POST /api/environments/refresh` | 重新查找（需同源）并返回列表；超过两分钟返回 `504`。 |
 | `POST /api/environments/<id>/start` | 启动未运行的环境（需同源），运行后返回列表。失败返回 `502` 与 `{"error": "…"}`；电脑本身和未知 ID 返回 `404`。 |
-| `/api/environments/<id>/inventory`、`…/sdks/<name>/…`、`…/projects`、`…/projects/install`、`…/scene`、`…/system`、`…/doctor`、`…/tasks`、`…/tasks/…`、`…/plugins`、`…/settings`、`…/config` | 该环境中与下文同名路由相同的路由。未知 ID 返回 `404`。 |
+| `/api/environments/<id>/inventory`、`…/sdks/<name>/…`、`…/projects`、`…/projects/install`、`…/scene`、`…/system`、`…/shells`、`…/doctor`、`…/tasks`、`…/tasks/…`、`…/plugins`、`…/settings`、`…/config` | 该环境中与下文同名路由相同的路由。未知 ID 返回 `404`。 |
 
 一个运行环境为 `{id, kind, name, detail?, project?, running, starting?, vfox?}`，例如 `{"id": "wsl:Ubuntu", "kind": "wsl", "name": "Ubuntu", "running": true, "vfox": {…}}`：`kind` 为 `local`、`wsl` 或 `container`；电脑本身的 `name` 为空，客户端称之为*这台电脑*；`detail` 是容器的镜像，前面带运行它的 Docker 所在发行版；`project` 是其项目文件夹；`vfox` 与[总览](#总览)中的相同，在有请求问过该环境的 vfox 后才出现。
 
@@ -253,6 +253,35 @@ vfox 进程运行时另持所在环境的跨进程文件锁（设置旁，电脑
 应用保留查到的结果，直到有变化：改变版本或插件的任务把涉及的插件标为过期，下一次请求用它们重新查找；vfox 可执行文件、
 其配置或环境设置变化时全部丢弃。
 
+## 终端
+
+`GET /api/shells`（会话）回答环境里的终端以及各自是否激活了 vfox，即应用找到的结果（见
+[查找 Shell](vfox-cli-contract.md#查找-shell)与[激活状态](vfox-cli-contract.md#激活状态)）。这条路由只读：只有应用能在它自己的
+机器上、经用户同意后为终端激活 vfox，其他设备只展示激活方法并复制命令。与[系统里的 SDK](#系统里的-sdk)一样，它不等查找
+完成：什么都不知道时开始查找，回答当前已知的内容；有变化时[事件](#事件)说 `shells`。`?refresh=true` 重新查找。
+
+```json
+{"vfox": {"availability": "ready", "version": "1.1.0", "activations": []}, "loading": false, "loaded": true,
+ "shells": [
+  {"id": "pwsh:c:\\program files\\powershell\\7\\pwsh.exe", "family": "powershell", "name": "PowerShell 7",
+   "path": "C:\\Program Files\\PowerShell\\7\\pwsh.exe", "version": "7.5.4", "default": true, "vfoxShell": "pwsh",
+   "kind": "startup", "file": "C:\\Users\\u\\Documents\\PowerShell\\Microsoft.PowerShell_profile.ps1",
+   "command": "Invoke-Expression \"$(vfox activate pwsh)\"", "state": "active",
+   "activatedIn": "C:\\Users\\u\\Documents\\PowerShell\\Microsoft.PowerShell_profile.ps1"},
+  {"id": "wsl:Ubuntu", "family": "wsl", "name": "Ubuntu", "state": "unknown", "environment": "wsl:Ubuntu"}]}
+```
+
+- `vfox` 同[总览](#总览)。电脑之外的环境只在它的 vfox 回答时查找终端；电脑上的终端不论 vfox 状态都查找。
+- `loading` 表示正在查找，`loaded` 表示已经找到过；`error` 说明最近一次查找为什么失败，`shells` 仍保留之前的结果。
+- 终端为 `{id, family, name, path?, version?, default?, vfoxShell?, kind?, file?, command?, url?, state, activatedIn?,
+  notes?, environment?}`：`family` 是 `powershell`、`windowsPowershell`、`cmd`、`gitBash`、`bash`、`zsh`、`fish`、
+  `nushell` 或 `wsl`；`state` 是[激活状态](vfox-cli-contract.md#激活状态)之一；`kind`、`file`、`command` 与 `url` 说明
+  怎样激活，同[总览](#总览)里的激活方式；`activatedIn` 是激活 vfox 的文件（终端并不读它时也给出）；WSL 发行版带它的
+  `environment`。
+- 提示为 `{kind, file?, command?, value?}`，`kind` 是 `executionPolicy`、`loginFile`、`mintty`、`globalOnly`、
+  `clinkNotStarted`、`scriptMissing`、`unreadable` 或 `zdotdir`，由客户端用自己的语言说明。其中 `executionPolicy`、
+  `loginFile`、`clinkNotStarted` 与 `scriptMissing` 让激活无法生效。
+
 ## 健康检查
 
 `GET /api/doctor[?sdk=<name>[&version=<version>]]`（会话）回答 vfox 与已安装 SDK 的健康状况，即 `vfox doctor --json`
@@ -364,9 +393,10 @@ vfox 得到上传内容的一份副本，放在该环境中 vfox 临时目录下
 ## 事件
 
 `GET /api/events`（会话）是 server-sent-events 流。消息为 `event: <kind>` 加 JSON 负载：除电脑之外运行环境的
-`inventory`、`vfox`、`projects` 与 `system` 带 `{"environment": "<id>"}` 外，都是 `{}`。客户端按类型重拉变化的内容。类型：`hello`
+`inventory`、`vfox`、`projects`、`system` 与 `shells` 带 `{"environment": "<id>"}` 外，都是 `{}`。客户端按类型重拉变化的内容。类型：`hello`
 （连接后）、`task`、`inventory`、`vfox`、`projects`（某运行环境的项目或 vfox 对其中一个的回答变了）、
 `system`（对[系统里的 SDK](#系统里的-sdk) 的了解变了：每个插件查完时，以及有变化使结果过期时）、
+`shells`（对[终端](#终端)的了解变了）、
 `environments`（运行环境列表或是否正在查找变了）、`web`（其他设备的连接或[配色](#配色)的种子色变了）。
 每 25 秒 `: ping` 心跳注释，防止代理掐掉空闲连接。
 

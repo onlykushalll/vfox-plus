@@ -80,18 +80,21 @@ vfox 运行在电脑上和它的[运行环境](environments.md)中。页面一�
 
 - 页眉：`navOverview`、`homeSubtitle`（`vfox <版本>`）与可执行文件路径，刷新按钮重新列出插件并再次询问各项目。
 - `overviewActivity`（有安装在排队或运行、或本次启动后结束过，或有其他任务在排队或运行时）：所有环境安装的
-  [传送带](design-system.md#图画)，点击打开[任务列表](#任务)；它下面一排筹码写出所展示安装的各阶段（解析、带百分比的下载、
-  校验、解包、已安装，标出已完成、进行中、失败或取消的那个）；排队与运行中的任务按任务列表的行显示，页眉带 `tasksAll`。
-  没有安装时不画传送带。
+  [画面](design-system.md#图画)，用页眉所选的模式（`activityConveyor`、`activityOrbit`、`activityLoom`、
+  `activityLocks` 或 `activityRhythm`，`activityView` 标明该选择），点击打开[任务列表](#任务)；它下面一排筹码写出所展示
+  安装的各阶段（解析、带百分比的下载、校验、解包、已安装，标出已完成、进行中、失败或取消的那个）；排队与运行中的任务按
+  任务列表的行显示，页眉带 `tasksAll`。没有安装时不画图，也没有模式选择。
 - `overviewAttention`（待处理）：
   - 每个缺版本的[项目](#项目)一项：`overviewMissing`、缺少的版本（`golang 1.27.0, nodejs 22`），安装能补上其中一些时带
     `overviewInstall`（补齐）。点击打开该项目；
+  - 插件找到 vfox 尚未管理的[系统里的 SDK](#系统里的-sdk) 时：带数量的 `systemOverview` 与打开其页面的 `systemView`；
   - vfox 与已安装 SDK 的健康状况，来自 `vfox doctor --json`（见 [CLI 契约](vfox-cli-contract.md#健康别名与链接版本)）。
-    第一次自动询问，任务结束时和点击页眉按钮时再问。前五条结果各一项：消息、`<插件>@<版本> · <严重程度>`，
-    `sdk.no-receipt` 另有 `doctorAdopt`（`vfox doctor --adopt <插件>@<版本>`），`sdk.drift` 另有 `versionReinstall`；
-    `doctorProblems` 给出总数。vfox 关于发问进程本身的结果（它的 shell 未激活）不列在其中（下面的卡片说明如何激活终端）。
-    询问失败时显示其消息与 `doctorCheck`；
-  - 没有可报告的内容时是一项 `doctorNoProblems` 加 `doctorCheck`。
+    第一次自动询问，任务结束时、点击页眉按钮时，以及桌面端窗口重新获得焦点且报告超过一分钟时再问。前五条结果各一项：
+    插件头像（与插件无关的用 `health` 图标）、用应用语言写的简短说明（`findingTitle…`，带 `<插件>@<版本>`；应用不认识的
+    检查项显示 vfox 的消息）、严重程度（`findingSeverityError`、`findingSeverityWarning`、`findingSeverityNotice`），
+    项尾是应用能做的事（见[健康结果](#健康结果)）。点击显示详情。`doctorProblems` 给出总数。vfox 关于发问进程本身的结果
+    （它的 shell 未激活）不列在其中（下面的[终端](#终端)说明哪里激活了 vfox）。询问失败时显示其消息与 `doctorCheck`；
+  - 没有其他可报告的内容时是一项 `doctorNoProblems` 加 `doctorCheck`。
 
   [只读](#运行环境)的 vfox 没有健康检查：这一组只在有项目缺版本时出现。
 - `overviewInUse`（在用版本）：在用内容画成环境的[地图](design-system.md#图画)或列成列表，页眉在两者间切换
@@ -99,15 +102,63 @@ vfox 运行在电脑上和它的[运行环境](environments.md)中。页面一�
   插件打开该插件；缺失的打开第一个缺它的项目。列表是有使用中版本的插件（头像、版本），点击在工具链中打开（没有时显示
   `homeActiveEmpty`）；随后是每个有 `.vfox.toml` 的项目，写出每个工具的版本，缺失的后面带 `✕`，点击打开该项目。没有可画
   的内容时只显示列表，不提供切换。
-- 一张卡：说明终端怎样用上这些版本（`homeShellTitle`）：一个本机 Shell 的下拉框，
-  `SHELL` 指出的那个排在最前，否则是系统惯用的（Windows 为 PowerShell，macOS 为 Zsh，其他为 Bash；见
-  [CLI 契约](vfox-cli-contract.md#激活-shell)）；对所选 Shell 给出一句说明、带复制按钮的命令，Clink 另有
-  打开其脚本的按钮（`homeShellGetScript`）。启动文件里的一行（`~/.bashrc`、`~/.zshrc`、
-  `~/.config/fish/config.fish`、`$PROFILE`）用 `homeShellBody`；Nushell 的命令只需运行一次，用
-  `homeShellOnce`；Clink 用 `homeShellScript`。所选项不记住。
+- 本机的[终端](#终端)（`shellsTitle`）。
 - `overviewRecent`（没有排队或运行中的任务时）：最近完成的三个任务，带 `tasksAll`。
 
 页面上没有列表里数量的统计，也没有通往导航已能到达的页面的快捷入口。
+
+### 终端
+
+当前运行环境的终端，即应用[找到](vfox-cli-contract.md#查找-shell)的结果，默认终端排在最前，分段列表，页眉带刷新按钮：总览
+第一次显示时查找，在用的 vfox 或 WSL 发行版变化后再查，桌面端窗口获得焦点且列表超过一分钟时也再查。每个终端显示按名称生成
+的头像、名称与版本（cmd 为 `shellCommandPrompt`，发行版为 `<发行版> (WSL)`），以及 vfox 是否激活：`shellStateActive`、
+`shellStateInactive`、`shellStateNotNeeded`、`shellStateUnknown`、`shellStateNotRunning` 或 `shellStateWsl`；默认终端
+标 `shellDefault`，有东西让激活无法生效的标 `shellNeedsStep`。
+
+- 项尾：已激活时是填充标记（`current`），应用能激活时是 `shellActivate`，然后是展开按钮（`shellDetails`）。
+- 展开后显示程序路径、激活 vfox 的文件（`shellActivatedIn`），或[激活方法](vfox-cli-contract.md#激活-shell)的说明与带复制
+  按钮的命令（启动文件里的一行用 `homeShellBody`，Nushell 用 `homeShellOnce`，Clink 用 `homeShellScript` 与
+  `homeShellGetScript`），以及提示（`shellNote…`）与各自可复制的命令。
+- `shellActivate` 先询问（`shellActivateTitle`；`shellActivateFile` 写明要改的文件，只需运行一次的命令用
+  `shellActivateOnce`），然后[写入激活](vfox-cli-contract.md#按需激活)，并说明新窗口是否用上所选版本
+  （`shellActivated`）、是否仍被某项阻止（`shellActivatedBlocked`，保持展开），或为什么失败（`shellActivateFailed`）。
+- WSL 发行版打开它的[运行环境](#运行环境)，那里的总览列出它自己的终端。
+
+Web 界面与手机端应用用同样的文字列出同样的终端，但没有 `shellActivate`：它们复制命令。电脑上的 vfox+ 不列出终端时，手机端
+应用显示[总览](remote-protocol.md#总览)里激活方式的卡片。
+
+### 健康结果
+
+应用能为一项结果做什么，各界面一致（[`vfox.DoctorFinding.Action`](vfox-cli-contract.md#健康别名与链接版本)）：已安装版本
+变化或缺命令时 `versionReinstall`，没有记录时 `doctorAdopt`，链接目录消失时 `findingUnlink`，安装未完成时
+`overviewInstall`，缺插件时 `systemAddPlugin`，别名失效时 `findingUnsetAlias`，其余（包括变化了的链接版本）什么也不做。会
+删除东西的操作先询问：重装（`findingReinstallTitle`、`findingReinstallBody`：vfox 先删掉旧副本，下载失败会让版本消失）、
+取消链接（`findingUnlinkTitle`）与删除别名（`findingUnsetAliasTitle`）。
+
+结果详情是标题为 `<插件>@<版本>`、图标 `health` 的对话框：vfox 的消息，版本变化时的 `findingChanges`（每个事实原来与现在
+的值，如 Flutter 检出的提交：`findingChange`），以及带建议和可复制命令的 `findingHints`；应用能做的操作按钮在
+`actionClose` 旁边。
+
+## 系统里的 SDK
+
+环境里 vfox 安装的版本之外的 SDK：每个已添加插件找到的安装（`vfox link --detect`，不链接任何东西；见
+[CLI 契约](vfox-cli-contract.md#机器上的-sdk)），以及因为[档案](profiles.md)列出的命令在 PATH 上而可以添加的插件。页面
+`systemTitle` / `systemSubtitle` 由总览的 `systemView` 与工具链页眉的 `detect` 图标打开，带返回工具链的按钮、刷新按钮
+（插件查找时是加载指示器），选中 SDK 时有 `systemLinkSelected`。同时只有少数插件在查找；页面说明哪些在查
+（`systemScanning…`），查完一个显示一个。
+
+- `systemFound`：vfox 能链接的每个 SDK：插件与版本、目录与插件说明，以及排队 `vfox link` 的 `detectLink`。点击选中（头像
+  变成勾号），`systemSelectAll` / `systemSelectNone` 全选或清除，`systemLinkSelected` 询问（`systemLinkTitle`，列出清单）后
+  逐个链接。vfox 用不了的名称（已安装版本、已链接版本、别名）会打开[链接对话框](#选择与名称)，带原因（`linkProblem…`）、
+  目录与名称 `<版本>-system`。
+- 插件什么也没找到时 `systemNone`，没有插件时 `systemNoPlugins` 配 `navAddPlugin`。
+- `systemSuggestions`：每个可添加的插件、找到的命令（`systemSuggestion`）与 `systemAddPlugin`。
+- `systemFailed`：查找失败的插件及原因（vfox 1.1.0 在 Windows 上无法运行时为 `detectBrokenOnWindows`）、重试与
+  `systemLinkFolder`；`systemUnsupported`：不能查找的插件与 `systemLinkFolder`。
+- `systemSkipped`：vfox 略过的安装及原因（`systemSkippedInstalled`、`systemSkippedLinked`、`systemSkippedAlias` 或
+  vfox 的原话）。
+
+只读的 vfox 不会被询问。
 
 ## 项目
 
@@ -144,8 +195,9 @@ fade through。完全没有插件时列表（此时是 `sdksEmptyTitle` 与它�
 
 ### 列表
 
-- 页眉 `navToolchain`，带刷新按钮、*更新全部插件*（`pluginsUpdateAll`，运行时是加载指示器）与打开[插件仓库](#插件仓库)的
-  `navAddPlugin`，以及按名过滤的搜索栏（`sdksSearchHint`）。
+- 页眉 `navToolchain`，带刷新按钮、*更新全部插件*（`pluginsUpdateAll`，运行时是加载指示器）、打开
+  [系统里的 SDK](#系统里的-sdk) 的图标按钮 `systemTitle`（图标 `detect`）与打开[插件仓库](#插件仓库)的 `navAddPlugin`，以及按
+  名过滤的搜索栏（`sdksSearchHint`）。
 - 已安装插件分段列表：头像、名称、当前版本（`sdksCurrent` 或 `sdksNoCurrent`）与已安装
   版本数（`sdksVersionCount`）。选中项高亮。
 - 空：`sdksEmptyTitle` / `sdksEmptyBody` 配 `navAddPlugin`。
@@ -162,7 +214,9 @@ fade through。完全没有插件时列表（此时是 `sdksEmptyTitle` 与它�
   （图标 `options`）间切换。页签淡入淡出切换。
 
 **版本**列出已安装版本，新版在前，各带说明用途的标签：当前版本的 `versionGlobal`、每个使用它的项目的
-`versionInProject`、`versionLinked`（第二行以它指向的文件夹结尾）、`versionCopyOf`，以及每个别名的 `@<别名>`。
+`versionInProject`、`versionLinked`（第二行以它指向的文件夹结尾）、`versionCopyOf`，以及每个别名的 `@<别名>`。健康检查认为有
+问题的版本带 `warning` 图标的标签：变化了的用 `driftTag`，其余用严重程度；它的菜单第一项是 `findingDetails`，显示该
+[结果](#健康结果)。
 
 - 当前版本有填充 `current` 图标与强调标签；菜单提供
   `versionUseInProject`、`versionUnuse`、`versionCopyPath`、`versionReinstall`
@@ -232,6 +286,8 @@ fade through。完全没有插件时列表（此时是 `sdksEmptyTitle` 与它�
   `sdkRemoveConfirm`。
 - 卸载：`versionUninstallTitle` 配 `versionUninstallBody`，当前版本用
   `versionUninstallCurrentBody`。
+- 重装版本：`findingReinstallTitle` 配 `findingReinstallBody`，危险确认 `versionReinstall`。vfox 不拥有的链接版本不提供
+  重装。
 - 项目中使用：`useProjectTitle` / `useProjectBody`，目录框配浏览按钮；目录必须存在
   （`useProjectInvalid`）。
 
@@ -329,9 +385,9 @@ fade through。完全没有插件时列表（此时是 `sdksEmptyTitle` 与它�
   `environmentExecutableTitle`）；下面的 vfox 配置也是该环境的。
 - **vfox 配置**：[CLI 契约](vfox-cli-contract.md#配置)每键一编辑器——布尔开关（含
   `diagnostics.onUse`）、`legacyVersionFile.strategy` 与 `path.mode` 菜单（`pathModeLegacy`、
-  `pathModeBaseline`、`pathModeAggressive`）、其余文本框（回车或失焦保存；清空重置；`path.preserve`
-  与 `diagnostics.ignore` 在其中，它们存的是 JSON 列表），未知键 `configOther`。`aliases` 不在这里编辑：
-  插件的别名在它的选项里。
+  `pathModeBaseline`、`pathModeAggressive`）、其余文本框（回车或失焦保存；清空重置），未知键 `configOther`。保存列表或表的键
+  （如 `path.preserve`、`diagnostics.ignore`）`vfox config` 无法设置，按 vfox 打印的样子显示，带 `configListReadOnly`，非空时
+  带 `actionReset`。`aliases` 不在这里编辑：插件的别名在它的选项里。
 - **关于**：应用名、版本与许可证，源码与 vfox 文档链接，依赖开源许可证含打包的
   Material Symbols 图标（Apache-2.0，Google）。
 
@@ -366,8 +422,10 @@ fade through。完全没有插件时列表（此时是 `sdksEmptyTitle` 与它�
 *环境变量*）与 *vfox 配置*，即 vfox 的配置。应用语言是电脑的，手机在电脑上设置它。界面语言是手机自己的偏好，只改变手机的
 界面：可以跟随系统的语言，也可以固定为英文或简体中文。
 
-总览画与桌面相同的[图](design-system.md#图画)，数据来自电脑的[场景](remote-protocol.md#场景)：进行中下面是安装的传送带
-及其阶段，在用版本画成地图或列成列表，由手机选择并记住。手指只左右转动图，在图上竖直滑动用来滚动页面。电脑上的 vfox+
-较旧时不回答场景，总览就只有任务行和列表。
+总览画与桌面相同的[图](design-system.md#图画)，数据来自电脑的[场景](remote-protocol.md#场景)：进行中是手机所选模式的安装
+画面及其阶段（模式由手机选择并记住），在用版本画成地图或列成列表，同样由手机选择并记住。手指只左右转动图，在图上竖直滑动
+用来滚动页面。电脑上的 vfox+ 较旧时不回答场景，总览就只有任务行和列表。
+
+总览列出[健康结果](#健康结果)、[系统里的 SDK](#系统里的-sdk)（工具链的 `detect` 图标也能打开其页面）与电脑的[终端](#终端)。
 
 它的组件、颜色、形状与弹簧与桌面相同，见[设计系统](design-system.md#手机端应用)。

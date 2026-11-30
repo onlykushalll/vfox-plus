@@ -59,8 +59,12 @@ colour.
 - Manages vfox in every distribution of WSL and every development container
   besides the computer's, each on its own (see [Environments](using.md#environments)).
 - Shows what is in use, what needs attention and the health of your installed SDKs, at a glance: a map
-  of your projects, versions and plugins, and a conveyor on which an installation goes from stage to stage,
-  on the desktop, in the browser and on the phone.
+  of your projects, versions and plugins drawn as a watershed, and the installations on a conveyor, an
+  orbit, a loom, canal locks or a rhythm, on the desktop, in the browser and on the phone.
+- Finds the SDKs of the computer that vfox does not manage yet and links those that you choose, tells when
+  an SDK changed since vfox installed or linked it, such as after `flutter upgrade`, and lists the shells of
+  the computer (PowerShell, Command Prompt, Git Bash, WSL distributions and more) with whether vfox is
+  activated in each, activating it when you ask.
 - Knows your projects: the versions that their `.vfox.toml` asks for, which of them are
   missing, and installs them or uses an installed one.
 - Installs, uninstalls and selects SDK versions, globally or for a project,

@@ -75,17 +75,20 @@ application shows, with the differences that
 | --- | --- | --- | --- |
 | ![The overview of the phone app](https://iili.io/oBPseKN.png) | ![The projects in the phone app](https://iili.io/oBPsgNs.png) | ![The toolchain in the phone app](https://iili.io/oBPspDb.png) | ![The settings of the phone app](https://iili.io/oBPsQlS.png) |
 
-**Overview** shows the version of vfox with a refresh button; **Activity** (进行中), the installations on
-a conveyor, which carries the one that runs from stage to stage (resolve, download, verify, unpack) to the
-shelf of versions, with the tasks that wait or run; **Needs attention** (待处理), the projects that miss
-versions, with **Install** (补齐), and the first five findings of the health check, with **Adopt** (纳入) or
-**Reinstall** (重装) where a finding offers them; and **In use** (在用版本), a map of your projects, the
-versions that they use and the plugins, or the same as a **List** (列表): the global version of each SDK
-and the versions that each project uses. Drag the map or the conveyor sideways to turn it, and tap a node
-of the map to open what it stands for. Below them, **Use the versions in a terminal** (在终端中使用这些版本) says how a
-terminal of the computer activates vfox: choose the shell (the computer's own comes first), follow
-the line above the command, and tap **Copy** (复制). Clink also has **Get clink_vfox.lua** (获取
-clink_vfox.lua). The card needs a computer whose vfox+ is as new as the app. While nothing runs,
+**Overview** shows the version of vfox with a refresh button; **Activity** (进行中), the installations that
+run with the stage that vfox is at (resolve, download, verify, unpack), pictured in the mode that its header
+chooses (**Conveyor** 传送带, **Orbit** 轨道仪表, **Loom** 织机, **Locks** 船闸 or **Rhythm** 节拍), with the
+tasks that wait or run; **Needs attention** (待处理), the projects that miss versions, with **Install** (补齐),
+the SDKs of the computer that vfox does not manage yet, with **View** (查看), which opens their page to link
+one or all of them and add plugins, and the first five findings of the health check, each with what can be
+done about it, such as **Reinstall** (重装), **Adopt** (纳入) or **Unlink** (取消链接), and its details,
+which say what changed; and **In use** (在用版本), a map of your projects, the versions that they use and the
+plugins drawn as rivers, or the same as a **List** (列表): the global version of each SDK and the versions
+that each project uses. Drag the map or the conveyor sideways to turn it, and tap a node of the map to open
+what it stands for. Below them, **Terminals** (终端) lists the shells of the computer with whether vfox is
+activated in each; open one for the command that activates it and tap **Copy** (复制). Clink also has **Get
+clink_vfox.lua** (获取 clink_vfox.lua). With a computer whose vfox+ is older, **Use the versions in a
+terminal** (在终端中使用这些版本) says the same for the shell that you choose. While nothing runs,
 **Recent tasks** (最近任务) lists the last three, and **All tasks** (全部任务) opens them all.
 
 **Projects** lists the folders whose `.vfox.toml` names the versions that they use, which you add on
@@ -177,6 +180,7 @@ fingerprint in the settings of the PC, as in step 5.
 - **The camera** takes a photo of the code. It does not scan the code live.
 - **Projects** are added on the computer, but for the folders of its development containers, and the
   phone cannot copy an install path.
+- **Terminals** are activated on the computer: the phone copies what activates them.
 - **The certificate, the public address and the public tunnel** are set on the PC only.
 - **Disconnect** forgets the PC on this phone only. The PC keeps the session until it
   expires, after 24 hours; the PC does not revoke it.

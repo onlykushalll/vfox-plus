@@ -78,19 +78,23 @@ more if they were drawn the obvious way:
 
 - **A view that arrives** is moved into its place by a pose
   ([the design system](design-system.md#motion)), which draws no layer.
-- **The dashes of an installation** move along the links of the map. As a dashed path
-  they were a new mask of the glyph atlas in every frame, and at 2x the masks filled the
+- **A line that moves** along a curve is bars laid along it, not a dashed path: a new
+  path in every frame was a new mask of the glyph atlas, and at 2x the masks filled the
   atlas, so that every frame drew the whole window: about 55 ms for a map of 38 nodes
-  (1000 × 420 dp, drawn in memory on the host above). Each dash is now a bar laid along
-  the curve, which takes no mask, and a frame takes about 3 ms.
-- **The map** lays its planes as rounded rectangles on them rather than as paths: the
-  masks of paths that large grew the glyph atlas of the toolkit from 1 MB to 4 MB, which
-  it keeps, and the overview and the list of versions then took 6 MB of PSS more.
-- **The links of the map** are strands of short bars rather than paths, whose masks cover
-  the whole box of each curve. With paths the atlas of a window that showed the map and
-  the conveyor grew to 2048 × 2048 at 1x and 4096 × 4096 at 2x (900 to 1000 dp wide,
-  drawn in memory), and with bars to 1024 × 1024 and 2048 × 2048; a frame of a map that
-  turns also takes 28 ms instead of 35 ms at 1x, and 41 ms instead of 79 ms at 2x.
+  (1000 × 420 dp, drawn in memory on the host above), where bars took about 3 ms.
+- **Nothing as large as the map is a path.** The masks of paths that large grew the
+  glyph atlas of the toolkit from 1 MB to 4 MB and more, which it keeps: with the links
+  of the map as paths, the atlas of a window that showed the map and the conveyor grew to
+  2048 × 2048 at 1x and 4096 × 4096 at 2x (900 to 1000 dp wide, drawn in memory).
+- **The rivers of the map** are strings of discs on the processor of a computer, where a
+  large turned shape costs many times as much as an upright one, and turned bars on a GPU
+  and on phones, which keep what each frame draws and draw fewer shapes. While its water
+  flows, a frame of the map takes about 12 ms at 1x and 33 ms at 2x (drawn in memory,
+  2026-11-30), no more than the map before the rivers (12 ms and 39 ms), and 50 ms rather
+  than 42 ms while it is turned at 1x; it draws 24 frames a second only while the water
+  flows.
+- **The modes of the activity** draw what turns or grows through transforms, which takes
+  no new masks of the atlas.
 - **On phones and on a GPU** the atlas is held by the application and again as a
   texture (on an emulator too, which draws the phone app on the processor through the
   same renderer). There the conveyor draws its solids, the liquid of the parcel and the
@@ -100,8 +104,10 @@ more if they were drawn the obvious way:
   1024 × 1024 with either picture now. On the processor of a computer the conveyor stays
   paths, whose masks it keeps between frames: as turned rectangles, a frame of the
   conveyor took four times as long (16 ms instead of 4 ms at 1x). A test holds the
-  pictures drawn without masks to those drawn with paths, and the heap of a window of a
-  phone to what an atlas of 1024 × 1024 allows. On the emulator that CI uses (on the host
+  pictures drawn without masks to those drawn with paths, and another the heap of a
+  window of a phone with the map and each mode of the activity to 6 MB more than an empty
+  window (5.1 MB at most when it was written); CI runs it without the race detector, which
+  draws many times slower. On the emulator that CI uses (on the host
   above, 2026-11-30), paired with the computer of the pictures of the documentation and
   without an installation, the phone app held 58 MB of PSS, as much as before it had
   the pictures (58 MB), where with paths it held 65 MB (the medians of three runs each,
