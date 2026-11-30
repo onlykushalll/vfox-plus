@@ -105,8 +105,8 @@ func scrollTo(selector string) step {
 // connections opens the settings and waits for the card of the connections to be drawn.
 var connections = []step{pick(`[data-tab="settings"]`), exists("#webList .rowitem")}
 
-// scenes are the pages that -scene can open. The plugins are the ones that the
-// fixtures of `vfox` install (VFOX_PLUS_FAKE_INVENTORY=profiles).
+// scenes are the pages that -scene can open. The pictures of the documentation play them on the machine of every
+// official plugin of the fixtures of `vfox` (VFOX_PLUS_FAKE_INVENTORY=official).
 var scenes = map[string][]step{}
 
 func init() {
@@ -129,7 +129,7 @@ func init() {
 	// The card of the connections, and the code that it shows to pair a phone: they need the application to
 	// allow other devices (the setting webRemote) and to have an address to give.
 	// Python has a profile too: its options, and the filter of the GraalPy builds in its versions. They
-	// need the machine that has Python installed (VFOX_PLUS_FAKE_INVENTORY=python).
+	// need a machine that has Python installed.
 	scenes["python-options"] = concat(plugin("python"), tab("options"), []step{exists("[data-var]")})
 	scenes["python-available"] = concat(plugin("python"), download, []step{
 		pick(`#vChips [data-v="GraalPy Community"]`), exists(`#vChips [data-v="GraalPy Community"][aria-pressed="true"]`),
@@ -148,6 +148,9 @@ func init() {
 		until(`!location.hash.startsWith("#/sdk")`),
 		fitsTheWindow(),
 	}
+	// The overview scrolled to what is in use, which a window as tall as that of a phone shows below what needs
+	// attention.
+	scenes["map"] = concat(scenes["home"], []step{exists("vfox-atlas"), scrollTo("#h-active")})
 	scenes["options"] = options
 	scenes["options-mirror"] = concat(options, []step{
 		pick(`[data-var="VFOX_NODEJS_MIRROR"]`), pick(`#varChips [data-value="https://npmmirror.com/mirrors/node"]`),
@@ -164,16 +167,18 @@ func init() {
 	scenes["settings-languages"] = []step{
 		pick(`[data-tab="settings"]`), exists("#langSeg"), scrollTo("#l-lang"), underTheirLabels("langSeg", "pageLangSeg"),
 	}
-	// A machine with SDKs of its own (VFOX_PLUS_FAKE_INVENTORY=system, and VFOX_PLUS_E2E_COMMANDS for the plugins
-	// that could be added): their page once the plugins have looked, a finding of the doctor with what changed, and a
-	// shell of the computer, opened (VFOX_PLUS_E2E_SHELLS names the system whose shells are played).
+	// A machine with SDKs of its own, as that of every official plugin is (VFOX_PLUS_E2E_COMMANDS lists the commands
+	// of plugins that are not added): their page once the plugins have looked, a finding of the doctor with what
+	// changed, and a shell of the computer, opened (VFOX_PLUS_E2E_SHELLS names the system whose shells are played):
+	// Windows PowerShell on Windows, which needs a step before it can be activated, and else the first.
 	scenes["system"] = []step{
 		pick(`[data-tab="toolchain"]`), pick("#openSystem"), exists("#foundList [data-found]"),
 		until(`!document.getElementById("systemLooking")`),
 	}
 	scenes["finding"] = []step{pick(`#attentionList [data-finding="sdk.drift"] .rowopen`), exists("#sheetBody .changes")}
 	scenes["terminals"] = []step{
-		pick("#shellList [data-shell] .rowopen"), exists("#shellList [data-shell-detail]"), scrollTo("#terminals"),
+		{click: `document.querySelector('#shellList [data-shell="windows-powershell"] .rowopen') || document.querySelector("#shellList [data-shell] .rowopen")`},
+		exists("#shellList [data-shell-detail]"), scrollTo("#terminals"),
 	}
 	// The shells that the computer lacks, opened, once their list has grown.
 	scenes["terminals-more"] = []step{
