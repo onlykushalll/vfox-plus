@@ -25,10 +25,12 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"context"
 	"os"
 	"os/exec"
 	"path"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -37,6 +39,7 @@ import (
 
 	core "github.com/version-fox/vfox-plus/mygo/core"
 	"github.com/version-fox/vfox-plus/mygo/core/env"
+	"github.com/version-fox/vfox-plus/mygo/core/installs"
 	"github.com/version-fox/vfox-plus/mygo/core/profile"
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
 )
@@ -150,6 +153,50 @@ type environmentTest struct {
 	project, inside string
 }
 
+// exerciseInstalls looks for the SDKs of an environment besides those of vfox,
+// with the places that the profiles of the repository name and the shell and
+// tools that the environment has, whose user may not write outside its home.
+func exerciseInstalls(t *testing.T, connection *env.Connection) {
+	t.Helper()
+	home := connection.Environment["HOME"]
+	jdk, node := home+"/.sdkman/candidates/java/21.0.5-tem", home+"/.nvm/versions/node/v22.11.0"
+	run(t, connection, `mkdir -p "$1/bin" "$2/bin" && cd "$1" && printf 'JAVA_VERSION="21.0.5"\n' >release && : >bin/java && `+
+		`: >"$2/bin/node" && chmod +x bin/java "$2/bin/node" && ln -sfn 21.0.5-tem ../current`, jdk, node)
+	t.Cleanup(func() { run(t, connection, `rm -rf "$1/.sdkman" "$1/.nvm"`, home) })
+	files, err := filepath.Glob("../../../shared/profile/plugins/*.json")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no profiles: %v", err)
+	}
+	documents := map[string]profile.Document{}
+	for _, file := range files {
+		content, err := os.ReadFile(file) //nolint:gosec // A profile of the repository.
+		if err != nil {
+			t.Fatal(err)
+		}
+		d, _, err := profile.ParseDocument(content)
+		if err != nil {
+			t.Fatalf("%s: %v", file, err)
+		}
+		documents[strings.TrimSuffix(filepath.Base(file), ".json")] = d
+	}
+	machine := installs.Machine{OS: connection.Platform.OS, Environment: connection.Environment}
+	queries := installs.Queries(machine, profile.NewRegistry(connection.Platform, documents).Installs())
+	found, err := env.FindInstalls(context.Background(), connection, connection.Environment, queries)
+	if err != nil {
+		t.Fatal(err)
+	}
+	results := installs.Results(machine, queries, found)
+	for _, want := range []installs.Install{
+		{Plugin: "java", Sources: []string{"sdkman"}, Version: "21.0.5-tem", Path: jdk, Resolved: jdk},
+		{Plugin: "nodejs", Sources: []string{"nvm"}, Version: "22.11.0", Path: node, Resolved: node},
+	} {
+		if !slices.ContainsFunc(results, func(got installs.Install) bool { return reflect.DeepEqual(got, want) }) {
+			t.Errorf("no %+v among %+v", want, results)
+		}
+	}
+	t.Logf("installs: %+v", results)
+}
+
 // exerciseVfox runs the real vfox of an environment as the application does.
 func exerciseVfox(t *testing.T, e environmentTest) {
 	t.Helper()
@@ -243,6 +290,8 @@ func exerciseVfox(t *testing.T, e environmentTest) {
 	if err != nil || len(installed) != 1 || !slices.Contains(installed[0].Versions, "2.0.0") {
 		t.Errorf("installed %+v %v", installed, err)
 	}
+
+	exerciseInstalls(t, connection)
 
 	// A cancelled command ends inside the environment too.
 	process, err := connection.Runner.Start("sleep", []string{"61"}, core.ProcessOptions{}, &listener{})

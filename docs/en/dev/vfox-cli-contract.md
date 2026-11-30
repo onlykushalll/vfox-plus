@@ -438,6 +438,27 @@ of PATH, in another environment with one shell script. It leaves out the files b
 the Store, on macOS the `java` and `javac` stand-ins without any JDK, and in a distribution of WSL the
 programs of the Windows drives.
 
+The plugins find only what they know of, and only once they are added. So the application also looks,
+without running anything, in the places that the profiles name for each plugin
+([installs](profiles.md#installs)), such as those of nvm, fnm, Volta, SDKMAN!, asdf, mise, pyenv,
+conda, Homebrew, apt, Scoop and the installers of Windows and macOS (`mygo/core/installs`): on the
+computer with the file system, in another environment with one shell script (`env.FindInstalls`, one
+run for forty places), whose drives of Windows in a distribution of WSL it leaves out. An install is
+a folder that holds a program of its rule; its version is read from its name, from a file or file
+names in it, or from the database of dpkg. What leads to the same folder, such as a link of
+`update-alternatives` or `current` of SDKMAN!, is one install, and what vfox manages is left out.
+By SDK, the application shows these installs together with what the plugins detect (a plugin's name
+for an install comes first) and, for a plugin that is not added, its commands on the PATH:
+
+- An install whose folder a linked version names already is left out.
+- A folder that holds other programs besides the SDK, such as `/usr`, `/usr/local`,
+  `/opt/homebrew`, the home folder or a shim folder of Windows, is shown but not offered to be
+  linked, since vfox would put all of its programs first on the PATH.
+- Linking proposes a name that no installed version has: the name of the plugin, or the version, then
+  `<version>-<source>`, and `system` without a version. The name is checked against the aliases as
+  above.
+- For a plugin that is not added, the application adds it with `vfox add <name>` and then links.
+
 ### PATH order
 
 `path.mode` decides what stays in front of the vfox directories: `legacy` keeps

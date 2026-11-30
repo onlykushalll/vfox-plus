@@ -350,6 +350,21 @@ vfox-scala 与 vfox-zig。夹具：`detect-system-*`。
 Windows 上打开应用商店的 `Microsoft\WindowsApps` 别名、macOS 上没有任何 JDK 时的 `java` 与 `javac` 占位程序，以及
 WSL 发行版里 Windows 盘上的程序。
 
+插件只能找到自己认识的位置，而且要先添加。因此应用还会在档案为每个插件列出的位置（[安装位置](profiles.md#安装位置)）
+查找，不运行任何程序，如 nvm、fnm、Volta、SDKMAN!、asdf、mise、pyenv、conda、Homebrew、apt、Scoop 以及 Windows
+和 macOS 安装程序的目录（`mygo/core/installs`）：本机上直接读文件系统，其他环境里用一段 shell 脚本
+（`env.FindInstalls`，每次查四十处），WSL 发行版里略过 Windows 盘。安装是含有规则里某个程序的目录；版本取自目录名、
+目录里的文件或文件名，或 dpkg 的数据库。指向同一目录的多条路径（如 `update-alternatives` 的链接、SDKMAN! 的
+`current`）算一个安装，vfox 管理的内容不列出。应用按 SDK 把这些安装与插件探测到的结果放在一起（插件给出的名称优先），
+未添加的插件还列出 PATH 上的命令：
+
+- 已有链接版本指向其目录的安装不再列出。
+- 除 SDK 外还装着其他程序的目录（如 `/usr`、`/usr/local`、`/opt/homebrew`、主目录或 Windows 的 shim 目录）只显示、
+  不提供链接，否则 vfox 会把整个目录的程序排到 PATH 最前面。
+- 链接时建议一个没有已安装版本使用的名称：插件给的名称或版本号，其次 `<版本>-<来源>`，没有版本时为 `system`。
+  名称照上文对照别名检查。
+- 插件未添加时，应用先运行 `vfox add <名称>`，再链接。
+
 ### PATH 顺序
 
 `path.mode` 决定什么留在 vfox 目录之前：`legacy` 保留一切（1.1.0 之前的行为），`baseline`（1.1.0 起默认）
