@@ -224,7 +224,10 @@ export async function readVersions(detail: DetailState): Promise<void> {
  */
 export function updateDetail(): void {
   const detail = state.detail;
-  if (!detail) return;
+  // A vfox that cannot run is not asked: the computer looks for it again for each question about the aliases, and tells
+  // of it, which would have the page read the inventory, and ask again, without end.
+  const availability = state.inventory?.vfox.availability;
+  if (!detail || (availability !== "ready" && availability !== "outdated")) return;
   const key = installedSdk(detail.name)?.Versions.join("\n") ?? null;
   const changed = detail.installedKey !== null && key !== null && key !== detail.installedKey;
   detail.installedKey = key;
