@@ -30,8 +30,12 @@ import (
 // the environment does not name is empty.
 type windowsPlaces struct {
 	system, programFiles, programFilesX86 string
-	localAppData, appData, profile        string
-	// scoops are the roots of Scoop, that of the user and that of the machine.
+	// programFilesArm is the folder of the 32-bit programs of Arm, which only a
+	// Windows on Arm has.
+	programFilesArm                string
+	localAppData, appData, profile string
+	// scoops are the roots of Scoop: that of the user, that of the machine, and
+	// that of the profile where SCOOP names another.
 	scoops []string
 	// path is the folders of PATH.
 	path []string
@@ -52,6 +56,7 @@ func (m Machine) places() windowsPlaces {
 		// The 64-bit folder, also for a program that Windows tells the 32-bit one.
 		programFiles:    first(m.variable("ProgramW6432"), m.variable("ProgramFiles"), `C:\Program Files`),
 		programFilesX86: first(m.variable("ProgramFiles(x86)"), `C:\Program Files (x86)`),
+		programFilesArm: m.variable("ProgramFiles(Arm)"),
 		profile:         m.variable("USERPROFILE"),
 	}
 	p.localAppData = first(m.variable("LOCALAPPDATA"), m.join(p.profile, "AppData", "Local"))
@@ -59,8 +64,9 @@ func (m Machine) places() windowsPlaces {
 	for _, root := range []string{
 		first(m.variable("SCOOP"), m.join(p.profile, "scoop")),
 		first(m.variable("SCOOP_GLOBAL"), m.join(first(m.variable("ProgramData"), `C:\ProgramData`), "scoop")),
+		m.join(p.profile, "scoop"),
 	} {
-		if root != "" {
+		if root != "" && !slices.ContainsFunc(p.scoops, func(known string) bool { return strings.EqualFold(known, root) }) {
 			p.scoops = append(p.scoops, root)
 		}
 	}
@@ -165,14 +171,16 @@ func (m Machine) distributions() []Shell {
 }
 
 // origin is what installed the program at path, to tell apart shells that are
-// installed more than once; empty for an installer.
+// installed more than once; empty for an installer of the processor of the
+// machine.
 func origin(path string) string {
 	lower := strings.ToLower(path)
 	for _, known := range []struct{ folder, name string }{
-		{`\windowsapps\`, "Store"}, {`\scoop\`, "Scoop"}, {`\.dotnet\tools\`, ".NET tool"},
-		{`\winget\`, "WinGet"}, {`\.cargo\`, "Cargo"},
+		{`\windowsapps\` + powerShellLTSPackage + `\`, "Store LTS"}, {`\windowsapps\`, "Store"},
+		{`\program files (x86)\`, "x86"}, {`\program files (arm)\`, "Arm"},
+		{`\scoop\`, "Scoop"}, {`\.dotnet\tools\`, ".NET tool"}, {`\winget\`, "WinGet"}, {`\.cargo\`, "Cargo"},
 	} {
-		if strings.Contains(lower, known.folder) {
+		if strings.Contains(lower, strings.ToLower(known.folder)) {
 			return known.name
 		}
 	}
@@ -193,12 +201,39 @@ func tellApart(shells []Shell) {
 	}
 }
 
-// powerShellCandidates are where PowerShell 6 and newer may be: the installations
-// of Program Files, the newest first, then PATH, the alias of the Store, Scoop
-// and the tools of .NET.
-func (m Machine) powerShellCandidates(p windowsPlaces) []string {
-	installations := m.join(p.programFiles, "PowerShell")
-	versions := m.Disk.List(installations)
+// The packages of the Store that PowerShell comes in, by their family names. Each
+// has the aliases of its programs in a folder of its own in WindowsApps, besides
+// the one in WindowsApps itself that runs one of them. Windows Terminal looks for
+// the stable one and the preview.
+const (
+	powerShellPackage        = "Microsoft.PowerShell_8wekyb3d8bbwe"
+	powerShellLTSPackage     = "Microsoft.PowerShell-LTS_8wekyb3d8bbwe"
+	powerShellPreviewPackage = "Microsoft.PowerShellPreview_8wekyb3d8bbwe"
+)
+
+// storeAlias is the alias of PowerShell in WindowsApps, which runs the program of
+// one of its packages.
+func (m Machine) storeAlias(p windowsPlaces) string {
+	return m.join(p.localAppData, "Microsoft", "WindowsApps", "pwsh.exe")
+}
+
+// packageAliases are the aliases of PowerShell in the folders of its packages.
+func (m Machine) packageAliases(p windowsPlaces) []string {
+	var aliases []string
+	for _, name := range []string{powerShellPackage, powerShellLTSPackage, powerShellPreviewPackage} {
+		aliases = append(aliases, m.join(p.localAppData, "Microsoft", "WindowsApps", name, "pwsh.exe"))
+	}
+	return aliases
+}
+
+// powerShellInstallations are the PowerShells that an installer put into folder,
+// such as `C:\Program Files\PowerShell`, each in a folder of its major version:
+// the newest first, and a preview, such as 7-preview, after its release.
+func (m Machine) powerShellInstallations(folder string) []string {
+	if folder == "" {
+		return nil
+	}
+	versions := m.Disk.List(folder)
 	// 7 before 7-preview, and both before 6.
 	slices.SortFunc(versions, func(a, b string) int {
 		majorA, restA, _ := strings.Cut(a, "-")
@@ -211,16 +246,30 @@ func (m Machine) powerShellCandidates(p windowsPlaces) []string {
 		}
 		return strings.Compare(restA, restB)
 	})
-	var candidates []string
-	for _, version := range versions {
-		candidates = append(candidates, m.join(installations, version, "pwsh.exe"))
+	programs := make([]string, len(versions))
+	for i, version := range versions {
+		programs[i] = m.join(folder, version, "pwsh.exe")
 	}
+	return programs
+}
+
+// powerShellCandidates are where PowerShell 6 and newer may be, which includes
+// every place that Windows Terminal looks in: the installations of Program Files,
+// then PATH, the aliases of the Store, Scoop, the tools of .NET, and last the
+// installations for another processor, those of the folders of Arm and of x86.
+func (m Machine) powerShellCandidates(p windowsPlaces) []string {
+	candidates := m.powerShellInstallations(m.join(p.programFiles, "PowerShell"))
 	candidates = append(candidates, m.onPath(p, "pwsh.exe")...)
-	candidates = append(candidates, m.join(p.localAppData, "Microsoft", "WindowsApps", "pwsh.exe"))
+	candidates = append(candidates, m.storeAlias(p))
+	candidates = append(candidates, m.packageAliases(p)...)
 	for _, scoop := range p.scoops {
 		candidates = append(candidates, m.join(scoop, "shims", "pwsh.exe"))
 	}
-	return m.installed(append(candidates, m.join(p.profile, ".dotnet", "tools", "pwsh.exe"))...)
+	candidates = append(candidates, m.join(p.profile, ".dotnet", "tools", "pwsh.exe"))
+	for _, files := range []string{p.programFilesArm, p.programFilesX86} {
+		candidates = append(candidates, m.powerShellInstallations(m.join(files, "PowerShell"))...)
+	}
+	return m.installed(candidates...)
 }
 
 // windowsPowerShells are the PowerShells of Windows: PowerShell 6 and newer
@@ -240,7 +289,14 @@ func (m Machine) windowsPowerShells(ctx context.Context, f *finder, p windowsPla
 	// Two programs of one installation, such as a shim and what it runs, say the
 	// same folder.
 	installations := map[string]bool{}
+	// The alias of the Store runs a package that has an alias of its own: where it
+	// does not say which one, those of the packages stand for it.
+	alias := m.storeAlias(p)
+	packaged := len(m.installed(m.packageAliases(p)...)) > 0
 	for i, path := range paths {
+		if packaged && !answered[i] && strings.EqualFold(path, alias) {
+			continue
+		}
 		answer := answers[i]
 		family, folder, name := FamilyPowerShell, "PowerShell", ""
 		if i >= len(candidates) {
@@ -292,7 +348,8 @@ func powerShellName(path, version string) string {
 	if major != "" && strings.Trim(major, "0123456789") == "" {
 		name += " " + major
 	}
-	if strings.Contains(strings.ToLower(version), "preview") || strings.Contains(lower, "-preview") {
+	if strings.Contains(strings.ToLower(version), "preview") || strings.Contains(lower, "-preview") ||
+		strings.Contains(lower, strings.ToLower(powerShellPreviewPackage)) {
 		name += " Preview"
 	}
 	return name

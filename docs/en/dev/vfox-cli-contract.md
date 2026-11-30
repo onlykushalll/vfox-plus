@@ -632,12 +632,23 @@ On Windows:
 
 | Shell | Where it is found | What it is asked |
 | ----- | ----------------- | ---------------- |
-| PowerShell 6 and newer | `%ProgramFiles%\PowerShell\*\pwsh.exe`, the newest first, `PATH`, the alias of the Store in `%LOCALAPPDATA%\Microsoft\WindowsApps`, the shims of Scoop and the tools of .NET. Programs that name the same `$PSHOME` are one installation. | Version, `$PSHOME`, its four profiles and the execution policy |
+| PowerShell 6 and newer | `%ProgramFiles%\PowerShell\*\pwsh.exe`, the newest first and a `-preview` after its release; `PATH`; the alias of the Store in `%LOCALAPPDATA%\Microsoft\WindowsApps`, and in its folders `Microsoft.PowerShell_8wekyb3d8bbwe`, `Microsoft.PowerShell-LTS_8wekyb3d8bbwe` and `Microsoft.PowerShellPreview_8wekyb3d8bbwe` those of each package; the shims of Scoop (of `%USERPROFILE%\scoop` too where `SCOOP` names another folder); the tools of .NET in `%USERPROFILE%\.dotnet\tools`; and last the installations for another processor in `%ProgramFiles(Arm)%\PowerShell` and `%ProgramFiles(x86)%\PowerShell`. Programs that name the same `$PSHOME` are one installation, and the alias of WindowsApps that answers nothing is left to those of the packages. | Version, `$PSHOME`, its four profiles and the execution policy |
 | Windows PowerShell | `%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe` | The same |
 | Command Prompt | `%SystemRoot%\System32\cmd.exe`. Clink: the `AutoRun` values of `Software\Microsoft\Command Processor` (machine, then user), `PATH`, `%ProgramFiles(x86)%\clink`, `%ProgramFiles%\clink`, `%LOCALAPPDATA%\clink` and Scoop | `cmd /d /c ver` (without `AutoRun`) and `clink info` |
 | Git Bash | `bin\bash.exe` of the `InstallPath` of `SOFTWARE\GitForWindows` (machine and user, also under `WOW6432Node`), `%ProgramFiles%\Git`, `%ProgramFiles(x86)%\Git`, `%LOCALAPPDATA%\Programs\Git`, Scoop's `apps\git\current`, and a portable Git whose `cmd` or `bin` folder is on `PATH`. `C:\Windows\System32\bash.exe` starts WSL and is never taken for Bash. | `bash --version` |
 | Nushell | `PATH`, `nu` in `%ProgramFiles%` and `%LOCALAPPDATA%\Programs`, WinGet, Cargo and Scoop | `nu --no-config-file`: version and configuration folder |
 | Distributions of WSL | The [environments](environments.md#windows-subsystem-for-linux) that discovery found, listed without looking into them: *unknown* while one runs, *not running* otherwise. Their shells are found in them. | Nothing |
+
+This covers every place that the
+[profile generators of Windows Terminal](https://github.com/microsoft/terminal/tree/main/src/cascadia/TerminalSettingsModel)
+look in: it has Windows PowerShell and Command Prompt of `System32` built in,
+finds PowerShell in Program Files (also those of x86 and Arm), in the packages of
+the Store (the stable one and the preview, not that of the LTS), among the tools of
+.NET and the shims of Scoop, and the distributions of WSL, without those that
+Docker Desktop and Rancher Desktop keep for themselves; it has no generator for
+Git Bash. Its developer shells of Visual Studio are not listed: each runs the
+Command Prompt or the PowerShell of the list, with its startup files. Neither are
+its SSH hosts nor Azure Cloud Shell, which are no shells of the machine.
 
 A PowerShell is asked with `-NoProfile -NonInteractive`, without the
 `PSModulePath` and `PSExecutionPolicyPreference` that a PowerShell that started

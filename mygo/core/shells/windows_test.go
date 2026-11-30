@@ -329,6 +329,107 @@ func TestEveryInstallationOfPowerShellIsListedOnce(t *testing.T) {
 	}
 }
 
+// Windows Terminal looks for PowerShell in the folders of Program Files for other
+// processors, and for the packages of the Store, each of which has the aliases of
+// its programs in a folder of its own; PowerShell has a package for its LTS too.
+func TestPowerShellOfTheStoreAndOfOtherProcessorsIsFound(t *testing.T) {
+	const apps = `C:\Users\me\AppData\Local\Microsoft\WindowsApps`
+	var (
+		alias   = apps + `\pwsh.exe`
+		stable  = apps + `\Microsoft.PowerShell_8wekyb3d8bbwe\pwsh.exe`
+		lts     = apps + `\Microsoft.PowerShell-LTS_8wekyb3d8bbwe\pwsh.exe`
+		preview = apps + `\Microsoft.PowerShellPreview_8wekyb3d8bbwe\pwsh.exe`
+		x86     = `C:\Program Files (x86)\PowerShell\7\pwsh.exe`
+		x86Next = `C:\Program Files (x86)\PowerShell\7-preview\pwsh.exe`
+		arm     = `C:\Program Files (Arm)\PowerShell\7\pwsh.exe`
+	)
+	found := func(w *windows) []string {
+		var got []string
+		for _, shell := range detect(t, w.machine) {
+			if shell.Family == shells.FamilyPowerShell {
+				got = append(got, shell.Name+" at "+shell.Path)
+			}
+		}
+		return got
+	}
+	newStore := func() *windows {
+		w := newWindows()
+		w.machine.Environment["ProgramFiles(Arm)"] = `C:\Program Files (Arm)`
+		w.machine.Environment["Path"] += ";" + apps
+		for _, program := range []string{alias, stable, lts, preview, x86, x86Next, arm} {
+			w.disk.set(program, "")
+		}
+		return w
+	}
+
+	// Each says where it is installed: the alias of WindowsApps runs the stable
+	// package, which lists it once.
+	w := newStore()
+	home := func(name string) string { return `C:\Program Files\WindowsApps\` + name }
+	w.answers(alias, "7.5.4", home("stable"), "PowerShell", "RemoteSigned")
+	w.answers(stable, "7.5.4", home("stable"), "PowerShell", "RemoteSigned")
+	w.answers(lts, "7.4.12", home("lts"), "PowerShell", "RemoteSigned")
+	w.answers(preview, "7.6.0-preview.5", home("preview"), "PowerShell", "RemoteSigned")
+	w.answers(x86, "7.5.4", `C:\Program Files (x86)\PowerShell\7`, "PowerShell", "RemoteSigned")
+	w.answers(x86Next, "7.6.0-preview.5", `C:\Program Files (x86)\PowerShell\7-preview`, "PowerShell", "RemoteSigned")
+	w.answers(arm, "7.5.4", `C:\Program Files (Arm)\PowerShell\7`, "PowerShell", "RemoteSigned")
+	want := []string{
+		"PowerShell 7 at " + powerShell7,
+		"PowerShell 7 (Store) at " + alias,
+		"PowerShell 7 (Store LTS) at " + lts,
+		"PowerShell 7 Preview (Store) at " + preview,
+		"PowerShell 7 (Arm) at " + arm,
+		"PowerShell 7 (x86) at " + x86,
+		"PowerShell 7 Preview (x86) at " + x86Next,
+	}
+	if got := found(w); !reflect.DeepEqual(got, want) {
+		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+
+	// A PowerShell that does not answer, such as in the constrained language of
+	// PowerShell, is listed by the alias of its package, not by the one that the
+	// packages share.
+	w = newStore()
+	for _, program := range []string{powerShell7, lts, x86, x86Next, arm} {
+		w.disk.remove(program)
+	}
+	for _, program := range []string{alias, stable, preview} {
+		w.runner.on(program, func([]string, core.ProcessOptions) reply { return reply{code: 1} })
+	}
+	want = []string{"PowerShell at " + stable, "PowerShell Preview at " + preview}
+	if got := found(w); !reflect.DeepEqual(got, want) {
+		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+
+	// Without a folder of a package, the alias is all there is.
+	w = newStore()
+	for _, program := range []string{powerShell7, stable, lts, preview, x86, x86Next, arm} {
+		w.disk.remove(program)
+	}
+	w.runner.on(alias, func([]string, core.ProcessOptions) reply { return reply{code: 1} })
+	want = []string{"PowerShell at " + alias}
+	if got := found(w); !reflect.DeepEqual(got, want) {
+		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// The scoop of the profile is looked in even where SCOOP names another, as
+// Windows Terminal looks in it.
+func TestTheScoopOfTheProfileIsLookedInToo(t *testing.T) {
+	w := newWindows()
+	shim := `C:\Users\me\scoop\shims\pwsh.exe`
+	other := `D:\scoop\shims\pwsh.exe`
+	w.disk.set(shim, "")
+	w.disk.set(other, "")
+	w.machine.Environment["SCOOP"] = `D:\scoop`
+	w.answers(shim, "7.4.1", `C:\Users\me\scoop\apps\pwsh\current`, "PowerShell", "RemoteSigned")
+	w.answers(other, "7.4.2", `D:\scoop\apps\pwsh\current`, "PowerShell", "RemoteSigned")
+	found := detect(t, w.machine)
+	for _, program := range []string{shim, other} {
+		shellOf(t, found, "pwsh:"+strings.ToLower(program))
+	}
+}
+
 func TestGitBashIsTheDefaultOfAnApplicationThatItStarted(t *testing.T) {
 	w := newWindows()
 	w.machine.Environment["SHELL"] = `C:\Program Files\Git\usr\bin\bash.exe`

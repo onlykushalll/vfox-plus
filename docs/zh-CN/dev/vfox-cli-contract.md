@@ -490,12 +490,19 @@ Windows 上：
 
 | Shell | 在哪里找 | 问它什么 |
 | ----- | -------- | -------- |
-| PowerShell 6 及以上 | `%ProgramFiles%\PowerShell\*\pwsh.exe`（新版本在前）、`PATH`、应用商店在 `%LOCALAPPDATA%\Microsoft\WindowsApps` 的别名、Scoop 的 shim 与 .NET 工具。`$PSHOME` 相同的程序算同一个安装。 | 版本、`$PSHOME`、四个 profile 与执行策略 |
+| PowerShell 6 及以上 | `%ProgramFiles%\PowerShell\*\pwsh.exe`（新版本在前，`-preview` 排在对应的正式版之后）；`PATH`；应用商店在 `%LOCALAPPDATA%\Microsoft\WindowsApps` 的别名，以及其下 `Microsoft.PowerShell_8wekyb3d8bbwe`、`Microsoft.PowerShell-LTS_8wekyb3d8bbwe` 与 `Microsoft.PowerShellPreview_8wekyb3d8bbwe` 文件夹里各软件包的别名；Scoop 的 shim（`SCOOP` 指向别处时也查 `%USERPROFILE%\scoop`）；`%USERPROFILE%\.dotnet\tools` 里的 .NET 工具；最后是 `%ProgramFiles(Arm)%\PowerShell` 与 `%ProgramFiles(x86)%\PowerShell` 里面向其他处理器的安装。`$PSHOME` 相同的程序算同一个安装；WindowsApps 本身的别名若没有应答，由各软件包的别名代替。 | 版本、`$PSHOME`、四个 profile 与执行策略 |
 | Windows PowerShell | `%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe` | 同上 |
 | 命令提示符 | `%SystemRoot%\System32\cmd.exe`。Clink：`Software\Microsoft\Command Processor` 的 `AutoRun` 值（先计算机后用户）、`PATH`、`%ProgramFiles(x86)%\clink`、`%ProgramFiles%\clink`、`%LOCALAPPDATA%\clink` 与 Scoop | `cmd /d /c ver`（不执行 `AutoRun`）与 `clink info` |
 | Git Bash | 下列位置的 `bin\bash.exe`：`SOFTWARE\GitForWindows` 的 `InstallPath`（计算机与用户，含 `WOW6432Node` 下的）、`%ProgramFiles%\Git`、`%ProgramFiles(x86)%\Git`、`%LOCALAPPDATA%\Programs\Git`、Scoop 的 `apps\git\current`，以及 `cmd` 或 `bin` 文件夹在 `PATH` 上的便携版 Git。`C:\Windows\System32\bash.exe` 启动的是 WSL，从不当作 Bash。 | `bash --version` |
 | Nushell | `PATH`、`%ProgramFiles%` 与 `%LOCALAPPDATA%\Programs` 下的 `nu`、WinGet、Cargo 与 Scoop | `nu --no-config-file`：版本与配置文件夹 |
 | WSL 发行版 | 发现阶段得到的[环境](environments.md#wsl)，只列出不进入：运行中为*未知*，否则为*未运行*。它们的 shell 在各自环境里查找。 | 无 |
+
+以上涵盖
+[Windows Terminal 的配置文件生成器](https://github.com/microsoft/terminal/tree/main/src/cascadia/TerminalSettingsModel)
+查找的所有位置：它内置 `System32` 里的 Windows PowerShell 与命令提示符，查找 Program Files（含 x86 与 Arm）、应用商店软件包
+（正式版与预览版，没有 LTS）、.NET 工具与 Scoop shim 里的 PowerShell，以及 WSL 发行版（不含 Docker Desktop 与 Rancher Desktop
+自用的）；它没有 Git Bash 的生成器。它的 Visual Studio 开发者 Shell 不列出：它们运行的就是列表中的命令提示符或 PowerShell，
+用的是同样的启动文件。它的 SSH 主机与 Azure Cloud Shell 也不列出，它们不是这台机器上的 shell。
 
 PowerShell 以 `-NoProfile -NonInteractive` 询问，并去掉启动应用的 PowerShell 会传下来的 `PSModulePath` 与
 `PSExecutionPolicyPreference`；它用 base64 回答，任何代码页都能原样传回。以它自己的 `$PROFILE` 为准，因为 Windows
