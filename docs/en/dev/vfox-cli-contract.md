@@ -451,7 +451,7 @@ shows in the list after the cache expires.
 
 | Command                                      | Why |
 | -------------------------------------------- | --- |
-| `vfox activate`, `vfox env`                  | Shell integration: they print shell code or a session environment. The GUI shows how to [activate a shell](#activating-a-shell) instead. |
+| `vfox activate`, `vfox env`                  | Shell integration: they print shell code or a session environment. The GUI shows how to [activate a shell](#activating-a-shell) instead; only for Nushell, whose once command writes its own script, does it [run `vfox activate`](#activating-on-request), when a person asks for it. |
 | `vfox use --session`, `vfox exec`, `vfox cd` | Only meaningful inside a terminal session. |
 | `vfox upgrade`                               | Replaces the vfox executable, which a package manager or an installer usually owns; vfox is upgraded the way it was installed. |
 
@@ -502,6 +502,127 @@ Zsh, fish, Nushell and PowerShell on Linux and macOS, and PowerShell, Windows
 PowerShell, Git Bash and Nushell on Windows (see
 [`activation_integration_test.go`](../../../mygo/core/vfox/activation_integration_test.go)).
 Clink's script is not run.
+
+### Finding shells
+
+[`mygo/core/shells`](../../../mygo/core/shells) finds the shells of a machine, as
+Windows Terminal finds those of Windows, tells whether vfox is activated in each,
+and activates it in one when a person asks for it. The machine is the computer
+(`shells.Local`) or an [environment](environments.md) that the application is
+connected to (`shells.Remote`). Finding shells changes nothing, runs no
+interactive shell, loads no profile and starts no environment, and it is bounded
+in time: 45 seconds in all, of which a PowerShell has 10, another program 5 and
+the script of another environment 30.
+
+On Windows:
+
+| Shell | Where it is found | What it is asked |
+| ----- | ----------------- | ---------------- |
+| PowerShell 6 and newer | `%ProgramFiles%\PowerShell\*\pwsh.exe`, the newest first, `PATH`, the alias of the Store in `%LOCALAPPDATA%\Microsoft\WindowsApps`, the shims of Scoop and the tools of .NET. Programs that name the same `$PSHOME` are one installation. | Version, `$PSHOME`, its four profiles and the execution policy |
+| Windows PowerShell | `%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe` | The same |
+| Command Prompt | `%SystemRoot%\System32\cmd.exe`. Clink: the `AutoRun` values of `Software\Microsoft\Command Processor` (machine, then user), `PATH`, `%ProgramFiles(x86)%\clink`, `%ProgramFiles%\clink`, `%LOCALAPPDATA%\clink` and Scoop | `cmd /d /c ver` (without `AutoRun`) and `clink info` |
+| Git Bash | `bin\bash.exe` of the `InstallPath` of `SOFTWARE\GitForWindows` (machine and user, also under `WOW6432Node`), `%ProgramFiles%\Git`, `%ProgramFiles(x86)%\Git`, `%LOCALAPPDATA%\Programs\Git`, Scoop's `apps\git\current`, and a portable Git whose `cmd` or `bin` folder is on `PATH`. `C:\Windows\System32\bash.exe` starts WSL and is never taken for Bash. | `bash --version` |
+| Nushell | `PATH`, `nu` in `%ProgramFiles%` and `%LOCALAPPDATA%\Programs`, WinGet, Cargo and Scoop | `nu --no-config-file`: version and configuration folder |
+| Distributions of WSL | The [environments](environments.md#windows-subsystem-for-linux) that discovery found, listed without looking into them: *unknown* while one runs, *not running* otherwise. Their shells are found in them. | Nothing |
+
+A PowerShell is asked with `-NoProfile -NonInteractive`, without the
+`PSModulePath` and `PSExecutionPolicyPreference` that a PowerShell that started
+the application would pass on, and answers in base64, which any code page passes
+on. Its own `$PROFILE` is what counts, since Windows may have moved the documents
+of the user, such as to OneDrive; one that does not answer in time is looked at in
+the documents folder that Windows names.
+
+On Linux and macOS, the shells are `bash`, `zsh`, `fish`, `nu` and `pwsh` that the
+login shell, `PATH`, the usual folders (`/usr/local/bin`, `/opt/homebrew/bin`,
+Linuxbrew, `~/.local/bin`, `~/.cargo/bin`, `/snap/bin`, `/usr/bin`, `/bin`) and
+`/etc/shells` name, each file once, without the drives of Windows that WSL mounts
+(`/mnt/<letter>`). Each says its version with `--version`; on the computer,
+PowerShell and Nushell are asked for their files too. In another environment, one
+`sh` script finds the login shell, the shells with their versions and the startup
+files, so that looking costs one command there, and further ones only for files
+that the startup files read from elsewhere.
+
+The default shell, listed first, is the login shell (`SHELL`, or else the entry of
+the password database; in another environment the latter comes first). On Windows
+it is PowerShell 6 or newer, or else Windows PowerShell, and Git Bash for an
+application that Git Bash started (its `SHELL`).
+
+### Activation state
+
+| State | Meaning |
+| ----- | ------- |
+| `active` | A startup file of the shell activates vfox. |
+| `inactive` | None does, or something keeps it from taking effect, which a note says. |
+| `notNeeded` | cmd without Clink: the global versions reach new windows through the `PATH` of the user, which `vfox use --global` writes in the registry (project and session versions need Clink). |
+| `unknown` | It cannot be told: a startup file cannot be read, `ZDOTDIR` cannot be worked out, or the entry is a running distribution of WSL. |
+| `notRunning` | A distribution of WSL that does not run. |
+
+`vfox doctor` cannot tell whether terminals activate vfox, since it describes the
+process that asks, so the application reads the startup files, in UTF-8 or in
+UTF-16 with a byte order mark. A line activates a shell when a command names
+`vfox`, with a path or without, quoted or not, followed by `activate <shell>`;
+comments, those of several lines of PowerShell too, count for nothing. Nushell is
+activated when `config.nu` or `env.nu` reads `vfox.nu`, which the once command
+writes into the configuration folder, or when that file is in its `autoload`
+folder. For Bash, Zsh and fish, the files that a startup file reads from the home
+folder with `source` or `.` are followed too, three deep.
+
+| Shell | The line goes into | Also read |
+| ----- | ------------------ | --------- |
+| Bash | `~/.bashrc` | `/etc/bash.bashrc`, `/etc/bashrc`; for login shells the login file and `/etc/profile` |
+| Git Bash | `~/.bashrc`, in `HOME`, or else `HOMEDRIVE` and `HOMEPATH`, or else `USERPROFILE` | The login file, `etc\bash.bashrc` and `etc\profile` of Git |
+| Zsh | `${ZDOTDIR:-~}/.zshrc`; `ZDOTDIR` may come from `.zshenv` | `.zshenv`, `/etc/zshenv`, `/etc/zshrc` and `/etc/zsh/`; for login shells `.zprofile` and `.zlogin` |
+| fish | `${XDG_CONFIG_HOME:-~/.config}/fish/config.fish` | `conf.d/*.fish` of the user and of `/etc/fish` |
+| PowerShell | `$PROFILE`, such as `~/.config/powershell/Microsoft.PowerShell_profile.ps1` on Linux and macOS | The three other profiles |
+| Nushell | `config.nu` in `%APPDATA%\nushell`, `~/.config/nushell`, or `~/Library/Application Support/nushell` on macOS, or in `XDG_CONFIG_HOME` | `env.nu`, `autoload/vfox.nu` |
+| Clink | `clink_vfox.lua` in a scripts folder that `clink info` names (else the profile folder, the folder of Clink and `CLINK_PATH`) | The `AutoRun` of cmd, which has to start Clink |
+
+What a person should know besides, as notes that the interfaces say:
+
+- **Execution policy**: under `Restricted` or `AllSigned`, PowerShell runs no
+  profile. `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser`
+  allows the profile of the user.
+- **Login file of Bash**: terminals of Git Bash and of macOS, and the
+  distributions of WSL, start Bash as a login shell, which reads the first of
+  `~/.bash_profile`, `~/.bash_login` and `~/.profile`, and `~/.bashrc` only when that
+  file loads it. Git for Windows writes a `~/.bash_profile` that does so when
+  none of the three exists; macOS does not. Otherwise the line in `~/.bashrc` does
+  not reach those terminals until the login file has
+  `test -f ~/.bashrc && . ~/.bashrc`. In WSL without a login file the shell counts
+  as loading it.
+- **Git Bash**: vfox 1.1.0 takes the native terminal of Git Bash (mintty) to be
+  non-interactive and asks nothing there, so a version has to be named
+  (`vfox use nodejs@24.11.1`); it is
+  [fixed after 1.1.0](https://github.com/version-fox/vfox/pull/763).
+- **Clink**: without an `AutoRun` that injects it, new windows of cmd do not start
+  it (`clink autorun install`).
+- **Nushell**: `config.nu` reads a `vfox.nu` that is missing, which Nushell fails
+  on.
+- A startup file that cannot be read, or a `ZDOTDIR` that cannot be worked out.
+
+### Activating on request
+
+Activation changes files only when a person asks for it and confirms it:
+
+- For Bash, Zsh, fish and PowerShell, the application appends a comment that says
+  who added it and the line to the startup file, makes the file and its folders
+  where they are missing, keeps what the file holds, its encoding (UTF-16 as
+  Windows PowerShell writes it) and its line endings (CRLF for a new profile on
+  Windows), and does nothing where the shell activates vfox already.
+- For Nushell, it runs `nu --no-config-file` with the once command, after
+  `mkdir $nu.default-config-dir` and after ending `config.nu` with a new line (the
+  comment that vfox appends would otherwise join the last line), with the folder of
+  vfox first on `PATH`. A `vfox.nu` that is missing is written again without
+  touching `config.nu`.
+- For Clink, it changes nothing: the person copies the script into the folder.
+- A distribution of WSL is activated in it, as its own environment.
+
+CI finds the shells of its runners on Linux, macOS and Windows, and activates vfox
+in those whose startup files are in a home folder of the test, with the real vfox
+and Nushell (see
+[`integration_test.go`](../../../mygo/core/shells/integration_test.go)). The unit
+tests fake the registry, the folders and the programs of Windows, and run the
+script of other environments with the shells of the machine.
 
 ### Download progress
 

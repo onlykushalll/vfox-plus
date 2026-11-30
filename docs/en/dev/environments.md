@@ -182,7 +182,9 @@ plugin (its own profile and its Lua) and copies in the plugin files that vfox is
 folder is read as a tar archive in base64, of at most 32 MiB and 2000 files. A copy is written into a
 new directory of vfox's temporary directory (`mktemp -d`, for the user only), which is the only thing
 that is removed afterwards. A plugin file of the computer, at most 32 MiB, is copied in before vfox
-adds it.
+adds it. To [activate a shell](vfox-cli-contract.md#activating-on-request) that a person asks for, the
+application appends to a startup file, making it and its folders where they are missing, for the user
+only. Its [shells are found](vfox-cli-contract.md#finding-shells) with a script, too.
 
 ## vfox in an environment
 

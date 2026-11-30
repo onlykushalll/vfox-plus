@@ -345,7 +345,7 @@ Use the -y flag to link what was found in non-interactive environments
 
 | 命令 | 原因 |
 | --- | --- |
-| `vfox activate`、`vfox env` | Shell 集成：打印 shell 代码或会话环境。GUI 只展示[激活 shell](#激活-shell) 的方法。 |
+| `vfox activate`、`vfox env` | Shell 集成：打印 shell 代码或会话环境。GUI 只展示[激活 shell](#激活-shell) 的方法；只有 Nushell（它的一次性命令自己写脚本）会在用户要求时[运行 `vfox activate`](#按需激活)。 |
 | `vfox use --session`、`vfox exec`、`vfox cd` | 只在终端会话有意义。 |
 | `vfox upgrade` | 替换 vfox 可执行文件，归包管理器或安装器管；vfox 按安装方式升级。 |
 
@@ -388,6 +388,91 @@ CI 用真实的 vfox 在各个 shell 里执行对应的激活，并确认之后�
 Linux 与 macOS 上是 Bash、Zsh、fish、Nushell 与 PowerShell，Windows 上是 PowerShell、Windows PowerShell、Git Bash
 与 Nushell（见 [`activation_integration_test.go`](../../../mygo/core/vfox/activation_integration_test.go)）。Clink
 的脚本不在其中。
+
+### 查找 Shell
+
+[`mygo/core/shells`](../../../mygo/core/shells) 像 Windows Terminal 查找 Windows 的 shell 那样查找一台机器上的
+shell，判断每个是否已激活 vfox，并在用户要求时在某一个里激活。机器指本机（`shells.Local`）或应用已连接的
+[环境](environments.md)（`shells.Remote`）。查找 shell 不改任何东西，不运行交互式 shell，不加载 profile，不启动任何环境，
+且有时间上限：总共 45 秒，其中每个 PowerShell 10 秒，其他程序 5 秒，其他环境的脚本 30 秒。
+
+Windows 上：
+
+| Shell | 在哪里找 | 问它什么 |
+| ----- | -------- | -------- |
+| PowerShell 6 及以上 | `%ProgramFiles%\PowerShell\*\pwsh.exe`（新版本在前）、`PATH`、应用商店在 `%LOCALAPPDATA%\Microsoft\WindowsApps` 的别名、Scoop 的 shim 与 .NET 工具。`$PSHOME` 相同的程序算同一个安装。 | 版本、`$PSHOME`、四个 profile 与执行策略 |
+| Windows PowerShell | `%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe` | 同上 |
+| 命令提示符 | `%SystemRoot%\System32\cmd.exe`。Clink：`Software\Microsoft\Command Processor` 的 `AutoRun` 值（先计算机后用户）、`PATH`、`%ProgramFiles(x86)%\clink`、`%ProgramFiles%\clink`、`%LOCALAPPDATA%\clink` 与 Scoop | `cmd /d /c ver`（不执行 `AutoRun`）与 `clink info` |
+| Git Bash | 下列位置的 `bin\bash.exe`：`SOFTWARE\GitForWindows` 的 `InstallPath`（计算机与用户，含 `WOW6432Node` 下的）、`%ProgramFiles%\Git`、`%ProgramFiles(x86)%\Git`、`%LOCALAPPDATA%\Programs\Git`、Scoop 的 `apps\git\current`，以及 `cmd` 或 `bin` 文件夹在 `PATH` 上的便携版 Git。`C:\Windows\System32\bash.exe` 启动的是 WSL，从不当作 Bash。 | `bash --version` |
+| Nushell | `PATH`、`%ProgramFiles%` 与 `%LOCALAPPDATA%\Programs` 下的 `nu`、WinGet、Cargo 与 Scoop | `nu --no-config-file`：版本与配置文件夹 |
+| WSL 发行版 | 发现阶段得到的[环境](environments.md#wsl)，只列出不进入：运行中为*未知*，否则为*未运行*。它们的 shell 在各自环境里查找。 | 无 |
+
+PowerShell 以 `-NoProfile -NonInteractive` 询问，并去掉启动应用的 PowerShell 会传下来的 `PSModulePath` 与
+`PSExecutionPolicyPreference`；它用 base64 回答，任何代码页都能原样传回。以它自己的 `$PROFILE` 为准，因为 Windows
+可能把用户的文档文件夹挪到别处（如 OneDrive）；没有按时回答的，则按 Windows 给出的文档文件夹查看。
+
+Linux 与 macOS 上，shell 是登录 shell、`PATH`、常见文件夹（`/usr/local/bin`、`/opt/homebrew/bin`、Linuxbrew、
+`~/.local/bin`、`~/.cargo/bin`、`/snap/bin`、`/usr/bin`、`/bin`）与 `/etc/shells` 指到的 `bash`、`zsh`、`fish`、
+`nu` 与 `pwsh`，每个文件只列一次，不含 WSL 挂载的 Windows 盘（`/mnt/<盘符>`）。各自用 `--version` 报版本；本机上还会问
+PowerShell 与 Nushell 它们的文件在哪。在其他环境里，一个 `sh` 脚本一次找出登录 shell、各 shell 及版本和启动文件，所以查看
+只需在那里执行一条命令，只有启动文件从别处读取的文件才需要额外命令。
+
+默认 shell 排在最前：登录 shell（`SHELL`，否则密码数据库里的记录；在其他环境里后者优先）。Windows 上是 PowerShell 6 及以上，
+否则 Windows PowerShell；由 Git Bash 启动的应用（看它的 `SHELL`）则是 Git Bash。
+
+### 激活状态
+
+| 状态 | 含义 |
+| ---- | ---- |
+| `active` | shell 的某个启动文件激活了 vfox。 |
+| `inactive` | 没有任何文件激活，或有东西让它不生效（见附注）。 |
+| `notNeeded` | 没装 Clink 的 cmd：全局版本经由用户的 `PATH`（`vfox use --global` 写入注册表）到达新窗口（项目与会话版本需要 Clink）。 |
+| `unknown` | 无法判断：启动文件读不了、`ZDOTDIR` 推算不出，或条目是运行中的 WSL 发行版。 |
+| `notRunning` | 未运行的 WSL 发行版。 |
+
+`vfox doctor` 说的是发问的进程，无法得知终端是否激活 vfox，所以应用读启动文件（UTF-8，或带字节顺序标记的 UTF-16）。
+某行激活某个 shell，是指命令里 `vfox`（带路径或不带、加引号或不加）后面接 `activate <shell>`；注释（含 PowerShell
+的多行注释）不算。Nushell 是否激活，看 `config.nu` 或 `env.nu` 是否读取 `vfox.nu`（一次性命令把它写进配置文件夹），或该文件
+是否在 `autoload` 文件夹里。Bash、Zsh 与 fish 的启动文件用 `source` 或 `.` 读取的家目录下的文件也会跟进，最多三层。
+
+| Shell | 命令行写入 | 另外读取 |
+| ----- | ---------- | -------- |
+| Bash | `~/.bashrc` | `/etc/bash.bashrc`、`/etc/bashrc`；登录 shell 还读登录文件与 `/etc/profile` |
+| Git Bash | `~/.bashrc`，家目录为 `HOME`，否则 `HOMEDRIVE` 与 `HOMEPATH`，否则 `USERPROFILE` | 登录文件、Git 的 `etc\bash.bashrc` 与 `etc\profile` |
+| Zsh | `${ZDOTDIR:-~}/.zshrc`；`ZDOTDIR` 可能来自 `.zshenv` | `.zshenv`、`/etc/zshenv`、`/etc/zshrc` 与 `/etc/zsh/`；登录 shell 还读 `.zprofile` 与 `.zlogin` |
+| fish | `${XDG_CONFIG_HOME:-~/.config}/fish/config.fish` | 用户与 `/etc/fish` 的 `conf.d/*.fish` |
+| PowerShell | `$PROFILE`，Linux 与 macOS 上如 `~/.config/powershell/Microsoft.PowerShell_profile.ps1` | 另外三个 profile |
+| Nushell | `%APPDATA%\nushell`、`~/.config/nushell`（macOS 上 `~/Library/Application Support/nushell`）或 `XDG_CONFIG_HOME` 下的 `config.nu` | `env.nu`、`autoload/vfox.nu` |
+| Clink | `clink info` 给出的某个脚本目录里的 `clink_vfox.lua`（否则看配置目录、Clink 目录与 `CLINK_PATH`） | cmd 的 `AutoRun`，它要启动 Clink |
+
+此外用户应当知道的事，以附注给出，由界面说明：
+
+- **执行策略**：`Restricted` 或 `AllSigned` 下 PowerShell 不运行任何 profile。
+  `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser` 允许用户自己的 profile。
+- **Bash 的登录文件**：Git Bash 与 macOS 的终端以及 WSL 发行版把 Bash 当作登录 shell 启动，读取 `~/.bash_profile`、
+  `~/.bash_login`、`~/.profile` 中第一个存在的，只有该文件加载 `~/.bashrc` 时才会读它。三者都不存在时，Git for Windows
+  会写一个加载它的 `~/.bash_profile`，macOS 不会。否则 `~/.bashrc` 里的命令到不了这些终端，要在登录文件里加
+  `test -f ~/.bashrc && . ~/.bashrc`。WSL 里没有登录文件时按会加载处理。
+- **Git Bash**：vfox 1.1.0 把 Git Bash 的原生终端（mintty）当作非交互环境，在那里什么都不问，所以要写明版本
+  （`vfox use nodejs@24.11.1`）；[1.1.0 之后已修复](https://github.com/version-fox/vfox/pull/763)。
+- **Clink**：没有注入它的 `AutoRun` 时，新开的 cmd 窗口不会启动它（`clink autorun install`）。
+- **Nushell**：`config.nu` 读取的 `vfox.nu` 缺失，Nushell 会因此报错。
+- 读不了的启动文件，或推算不出的 `ZDOTDIR`。
+
+### 按需激活
+
+只有用户要求并确认后，激活才会改文件：
+
+- Bash、Zsh、fish 与 PowerShell：在启动文件末尾追加一条说明谁添加的注释和命令行；文件及其文件夹缺失时创建，保留原内容、
+  编码（Windows PowerShell 写出的 UTF-16）与换行符（Windows 上新建的 profile 用 CRLF）；shell 已激活 vfox 时什么都不做。
+- Nushell：先 `mkdir $nu.default-config-dir`，并让 `config.nu` 以换行结束（否则 vfox 追加的注释会接在最后一行后面），
+  再用 `nu --no-config-file` 运行一次性命令，vfox 所在目录排在 `PATH` 最前。`vfox.nu` 缺失时只重新写脚本，不动 `config.nu`。
+- Clink：什么都不改，由用户把脚本复制进目录。
+- WSL 发行版在其自身环境里激活。
+
+CI 在 Linux、macOS 与 Windows 的 runner 上查找它们的 shell，并用真实的 vfox 与 Nushell 在启动文件位于测试家目录里的那些
+shell 中激活（见 [`integration_test.go`](../../../mygo/core/shells/integration_test.go)）。单元测试用假的注册表、文件夹与
+程序模拟 Windows，并用本机的 shell 运行其他环境的脚本。
 
 ### 下载进度
 
