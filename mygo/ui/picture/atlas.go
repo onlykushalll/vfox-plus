@@ -161,7 +161,10 @@ type atlas struct {
 	reveal  float32
 	flow    float64
 	flowing bool
-	memory  *atlasState
+	// calm is whether the water moves only as the map appears and where an
+	// installation fills its bed.
+	calm   bool
+	memory *atlasState
 	// crowd is where the nodes of a crowded map stand; nil for a map that is not.
 	crowd *arrangement
 	// painting is told each frame that the map asks to be painted again
@@ -507,7 +510,8 @@ func (a *atlas) nodeAt(x, y float32, r ui.Rect) string {
 }
 
 // tick moves the water on while the map is watched, installs or has just
-// appeared, and asks for the next frame as long as it moves.
+// appeared, and asks for the next frame as long as it moves. On a crowded map
+// only the rivers of what is lit have a current, which a calm one keeps still.
 func (a *atlas) tick(p *ui.Painter, installing bool) {
 	m := a.memory
 	a.reveal, a.flowing = 1, false
@@ -521,7 +525,11 @@ func (a *atlas) tick(p *ui.Painter, installing bool) {
 	age := now.Sub(m.born)
 	if !a.still {
 		a.reveal = float32(min(max(age.Seconds()/arrival.Seconds(), 0), 1))
-		a.flowing = a.watched || installing || age < arrival+lingering
+		current := a.watched || age < arrival+lingering
+		if a.crowd != nil {
+			current = a.lit != "" && !a.calm
+		}
+		a.flowing = installing || age < arrival || current
 	}
 	if a.flowing {
 		if !m.flowed.IsZero() {
@@ -536,9 +544,23 @@ func (a *atlas) tick(p *ui.Painter, installing bool) {
 	a.flow = m.flow
 }
 
+// drift is how far the strokes of the current and the dashes of the beds that
+// fill have moved. Those of a calm map stay where they are, so that a frame of an
+// installation draws little more than its front.
+func (a *atlas) drift() float64 {
+	if a.calm {
+		return 0
+	}
+	return a.flow
+}
+
 func (a *atlas) draw(p *ui.Painter, r ui.Rect, cs *kit.Palette) {
 	cam := a.view(r)
 	installing := slices.ContainsFunc(a.spec.Map.Nodes, func(n scene.Node) bool { return n.State == scene.StateInstalling })
+	// On the processor of a computer, as on Linux, a frame of the whole flow of a
+	// crowded map can take longer than the time between two frames
+	// (docs/en/dev/memory.md#motion-and-memory).
+	a.calm = a.crowd != nil && !maskless(p)
 	a.tick(p, installing)
 	land := mix(cs.SurfaceContainerLow, cs.PrimaryContainer, 0.24)
 	runes := a.labelRunes(cam)
@@ -776,7 +798,7 @@ func (a *atlas) bed(p *ui.Painter, cs *kit.Palette, land ui.Color, s *stream) {
 	case scene.StateInstalling:
 		coming := a.faded(land, s, mix(land, cs.Tertiary, 0.14))
 		s.water.ribbon(p, 1, 0, func(float32) ui.Color { return coming })
-		s.water.banks(p, s.front, 1, float32(a.flow*14), 3, 5, 1.1, a.faded(land, s, mix(land, cs.Tertiary, 0.75)))
+		s.water.banks(p, s.front, 1, float32(a.drift()*14), 3, 5, 1.1, a.faded(land, s, mix(land, cs.Tertiary, 0.75)))
 		s.water.ribbon(p, s.front, 1.6, func(float32) ui.Color { return a.faded(land, s, mix(land, cs.Tertiary, 0.55)) })
 	default:
 		// A river that rests has no rim, which halves what it takes to draw.
@@ -817,7 +839,7 @@ func (a *atlas) ripples(p *ui.Painter, cs *kit.Palette, s *stream) {
 		land := mix(cs.SurfaceContainerLow, cs.PrimaryContainer, 0.24)
 		light, deep = mix(land, cs.Surface, 0.7), a.faded(land, s, cs.Tertiary)
 	}
-	s.water.current(p, a.flow, s.front, s.seed, light, deep)
+	s.water.current(p, a.drift(), s.front, s.seed, light, deep)
 	if s.link.State == scene.StateInstalling && s.front < 1 {
 		s.water.wavefront(p, s.front, a.flow, a.faded(mix(cs.SurfaceContainerLow, cs.PrimaryContainer, 0.24), s, cs.Tertiary))
 	}

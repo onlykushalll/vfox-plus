@@ -362,17 +362,17 @@ export interface Water {
 }
 
 /**
- * Moves the water of a map on to `now`: it flows in as the map appears and goes on for a while, and afterwards only while
- * the map is watched (under the pointer or the keyboard) or something installs. It rests while nothing moves.
+ * Moves the water of a map on to `now`: it flows in as the map appears and goes on for `lingering` ms, and afterwards only
+ * while the map is watched (under the pointer or the keyboard) or something installs. It rests while nothing moves.
  */
-export function tick(state: AtlasState, now: number, options: { still: boolean; watched: boolean; installing: boolean }): Water {
+export function tick(state: AtlasState, now: number, options: { still: boolean; watched: boolean; installing: boolean; lingering?: number }): Water {
   state.born ??= now;
   const age = now - state.born;
   let reveal = 1;
   let flowing = false;
   if (!options.still) {
     reveal = Math.min(Math.max(age / ARRIVAL, 0), 1);
-    flowing = options.watched || options.installing || age < ARRIVAL + LINGERING;
+    flowing = options.watched || options.installing || age < ARRIVAL + (options.lingering ?? LINGERING);
   }
   if (flowing) {
     // A frame that comes late, as after a pause, moves the water on by a tenth of a second at most.
@@ -421,8 +421,12 @@ export function atlasFrame(
     ]),
   );
   const installing = map.nodes.some((node) => node.state === "installing");
+  // Only the rivers of what is lit have a current on a crowded map.
+  const water = options.crowd
+    ? { still: options.still, watched: !!lit, installing, lingering: 0 }
+    : { still: options.still, watched: state.over || keys, installing };
   return {
-    ...tick(state, now, { still: options.still, watched: state.over || keys, installing }),
+    ...tick(state, now, water),
     map,
     camera: atlasCamera(options.size, options.yaw, options.pitch, options.crowd),
     looks,

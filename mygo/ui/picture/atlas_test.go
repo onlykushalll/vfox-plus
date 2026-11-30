@@ -189,8 +189,10 @@ func TestTheAtlasIsMovedThroughByTheKeyboard(t *testing.T) {
 }
 
 // resting is the example map without an installation.
-func resting() scene.Map {
-	m := exampleMap()
+func resting() scene.Map { return rested(exampleMap()) }
+
+// rested is m without installations.
+func rested(m scene.Map) scene.Map {
 	for i := range m.Nodes {
 		if m.Nodes[i].State == scene.StateInstalling {
 			m.Nodes[i].State = scene.StateReady

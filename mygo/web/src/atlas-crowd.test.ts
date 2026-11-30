@@ -17,11 +17,13 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { CROWD_SIZE, toolVersion } from "./atlas-crowd";
 import {
-  atlasCamera, CAPTION, labelRunes, layOut, move, nameAt, NODE_SIZE, nodeAt, PILL_PADDING, pillAt, PITCH, place, RUNE_WIDTH, streams,
+  ARRIVAL, atlasCamera, atlasFrame, CAPTION, labelRunes, layOut, move, nameAt, NODE_SIZE, newAtlasState, nodeAt, PILL_PADDING,
+  pillAt, PITCH, place, RUNE_WIDTH, streams,
 } from "./atlas-model";
 import { shorten } from "./dom";
 import { setLang } from "./i18n";
 import { crowded, merged, missedBy, nodeSays, type MapLink, type MapNode, type SceneMap } from "./scene";
+import { Motions } from "./spring";
 
 afterEach(() => setLang("en"));
 
@@ -159,6 +161,24 @@ describe("a crowded map", () => {
       }
     }
     expect(met).toEqual([]);
+  });
+
+  it("moves its water once it appeared only while a node is lit, as its rivers that rest have no current", () => {
+    const { map, crowd } = layOut(tools(20, 2), 1072, 1);
+    const state = { ...newAtlasState(), selected: "global" };
+    const size = { w: 1072, h: Math.round(crowd!.height) };
+    const frame = (now: number) =>
+      atlasFrame(map, state, new Motions(), now, { size, yaw: 0, pitch: PITCH, text: 1, still: false, crowd });
+    expect(frame(0).flowing).toBe(true);
+    expect(frame(ARRIVAL).flowing).toBe(false);
+    state.over = true;
+    expect(frame(10000).flowing).toBe(false);
+    state.hovered = "plugin:sdk00";
+    expect(frame(10040).flowing).toBe(true);
+    Object.assign(state, { over: false, hovered: "" });
+    expect(frame(10080).flowing).toBe(false);
+    state.focusVisible = true;
+    expect(frame(10120).flowing).toBe(true);
   });
 
   it("rests its rivers narrow and pale until what they join is lit", () => {

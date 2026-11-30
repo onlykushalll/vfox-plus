@@ -440,8 +440,12 @@ move to the row behind and in front.
 Motion follows the [springs](#motion), and frames are drawn only while something moves: 30 a second for
 what the activity moves while an installation runs or ends, and 24 a second while the water of the map
 flows, which it does for 6 s after it flowed in over 1.4 s as the map appears, while the pointer or the
-keyboard is on the map, and while something installs. A page at rest draws nothing, and with less motion
-the pictures stand still and show each stage as it is reached.
+keyboard is on the map, and while something installs. The water of a crowded map, whose rivers that rest
+have no current, flows on after the map appeared only while something installs and, on a GPU, on phones
+and in the web interface, while a node is lit. On the processor of a computer, where a frame of its
+whole flow can take longer than there is between two frames, an installation moves only the front of
+its water and the spinner of its version. A page at rest draws nothing, and with less motion the
+pictures stand still and show each stage as it is reached.
 
 The text of a picture grows with the text of the system (in the web interface, with the font
 size of the root element of the page) up to 130 %, beyond which names would meet one

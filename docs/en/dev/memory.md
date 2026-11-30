@@ -91,10 +91,14 @@ more if they were drawn the obvious way:
 - **The rivers of the map** are strings of discs on the processor of a computer, where a
   large turned shape costs many times as much as an upright one, and turned bars on a GPU
   and on phones, which keep what each frame draws and draw fewer shapes. While its water
-  flows, a frame of the map takes about 12 ms at 1x and 33 ms at 2x (drawn in memory,
-  2026-11-30), no more than the map before the rivers (12 ms and 39 ms), and 50 ms rather
-  than 42 ms while it is turned at 1x; it draws 24 frames a second only while the water
-  flows.
+  flows, a frame of the map takes about 5 ms at 1x and 15 ms at 2x (1000 × 420 dp, drawn
+  in memory, 2026-11-30; the map before the rivers took 4.5 ms and 13 ms), and 50 ms rather
+  than 36 ms while it is turned at 1x; it asks for frames, 24 a second or more, only while
+  the water flows. On the crowded map of every official plugin of vfox, a frame of the
+  whole flow took about 37 ms on the processor (400 dp wide at 2x, under the pointer while
+  a version installs), longer than there is between two of 30 frames a second. There only
+  the front of an installation and the spinner of its version move now, about 2 ms a frame,
+  and with nothing to install, the pointer on the map asks for no frame.
 - **The modes of the activity** draw what turns or grows through transforms, which takes
   no new masks of the atlas.
 - **On phones and on a GPU** the atlas is held by the application and again as a

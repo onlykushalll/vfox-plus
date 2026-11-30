@@ -98,6 +98,50 @@ func TestACrowdedAtlasShowsEveryPluginAndProject(t *testing.T) {
 	}
 }
 
+// Only the rivers of what is lit have a current on a crowded map, so it asks for
+// no frame with nothing pointed at, and none under the pointer where the
+// processor of a computer draws it, which can take longer for a frame of the flow
+// than the time between two frames. The front of an installation moves there too.
+func TestTheWaterOfACrowdedAtlasRestsOnTheProcessor(t *testing.T) {
+	for _, drawn := range []struct {
+		name    string
+		flowing bool
+	}{{"on the processor", false}, {"without masks", true}} {
+		t.Run(drawn.name, func(t *testing.T) {
+			if drawn.flowing {
+				picture.Maskless(t)
+			}
+			h := drawAtlas(t, 400, 900, false, false, rested(officialMap()))
+			frames := 0
+			h.env.Painting = func() { frames++ }
+			// moves reports whether the map changes, or asks for frames, in a
+			// second.
+			moves := func() bool {
+				frames = 0
+				changed := !h.still()
+				return changed || frames > 0
+			}
+			if moves() {
+				t.Error("the water moves with nothing pointed at")
+			}
+			x, y := h.find("plugin:java")
+			h.tester.Move(x, y)
+			h.advance(time.Second)
+			if moves() != drawn.flowing {
+				t.Errorf("the water moves under the pointer: %v", !drawn.flowing)
+			}
+			h.tester.Move(-10, -10)
+			h.advance(time.Second)
+			if moves() {
+				t.Error("the water moves after the pointer left")
+			}
+			if !drawn.flowing && drawAtlas(t, 400, 900, false, false, officialMap()).still() {
+				t.Error("the front of an installation does not move")
+			}
+		})
+	}
+}
+
 // The pill of a plugin of a crowded map starts below the line of its name, whose
 // descenders show, and ends above the shape of the row before, also with large
 // text.
