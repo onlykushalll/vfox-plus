@@ -70,6 +70,9 @@ type WorkspaceOptions struct {
 	// Discover lists the environments besides the machine of the application,
 	// without changing any (see env.Discover); nil lists none.
 	Discover func(context.Context) ([]env.Environment, []error)
+	// SSH makes the environment of an SSH host of the settings, without
+	// connecting to it (see env.NewSSHHost); nil lists none.
+	SSH func(settings.SSHHost) env.Environment
 	// FindCommands, when set, stands for the search of the commands on the PATH of
 	// an environment, by its ID, for the plugins that could be added (see
 	// EnvModel.System): nil searches the PATH. Tests and the end-to-end build set
@@ -115,7 +118,12 @@ type Workspace struct {
 
 	mu sync.Mutex
 	// catalogDue is when the online directory is looked at again.
-	catalogDue   time.Time
+	catalogDue time.Time
+	// found are the environments of the last discovery, hosts those of the SSH
+	// hosts of the settings, and environments both, in the order that they are
+	// listed.
+	found        []env.Environment
+	hosts        []sshHost
 	environments []env.Environment
 	// models are those of the environments that were asked for.
 	models map[string]*EnvModel
@@ -153,6 +161,7 @@ func NewWorkspace(options WorkspaceOptions) *Workspace {
 	w.Tasks.LockPath = options.TaskLockPath
 	w.Tasks.TaskLogDir = options.TaskLogDir
 	w.Local = newLocalModel(w, cli)
+	w.Settings.AddListener(w.syncHosts)
 	return w
 }
 
@@ -259,11 +268,12 @@ func (w *Workspace) Discover() <-chan struct{} {
 			}
 		}
 		before := distributions(w.environments)
-		w.environments, w.discovering, w.discovered = environments, nil, true
+		w.found, w.discovering, w.discovered = environments, nil, true
+		w.listLocked()
 		// The shells of Windows list the distributions of WSL.
 		changed := !slices.Equal(before, distributions(environments))
 		updates := map[*EnvModel]env.Environment{}
-		for _, e := range environments {
+		for _, e := range w.environments {
 			if model, ok := w.models[e.Info().ID]; ok {
 				updates[model] = e
 			}
@@ -281,6 +291,81 @@ func (w *Workspace) Discover() <-chan struct{} {
 	return done
 }
 
+// sshHost is an SSH host of the settings, with its environment.
+type sshHost struct {
+	spec  settings.SSHHost
+	place env.Environment
+}
+
+// listLocked lists the environments: those that discovery found, and then the
+// SSH hosts, in the order that the user added them. The caller holds w.mu.
+func (w *Workspace) listLocked() {
+	w.environments = slices.Clip(slices.Clone(w.found))
+	for _, h := range w.hosts {
+		w.environments = append(w.environments, h.place)
+	}
+}
+
+// syncHosts lists the SSH hosts of the settings among the environments, once they
+// change: a host stays connected while only its name changes, and one that was
+// removed, or whose machine changed, is forgotten (see env.Forget).
+func (w *Workspace) syncHosts() {
+	if w.options.SSH == nil {
+		return
+	}
+	specs := w.Settings.Settings().SSHHosts
+	w.mu.Lock()
+	if w.context.Err() != nil || slices.EqualFunc(w.hosts, specs, func(h sshHost, spec settings.SSHHost) bool { return h.spec == spec }) {
+		w.mu.Unlock()
+		return
+	}
+	previous := map[string]sshHost{}
+	for _, h := range w.hosts {
+		previous[h.spec.ID] = h
+	}
+	var hosts []sshHost
+	var forgotten []env.Environment
+	updates := map[*EnvModel]env.Environment{}
+	for _, spec := range specs {
+		before, existed := previous[spec.ID]
+		delete(previous, spec.ID)
+		if existed && before.spec == spec {
+			hosts = append(hosts, before)
+			continue
+		}
+		place := w.options.SSH(spec)
+		switch {
+		case !existed:
+		case before.spec.SameMachine(spec):
+			if before.place.Info().Running {
+				env.Keep(place)
+			}
+		default:
+			forgotten = append(forgotten, before.place)
+		}
+		hosts = append(hosts, sshHost{spec: spec, place: place})
+		if model, ok := w.models[spec.ID]; ok {
+			updates[model] = place
+		}
+	}
+	for id, removed := range previous {
+		forgotten = append(forgotten, removed.place)
+		if model, ok := w.models[id]; ok {
+			updates[model] = removed.place
+		}
+	}
+	w.hosts = hosts
+	w.listLocked()
+	w.mu.Unlock()
+	for _, place := range forgotten {
+		env.Forget(place)
+	}
+	for model, place := range updates {
+		model.update(place)
+	}
+	w.NotifyListeners()
+}
+
 // distributions are the IDs of the distributions of WSL among environments.
 func distributions(environments []env.Environment) []string {
 	var found []string
@@ -292,10 +377,12 @@ func distributions(environments []env.Environment) []string {
 	return found
 }
 
-// StartEnvironment starts the environment of id, on the request of the user, then
-// looks for the environments again and checks vfox in it. A distribution of WSL
-// stays started (see startedDistribution). The result is why the environment could
-// not be started, or nil once it runs.
+// StartEnvironment starts the environment of id, on the request of the user, or
+// connects to the SSH host of id, and checks vfox in it, looking for the
+// environments again where the start changes what discovery says. A distribution
+// of WSL stays started (see startedDistribution), and a host connected. The result
+// is why the environment could not be started, which the model keeps (see
+// StartFailure), or nil once it runs.
 func (w *Workspace) StartEnvironment(id string) <-chan error {
 	result := make(chan error, 1)
 	model, ok := w.Model(id)
@@ -307,8 +394,19 @@ func (w *Workspace) StartEnvironment(id string) <-chan error {
 	go func() {
 		place := model.environment()
 		err := place.Start(w.context)
-		if err == nil {
-			if info := place.Info(); info.Kind == env.KindWSL {
+		switch info := place.Info(); {
+		case err != nil:
+		case info.Kind == env.KindSSH:
+			// A host knows whether it is connected: no discovery has to look. One
+			// that was renamed meanwhile is connected too.
+			current := model.environment()
+			if current.Info().Instance == info.Instance {
+				env.Keep(current)
+			}
+			model.update(current)
+			w.NotifyListeners()
+		default:
+			if info.Kind == env.KindWSL {
 				env.Keep(place)
 				w.mu.Lock()
 				w.started[info.ID] = true
@@ -318,7 +416,7 @@ func (w *Workspace) StartEnvironment(id string) <-chan error {
 			<-w.Discover()
 			<-w.Discover()
 		}
-		model.setStarting(false)
+		model.finishStart(err)
 		if err == nil {
 			model.Vfox.Check()
 		}

@@ -260,6 +260,9 @@ func TestRemoteMachinesAreThoseOfConnections(t *testing.T) {
 	if wsl.OS != "linux" || wsl.Vfox != "/usr/local/bin/vfox" || !wsl.LoginShells || wsl.Disk != nil || wsl.Runner == nil {
 		t.Errorf("got %+v", wsl)
 	}
+	if host := shells.Remote(env.Info{Kind: env.KindSSH}, connection); !host.LoginShells {
+		t.Error("a session over SSH starts a login shell")
+	}
 	if container := shells.Remote(env.Info{Kind: env.KindContainer}, connection); container.LoginShells {
 		t.Errorf("got %+v", container)
 	}

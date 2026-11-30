@@ -82,8 +82,10 @@ type EnvModel struct {
 	mu    sync.Mutex
 	info  env.Info
 	place env.Environment
-	// starting reports that the environment is being started.
+	// starting reports that the environment is being started, and startFailure
+	// is why the latest start of it failed.
 	starting         bool
+	startFailure     error
 	activations      []vfox.Activation
 	stops            []Unsubscribe
 	lastAvailability VfoxAvailability
@@ -180,16 +182,37 @@ func (m *EnvModel) Info() env.Info {
 // Local reports whether the environment is the machine of the application.
 func (m *EnvModel) Local() bool { return m.id == env.LocalID }
 
-// Starting reports whether the environment is being started.
+// Starting reports whether the environment is being started, or an SSH host
+// connected to.
 func (m *EnvModel) Starting() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.starting
 }
 
+// StartFailure is why the latest start of the environment, or the latest
+// connection to an SSH host, failed; nil while none did, and once the environment
+// changed since.
+func (m *EnvModel) StartFailure() error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.startFailure
+}
+
 func (m *EnvModel) setStarting(starting bool) {
 	m.mu.Lock()
 	m.starting = starting
+	if starting {
+		m.startFailure = nil
+	}
+	m.mu.Unlock()
+	m.Vfox.NotifyListeners()
+}
+
+// finishStart ends a start, which failed with err unless it is nil.
+func (m *EnvModel) finishStart(err error) {
+	m.mu.Lock()
+	m.starting, m.startFailure = false, err
 	m.mu.Unlock()
 	m.Vfox.NotifyListeners()
 }
@@ -224,6 +247,9 @@ func (m *EnvModel) update(place env.Environment) {
 	m.mu.Lock()
 	changed := info.Running != m.info.Running || info.Instance != m.info.Instance
 	m.info, m.place = info, place
+	if changed {
+		m.startFailure = nil
+	}
 	m.mu.Unlock()
 	if changed {
 		m.Vfox.Reset()

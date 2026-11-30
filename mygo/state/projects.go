@@ -142,14 +142,15 @@ func (c *ProjectsController) List() []ProjectRef {
 
 // Suggestions are the folders of the projects of the development containers that
 // the machine of the environment created and that are not listed: those of the
-// Docker of the computer for the computer, and of a distribution for it.
+// Docker of the computer for the computer, and of a distribution for it. None are
+// of the machine of an SSH host.
 func (c *ProjectsController) Suggestions() []string {
 	info := c.model.Info()
 	via := ""
 	switch info.Kind {
 	case env.KindWSL:
 		via = info.Name
-	case env.KindContainer:
+	case env.KindContainer, env.KindSSH:
 		return nil
 	}
 	listed := c.List()

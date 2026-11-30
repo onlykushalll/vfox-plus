@@ -413,7 +413,7 @@ func TestARemovedHostIsReachedNoMore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	Close(host)
+	Forget(host)
 	before := len(m.calls())
 	if _, err := host.Connect(context.Background()); !errors.Is(err, ErrForgotten) || host.Info().Running {
 		t.Errorf("connect: %v", err)
@@ -433,8 +433,8 @@ func TestARemovedHostIsReachedNoMore(t *testing.T) {
 	if after := len(m.calls()); after != before {
 		t.Errorf("ssh ran after the host was removed: %d calls", after-before)
 	}
-	// Closing and keeping say nothing to a discovered environment.
-	Close(&distribution{})
+	// Forgetting says nothing to a discovered environment.
+	Forget(&distribution{})
 }
 
 // A command that is cancelled on a host ends there, although ssh passes no signal

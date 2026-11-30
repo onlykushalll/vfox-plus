@@ -56,9 +56,9 @@ type distribution struct {
 	seen time.Time
 }
 
-// keep makes the commands that follow start the distribution again after it
-// stopped (see Keep).
-func (d *distribution) keep() { d.kept.Store(true) }
+// Keep makes the commands that follow start the distribution again after it
+// stopped (see the function Keep).
+func (d *distribution) Keep() { d.kept.Store(true) }
 
 // stillRuns refuses, with ErrNotRunning, a command in a distribution that WSL
 // stopped since the application connected to it, which the command would start,

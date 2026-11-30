@@ -50,8 +50,8 @@ type Machine struct {
 	// into any.
 	Distributions []env.Info
 	// LoginShells reports that terminals start the shells of the machine as login
-	// shells, which read other startup files: on macOS, and in the distributions
-	// of WSL.
+	// shells, which read other startup files: on macOS, in the distributions of
+	// WSL, and over SSH.
 	LoginShells bool
 	// Root reports that the commands of the machine of the application run as
 	// root, so that a package manager needs no sudo. Detect asks another machine
@@ -76,7 +76,7 @@ func Remote(info env.Info, connection *env.Connection) Machine {
 	return Machine{
 		OS: connection.Platform.OS, Environment: connection.Environment, Runner: connection.Runner,
 		Files: connection.Files, Vfox: connection.Executable,
-		LoginShells: info.Kind == env.KindWSL || connection.Platform.OS == "darwin",
+		LoginShells: info.Kind == env.KindWSL || info.Kind == env.KindSSH || connection.Platform.OS == "darwin",
 	}
 }
 

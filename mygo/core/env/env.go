@@ -118,20 +118,21 @@ type Connection struct {
 // Keep marks an environment that the user started in the application, so that
 // the commands that follow start it again after it stopped on its own, as a
 // distribution of WSL does when nothing runs in it, and that an SSH host stays
-// connected. It does nothing for one that stays running.
+// connected. It calls the Keep method of an environment that has one, and does
+// nothing for one that stays running.
 func Keep(e Environment) {
-	if kept, ok := e.(interface{ keep() }); ok {
-		kept.keep()
+	if kept, ok := e.(interface{ Keep() }); ok {
+		kept.Keep()
 	}
 }
 
-// Close marks an environment that the application forgot, such as an SSH host
+// Forget marks an environment that the application forgot, such as an SSH host
 // that the user removed or changed, so that nothing reaches it any more: it and
-// its connections fail with ErrForgotten. It does nothing for one that discovery
-// finds.
-func Close(e Environment) {
-	if closed, ok := e.(interface{ close() }); ok {
-		closed.close()
+// its connections fail with ErrForgotten. It calls the Forget method of an
+// environment that has one, and does nothing for one that discovery finds.
+func Forget(e Environment) {
+	if forgotten, ok := e.(interface{ Forget() }); ok {
+		forgotten.Forget()
 	}
 }
 
@@ -139,7 +140,7 @@ func Close(e Environment) {
 // changes.
 var ErrNotRunning = errors.New("the environment is not running")
 
-// ErrForgotten reports that an environment was removed or changed (see Close).
+// ErrForgotten reports that an environment was removed or changed (see Forget).
 var ErrForgotten = errors.New("the environment was removed or changed in the settings")
 
 // UnreachableError reports that the program that reaches into an environment,

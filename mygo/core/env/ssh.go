@@ -112,8 +112,8 @@ type sshHost struct {
 	// slots are those of the transport of every connection to the host.
 	slots chan struct{}
 	// connected is set once the user connected to the host, until the
-	// application ends, and closed once the user removed or changed it.
-	connected, closed atomic.Bool
+	// application ends, and forgotten once the user removed or changed it.
+	connected, forgotten atomic.Bool
 }
 
 // NewSSHHost is the environment of an SSH host of spec, which host reaches with
@@ -150,21 +150,22 @@ func fileExists(path string) bool {
 func (h *sshHost) Info() Info {
 	return Info{
 		ID: h.spec.ID, Kind: KindSSH, Name: h.spec.Name, Detail: h.spec.Address(),
-		Running:  h.connected.Load() && !h.closed.Load(),
+		Running:  h.connected.Load() && !h.forgotten.Load(),
 		Instance: strings.Join([]string{h.spec.Destination, strconv.Itoa(h.spec.Port), h.spec.IdentityFile}, "\n"),
 	}
 }
 
-// keep marks the host as connected (see Keep).
-func (h *sshHost) keep() { h.connected.Store(true) }
+// Keep marks the host as connected (see the function Keep).
+func (h *sshHost) Keep() { h.connected.Store(true) }
 
-// close forgets the host (see Close).
-func (h *sshHost) close() { h.closed.Store(true) }
+// Forget marks the host as one that the user removed or changed (see the
+// function Forget).
+func (h *sshHost) Forget() { h.forgotten.Store(true) }
 
 // Start implements Environment: it connects to the host, on the request of the
 // user, and looks that vfox-plus can work with it.
 func (h *sshHost) Start(ctx context.Context) error {
-	if h.closed.Load() {
+	if h.forgotten.Load() {
 		return ErrForgotten
 	}
 	ctx, cancel := context.WithTimeout(ctx, connectTimeout)
@@ -180,7 +181,7 @@ func (h *sshHost) Start(ctx context.Context) error {
 // connected to it.
 func (h *sshHost) Connect(ctx context.Context) (*Connection, error) {
 	switch {
-	case h.closed.Load():
+	case h.forgotten.Load():
 		return nil, ErrForgotten
 	case !h.connected.Load():
 		return nil, ErrNotRunning
@@ -213,7 +214,7 @@ func (h *sshHost) reach(ctx context.Context) (*remoteRunner, look, error) {
 
 // allowed refuses the commands of a host that the user removed or changed.
 func (h *sshHost) allowed(context.Context) error {
-	if h.closed.Load() {
+	if h.forgotten.Load() {
 		return ErrForgotten
 	}
 	return nil

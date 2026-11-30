@@ -41,6 +41,7 @@ type FakeEnvironment struct {
 	failure     error
 	connections int
 	starts      int
+	forgotten   bool
 }
 
 // NewFakeEnvironment creates an environment with info, whose processes runner
@@ -104,15 +105,45 @@ func (f *FakeEnvironment) SetFailure(err error) {
 	f.failure = err
 }
 
+// Keep makes an SSH host stay connected (see env.Keep).
+func (f *FakeEnvironment) Keep() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.info.Kind == env.KindSSH {
+		f.info.Running = true
+	}
+}
+
+// Forget marks the environment as one that was removed or changed (see
+// env.Forget).
+func (f *FakeEnvironment) Forget() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.forgotten, f.info.Running = true, false
+}
+
+// Forgotten reports whether Forget was called.
+func (f *FakeEnvironment) Forgotten() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.forgotten
+}
+
 // Connect implements env.Environment.
 func (f *FakeEnvironment) Connect(context.Context) (*env.Connection, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.connections++
-	if f.failure != nil {
+	switch {
+	case f.forgotten:
+		return nil, env.ErrForgotten
+	// An SSH host that the user has not connected to is not reached, so that it
+	// fails only once it is.
+	case f.info.Kind == env.KindSSH && !f.info.Running:
+		return nil, env.ErrNotRunning
+	case f.failure != nil:
 		return nil, f.failure
-	}
-	if !f.info.Running {
+	case !f.info.Running:
 		return nil, env.ErrNotRunning
 	}
 	connection := &env.Connection{
@@ -136,6 +167,9 @@ func (f *FakeEnvironment) Start(context.Context) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.starts++
+	if f.forgotten {
+		return env.ErrForgotten
+	}
 	if f.failure != nil {
 		return f.failure
 	}
