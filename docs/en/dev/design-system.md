@@ -68,7 +68,9 @@ give the interface its character:
   container, which some seeds (the vfox orange among them) make just as light.
   On it stand the letters of the plugin: two for each official plugin of vfox
   (`Go`, `Gr`, `Gv`, … as `core.Monogram` lists them), whose first letters are
-  often the same, and the first character of any other name. Hovering spins the shape by 30° on the fast spatial spring. The web interface
+  often the same, and the first character of any other name. Hovering spins the shape by 30° on the fast spatial spring. The phone app
+  draws the avatars as the desktop does, in its lists as in the pictures, and
+  the web interface
   gives a plugin the same shape and colours: it computes the same hash
   (`kit.StableHash`, FNV-1a over the UTF-16 code units) and clips the avatar to
   the SVG `clipPath` of the shape, which `mygo/gateway/webapp.html` holds. The

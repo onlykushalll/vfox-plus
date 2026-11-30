@@ -53,7 +53,8 @@ mygo：`mygo/ui/kit/draw.go` 的 `Corner*` 常量。
   6 边 cookie、gem、五边形、花、puffy diamond、4 边 cookie、arch、8 叶草），配三组
   颜色之一：primary fixed dim、secondary 与 tertiary 容器。不用 secondary 容器（选中列表项）
   与 primary 容器（vfox 橙等种子下太浅）。形状上写插件的字母：官方插件首字母常常相同，因此各用两个字母
-  （`Go`、`Gr`、`Gv`……见 `core.Monogram`），其他名称用首字符。悬停旋转 30°，fast spatial 弹簧。网页界面给插件同样的形状与颜色：
+  （`Go`、`Gr`、`Gv`……见 `core.Monogram`），其他名称用首字符。悬停旋转 30°，fast spatial 弹簧。手机应用在列表和图画里都按桌面端的画法画头像，
+  网页界面给插件同样的形状与颜色：
   它算同一个哈希（`kit.StableHash`，对 UTF-16 码元做 FNV-1a），并把头像裁剪到该形状的 SVG `clipPath`（在
   `mygo/gateway/webapp.html` 里）。`mygo/gateway` 的测试 `TestTheAvatarsOfThePageAreTheShapesOfTheDesktop`
   在某个形状与 `ui/shapes` 不一致时失败，并打印要粘贴的那一行。

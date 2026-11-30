@@ -167,7 +167,7 @@ func projectState(project remote.Project) (text string, bad bool) {
 // pairs of the avatars, which tells projects apart from one another and from
 // plugins.
 func projectBadge(k kit.Ctx, name string, size float32) {
-	background, foreground := sdkTonePair(k.Colors(), sdkTone(sdkNameHash(name)))
+	background, foreground := kit.AvatarColors(k.Colors(), name)
 	ui.Box(k.Context).Size(size, size).Shrink(0).Radius(size * 0.3).Background(background).Center().Children(func() {
 		style := kit.Emph(kit.TitleMedium).WithSize(kit.ScaleSize(size * 0.36)).WithWeight(700)
 		kit.Line(k, core.ProjectMonogram(name), style, foreground, kit.InitialText())
