@@ -212,7 +212,7 @@ func TestActivatingTheShellsOfTheMachine(t *testing.T) {
 				t.Fatalf("%s is not found any more", shell.ID)
 			}
 			after := found[i]
-			if after.ActivatedIn != shell.File || after.State != result.Shell.State || after.CanActivate() {
+			if !sameFile(after.ActivatedIn, shell.File) || after.State != result.Shell.State || after.CanActivate() {
 				t.Errorf("after activating: %+v, activation said %+v", after, result.Shell)
 			}
 			// What a person has to do besides the line keeps the shell inactive,
@@ -235,4 +235,14 @@ func TestActivatingTheShellsOfTheMachine(t *testing.T) {
 	if activated == 0 && len(wantedFamilies()) > 0 {
 		t.Error("no shell has its startup file in the home of the test")
 	}
+}
+
+// sameFile reports whether two paths name the same file. A system may spell one in
+// more than one way: Nushell names its configuration folder as it is on disk once
+// it exists, such as C:\Users\runneradmin for the C:\Users\RUNNER~1 of the folder of
+// the test on Windows, and /private/var for /var on macOS.
+func sameFile(a, b string) bool {
+	x, errA := os.Stat(a)
+	y, errB := os.Stat(b)
+	return errA == nil && errB == nil && os.SameFile(x, y)
 }
