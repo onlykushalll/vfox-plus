@@ -140,13 +140,14 @@ const (
 	// A swipe that brings an element into its rows starts in swipeFromBelow when it moves up and in swipeFromAbove
 	// when it moves down, both in what scrolls, and goes over longestSwipe rows at most (unseenSwipe when the screen
 	// does not hold the element). It takes swipeMillisPerRow milliseconds a row, slow enough that the page goes little
-	// further than the finger. scrollSwipes is how many swipes the element is given to come into its rows.
+	// further than the finger, unless a slow emulator holds the swipe back and then flings the page. scrollSwipes is
+	// how many swipes the element is given to come into its rows.
 	swipeFromBelow    = 1800
 	swipeFromAbove    = 900
 	longestSwipe      = 1200
 	unseenSwipe       = 800
 	swipeMillisPerRow = 7
-	scrollSwipes      = 8
+	scrollSwipes      = 12
 )
 
 // theme sets the theme of the system, which the app follows: dark or light. It returns when the screen has followed.
@@ -482,13 +483,18 @@ func (s *session) showTasks(c config) error {
 }
 
 // scrollTo swipes the page until the middle of the highest element of the screen that has the label of target is within
-// the rows into, and returns the element. A swipe that goes too far is made back. A screen with the strip that says that
-// the computer did not answer is waited on (see tapOnPage). The screen that does not bring the element there in
-// scrollSwipes swipes is kept as name-not-found.
+// the rows into, and returns the element. A swipe that goes too far is made back, one that takes the element out of the
+// screen too: the app gives what is off the screen no size, so the way back is the other way of that swipe. A screen
+// with the strip that says that the computer did not answer is waited on (see tapOnPage). The screen that does not
+// bring the element there in scrollSwipes swipes is kept as name-not-found.
 func (s *session) scrollTo(c config, target control, into rows) (element, error) {
 	var last screen
 	var unread error
 	deadline := s.now().Add(tabTimeout)
+	// toward is the way of the swipes for an element that the screen does not hold: 1, up, which shows what is under the
+	// screen, until a swipe takes the element out of it. held says that the screen held it before the last swipe, which
+	// went the way swiped.
+	toward, held, swiped := 1, false, 1
 	for swipes := 0; ; {
 		shot, err := s.dump()
 		unread = err
@@ -510,12 +516,19 @@ func (s *session) scrollTo(c config, target control, into rows) (element, error)
 		if swipes == scrollSwipes {
 			break
 		}
-		distance := unseenSwipe
+		if held && !ok {
+			toward = -swiped
+		}
+		distance := toward * unseenSwipe
 		if ok {
 			distance = max(min(y-(into.top+into.bottom)/2, longestSwipe), -longestSwipe)
 		}
 		if err := s.swipeBy(distance); err != nil {
 			return element{}, err
+		}
+		held, swiped = ok, 1
+		if distance < 0 {
+			swiped = -1
 		}
 		swipes++
 		s.sleep(tabSettle)

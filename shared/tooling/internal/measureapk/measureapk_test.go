@@ -1887,6 +1887,56 @@ func TestScrollToBringsAnElementIntoItsRows(t *testing.T) {
 	}
 }
 
+// TestScrollToComesBackForAnElementThatASwipeFlungOffTheScreen is a slow emulator whose swipe flings the page and
+// takes the element out of the screen, where the app gives it no size: the swipes that follow go the other way until
+// the screen holds it again.
+func TestScrollToComesBackForAnElementThatASwipeFlungOffTheScreen(t *testing.T) {
+	row := func(top, bottom int) string {
+		return pageScreen("Toolchain", fmt.Sprintf(`  <node index="9" text="nodejs" class="android.view.View" clickable="true" bounds="[40,%d][1040,%d]" />`, top, bottom))
+	}
+	offScreen := pageScreen("Toolchain", `  <node index="9" text="nodejs" class="android.view.View" clickable="true" bounds="[0,0][0,0]" />`)
+	for _, test := range []struct {
+		name         string
+		first        string
+		next         map[string]map[string]string
+		wantedSwipes []string
+	}{
+		{
+			name:         "above the screen",
+			first:        row(2000, 2100),
+			next:         map[string]map[string]string{"first": {scroll: "gone"}, "gone": {scrollDown: "farther"}, "farther": {scrollDown: "there"}},
+			wantedSwipes: []string{"540 1800 540 1125 4725", "540 900 540 1700 5600", "540 900 540 1700 5600"},
+		},
+		{
+			name:         "under the screen",
+			first:        row(200, 400),
+			next:         map[string]map[string]string{"first": {scrollDown: "gone"}, "gone": {scroll: "there"}},
+			wantedSwipes: []string{"540 900 540 1975 7525", "540 1800 540 1000 5600"},
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			m := &screenMachine{
+				now:     "first",
+				screens: map[string]string{"first": test.first, "gone": offScreen, "farther": offScreen, "there": row(1000, 1200)},
+				next:    test.next,
+			}
+			d := &fakeDevice{machine: m}
+			if _, err := d.session().scrollTo(config{shots: t.TempDir()}, sdkRow, sdkRows); err != nil {
+				t.Fatal(err)
+			}
+			var swipes []string
+			for _, command := range d.commands {
+				if strings.HasPrefix(command, "shell input swipe ") {
+					swipes = append(swipes, strings.TrimPrefix(command, "shell input swipe "))
+				}
+			}
+			if !slices.Equal(swipes, test.wantedSwipes) {
+				t.Errorf("the swipes were %v, want %v", swipes, test.wantedSwipes)
+			}
+		})
+	}
+}
+
 // TestScrollToGivesUpAfterItsSwipes is an element that stays out of its rows, and one that the screen never holds: the
 // screen is swiped scrollSwipes times, by unseenSwipe rows for what is not there, and the screen is kept.
 func TestScrollToGivesUpAfterItsSwipes(t *testing.T) {

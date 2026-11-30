@@ -574,12 +574,16 @@ asked, and an emulator is slow. After each change of theme it looks at the scree
 and has then stayed as it is for four looks in a row, not for a time that a slower emulator would overrun. A page
 that is longer than the screen is swiped, slowly, until what the picture needs is at its place on the screen: the
 title of what is in use at the head of the overview, the row of `nodejs` in the toolchain, and the button that
-installs. It closes the soft keyboard
+installs. A swipe that takes it out of the screen, as one that flings the page on a slow emulator does, is made
+back. It closes the soft keyboard
 that an emulator without a hardware keyboard shows over the dialog that adds a plugin: the key of Android that goes back closes the
 keyboard and keeps the dialog. It takes a picture again, up to three times, while the app shows the strip that says that the computer
 did not answer, which a change of theme on a slow emulator can make it show when the connection stays broken for a few seconds. A tap
 that is lost, as one on a slow emulator of CI was, is made again: the button that installs is tapped again while no
-installation shows, and the plugin is updated once more when the list of the tasks has no update. And when the system covers the screen with the dialog of a process that does not answer
+installation shows, and the plugin is updated once more when the list of the tasks has no update. A tap that opens
+a page or a dialog is made again only while two looks at the screen, both ten seconds or more after it, still show
+what was tapped: a slow emulator can show the screen of before a tap, and a second tap on its word would land on
+what the first one opened. And when the system covers the screen with the dialog of a process that does not answer
 (*System UI isn't responding*, which a loaded machine makes it show), it taps *Wait* as a person does, wherever it is looking at
 the screen.
 

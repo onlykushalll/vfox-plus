@@ -57,8 +57,8 @@ type xmlNode struct {
 	Children  []xmlNode `xml:"node"`
 }
 
-// boundsPattern matches the bounds of a node: "[left,top][right,bottom]". An element that is scrolled out of the screen
-// has bounds outside of it, which the app does not clip, and above the top of the screen they are negative.
+// boundsPattern matches the bounds of a node: "[left,top][right,bottom]", negative above and left of the screen. The
+// app gives what is scrolled out of the screen no size: [0,0][0,0].
 var boundsPattern = regexp.MustCompile(`^\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]$`)
 
 // parseScreen reads a dump of the accessibility tree. A dump without any element is an error: the
