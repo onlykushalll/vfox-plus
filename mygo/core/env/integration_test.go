@@ -197,6 +197,27 @@ func exerciseInstalls(t *testing.T, connection *env.Connection) {
 	t.Logf("installs: %+v", results)
 }
 
+// exerciseInstallProgram puts the vfox of the environment into another folder of
+// its user, as installing vfox there does, through the shell and tools that the
+// environment has.
+func exerciseInstallProgram(t *testing.T, connection *env.Connection) {
+	t.Helper()
+	program, err := connection.Files.ReadFile(connection.Executable, 100<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	directory := connection.Environment["HOME"] + "/vfox-plus-test install/bin"
+	t.Cleanup(func() { run(t, connection, `rm -rf "$1"`, path.Dir(directory)) })
+	installed, err := env.InstallProgram(context.Background(), connection, directory, "vfox", program)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := run(t, connection, `"$1" --version && cmp "$1" "$2" && echo same`, installed, connection.Executable); !strings.HasSuffix(got, "same") ||
+		!strings.Contains(got, vfox.MinimumVfoxVersion) {
+		t.Errorf("%s: %q", installed, got)
+	}
+}
+
 // exerciseVfox runs the real vfox of an environment as the application does.
 func exerciseVfox(t *testing.T, e environmentTest) {
 	t.Helper()
@@ -292,6 +313,7 @@ func exerciseVfox(t *testing.T, e environmentTest) {
 	}
 
 	exerciseInstalls(t, connection)
+	exerciseInstallProgram(t, connection)
 
 	// A cancelled command ends inside the environment too.
 	process, err := connection.Runner.Start("sleep", []string{"61"}, core.ProcessOptions{}, &listener{})
