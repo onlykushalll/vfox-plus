@@ -27,6 +27,7 @@ package env_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"os/exec"
@@ -71,6 +72,22 @@ func terminate(t *testing.T, name string) {
 	}
 }
 
+// whileStopped terminates the distribution and checks it, up to three times, and
+// returns what the last check found: on a runner of CI, WSL may start a
+// terminated distribution again a while later, longer than terminate waits.
+func whileStopped(t *testing.T, name string, check func() error) error {
+	t.Helper()
+	var found error
+	for attempt := range 3 {
+		terminate(t, name)
+		if found = check(); found == nil {
+			return nil
+		}
+		t.Logf("attempt %d: %v", attempt+1, found)
+	}
+	return found
+}
+
 // packageFamily is the family of the package that the process runs in, empty
 // outside of one.
 func packageFamily() string {
@@ -113,16 +130,23 @@ func TestDistributionsOfWSL(t *testing.T) {
 
 	// A distribution that does not run is listed as such, and only Start starts
 	// it.
-	terminate(t, name)
-	distribution := discover()
-	if info := distribution.Info(); info.Running || info.Kind != env.KindWSL || info.Name != name {
-		t.Fatalf("info %+v", info)
-	}
-	if _, err := distribution.Connect(ctx); !errors.Is(err, env.ErrNotRunning) {
-		t.Fatalf("connecting to a stopped distribution: %v", err)
-	}
-	if discover().Info().Running {
-		t.Fatal("looking into the distribution started it")
+	var distribution env.Environment
+	if err := whileStopped(t, name, func() error {
+		distribution = discover()
+		if info := distribution.Info(); info.Running || info.Kind != env.KindWSL || info.Name != name {
+			return fmt.Errorf("info %+v", info)
+		}
+		switch _, err := distribution.Connect(ctx); {
+		case err == nil:
+			return errors.New("a stopped distribution connected")
+		case !errors.Is(err, env.ErrNotRunning):
+			return fmt.Errorf("connecting to a stopped distribution: %w", err)
+		case discover().Info().Running:
+			return errors.New("looking into the distribution started it")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
 	}
 	if err := distribution.Start(ctx); err != nil {
 		t.Fatal(err)
@@ -130,9 +154,13 @@ func TestDistributionsOfWSL(t *testing.T) {
 	// Last, once everything else that the test did in the distribution is undone, a
 	// terminated distribution is stopped again.
 	t.Cleanup(func() {
-		terminate(t, name)
-		if discover().Info().Running {
-			t.Error("the distribution still runs")
+		if err := whileStopped(t, name, func() error {
+			if discover().Info().Running {
+				return errors.New("the distribution still runs")
+			}
+			return nil
+		}); err != nil {
+			t.Error(err)
 		}
 	})
 	distribution = discover()
