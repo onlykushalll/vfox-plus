@@ -255,6 +255,7 @@ export const en = {
   showMore: "Show {n} more",
   findingsShowAll: "Show all {n} findings",
   findingsShowFewer: "Show fewer",
+  tasksMoreQueued: "{n} more queued",
   chooseHint: "Search by name or short name",
   chooseEmpty: "Nothing matches.",
   default: "Default",

@@ -35,8 +35,8 @@ settings and tasks.
 
 - The vfox version and where its executable was found, with a refresh button.
 - **Activity**: while there is any, the installations that run, with the stage that vfox is at (resolve,
-  download, verify, unpack) and how far the download has come, and the tasks that are running or waiting
-  under them. The header chooses how they are pictured: a **Conveyor**, which carries each from station to
+  download, verify, unpack) and how far the download has come, and under them the tasks that run and the next
+  two that wait. The header chooses how they are pictured: a **Conveyor**, which carries each from station to
   station to the shelf of versions, an **Orbit** of the stages, a **Loom** that weaves a row for each,
   canal **Locks** that fill stage by stage, or a **Rhythm** of notes.
 - **Needs attention**: the projects that miss versions, with **Install** for those that installing puts
@@ -475,10 +475,10 @@ its arguments on unchanged.
 
 ## Tasks
 
-Every install (including install and use, reinstall, link and link detect, alias set and unset, doctor adopt), uninstall, switch, add, remove and update becomes a task,
-newest first. While tasks run or wait, a dock at the bottom of the pages shows the running
+Every install (including install and use, reinstall, link and link detect, alias set and unset, doctor adopt), uninstall, switch, add, remove and update becomes a task. While tasks run or wait, a dock at the bottom of the pages shows the running
 one with its progress and **Cancel**; after a failure it says it until you have seen it.
-**View**, or **All tasks** on the overview, opens the list: each task shows its state
+**View**, or **All tasks** on the overview, opens the list: what runs comes first, then what waits,
+numbered in the order that it starts in, then what ended, the newest first. Each task shows its state
 (queued, running, succeeded, failed, cancelled), live progress for running installations,
 and the output log with a count of dropped earlier lines; a failed task keeps its full log
 on disk and shows where. Failed and cancelled tasks can be retried; finished ones can be

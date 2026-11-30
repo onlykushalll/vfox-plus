@@ -23,6 +23,7 @@
   "tasksAll": "全部任务",
   "tasksDockDismiss": "忽略",
   "tasksDockRunning": "另有 {count} 个运行中",
+  "tasksMoreQueued": "另有 {count} 个排队",
   "tasksDockQueued": "还有 {count} 个排队",
   "overviewActivity": "进行中",
   "overviewAttention": "待处理",

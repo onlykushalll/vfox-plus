@@ -20,6 +20,7 @@ import (
 
 	mui "github.com/egoist/mygo/ui"
 
+	"github.com/version-fox/vfox-plus/mygo/core"
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
 	"github.com/version-fox/vfox-plus/mygo/state"
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
@@ -53,6 +54,10 @@ func (a *App) tasksPage(k kit.Ctx) {
 			})
 			return
 		}
+		// What runs, what waits in the order that it starts in, then what ended,
+		// the newest first.
+		tasks = core.OrderTasks(tasks, taskStatus)
+		places := waitingPlaces(tasks)
 		list := &a.pages.tasksList
 		list.Key = func(i int) any {
 			if i == 0 {
@@ -65,13 +70,52 @@ func (a *App) tasksPage(k kit.Ctx) {
 				header()
 				return
 			}
-			a.taskRow(k, tasks[i-1], kit.PositionOf(i-1, len(tasks))).Margin(0, gapXL, hairline, gapXL)
+			task := tasks[i-1]
+			a.taskRow(k, task, kit.PositionOf(i-1, len(tasks)), places[task.ID]).Margin(0, gapXL, hairline, gapXL)
 		}).Grow(1)
 	}).Grow(1)
 }
 
-// taskRow is a task: what it does, how far it is, and its output.
-func (a *App) taskRow(k kit.Ctx, task *state.VfoxTask, position kit.Position) mui.Element {
+// taskStatus is the status of a task, as core.OrderTasks reads it.
+func taskStatus(task *state.VfoxTask) string { return string(task.Status()) }
+
+// waitingPlaces are the places in line of the tasks that wait, by their IDs, in
+// each environment on its own.
+func waitingPlaces(ordered []*state.VfoxTask) map[int]int {
+	return core.WaitingPlaces(ordered, taskStatus,
+		func(task *state.VfoxTask) string { return task.Environment }, func(task *state.VfoxTask) int { return task.ID })
+}
+
+// taskLeading is what a row of a task starts with: its place in line while it
+// waits, the loading indicator while it runs, the error that failed it, and else
+// the avatar of the plugin that it was about, which tells the rows of many
+// installations apart.
+func (a *App) taskLeading(k kit.Ctx, task *state.VfoxTask, status state.TaskStatus, place int) {
+	cs := k.Colors()
+	sdk := task.Command.Sdk
+	switch {
+	case status == state.TaskQueued && place > 0:
+		mui.Box(k.Context).Size(32, 32).Radius(16).Background(cs.SurfaceContainerHighest).Center().Children(func() {
+			kit.Line(k, itoa(place), kit.Emph(kit.LabelLarge), cs.OnSurfaceVariant, kit.InitialText())
+		})
+	case status == state.TaskQueued:
+		kit.Icon(k, "queued", 24, cs.OnSurfaceVariant, 0)
+	case status == state.TaskRunning:
+		kit.LoadingIndicator(k, kit.LoadingSpec{ID: "running", Size: 32})
+	case status == state.TaskFailed:
+		kit.Icon(k, "error", 24, cs.Error, 1)
+	case sdk != "":
+		avatar(k, sdk, 32)
+	case status == state.TaskSucceeded:
+		kit.Icon(k, "succeeded", 24, cs.Primary, 1)
+	default:
+		kit.Icon(k, "cancel", 24, cs.OnSurfaceVariant, 0)
+	}
+}
+
+// taskRow is a task: what it does, how far it is, and its output. place is its
+// place in line while it waits (see waitingPlaces).
+func (a *App) taskRow(k kit.Ctx, task *state.VfoxTask, position kit.Position, place int) mui.Element {
 	cs := k.Colors()
 	column := mui.Column(k.Key("task:" + itoa(task.ID)))
 	expanded := mui.Local(column, "expanded", func() bool { return false })
@@ -79,20 +123,7 @@ func (a *App) taskRow(k kit.Ctx, task *state.VfoxTask, position kit.Position) mu
 	status := task.Status()
 	progress, hasProgress := task.Progress()
 
-	leading := func() {
-		switch status {
-		case state.TaskQueued:
-			kit.Icon(k, "queued", 24, cs.OnSurfaceVariant, 0)
-		case state.TaskRunning:
-			kit.LoadingIndicator(k, kit.LoadingSpec{ID: "running", Size: 32})
-		case state.TaskSucceeded:
-			kit.Icon(k, "succeeded", 24, cs.Primary, 1)
-		case state.TaskFailed:
-			kit.Icon(k, "error", 24, cs.Error, 1)
-		default:
-			kit.Icon(k, "cancel", 24, cs.OnSurfaceVariant, 0)
-		}
-	}
+	leading := func() { a.taskLeading(k, task, status, place) }
 	var statusText string
 	switch status {
 	case state.TaskQueued:

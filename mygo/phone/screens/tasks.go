@@ -20,6 +20,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/version-fox/vfox-plus/mygo/core"
 	"github.com/version-fox/vfox-plus/mygo/phone/app"
 	"github.com/version-fox/vfox-plus/mygo/phone/i18n"
 	"github.com/version-fox/vfox-plus/mygo/phone/remote"
@@ -37,6 +38,10 @@ func (r *Root) tasksPage(k kit.Ctx) {
 	res := r.service.Tasks()
 	values, loaded := res.Value()
 	tasks, cut := newestTasks(values)
+	// What runs, what waits in the order that it starts in, then what ended, the
+	// newest first.
+	tasks = core.OrderTasks(tasks, taskStatus)
+	places := waitingPlaces(tasks)
 	column.Children(func() {
 		switch {
 		case !loaded && res.Phase() == app.Failed:
@@ -65,7 +70,7 @@ func (r *Root) tasksPage(k kit.Ctx) {
 				}
 				list.Key = func(row int) any { return tasks[row].ID }
 				ui.List(k.Context, list, len(tasks), func(i int) {
-					r.taskRow(k, tasks[i], kit.PositionOf(i, len(tasks))).Margin(0, 16, 2, 16)
+					r.taskRow(k, tasks[i], kit.PositionOf(i, len(tasks)), places[tasks[i].ID]).Margin(0, 16, 2, 16)
 				}).Grow(1)
 			})
 		}

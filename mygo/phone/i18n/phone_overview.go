@@ -45,6 +45,10 @@ func init() {
 			"Install",
 			"补齐",
 		},
+		"tasksMoreQueued": {
+			"{n} more queued",
+			"另有 {n} 个排队",
+		},
 		"findingsShowAll": {
 			"Show all {n} findings",
 			"显示全部 {n} 个检查结果",

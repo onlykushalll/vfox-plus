@@ -26,6 +26,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/version-fox/vfox-plus/mygo/core"
 	"github.com/version-fox/vfox-plus/mygo/phone/app"
 	"github.com/version-fox/vfox-plus/mygo/phone/i18n"
 	"github.com/version-fox/vfox-plus/mygo/phone/remote"
@@ -124,7 +125,10 @@ func (r *Root) overviewActivity(k kit.Ctx, active []remote.Task) {
 	pictured, loaded := r.service.Scene().Value()
 	if !loaded || pictured.Pipeline.IsEmpty() {
 		if len(active) > 0 {
-			r.overviewTasks(k, "activity", i18n.Text("activity"), active)
+			ui.Column(k.Key("activity")).Children(func() {
+				r.tasksHeader(k, i18n.Text("activity"))
+				r.atWork(k, active)
+			})
 		}
 		return
 	}
@@ -132,9 +136,16 @@ func (r *Root) overviewActivity(k kit.Ctx, active []remote.Task) {
 		r.activityHeader(k)
 		r.activity(k, pictured.Pipeline)
 		if len(active) > 0 {
-			r.taskRows(k, active).Margin(12, 0, 0, 0)
+			r.atWork(k, active).Margin(12, 0, 0, 0)
 		}
 	})
+}
+
+// atWork is the list of the tasks that run and the first of those that wait, with
+// how many more wait (core.AtWork).
+func (r *Root) atWork(k kit.Ctx, active []remote.Task) ui.Element {
+	listed, more := core.AtWork(active, taskStatus)
+	return r.taskRowsAndMore(k, listed, more, waitingPlaces(core.OrderTasks(active, taskStatus)))
 }
 
 // overviewTasks is a group of the overview that lists tasks, as the list of tasks
@@ -159,9 +170,33 @@ func (r *Root) allTasksButton(k kit.Ctx) {
 
 // taskRows is the segmented list of tasks.
 func (r *Root) taskRows(k kit.Ctx, tasks []remote.Task) ui.Element {
+	return r.taskRowsAndMore(k, tasks, 0, nil)
+}
+
+// taskRowsAndMore is the segmented list of tasks, those that wait with their places
+// in line, and at its end how many more are queued than it lists, which leads to
+// all of them; none for 0.
+func (r *Root) taskRowsAndMore(k kit.Ctx, tasks []remote.Task, more int, places map[int]int) ui.Element {
+	rows := len(tasks)
+	if more > 0 {
+		rows++
+	}
 	return ui.Column(k.Context).Gap(2).Children(func() {
 		for i, task := range tasks {
-			r.taskRow(k, task, kit.PositionOf(i, len(tasks)))
+			r.taskRow(k, task, kit.PositionOf(i, rows), places[task.ID])
+		}
+		if more > 0 {
+			title := message("tasksMoreQueued", "n", more)
+			kit.ListItem(k, kit.ListItemSpec{
+				ID: "queued-more", Position: kit.PositionOf(rows-1, rows), Title: title, Name: title,
+				Leading: func(ui.Color) {
+					ui.Box(k.Context).Size(32, 32).Shrink(0).Center().Children(func() {
+						kit.Icon(k, "queued", 24, k.Colors().OnSurfaceVariant, 0)
+					})
+				},
+				Trailing: func() { kit.Icon(k, "chevronRight", 24, k.Colors().OnSurfaceVariant, 0) },
+				OnClick:  r.openTasks,
+			})
 		}
 	})
 }

@@ -92,16 +92,28 @@ func (a *App) overviewPage(k kit.Ctx) {
 func (a *App) activitySection(k kit.Ctx, active []*state.VfoxTask) {
 	pipeline := layout.NewPipeline(a.workspace.Tasks.Tasks())
 	if pipeline.IsEmpty() {
-		a.taskSection(k, "activity", a.T("overviewActivity"), active)
+		if len(active) > 0 {
+			mui.Column(k.Key("activity")).Children(func() {
+				a.tasksHeader(k, a.T("overviewActivity"))
+				a.atWork(k, active)
+			})
+		}
 		return
 	}
 	mui.Column(k.Key("activity")).Children(func() {
 		a.activityHeader(k)
 		a.activityCard(k, pipeline)
 		if len(active) > 0 {
-			a.taskList(k, active).Margin(gapM, 0, 0, 0)
+			a.atWork(k, active).Margin(gapM, 0, 0, 0)
 		}
 	})
+}
+
+// atWork is the list of the tasks that run and the first of those that wait, with
+// how many more wait (core.AtWork).
+func (a *App) atWork(k kit.Ctx, active []*state.VfoxTask) mui.Element {
+	listed, more := core.AtWork(active, taskStatus)
+	return a.taskListAndMore(k, listed, more)
 }
 
 // taskSection is a group of tasks of the overview, under the way to all of them;
@@ -128,9 +140,31 @@ func (a *App) allTasksButton(k kit.Ctx) {
 
 // taskList is the segmented list of tasks.
 func (a *App) taskList(k kit.Ctx, tasks []*state.VfoxTask) mui.Element {
+	return a.taskListAndMore(k, tasks, 0)
+}
+
+// taskListAndMore is the segmented list of tasks, with the places of those that
+// wait, and at its end how many more are queued than it lists, which leads to all
+// of them; none for 0.
+func (a *App) taskListAndMore(k kit.Ctx, tasks []*state.VfoxTask, more int) mui.Element {
+	places := waitingPlaces(core.OrderTasks(a.workspace.Tasks.Tasks(), taskStatus))
+	rows := len(tasks)
+	if more > 0 {
+		rows++
+	}
 	return mui.Column(k.Context).Gap(hairline).Children(func() {
 		for i, task := range tasks {
-			a.taskRow(k, task, kit.PositionOf(i, len(tasks)))
+			a.taskRow(k, task, kit.PositionOf(i, rows), places[task.ID])
+		}
+		if more > 0 {
+			kit.ListItem(k, kit.ListItemSpec{
+				ID: "queued-more", Position: kit.PositionOf(rows-1, rows), Title: a.T("tasksMoreQueued", "count", more),
+				Leading: func(mui.Color) {
+					mui.Box(k.Context).Size(32, 32).Shrink(0).Center().Children(func() { kit.Icon(k, "queued", 24, k.Colors().OnSurfaceVariant, 0) })
+				},
+				Trailing: func() { kit.Icon(k, "chevronRight", 24, k.Colors().OnSurfaceVariant, 0) },
+				OnClick:  a.showTasks,
+			})
 		}
 	})
 }

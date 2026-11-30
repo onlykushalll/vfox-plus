@@ -28,7 +28,7 @@ import { update } from "./render";
 import { goBack, navigate } from "./router";
 import { state } from "./state";
 import { statusLabel, taskTitle } from "./task-text";
-import { icon, pageHeader, spinner, stateBlock, wavy } from "./ui";
+import { avatar, icon, pageHeader, spinner, stateBlock, wavy } from "./ui";
 
 export function isActive(task: Pick<Task, "status">): boolean {
   return task.status === "queued" || task.status === "running";
@@ -122,13 +122,59 @@ function outputView(task: Task, output: Output) {
   </div>`;
 }
 
+/**
+ * The tasks, listed the newest first, as the lists show them (core.OrderTasks of the application): those that run, then
+ * those that wait, in the order that they start in, then those that ended, the newest first.
+ */
+export function orderTasks(tasks: Task[]): Task[] {
+  const running = tasks.filter((task) => task.status === "running");
+  const waiting = tasks.filter((task) => task.status === "queued").reverse();
+  return [...running, ...waiting, ...tasks.filter((task) => !isActive(task))];
+}
+
+/** The places in line of the tasks that wait, from 1, by their IDs, in each environment on its own; of ordered tasks. */
+export function waitingPlaces(ordered: Task[]): Map<number, number> {
+  const next = new Map<string, number>();
+  const places = new Map<number, number>();
+  for (const task of ordered) {
+    if (task.status !== "queued") continue;
+    const line = task.environment ?? "";
+    next.set(line, (next.get(line) ?? 0) + 1);
+    places.set(task.id, next.get(line)!);
+  }
+  return places;
+}
+
+/** How many tasks that wait a list of the tasks at work names. */
+const WAITING_LISTED = 2;
+
+/**
+ * What the overview lists of the tasks that run and wait (core.AtWork of the application): all that run and the first few
+ * that wait, and how many more wait. One more task is listed rather than counted.
+ */
+export function atWork(tasks: Task[]): { listed: Task[]; more: number } {
+  const ordered = orderTasks(tasks).filter(isActive);
+  const waiting = ordered.filter((task) => task.status === "queued").length;
+  let shown = Math.min(waiting, WAITING_LISTED);
+  if (waiting - shown === 1) shown = waiting;
+  return { listed: ordered.slice(0, ordered.length - waiting + shown), more: waiting - shown };
+}
+
+// What a row of a task starts with: its place in line while it waits, its status while it runs or where it failed, and
+// else the avatar of the plugin that it was about, which tells the rows of many installations apart.
+function leading(task: Task, place: number | undefined) {
+  if (task.status === "queued" && place) return html`<span class="tstatus place" aria-hidden="true">${place}</span>`;
+  if (task.sdk && task.status !== "running" && task.status !== "failed" && task.status !== "queued") return avatar(task.sdk);
+  return html`<span class=${"tstatus " + task.status}>${icon(statusIcon(task.status))}</span>`;
+}
+
 /** A task as a row of a list, with its output when the row is open. */
-export function taskRow(task: Task) {
+export function taskRow(task: Task, place?: number) {
   const output = outputs.get(task.id);
   const percent = task.status === "running" && task.progress != null ? Math.round(task.progress * 100) + "%" : "";
   const line = [taskPlace(state.environments, task.environment), statusLabel(task.status), percent].filter(Boolean).join(" · ");
   return html`<button type="button" class="taskrow" data-open=${task.id} aria-expanded=${!!output} @click=${() => toggleOutput(task.id)}>
-      <span class=${"tstatus " + task.status}>${icon(statusIcon(task.status))}</span>
+      ${leading(task, place)}
       <span class="grow">
         <b>${taskTitle(task)}</b>
         <span class="muted">${line}</span>
@@ -139,9 +185,18 @@ export function taskRow(task: Task) {
     ${output ? outputView(task, output) : nothing}`;
 }
 
-/** The list of the tasks, or of some of them. */
-export function taskList(tasks: Task[], id?: string) {
-  return html`<div class="list grouped tasklist" id=${id ?? "taskList"}>${repeat(tasks, (task) => task.id, (task) => taskRow(task))}</div>`;
+/**
+ * The list of the tasks, or of some of them, those that wait with their places in line, and at its end how many more are
+ * queued than it lists, which leads to all of them; none for 0.
+ */
+export function taskList(tasks: Task[], id?: string, more = 0) {
+  const places = waitingPlaces(orderTasks(state.tasks));
+  const rest = more
+    ? html`<button type="button" class="taskrow" data-more-queued @click=${() => navigate({ page: "tasks" })}>
+        <span class="tstatus queued">${icon("hourglass-empty")}</span><span class="grow"><b>${tf("tasksMoreQueued", { n: more })}</b></span>${icon("chevron-right", "sm muted")}
+      </button>`
+    : nothing;
+  return html`<div class="list grouped tasklist" id=${id ?? "taskList"}>${repeat(tasks, (task) => task.id, (task) => taskRow(task, places.get(task.id)))}${rest}</div>`;
 }
 
 /** The list of all tasks, which a back button leaves to where it was opened from. */
@@ -154,7 +209,7 @@ export function tasksPage() {
       ${icon("check-circle", "sm")}<span>${t("clear")}</span>
     </button>`,
   })}
-  ${!state.tasksLoaded ? spinner() : state.tasks.length ? taskList(state.tasks) : stateBlock({ icon: "pending-actions", title: t("noTasks") })}`;
+  ${!state.tasksLoaded ? spinner() : state.tasks.length ? taskList(orderTasks(state.tasks)) : stateBlock({ icon: "pending-actions", title: t("noTasks") })}`;
 }
 
 /** Queues a task; whether the application took it. The dock and the rows then show it. */

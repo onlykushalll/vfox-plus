@@ -15,8 +15,11 @@
 package screens
 
 import (
+	"strconv"
+
 	"github.com/egoist/mygo/ui"
 
+	"github.com/version-fox/vfox-plus/mygo/core"
 	"github.com/version-fox/vfox-plus/mygo/phone/i18n"
 	"github.com/version-fox/vfox-plus/mygo/phone/remote"
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
@@ -24,8 +27,9 @@ import (
 
 // taskRow is a task of the list: its title, its status with its progress, and the
 // button that opens its output under the row. The output is read from the computer
-// only while it is open, so a closed row costs no request.
-func (r *Root) taskRow(k kit.Ctx, task remote.Task, position kit.Position) ui.Element {
+// only while it is open, so a closed row costs no request. place is its place in
+// line while it waits (see waitingPlaces).
+func (r *Root) taskRow(k kit.Ctx, task remote.Task, position kit.Position, place int) ui.Element {
 	cs := k.Colors()
 	column := ui.Column(k.Key(task.ID))
 	open := ui.Local(column, "open", func() bool { return false })
@@ -61,13 +65,14 @@ func (r *Root) taskRow(k kit.Ctx, task remote.Task, position kit.Position) ui.El
 			Name: title + ", " + status,
 			Leading: func(ui.Color) {
 				ui.Box(k.Context).Size(32, 32).Shrink(0).Center().Children(func() {
-					r.taskStatusIcon(k, task.Status)
+					taskLeading(k, task, place)
 				})
 			},
 			SubtitleWidget: func(ui.Color) {
 				ui.Column(k.Context).Children(func() {
 					kit.Label(k, status, kit.Type(kit.BodyMedium), statusColor, kit.Lines(2), kit.Breakable())
-					if taskActive(task.Status) {
+					// A bar for each that waits would move without end in a long line.
+					if task.Status == remote.TaskRunning {
 						taskProgress(k, task)
 					}
 				})
@@ -85,22 +90,39 @@ func (r *Root) taskRow(k kit.Ctx, task remote.Task, position kit.Position) ui.El
 	})
 }
 
-// taskStatusIcon is the icon of a status, as the web has it: an hourglass for a
-// queued task, a spinner for a running one, a tick, an error and a cross.
-func (r *Root) taskStatusIcon(k kit.Ctx, status string) {
+// taskLeading is what a row of a task starts with, as on the desktop: its place in
+// line while it waits, a spinner while it runs, the error that failed it, and else
+// the avatar of the plugin that it was about.
+func taskLeading(k kit.Ctx, task remote.Task, place int) {
 	cs := k.Colors()
-	switch status {
-	case remote.TaskQueued:
+	switch {
+	case task.Status == remote.TaskQueued && place > 0:
+		ui.Box(k.Context).Size(32, 32).Radius(16).Background(cs.SurfaceContainerHighest).Center().Children(func() {
+			kit.Line(k, strconv.Itoa(place), kit.Emph(kit.LabelLarge), cs.OnSurfaceVariant, kit.InitialText())
+		})
+	case task.Status == remote.TaskQueued:
 		kit.Icon(k, "queued", 24, cs.OnSurfaceVariant, 0)
-	case remote.TaskRunning:
+	case task.Status == remote.TaskRunning:
 		kit.LoadingIndicator(k, kit.LoadingSpec{ID: "running", Size: 32})
-	case remote.TaskSucceeded:
-		kit.Icon(k, "succeeded", 24, cs.Primary, 1)
-	case remote.TaskFailed:
+	case task.Status == remote.TaskFailed:
 		kit.Icon(k, "error", 24, cs.Error, 1)
+	case task.Sdk != "":
+		sdkAvatar(k, task.Sdk, 32)
+	case task.Status == remote.TaskSucceeded:
+		kit.Icon(k, "succeeded", 24, cs.Primary, 1)
 	default:
 		kit.Icon(k, "cancel", 24, cs.OnSurfaceVariant, 0)
 	}
+}
+
+// taskStatus is the status of a task, as core.OrderTasks reads it.
+func taskStatus(task remote.Task) string { return task.Status }
+
+// waitingPlaces are the places in line of the tasks that wait, by their IDs, in
+// each environment on its own; tasks are in the order of core.OrderTasks.
+func waitingPlaces(tasks []remote.Task) map[int]int {
+	return core.WaitingPlaces(tasks, taskStatus,
+		func(task remote.Task) string { return task.Environment }, func(task remote.Task) int { return task.ID })
 }
 
 // taskProgress is the bar of a task that waits or runs. It is determinate when the

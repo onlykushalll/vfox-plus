@@ -130,8 +130,10 @@ Settings stay reachable in every case. This is the computer's vfox; the others s
   which opens the [list of the tasks](#tasks), with the stages of the installation that it
   shows as a row of chips under it (resolve, download with its percentage, verify, unpack
   and installed, with those that are over, the current one and the one that failed or was
-  cancelled marked), and the tasks that are queued or running as rows of the list of the
-  tasks, with `tasksAll` at the header. Without an installation there is no picture and no
+  cancelled marked), and, as rows of the [list of the tasks](#tasks) and in its order, the
+  tasks that run and the first two that wait, then `tasksMoreQueued` for the others that
+  wait, which opens the list (a single one more is listed instead), with `tasksAll` at the
+  header. Without an installation there is no picture and no
   choice of one.
 - `overviewAttention`:
   - an item for each [project](#projects) that misses versions: `overviewMissing`, the
@@ -544,11 +546,14 @@ was not seen. Where the interface draws transitions, it collapses into and out o
 
 The list of the tasks of every [environment](#environments), which the dock, `tasksAll` of
 the overview and the snack bars open. Its back button returns to the page that it was
-opened from, whose destination stays selected in the navigation. A segmented list, newest
-first, with `tasksClearFinished` in the header. Each task shows:
+opened from, whose destination stays selected in the navigation. A segmented list of what
+runs, then what waits in the order that it starts in, then what ended, the newest first,
+with `tasksClearFinished` in the header. Each task shows:
 
-- a status: loading indicator (running), `queued`, `succeeded`, `error`, or
-  `cancel` (cancelled);
+- a mark: the loading indicator (running), its place in line while it waits (each
+  environment counts its own, from 1), `error` (failed), and else the avatar of the plugin
+  that it was about, which tells the rows of many installations apart (`succeeded` or
+  `cancel` for one about no plugin);
 - its title (`taskInstall`, `taskUse`, …) and status text, which begins with the
   name of its environment on a computer with more than one; failed tasks show
   vfox's error message;

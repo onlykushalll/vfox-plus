@@ -19,7 +19,7 @@ import { snack, type Task, type TaskStatus } from "./api";
 import { dockSays } from "./dock";
 import { t } from "./i18n";
 import { state } from "./state";
-import { watchTasks } from "./tasks";
+import { atWork, orderTasks, waitingPlaces, watchTasks } from "./tasks";
 
 vi.mock("./api", async (original) => ({ ...(await original<typeof import("./api")>()), snack: vi.fn() }));
 vi.mock("./dock", () => ({ dockSays: vi.fn(() => false) }));
@@ -55,5 +55,24 @@ describe("how a task ended", () => {
     expect(stays).toBe(true);
     vi.mocked(dockSays).mockReturnValue(true);
     expect(says(task("failed", "no such version"))).toEqual([]);
+  });
+});
+
+describe("the order of the tasks", () => {
+  const queued = (id: number, environment = "local") => ({ ...task("queued"), id, environment }) as Task;
+  // The newest first, as the application lists them.
+  const newest = [queued(8), { ...task("running"), id: 7 }, { ...task("failed"), id: 6 }, queued(5, "wsl:Ubuntu"), queued(4), { ...task("succeeded"), id: 3 }, queued(1)];
+
+  it("is that of what runs, then of what waits in the order that it starts in, then of what ended", () => {
+    expect(orderTasks(newest).map((t) => t.id)).toEqual([7, 1, 4, 5, 8, 6, 3]);
+    expect(waitingPlaces(orderTasks(newest))).toEqual(new Map([[1, 1], [4, 2], [5, 1], [8, 3]]));
+  });
+
+  it("names the first that wait on the overview, and counts the rest", () => {
+    expect(atWork(newest).listed.map((t) => t.id)).toEqual([7, 1, 4]);
+    expect(atWork(newest).more).toBe(2);
+    // One more is listed rather than counted.
+    expect(atWork(newest.slice(1))).toMatchObject({ more: 0 });
+    expect(atWork(newest.slice(1)).listed).toHaveLength(4);
   });
 });

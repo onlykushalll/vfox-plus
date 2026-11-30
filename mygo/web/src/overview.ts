@@ -32,7 +32,7 @@ import { isEmptyPipeline } from "./scene";
 import { LOCAL } from "./scope";
 import { state } from "./state";
 import { foundOf, pluginsLook } from "./system";
-import { isActive, taskList } from "./tasks";
+import { atWork, isActive, taskList } from "./tasks";
 import { terminalsSection } from "./terminals";
 import { growFrom } from "./transition";
 import { avatar, groupHeader, icon, pageHeader, projectTile, spinner } from "./ui";
@@ -72,13 +72,13 @@ const allTasksButton = () =>
 
 // What installs, in its picture, and the tasks that run and wait; none without either.
 function activity() {
-  const active = state.tasks.filter(isActive);
+  const { listed, more } = atWork(state.tasks);
   const pipeline = state.pipeline && !isEmptyPipeline(state.pipeline) ? state.pipeline : null;
-  if (!pipeline && !active.length) return nothing;
+  if (!pipeline && !listed.length) return nothing;
   return html`<section class="group">
     ${pipeline ? activityHeader(allTasksButton()) : groupHeader(t("activity"), allTasksButton(), "h-activity")}
     ${pipeline ? activityCard(pipeline) : nothing}
-    ${active.length ? taskList(active, "activityList") : nothing}
+    ${listed.length ? taskList(listed, "activityList", more) : nothing}
   </section>`;
 }
 

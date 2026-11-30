@@ -617,6 +617,10 @@ code.key{font-size:12px;overflow-wrap:anywhere}
 .tstatus{display:inline-flex;flex:none}
 .tstatus.succeeded{color:var(--m3-primary)}
 .tstatus.failed{color:var(--m3-error)}
+/* the place in line of a task that waits, and the avatar of the plugin of one that ended */
+.tstatus.place{width:32px;height:32px;align-items:center;justify-content:center;border-radius:16px;background:var(--m3-surface-container-highest);color:var(--m3-on-surface-variant);font-size:14px;font-weight:500}
+.taskrow .avatar{width:32px;height:32px;font-size:14px}
+.taskrow .avatar.two{font-size:12px}
 .tasklog{padding:0 16px 14px}
 .tasklog p{margin:0 0 8px;overflow-wrap:anywhere}
 .tasklog .bad{margin:0}

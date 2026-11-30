@@ -98,6 +98,16 @@
       }
     }
   },
+  "tasksMoreQueued": "{count} more queued",
+  "@tasksMoreQueued": {
+    "description": "Overview: how many more tasks wait than it lists, which leads to the list of all tasks.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "9"
+      }
+    }
+  },
   "tasksDockQueued": "{count} queued",
   "@tasksDockQueued": {
     "description": "Tasks that wait, on the task dock.",
