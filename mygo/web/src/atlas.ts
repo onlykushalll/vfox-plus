@@ -14,14 +14,15 @@
  * limitations under the License.
  */
 
-// <vfox-atlas>: the map of an environment, which turns when it is dragged, lights what a node is linked to while the
-// pointer or the keyboard is on it, and opens what is pressed (it says what with the event vfox-open). The arrows move
-// between the nodes, and Enter or Space opens the one that the keyboard is on.
+// <vfox-atlas>: the map of an environment, a watershed whose water flows as the map appears, while it is watched and
+// during installations. It turns when it is dragged, lights what a node is linked to while the pointer or the keyboard is
+// on it, and opens what is pressed (it says what with the event vfox-open). The arrows move between the nodes, and Enter
+// or Space opens the one that the keyboard is on.
 
 import { drawAtlas, type AtlasTexts } from "./atlas-draw";
 import {
   atlasFrame,
-  installingMoves,
+  FLOW_RATE,
   move,
   newAtlasState,
   nodeAt,
@@ -39,7 +40,7 @@ import type { Painter } from "./paint";
 import { Picture } from "./picture";
 import { mapSays, nodeSays, type MapNode, type SceneMap } from "./scene";
 
-const texts = (): AtlasTexts => ({ planes: [t("mapProjects"), t("mapVersions"), t("mapPlugins")], global: t("mapGlobal") });
+const texts = (): AtlasTexts => ({ bands: [t("mapProjects"), t("mapVersions"), t("mapPlugins")], global: t("mapGlobal") });
 
 const ARROWS: Record<string, Direction> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
 
@@ -57,6 +58,8 @@ export class AtlasPicture extends Picture {
     this.announcement.setAttribute("aria-live", "polite");
     this.addEventListener("focus", () => this.describe());
     this.addEventListener("blur", () => this.describe());
+    // A press hands the choice of the lit node back to the pointer.
+    this.addEventListener("pointerdown", () => (this.memory.byKeys = false));
   }
 
   /** What the map shows. */
@@ -85,6 +88,11 @@ export class AtlasPicture extends Picture {
     super.connectedCallback();
   }
 
+  /** The water flows at its own rate. */
+  protected override get interval(): number {
+    return 1000 / FLOW_RATE;
+  }
+
   protected override reset(): void {
     super.reset();
     this.memory = { ...newAtlasState(), selected: selection(this.shown, "") };
@@ -94,6 +102,7 @@ export class AtlasPicture extends Picture {
 
   protected draw(painter: Painter, now: number, size: Size): boolean {
     this.memory.selected = selection(this.shown, this.memory.selected);
+    this.memory.focused = this === document.activeElement;
     this.memory.focusVisible = this.focusShown;
     Object.assign(this.memory, this.view(now));
     const frame = atlasFrame(this.shown, this.memory, this.motions, now, {
@@ -106,12 +115,14 @@ export class AtlasPicture extends Picture {
     this.drawnFrame = frame;
     drawAtlas(painter, frame, size, texts());
     this.style.cursor = this.turn.dragging ? "grabbing" : this.memory.hovered && !this.turn.pressed ? "pointer" : "";
-    return installingMoves(frame);
+    return frame.flowing;
   }
 
   protected override hover(at: { x: number; y: number } | null): void {
+    const over = at !== null;
     const hovered = at ? this.under(at) : "";
-    if (hovered === this.memory.hovered) return;
+    if (over === this.memory.over && hovered === this.memory.hovered) return;
+    this.memory.over = over;
     this.memory.hovered = hovered;
     this.invalidate();
   }
@@ -130,6 +141,7 @@ export class AtlasPicture extends Picture {
     }
     event.preventDefault();
     this.memory.selected = move(this.shown, selection(this.shown, this.memory.selected), direction);
+    this.memory.byKeys = true;
     const node = this.node(this.memory.selected);
     this.announcement.textContent = node ? nodeSays(node) : "";
     this.describe();

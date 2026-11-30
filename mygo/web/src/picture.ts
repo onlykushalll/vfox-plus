@@ -16,8 +16,9 @@
 
 // An element of a picture of the overview: a canvas that it draws as large as it is, in the colours of the page, and
 // turns as it is dragged. It draws again only while something moves: at the rate of the screen while a spring does, and
-// about thirty times a second for what goes on by itself, such as an installation. While the page is not shown, or the
-// system asks for less motion, it holds still, and while the document is hidden it keeps no pixels.
+// about thirty times a second, or as its picture says, for what goes on by itself, such as an installation. While the
+// page is not shown, or the system asks for less motion, it holds still, and while the document is hidden it keeps no
+// pixels.
 
 import type { Size } from "./camera";
 import { readPalette, type Palette } from "./color";
@@ -27,8 +28,6 @@ import { Motions, SPRINGS } from "./spring";
 import { onThemeChange } from "./theme";
 import { CLICK_SLOP, Turn, type TurnLimits } from "./turn";
 
-/** The frames of what goes on by itself, in milliseconds apart: about thirty a second. */
-const INTERVAL = 1000 / 30;
 /** The most that the text of a picture grows with that of the system: beyond it, names meet one another. */
 const TEXT_LIMIT = 1.3;
 /** The most pixels of the screen that a pixel of a picture is drawn with. */
@@ -73,7 +72,8 @@ export abstract class Picture extends HTMLElement {
   private seen = true;
   private frame = 0;
   private timer = 0;
-  private drawn = 0;
+  /** When the next frame of what goes on by itself is due, in milliseconds. */
+  private due = 0;
   private palette: Palette | null = null;
   private resources: Resources | null = null;
   private textScale = 1;
@@ -100,6 +100,11 @@ export abstract class Picture extends HTMLElement {
   /** Whether nothing moves: the system asks for less motion. */
   get still(): boolean {
     return this.reduced.matches;
+  }
+
+  /** The frames of what goes on by itself, in milliseconds apart: about thirty a second. */
+  protected get interval(): number {
+    return 1000 / 30;
   }
 
   protected get textSize(): number {
@@ -305,7 +310,9 @@ export abstract class Picture extends HTMLElement {
     ctx.setTransform(density, 0, 0, density, 0, 0);
     ctx.clearRect(0, 0, w, h);
     const now = performance.now();
-    this.drawn = now;
+    // A frame near the time that it was due keeps the pace of those after it, so that a screen whose frames come a
+    // little before or after it draws at the rate on average; another, such as one of a spring, sets the pace anew.
+    this.due = Math.abs(now - this.due) < this.interval / 2 ? this.due + this.interval : now + this.interval;
     this.motions.begin();
     const goesOn = this.draw(new Painter(ctx, this.palette, this.resources!, density), now, this.size);
     this.schedule(goesOn);
@@ -326,12 +333,12 @@ export abstract class Picture extends HTMLElement {
         this.frame = requestAnimationFrame(() => {
           this.frame = 0;
           // A screen that draws more often than a picture does waits on.
-          if (performance.now() - this.drawn < INTERVAL - 4) this.wait();
+          if (performance.now() < this.due - 4) this.wait();
           else this.tick();
         });
       },
       // A little before its time, for the next frame of the screen to be the one.
-      Math.max(0, INTERVAL - (performance.now() - this.drawn) - 3),
+      Math.max(0, this.due - performance.now() - 3),
     );
   }
 }

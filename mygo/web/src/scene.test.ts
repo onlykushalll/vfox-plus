@@ -20,6 +20,7 @@ import { setLang } from "./i18n";
 import { en } from "./i18n-en";
 import { zh } from "./i18n-zh";
 import {
+  front,
   isEmptyPipeline,
   mapSays,
   missedBy,
@@ -54,6 +55,23 @@ describe("the station of a parcel", () => {
   it("is the end once the version is installed, whatever vfox said last", () => {
     expect(station(parcel({ status: "succeeded", stage: "download" }))).toBe(4);
     expect(station(parcel({ status: "failed", stage: "download" }))).toBe(1);
+  });
+});
+
+// The table of the test of scene.Parcel.Front (mygo/core/scene).
+describe("how far the water of an installation has come", () => {
+  it.each([
+    [{ status: "queued" }, 0],
+    [{}, 0.08],
+    [{ stage: "download" }, 0.15],
+    [{ stage: "download", progress: 0.4 }, 0.41],
+    [{ stage: "download", progress: 1.5 }, 0.8],
+    [{ status: "failed", stage: "verify" }, 0.85],
+    [{ stage: "unpack" }, 0.93],
+    [{ stage: "done" }, 1],
+    [{ status: "succeeded" }, 1],
+  ] as const)("is %o: %d", (over, want) => {
+    expect(front(parcel(over))).toBeCloseTo(want, 9);
   });
 });
 

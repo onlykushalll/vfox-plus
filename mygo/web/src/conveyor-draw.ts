@@ -40,12 +40,9 @@ import {
 } from "./conveyor-model";
 import { initial } from "./dom";
 import * as morphs from "./morphs";
-import type { Painter } from "./paint";
+import { CORNER, type Painter } from "./paint";
 import type { Parcel } from "./scene";
 import { morphed, SHAPE, shapeOf, type Cubic } from "./shapes";
-
-/** The corner of the pictures. */
-export const CORNER = 28;
 
 /** What the conveyor writes, in the language of the page. */
 export interface ConveyorTexts {

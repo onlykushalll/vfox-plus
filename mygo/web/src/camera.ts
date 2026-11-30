@@ -29,6 +29,9 @@ export interface Size {
   h: number;
 }
 
+/** The width in pixels below which a picture is drawn for a narrow one. */
+export const NARROW = 560;
+
 /**
  * Looks at a world whose y points up and whose z points away, turned by `yaw` around the vertical and seen from above by
  * `pitch`: a unit of the world is `scale` pixels, and its origin is at (cx, cy) of the picture.
@@ -38,7 +41,8 @@ export class Camera {
   cy = 0;
   private readonly sinY: number;
   private readonly cosY: number;
-  private readonly sinP: number;
+  /** The sine of the pitch, by which the depth of the ground shows. */
+  readonly sinP: number;
   private readonly cosP: number;
 
   constructor(

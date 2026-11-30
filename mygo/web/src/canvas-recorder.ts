@@ -54,6 +54,8 @@ export interface Recording {
   texts: string[];
   /** How many calls drew something. */
   calls: () => number;
+  /** Every call and every setting of the canvas, which two paintings of the same picture have alike. */
+  log: string[];
   /** The icons that the sprite lacks. */
   missing: string[];
 }
@@ -62,13 +64,15 @@ export interface Recording {
 export function recordingPainter(theme: "light" | "dark" = "light"): Recording {
   const texts: string[] = [];
   const missing: string[] = [];
+  const log: string[] = [];
   let calls = 0;
   const check = (name: string, args: unknown[]) => {
     for (const arg of args) if (typeof arg === "number" && !Number.isFinite(arg)) throw new Error(`${name} got ${args.join(", ")}`);
+    log.push(name + "(" + args.map((arg) => (typeof arg === "object" ? "object" : String(arg))).join(",") + ")");
   };
   const answers: Record<string, (...args: never[]) => unknown> = {
     measureText: (text: string) => ({ width: text.length * 6, fontBoundingBoxAscent: 10, fontBoundingBoxDescent: 3 }),
-    createLinearGradient: () => ({ addColorStop: () => {} }),
+    createLinearGradient: () => ({ addColorStop: (...args: unknown[]) => check("addColorStop", args) }),
   };
   const ctx = new Proxy({} as Record<string | symbol, unknown>, {
     get(target, property) {
@@ -88,5 +92,5 @@ export function recordingPainter(theme: "light" | "dark" = "light"): Recording {
     },
   });
   const painter = new Painter(ctx as unknown as CanvasRenderingContext2D, sheetPalette(theme), pageResources(missing), 2);
-  return { painter, texts, calls: () => calls, missing };
+  return { painter, texts, calls: () => calls, log, missing };
 }

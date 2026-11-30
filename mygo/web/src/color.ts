@@ -107,6 +107,18 @@ export function readPalette(value: (property: string) => string): Palette {
   return Object.fromEntries(ROLES.map((role) => [role, parseColor(value(variableOf(role))) ?? BLACK])) as Palette;
 }
 
+/** The colour of a plugin over a ground, which goes with the colours of its avatar. */
+export function accentColor(cs: Palette, name: string): Color {
+  switch (stableHash(name) % 3) {
+    case 1:
+      return cs.secondary;
+    case 2:
+      return cs.tertiary;
+    default:
+      return cs.primary;
+  }
+}
+
 /** The colours of the avatar of a name, one of three pairs picked by its hash: those of the page (see avatarClass). */
 export function avatarColors(cs: Palette, name: string): { background: Color; foreground: Color } {
   switch (stableHash(name) % 3) {

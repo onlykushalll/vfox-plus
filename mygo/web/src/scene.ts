@@ -48,10 +48,10 @@ export interface Pipeline {
 export type NodeKind = "global" | "project" | "version" | "plugin";
 export type NodeState = "ready" | "missing" | "installing";
 
-/** The planes of the map, from the top. */
+/** The bands of the map, from the front: the projects, the versions that they use and the plugins. */
 export const LAYER = { projects: 0, versions: 1, plugins: 2 } as const;
 
-/** A thing of the map, on its plane at (x, z) from -1 to 1. */
+/** A thing of the map, in its band at (x, z) from -1 to 1: across it, and from front to back. */
 export interface MapNode {
   id: string;
   layer: number;
@@ -63,9 +63,11 @@ export interface MapNode {
   state: NodeState;
   x: number;
   z: number;
+  /** How far the water of a version that installs has come along its river, from 0 to 1 (see front). */
+  progress?: number;
 }
 
-/** Joins a node to one of the plane under it that it uses. */
+/** Joins a node to one of the next band that it uses. */
 export interface MapLink {
   from: string;
   to: string;
@@ -89,6 +91,27 @@ export const STATION = { resolve: 0, download: 1, verify: 2, unpack: 3, done: 4 
 export function station(parcel: Pick<Parcel, "status" | "stage">): number {
   if (parcel.status === "succeeded") return STATION.done;
   return STATION[parcel.stage ?? "resolve"] ?? STATION.resolve;
+}
+
+/**
+ * How far the water of an installation has come, from 0 to 1, as the map and the loom draw it: as far as the stage that
+ * vfox reached, and while it downloads as far as the download has come (scene.Parcel.Front).
+ */
+export function front(parcel: Pick<Parcel, "status" | "stage" | "progress">): number {
+  if (parcel.status === "succeeded") return 1;
+  if (parcel.status === "queued") return 0;
+  switch (station(parcel)) {
+    case STATION.download:
+      return 0.15 + 0.65 * Math.min(Math.max(parcel.progress ?? 0, 0), 1);
+    case STATION.verify:
+      return 0.85;
+    case STATION.unpack:
+      return 0.93;
+    case STATION.done:
+      return 1;
+    default:
+      return 0.08;
+  }
 }
 
 /** The parcel that the conveyor shows: the one that runs, or else the one that ended last. */

@@ -625,7 +625,7 @@ vfox-conveyor:focus-visible,vfox-atlas:focus-visible{outline:3px solid var(--m3-
 .mapwait{display:flex;align-items:center;justify-content:center;height:380px}
 @media (max-width:559.98px){
   vfox-conveyor{height:260px}
-  vfox-atlas,.mapwait{height:300px}
+  vfox-atlas,.mapwait{height:320px}
 }
 /* the stages of the installation under the conveyor */
 .steps{display:flex;flex-wrap:wrap;gap:4px 8px;margin:12px 4px 0;padding:0;list-style:none}

@@ -21,6 +21,9 @@ import { hull, type Camera, type Point } from "./camera";
 import { css, shade, type Color, type Palette } from "./color";
 import type { Cubic } from "./shapes";
 
+/** The corner of the pictures, extra large. */
+export const CORNER = 28;
+
 /** A rectangle of a picture. */
 export interface Rect {
   x: number;
@@ -130,17 +133,61 @@ export class Painter {
     this.strokePath(color, width);
   }
 
+  /**
+   * Straight lines of one width and colour, with round ends, as one path, which a canvas strokes at once; those of no
+   * length are left out. The colour of lines that cross each other has to be opaque, as it shows where they meet once.
+   */
+  bars(lines: readonly (readonly [Point, Point])[], width: number, color: Color): void {
+    const drawn = lines.filter(([from, to]) => from.x !== to.x || from.y !== to.y);
+    if (color.a <= 0 || !drawn.length) return;
+    const { ctx } = this;
+    ctx.beginPath();
+    for (const [from, to] of drawn) {
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(to.x, to.y);
+    }
+    this.strokeRound(color, width);
+  }
+
+  private strokeRound(color: Color, width: number): void {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.strokeStyle = css(color);
+    ctx.lineWidth = width;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /** Draws what `draw` draws around `center` scaled by `k`; nothing at no size at all. */
+  scaled(center: Point, k: number, draw: () => void): void {
+    if (k <= 0) return;
+    if (k === 1) {
+      draw();
+      return;
+    }
+    this.ctx.save();
+    this.ctx.translate(center.x, center.y);
+    this.ctx.scale(k, k);
+    this.ctx.translate(-center.x, -center.y);
+    draw();
+    this.ctx.restore();
+  }
+
   /** The shadow of a rounded rectangle, offset by (dx, dy) and blurred by `blur`. */
   shadow(r: Rect, radius: number, dx: number, dy: number, blur: number, color: Color): void {
     if (color.a <= 0 || r.w <= 0 || r.h <= 0) return;
     const ctx = this.ctx;
-    // Of a shape far beside the picture only the shadow falls into it; offsets and blur are in pixels of the canvas.
+    // Of a shape far beside the picture only the shadow falls into it. Offsets and blur are in pixels of the canvas, which
+    // a transform of what is drawn, such as the growth of a node, does not scale: they take it into account here.
     const away = 10000;
+    const m = ctx.getTransform?.() ?? { a: this.dpr, b: 0, c: 0, d: this.dpr };
     ctx.save();
     ctx.shadowColor = css(color);
-    ctx.shadowBlur = blur * this.dpr;
-    ctx.shadowOffsetX = (dx + away) * this.dpr;
-    ctx.shadowOffsetY = dy * this.dpr;
+    ctx.shadowBlur = blur * Math.hypot(m.a, m.b);
+    ctx.shadowOffsetX = m.a * (dx + away) + m.c * dy;
+    ctx.shadowOffsetY = m.b * (dx + away) + m.d * dy;
     this.rectPath({ ...r, x: r.x - away }, radius);
     ctx.fillStyle = "#000";
     ctx.fill();

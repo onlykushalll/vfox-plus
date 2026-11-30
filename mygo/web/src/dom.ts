@@ -42,6 +42,13 @@ export function initial(name: string): string {
   return (name || "?")[0].toUpperCase();
 }
 
+/** `text` cut to `characters` characters, with an ellipsis, as the pictures write what has little room. */
+export function shorten(text: string, characters: number): string {
+  const all = Array.from(text);
+  if (all.length <= characters) return text;
+  return all.slice(0, Math.max(characters - 1, 1)).join("").replace(/[-+._ ]+$/, "") + "…";
+}
+
 /** The classes of the tile of a project, one of the three colour pairs by its name, so that projects are told apart. */
 export function tileClass(name: string): string {
   return "ptile " + TONES[stableHash(name) % 3];
