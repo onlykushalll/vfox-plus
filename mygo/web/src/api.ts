@@ -462,10 +462,16 @@ export async function copyText(s: string): Promise<void> {
 const KEPT_SNACKS = 3;
 
 // The snackbar of the page. One that stays does so until the person dismisses it, with a button of its own, or takes its
-// action; the others go by themselves.
+// action; the others go by themselves, and one that says what one of them that is shown says takes its place, so that the
+// many tasks of one action, such as links, do not fill the window.
 export function snack(msg: string, action?: string, onclick?: () => void, stays = false): void {
   const box = document.getElementById("snacks");
   if (!box) return;
+  if (!stays) {
+    for (const shown of box.querySelectorAll(".snack:not([data-stays])")) {
+      if (shown.querySelector("span")?.textContent === msg) shown.remove();
+    }
+  }
   const d = document.createElement("div");
   d.className = "snack";
   d.setAttribute("role", "status");
