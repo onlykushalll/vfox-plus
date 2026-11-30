@@ -42,6 +42,12 @@ type drawing struct {
 // theme or the dark.
 func draw(t *testing.T, width, height int, dark, reduced bool, build func(k kit.Ctx)) *drawing {
 	t.Helper()
+	return drawScaled(t, width, height, 1, dark, reduced, build)
+}
+
+// drawScaled is draw with the text of the system scaled by text.
+func drawScaled(t *testing.T, width, height int, text float32, dark, reduced bool, build func(k kit.Ctx)) *drawing {
+	t.Helper()
 	table, err := assets.Files.ReadFile("icons.json")
 	if err != nil {
 		t.Fatal(err)
@@ -53,7 +59,7 @@ func draw(t *testing.T, width, height int, dark, reduced bool, build func(k kit.
 	if err := kit.LoadIcons(table, icons); err != nil {
 		t.Fatal(err)
 	}
-	env := kit.NewEnv(kit.NewTheme(settings.DefaultSeedColor, dark, false, 1))
+	env := kit.NewEnv(kit.NewTheme(settings.DefaultSeedColor, dark, false, text))
 	env.Reg.CollectText = true
 	theme := env.Theme.UI()
 	tester := mui.NewTester(func(c *mui.Context) {
@@ -61,7 +67,7 @@ func draw(t *testing.T, width, height int, dark, reduced bool, build func(k kit.
 		k := env.Begin(c)
 		mui.Column(c).Fill().Background(env.Theme.Colors.Surface).Children(func() { build(k) })
 	}, width, height)
-	tester.SetPreferences(mui.Preferences{ReduceMotion: reduced, TextScale: 1})
+	tester.SetPreferences(mui.Preferences{ReduceMotion: reduced, TextScale: text})
 	tester.Frame()
 	return &drawing{t: t, env: env, tester: tester}
 }

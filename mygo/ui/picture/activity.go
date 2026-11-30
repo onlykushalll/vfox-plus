@@ -149,7 +149,7 @@ func Activity(k kit.Ctx, s ActivitySpec) ui.Element {
 	s.Mode = ParseMode(string(s.Mode))
 	// Each mode has its own element, so that what one remembers is no other's.
 	k.Key(s.ID + " " + string(s.Mode))
-	el := ui.Box(k.Context).FillWidth().Focusable().FocusRing(false).Label(s.Description)
+	el := canvas(k).FillWidth().Focusable().FocusRing(false).Label(s.Description)
 	switch {
 	case s.Mode == ModeConveyor:
 		el.Cursor(ui.CursorGrab)

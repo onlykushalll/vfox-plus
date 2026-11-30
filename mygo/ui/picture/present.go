@@ -32,6 +32,17 @@ const textLimit = 1.3
 // textScale is the scale of the text of a picture.
 func textScale(k kit.Ctx) float32 { return min(max(k.Theme().TextScale, 1), textLimit) }
 
+// canvas is the element that a picture is drawn on, on which the toolkit sets
+// text as at 100 %: it sets no line of a canvas lower than a line of the text of
+// the theme, which grows with the text of the system without limit, while the text
+// of a picture, which the picture scales itself, grows to 130 % at the most
+// (textLimit).
+func canvas(k kit.Ctx) ui.Element {
+	theme := *k.Context.Theme()
+	theme.FontSize /= max(k.Theme().TextScale, 1)
+	return ui.Themed(k.Context, &theme).Background(ui.Transparent)
+}
+
 // present makes el the picture that draw draws: the registry knows it by its
 // name as what click presses, and the ring of the keyboard focus is around it.
 func present(k kit.Ctx, el ui.Element, name string, click func(), draw func(p *ui.Painter, r ui.Rect)) {

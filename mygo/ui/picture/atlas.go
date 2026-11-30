@@ -169,7 +169,7 @@ type atlas struct {
 // Atlas is the map of an environment.
 func Atlas(k kit.Ctx, s AtlasSpec) ui.Element {
 	k.Key(s.ID)
-	el := ui.Box(k.Context).FillWidth().Cursor(ui.CursorGrab).Focusable().FocusRing(false)
+	el := canvas(k).FillWidth().Cursor(ui.CursorGrab).Focusable().FocusRing(false)
 	memory := ui.Local(el, "atlas", func() atlasState { return atlasState{turn: turn{pitch: atlasPitch}} })
 	width, _ := k.Size()
 	narrow := width < narrowPicture
