@@ -603,15 +603,15 @@ of a plugin, the lists of the plugins and of the distributions of Java: `censusW
 counts as well, and the census is over a budget when a page is still taller than its window (`Census.Taller`; a page that has a
 list with more rows than any window shows, the versions of Node.js, is counted by the rows that it shows). Six of the windows
 have the text scale of the system at 130, 150 and 200 %, and three show the Chinese text (a scene goes to its screen in
-English, and the language is changed there). Fourteen windows make 1126 screens. The scenes that end in a dialog or a menu (`modal`) are drawn in three windows more, the
+English, and the language is changed there). Fourteen windows make 1252 screens. The scenes that end in a dialog or a menu (`modal`) are drawn in three windows more, the
 shortest that the application opens in: the scene goes to its screen in a window as tall as it needs, the window is made
 shorter (`censusWindow.shrunk`), and a menu that the scene opens (`open`) is opened from a button that it has scrolled to, as a
 person does. The lists that scroll (`toEnd`) are drawn at their end as well, and so is the content of a dialog in a window that is
-shorter than it, and to the middle of what it scrolled. That is 1228 screens, 127 ends and 96 middles, which take
-about four minutes: every frame of every screen is drawn by a software
+shorter than it, and to the middle of what it scrolled. That is 1354 screens, 127 ends and 96 middles, which take
+about five minutes: every frame of every screen is drawn by a software
 renderer, and three times slower under the race detector, which the census does not need, so
 the unit tests skip it there and CI and the sandbox take it in a step of its own. A new scene
-costs fourteen drawings and a new window eighty-one, so weigh them; they are not worth a thread
+costs fourteen drawings and a new window ninety, so weigh them; they are not worth a thread
 more, as the renderer uses the cores already. The addresses that a computer has are told to
 the web interface by the test (`pair.HostOptions.Addresses`), an IPv4 and an IPv6 one of the
 ranges that are kept for documentation, so that the screen of the pairing is the same on every machine.
@@ -625,7 +625,10 @@ fails with the budgets that a screen is over, each with the texts, rows or contr
 make it so. `VFOX_PLUS_CENSUS=dir` writes the census of every screen to `dir`, one JSON
 file for each and `summary.txt` with a row for each, and the picture of each screen that is over a
 budget (`census.<screen>.<window>.png`), to look at what the numbers are about; `VFOX_PLUS_SNAPSHOTS=dir`
-writes the picture of every screen too. A new screen is a new entry of `censusScenes`.
+writes the picture of every screen too. A new screen is a new entry of `censusScenes`. The scenes named
+`official-*` show the [machine with every official plugin](fixtures.md#a-machine-with-every-official-plugin),
+with five projects and a long line of installations: a screen that holds with a plugin or two and not with
+twenty of them breaks their budgets.
 
 Five more tests take the scenes in other windows, and in other text. `TestTheScreensAreWithinTheBudgetsInTheFontsThatTheSystemChooses` draws
 them in the font that the system gives for `sans-serif` and `monospace` (its log says which one that is),

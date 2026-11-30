@@ -165,6 +165,9 @@ type censusScene struct {
 	// system gives the machine SDKs of its own, plugins that find them, commands of plugins that are not added and
 	// findings of the doctor, which the screens of the SDKs of the system need.
 	system bool
+	// official gives the machine every official plugin with several versions, and its projects (testsupport.OfficialRunner,
+	// officialProjects).
+	official bool
 	// tall says that the page is taller than the windows of the census are, as the settings are in the narrowest, and the lists of
 	// the plugins and of the distributions of Java: it is drawn in a window as tall as it is (censusWindow.heightFor), so that what
 	// it has below the fold is drawn and counted, too.
@@ -270,6 +273,42 @@ var censusScenes = []censusScene{
 		ta.button("Unlink")
 	}},
 	{name: "toolchain", reach: func(ta *testApp) { ta.button("Toolchain") }},
+	// A machine with every official plugin and several versions of each (official_test.go).
+	{name: "official-overview", official: true, tall: true, reach: func(ta *testApp) { ta.officialReady() }},
+	{name: "official-list", official: true, tall: true, reach: func(ta *testApp) {
+		ta.officialReady()
+		ta.reveal(kit.RoleButton, "List")
+		ta.button("List")
+	}},
+	{name: "official-installing", official: true, tall: true, reach: func(ta *testApp) {
+		ta.officialReady()
+		ta.installMany()
+	}},
+	{name: "official-toolchain", official: true, tall: true, reach: func(ta *testApp) { ta.button("Toolchain") }},
+	{name: "official-java", official: true, tall: true, reach: func(ta *testApp) { ta.openPlugin("java") }},
+	{name: "official-flutter", official: true, tall: true, reach: func(ta *testApp) {
+		ta.officialReady()
+		ta.openPlugin("flutter")
+	}},
+	{name: "official-project", official: true, tall: true, reach: func(ta *testApp) {
+		ta.button("Projects")
+		ta.item("polyglot-monorepo")
+		ta.until("what vfox says of the projects", func() bool {
+			return ta.app.model().Projects.Status(ta.app.shell.selectedProject).HasValue()
+		})
+		ta.settle()
+	}},
+	{name: "official-system", official: true, tall: true, reach: func(ta *testApp) {
+		ta.officialReady()
+		ta.app.showSystem()
+		ta.until("what the plugins find", func() bool { return !ta.app.model().System.Snapshot().Scanning })
+		ta.settle()
+	}},
+	{name: "official-tasks", official: true, tall: true, reach: func(ta *testApp) {
+		ta.officialReady()
+		ta.installMany()
+		ta.openTasks()
+	}},
 	{name: "installed", reach: func(ta *testApp) { ta.button("Toolchain"); ta.item("nodejs") }},
 	{name: "available", endless: true, toEnd: true, reach: func(ta *testApp) { ta.openAvailable("nodejs") }},
 	// A plugin without a version, which finds one on the machine.
@@ -541,6 +580,9 @@ func censusApp(t *testing.T, scene censusScene, window censusWindow) *testApp {
 	if scene.system {
 		runner = testsupport.SystemRunner()
 	}
+	if scene.official {
+		runner = testsupport.OfficialRunner()
+	}
 	for prefix, delay := range censusSlowDowns {
 		runner.SlowDown(prefix, delay)
 	}
@@ -556,6 +598,12 @@ func censusApp(t *testing.T, scene censusScene, window censusWindow) *testApp {
 		// The project of the census is a folder of the machine that runs it, and
 		// a path of Windows is no full path on a machine of Linux.
 		if scene.projects && runtime.GOOS == "windows" {
+			goos = "windows"
+		}
+	}
+	if scene.official {
+		preferences.Projects = officialFolders(t)
+		if runtime.GOOS == "windows" {
 			goos = "windows"
 		}
 	}
