@@ -160,7 +160,8 @@ func (a *App) showFinding(model *state.EnvModel, finding vfox.DoctorFinding) {
 		return kit.DialogSpec{
 			Icon: "health", Title: findingSubject(finding), MaxWidth: 560,
 			Content: func() {
-				kit.Label(k, title, kit.Type(kit.BodyMedium), cs.OnSurface, kit.Breakable())
+				// The text of the dialog starts where the titles of its groups do.
+				kit.Label(k, title, kit.Type(kit.BodyMedium), cs.OnSurface, kit.Breakable()).Margin(0, gapL)
 				if changes := finding.Changes(); len(changes) > 0 {
 					kit.GroupHeader(k, a.T("findingChanges"), nil)
 					for i, change := range changes {

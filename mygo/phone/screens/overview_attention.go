@@ -293,7 +293,8 @@ func (r *Root) showFinding(env *kit.Env, finding remote.DoctorFinding) {
 		return kit.DialogSpec{
 			Icon: "health", Title: title,
 			Content: func() {
-				kit.Label(c, text, kit.Type(kit.BodyMedium), cs.OnSurface, kit.Breakable())
+				// The text of the dialog starts where the titles of its groups do.
+				kit.Label(c, text, kit.Type(kit.BodyMedium), cs.OnSurface, kit.Breakable()).Margin(0, 16)
 				if keys := slices.Sorted(maps.Keys(finding.Detail)); finding.ID == vfox.FindingDrift && len(keys) > 0 {
 					kit.GroupHeader(c, i18n.Text("findingChanges"), nil)
 					for _, fact := range keys {
