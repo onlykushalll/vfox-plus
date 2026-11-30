@@ -66,6 +66,19 @@ func (v environmentView) outdated() bool {
 	return v.vfox != nil && v.vfox.Availability == remote.AvailabilityOutdated
 }
 
+// ready reports whether the vfox of the chosen environment runs and is new enough
+// for what vfox+ asks of it, as its health and what a plugin finds. The computer
+// checks one that does not run again each time it is asked for those, and tells
+// of it, which would have the phone ask again, without end.
+func (v environmentView) ready() bool {
+	return v.vfox != nil && v.vfox.Availability == remote.AvailabilityReady
+}
+
+// runs is ready, or a vfox that is too old to change anything, which is read.
+func (v environmentView) runs() bool {
+	return v.ready() || v.outdated()
+}
+
 // stripShown reports whether the strip is worth its room: for another environment than
 // the computer, for a computer with others, and for a vfox that cannot change anything.
 func (v environmentView) stripShown() bool {
@@ -259,7 +272,8 @@ func (r *Root) environmentUnavailable(k kit.Ctx, title string, view environmentV
 
 // environmentMessage says why vfox cannot run in the chosen environment, with the
 // button that installs vfox where the computer can, and the one that starts the
-// environment, connects to it or tries again. show draws the message.
+// environment, connects to it or tries again, which has the computer look for its
+// environments again and so check vfox again. show draws the message.
 func (r *Root) environmentMessage(k kit.Ctx, view environmentView, show func(kit.StatusSpec)) {
 	if r.sshMessage(k, view, show) {
 		return
@@ -267,21 +281,16 @@ func (r *Root) environmentMessage(k kit.Ctx, view environmentView, show func(kit
 	e := view.chosen
 	local := e.ID == remote.LocalEnvironment
 	named := strings.NewReplacer("{name}", environmentName(e))
-	// The computer checks its own vfox again only when its settings change, or on
-	// the desktop, so only another environment is tried again.
+	retry := func() {
+		kit.Button(k, kit.ButtonSpec{
+			ID: "environmentRetry", Kind: kit.TonalButton, Label: i18n.Text("retry"), Icon: "retry", OnClick: r.refreshEnvironments,
+		})
+	}
 	actions := func() []func() {
-		var actions []func()
 		if r.vfoxInstallable(view) {
-			actions = append(actions, func() { r.installVfoxButton(k, view) })
+			return []func(){func() { r.installVfoxButton(k, view) }, retry}
 		}
-		if !local {
-			actions = append(actions, func() {
-				kit.Button(k, kit.ButtonSpec{
-					ID: "environmentRetry", Kind: kit.TonalButton, Label: i18n.Text("retry"), Icon: "retry", OnClick: r.refreshEnvironments,
-				})
-			})
-		}
-		return actions
+		return []func(){retry}
 	}
 	switch view.vfox.Availability {
 	case remote.AvailabilityStopped:

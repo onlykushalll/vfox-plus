@@ -42,6 +42,7 @@ package app
 //	InstallProject            the list of tasks (the new tasks are in it)
 //	InstallVfox               where installing vfox stands in its environment is
 //	                          set to the answer, and marked (see service_install.go)
+//	CheckVfox                 the inventory and the doctor, whether it fails or not
 //	WebPairing, Quit          nothing: they change no resource the phone keeps
 //
 // The changes that the computer makes on its own, such as a task that finishes,
@@ -394,6 +395,23 @@ func (s *Service) Detect(ctx context.Context, name string) error {
 // that the next read has the computer check it again.
 func (s *Service) RefreshDoctor() {
 	s.touch(func() { s.doctors.mark(nil) })
+}
+
+// CheckVfox has the computer check again the vfox of the chosen environment,
+// which does not run, by asking once for its health, which the computer checks it
+// for; the inventory and the health are read again. The error says that vfox
+// still does not run. The reads of the health ask it of a vfox that runs only,
+// since the computer tells of each check.
+func (s *Service) CheckVfox(ctx context.Context) error {
+	err := s.call(func(c *remote.Client) error {
+		_, err := c.Doctor(ctx, "", "")
+		return err
+	})
+	s.touch(func() {
+		s.inventory.dirty = true
+		s.doctors.mark(nil)
+	})
+	return err
 }
 
 // change runs a call that changes vfox of the chosen environment, which an

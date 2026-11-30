@@ -31,9 +31,10 @@ import (
 )
 
 // canDetect reports whether the computer can be asked what the plugin of the profile
-// finds: a plugin that can look, in an environment whose vfox is new enough.
+// finds: a plugin that can look, in an environment whose vfox runs and is new enough
+// (see environmentView.ready).
 func (r *Root) canDetect(profile *remote.Profile) bool {
-	return profile.CanDetect() && !r.readEnvironments().outdated()
+	return profile.CanDetect() && r.readEnvironments().ready()
 }
 
 // detectionOf is what the plugin name finds, which is asked for only where it can

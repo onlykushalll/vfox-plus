@@ -42,6 +42,8 @@ const findingsShown = 5
 // them.
 // When there is nothing, it says so, with the button that checks the health again. An
 // outdated vfox has no health check, so its group is there only for the projects.
+// A vfox that does not run is not asked for it on the phone's own (see
+// environmentView.ready): the person has the computer check it again.
 func (r *Root) overviewAttention(k kit.Ctx, view environmentView) {
 	cs := k.Colors()
 	projects, _ := r.service.Projects().Value()
@@ -51,8 +53,8 @@ func (r *Root) overviewAttention(k kit.Ctx, view environmentView) {
 			items = append(items, r.attentionProject(k, project))
 		}
 	}
-	// The health is asked for once the computer has said whether vfox is new enough to
-	// check it, or could not say.
+	// The health is asked for once the computer has said how vfox is, or could not
+	// say.
 	known := view.vfox != nil || r.service.Inventory().Err() != nil
 	checking := !known
 	if known && !view.outdated() {
@@ -61,13 +63,14 @@ func (r *Root) overviewAttention(k kit.Ctx, view environmentView) {
 		}
 	}
 	findings := 0
-	if known && !view.outdated() {
+	switch {
+	case view.ready():
 		report := r.service.Doctor("", "")
 		value, loaded := report.Value()
 		attention := value.Attention()
 		switch {
 		case report.Err() != nil:
-			items = append(items, r.healthFailed(k, report.Err()))
+			items = append(items, r.healthFailed(k, report.Err(), r.service.RefreshDoctor))
 		case !loaded:
 			checking = true
 		case len(attention) > 0:
@@ -83,9 +86,18 @@ func (r *Root) overviewAttention(k kit.Ctx, view environmentView) {
 				ID:       "healthy",
 				Leading:  func(ui.Color) { kit.Icon(k, "succeeded", 24, cs.Primary, 1) },
 				Title:    i18n.Text("doctorNoProblems"),
-				Trailing: func() { r.checkHealthButton(k) },
+				Trailing: func() { r.checkHealthButton(k, r.service.RefreshDoctor) },
 			})
 		}
+	case view.vfox != nil && (view.vfox.Availability == remote.AvailabilityChecking || view.vfox.Availability == remote.AvailabilityUnknown):
+		checking = true
+	case known && !view.outdated():
+		// vfox does not run, or the computer could not say how it is.
+		err := r.service.Inventory().Err()
+		if view.vfox != nil || err == nil {
+			err = remote.ErrUnavailable
+		}
+		items = append(items, r.healthFailed(k, err, r.checkVfox))
 	}
 	if len(items) == 0 && !checking {
 		return
@@ -166,24 +178,30 @@ func (r *Root) attentionProject(k kit.Ctx, project remote.Project) kit.ListItemS
 	return item
 }
 
-// healthFailed is the item of a health check that failed, with the button that checks
-// again.
-func (r *Root) healthFailed(k kit.Ctx, err error) kit.ListItemSpec {
+// healthFailed is the item of a health check that failed, or that cannot be made
+// since vfox does not run, with the button that checks again as check does.
+func (r *Root) healthFailed(k kit.Ctx, err error, check func()) kit.ListItemSpec {
 	return kit.ListItemSpec{
 		ID:    "healthFailed",
 		Title: i18n.Text("doctorTitle"),
 		SubtitleWidget: func(ui.Color) {
 			kit.Label(k, noticeText(app.KindOf(err)), kit.Type(kit.BodyMedium), k.Colors().Error, kit.Breakable())
 		},
-		Trailing: func() { r.checkHealthButton(k) },
+		Trailing: func() { r.checkHealthButton(k, check) },
 	}
 }
 
-// checkHealthButton checks the health of vfox and of the SDKs again.
-func (r *Root) checkHealthButton(k kit.Ctx) {
+// checkHealthButton checks the health of vfox and of the SDKs again, as check
+// does.
+func (r *Root) checkHealthButton(k kit.Ctx, check func()) {
 	kit.Button(k, kit.ButtonSpec{
-		ID: "check", Kind: kit.TonalButton, Label: i18n.Text("doctorCheck"), OnClick: r.service.RefreshDoctor,
+		ID: "check", Kind: kit.TonalButton, Label: i18n.Text("doctorCheck"), OnClick: check,
 	})
+}
+
+// checkVfox has the computer check again a vfox that does not run, once.
+func (r *Root) checkVfox() {
+	r.Do(r.service.CheckVfox, "")
 }
 
 // systemItem says how many SDKs of the system vfox does not manage yet and can

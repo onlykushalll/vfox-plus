@@ -239,6 +239,22 @@ func TestReplanningAndForgettingTheInstaller(t *testing.T) {
 	}
 }
 
+// Checking a vfox that does not run asks for its health once, and reads the
+// inventory again, whether the computer answers or says why it cannot.
+func TestCheckingVfoxAsksForItsHealthOnce(t *testing.T) {
+	d := newDesktop(t)
+	svc := paired(t, d)
+	loaded(t, svc.Inventory)
+	d.fail("GET", "/api/doctor", http.StatusBadGateway)
+	if err := svc.CheckVfox(t.Context()); !errors.Is(err, remote.ErrUnavailable) {
+		t.Errorf("checking a vfox that does not run: %v, want ErrUnavailable", err)
+	}
+	loaded(t, svc.Inventory)
+	if doctors, inventories := d.count("/api/doctor"), d.count("/api/inventory"); doctors != 1 || inventories != 2 {
+		t.Errorf("%d health checks and %d reads of the inventory, want 1 and 2", doctors, inventories)
+	}
+}
+
 // Installing vfox changes which executable the environment runs, which its
 // settings say.
 func TestAnEventOfTheInstallerReadsTheSettingsAgain(t *testing.T) {

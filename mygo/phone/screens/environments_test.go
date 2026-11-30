@@ -51,6 +51,13 @@ func (fd *pairDesktop) serveEnvironment(w http.ResponseWriter, r *http.Request) 
 	fd.mu.Lock()
 	defer fd.mu.Unlock()
 	id, rest, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/api/environments/"), "/")
+	if id == "refresh" && r.Method == http.MethodPost {
+		if fd.refreshed != nil {
+			fd.refreshed()
+		}
+		pairWriteEnvironments(w, fd.environments)
+		return
+	}
 	switch rest {
 	case "start":
 		fd.starts = append(fd.starts, id)
@@ -77,6 +84,7 @@ func (fd *pairDesktop) serveEnvironment(w http.ResponseWriter, r *http.Request) 
 	case "inventory":
 		pairWriteJSON(w, fd.inventories[id])
 	case "doctor":
+		fd.probeLocked(r.URL.Path)
 		pairWriteJSON(w, `{"ok":true,"findings":[]}`)
 	case "vfox/installer":
 		fd.serveInstallerLocked(w, r, id)

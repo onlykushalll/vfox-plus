@@ -125,6 +125,17 @@ type pairDesktop struct {
 	installs        []string
 	// events are the events that a test sends over the event stream.
 	events chan [2]string
+	// checksAgain has the computer check vfox again, and tell of it, as it answers
+	// what a vfox that does not run is checked for: its health, the aliases and what
+	// a plugin finds. probes are those requests, and probed runs as each comes, with
+	// mu held. refreshed runs as the phone has the computer look for its
+	// environments again, with mu held. profile is that of every plugin, none of
+	// which has one while it is "".
+	checksAgain bool
+	probes      []string
+	probed      func()
+	refreshed   func()
+	profile     string
 }
 
 // rescans is how often the phone had the computer look for its shells or the SDKs
@@ -185,6 +196,7 @@ func newPairDesktop(t *testing.T) *pairDesktop {
 		fd.mu.Lock()
 		body := fd.doctor
 		fd.doctorReads++
+		fd.probeLocked(r.URL.Path)
 		fd.mu.Unlock()
 		pairWriteJSON(w, body)
 	})
@@ -227,7 +239,7 @@ func newPairDesktop(t *testing.T) *pairDesktop {
 	})
 	mux.HandleFunc("/api/environments", fd.serveEnvironments)
 	mux.HandleFunc("/api/environments/", fd.serveEnvironment)
-	fd.server = newTLSServer(t, mux)
+	fd.server = newTLSServer(t, fd.withPlugins(mux))
 	fd.certificate = fd.server.Certificate().Raw
 	fd.fingerprint = pairing.FormatFingerprint(fd.certificate)
 	return fd

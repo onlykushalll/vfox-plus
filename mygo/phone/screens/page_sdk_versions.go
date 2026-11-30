@@ -50,7 +50,11 @@ func (r *Root) sdkVersionsTab(k kit.Ctx, name string, profile app.Resource[*remo
 // sdkVersions is the list of the installed versions of the plugin name, the first
 // page of them, with the button that shows more.
 func (r *Root) sdkVersions(k kit.Ctx, name string, sdk remote.InstalledSdk, limit *int) {
-	aliases, _ := r.service.Aliases(name).Value()
+	// A vfox that does not run is not asked (see environmentView.ready).
+	var aliases []remote.VersionAlias
+	if r.readEnvironments().runs() {
+		aliases, _ = r.service.Aliases(name).Value()
+	}
 	profile, _ := r.service.Profile(name).Value()
 	projects, _ := r.service.Projects().Value()
 	chinese := sdkChinese()

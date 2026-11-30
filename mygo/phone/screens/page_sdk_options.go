@@ -203,8 +203,12 @@ func (r *Root) sdkLegacy(k kit.Ctx, profile *remote.Profile, inv remote.Inventor
 
 // sdkAliases is the list of the aliases of the plugin, each with the button that
 // removes it, and the row that names a new one. The aliases come from the computer
-// when they are read; the list says so while they are not there yet.
+// when they are read; the list says so while they are not there yet. There is none
+// while vfox does not run, which is not asked then (see environmentView.ready).
 func (r *Root) sdkAliases(k kit.Ctx, name string, limit *int) {
+	if !r.readEnvironments().runs() {
+		return
+	}
 	res := r.service.Aliases(name)
 	aliases, loaded := res.Value()
 	kit.GroupHeader(k, i18n.Text("aliasTitle"), nil)

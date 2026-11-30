@@ -21,6 +21,7 @@ package screens
 
 import (
 	"cmp"
+	"context"
 	"slices"
 	"strconv"
 	"strings"
@@ -81,8 +82,23 @@ func (r *Root) overviewHeader(k kit.Ctx, view environmentView, inventory app.Res
 			ID:      "refresh",
 			Icon:    "refresh",
 			Tooltip: i18n.Text("refresh"),
-			OnClick: r.service.Refresh,
+			OnClick: func() { r.refreshOverview(view) },
 		})
+	})
+}
+
+// refreshOverview reads everything again, and has the computer check again a vfox
+// that does not run, which an older vfox+ does only when asked for what needs
+// vfox, as its health.
+func (r *Root) refreshOverview(view environmentView) {
+	r.service.Refresh()
+	if view.vfox == nil || view.vfox.Availability != remote.AvailabilityNotFound && view.vfox.Availability != remote.AvailabilityBroken {
+		return
+	}
+	r.service.Do(func(ctx context.Context) error {
+		// The screen says how vfox is, and a notice would say no more.
+		_ = r.service.CheckVfox(ctx)
+		return nil
 	})
 }
 
@@ -121,8 +137,9 @@ func (r *Root) overviewLoading(view environmentView) bool {
 	if shells.Loading() || loaded && found.Loading || r.service.Inventory().Loading() || r.service.Scene().Loading() || r.service.Projects().Loading() {
 		return true
 	}
-	// An outdated vfox is not asked about its health, or about the SDKs of the system.
-	return !view.outdated() && (r.service.Doctor("", "").Loading() || r.service.System().Loading())
+	// A vfox that does not run is not asked about its health, nor an outdated one,
+	// which is not asked about the SDKs of the system either.
+	return view.ready() && r.service.Doctor("", "").Loading() || !view.outdated() && r.service.System().Loading()
 }
 
 // activeTasks returns the tasks that wait or run, the newest first.

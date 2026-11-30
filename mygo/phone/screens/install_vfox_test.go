@@ -192,7 +192,7 @@ func TestAComputerWithoutVfoxIsInstalledFromThePhone(t *testing.T) {
 		tt.Frame()
 		pairWaitFor(t, tt, missing)
 		settle(tt)
-		if !hasText(tt, tabTitle(tab)) || !hasText(tt, "Install vfox") || hasText(tt, "Add plugin") || hasText(tt, "Retry") {
+		if !hasText(tt, tabTitle(tab)) || !hasText(tt, "Install vfox") || !hasText(tt, "Retry") || hasText(tt, "Add plugin") {
 			t.Errorf("the tab %v of a computer without vfox shows %q", tab, tt.Texts())
 		}
 	}
