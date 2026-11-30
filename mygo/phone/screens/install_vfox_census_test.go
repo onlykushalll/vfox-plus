@@ -57,7 +57,8 @@ type installWindow struct {
 
 // The windows of a phone: narrow ones with large text and in Chinese, tall enough
 // for all of a page or a dialog, a dark one, and a short one, where a dialog keeps
-// its actions where they can be pressed.
+// its actions where they can be pressed. With the race detector, which makes
+// drawing many times slower, only the first, which leaves little room.
 var (
 	installPages = []installWindow{
 		{name: "narrow-200", width: 360, height: 1600, scale: 2},
@@ -77,7 +78,7 @@ func installSays(key string, args ...any) func() string {
 
 // The screens of installing vfox are within the budgets of the design system
 // (docs/en/dev/design-system.md#budgets).
-func TestTheScreensOfInstallingVfoxAreWithinTheBudgets(t *testing.T) {
+func TestTheScreensOfInstallingVfoxAreWithinTheBudgetsOfTheCensus(t *testing.T) {
 	progress := 0.5
 	phase := func(phase string) func(remote.Installer) remote.Installer {
 		return func(i remote.Installer) remote.Installer {
@@ -131,6 +132,9 @@ func TestTheScreensOfInstallingVfoxAreWithinTheBudgets(t *testing.T) {
 		windows := installPages
 		if scene.open != "" {
 			windows = installDialogs
+		}
+		if raceDetector {
+			windows = windows[:1]
 		}
 		for _, window := range windows {
 			t.Run(scene.name+"."+window.name, func(t *testing.T) { takeInstallCensus(t, scene, window) })
