@@ -35,6 +35,9 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
 )
 
+// vfoxGuide is the guide of vfox on installing it.
+const vfoxGuide = "https://vfox.dev/guides/quick-start.html"
+
 // vfoxInstallable reports whether the phone offers to install vfox in the
 // environment that view shows: where it has no vfox, one that is too old, or one
 // that does not work in an environment that the computer reached, on a computer

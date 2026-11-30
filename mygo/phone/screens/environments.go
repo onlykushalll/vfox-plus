@@ -286,11 +286,22 @@ func (r *Root) environmentMessage(k kit.Ctx, view environmentView, show func(kit
 			ID: "environmentRetry", Kind: kit.TonalButton, Label: i18n.Text("retry"), Icon: "retry", OnClick: r.refreshEnvironments,
 		})
 	}
+	services := k.Services()
 	actions := func() []func() {
+		actions := []func(){retry}
 		if r.vfoxInstallable(view) {
-			return []func(){func() { r.installVfoxButton(k, view) }, retry}
+			actions = []func(){func() { r.installVfoxButton(k, view) }, retry}
 		}
-		return []func(){retry}
+		if local {
+			// The computer's page offers the guide, as the desktop's does.
+			actions = append(actions, func() {
+				kit.Button(k, kit.ButtonSpec{
+					ID: "installGuide", Kind: kit.TextButton, Icon: "openInNew", Label: i18n.Text("vfoxInstallGuide"),
+					OnClick: func() { services.OpenURL(vfoxGuide) },
+				})
+			})
+		}
+		return actions
 	}
 	switch view.vfox.Availability {
 	case remote.AvailabilityStopped:

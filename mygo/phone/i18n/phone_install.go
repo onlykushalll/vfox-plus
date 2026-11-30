@@ -90,6 +90,10 @@ func init() {
 			"Show terminals",
 			"查看终端",
 		},
+		"vfoxInstallGuide": {
+			"Installation guide",
+			"安装指南",
+		},
 		"vfoxMissingTitle": {
 			"vfox is not installed on the computer",
 			"电脑上未安装 vfox",

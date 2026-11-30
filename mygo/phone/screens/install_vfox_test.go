@@ -222,6 +222,11 @@ func TestAComputerWithoutVfoxIsInstalledFromThePhone(t *testing.T) {
 		t.Errorf("the overview says twice that vfox is missing: %q", tt.Texts())
 	}
 	pairSavePicture(t, tt, "vfox-missing")
+	envClick(t, tt, "Installation guide")
+	if got := tt.OpenedURLs(); !slices.Equal(got, []string{vfoxGuide}) {
+		t.Errorf("the guide opened %q", got)
+	}
+
 	envClick(t, tt, "Install vfox")
 	plan := installSaying("installVfoxPlan")
 	pairWaitFor(t, tt, plan)
@@ -242,7 +247,7 @@ func TestAComputerWithoutVfoxIsInstalledFromThePhone(t *testing.T) {
 		t.Errorf("the clipboard holds %q, want %q", got, brew)
 	}
 	systemTap(t, tt, "Release page")
-	if got := tt.OpenedURLs(); !slices.Equal(got, []string{installPage}) {
+	if got := tt.OpenedURLs(); !slices.Equal(got, []string{vfoxGuide, installPage}) {
 		t.Errorf("the release page opened %q", got)
 	}
 
