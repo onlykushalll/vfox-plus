@@ -23,6 +23,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"net/http"
 	"os"
 	"os/exec"
@@ -260,14 +261,15 @@ func (i *VfoxInstaller) plan(ctx context.Context) (*InstallPlan, error) {
 		directory: directory, goos: goos, release: picked,
 	}
 	has := map[string]bool{}
+	searched := withHomebrew(goos, environment)
 	if connection == nil {
-		for _, command := range vfox.FindCommands(goos, environment, vfoxinstall.Programs(goos), nil) {
+		for _, command := range vfox.FindCommands(goos, searched, vfoxinstall.Programs(goos), nil) {
 			has[command.Name] = true
 		}
 		_, err := os.Stat(plan.Path)
 		plan.Replaces = !errors.Is(err, fs.ErrNotExist)
 	} else {
-		found, err := env.FindCommands(ctx, connection, environment, vfoxinstall.Programs(goos))
+		found, err := env.FindCommands(ctx, connection, searched, vfoxinstall.Programs(goos))
 		if err != nil {
 			return nil, err
 		}
@@ -283,6 +285,27 @@ func (i *VfoxInstaller) plan(ctx context.Context) (*InstallPlan, error) {
 	}
 	plan.Commands = vfoxinstall.Commands(goos, func(program string) bool { return has[program] })
 	return plan, nil
+}
+
+// withHomebrew is environment with the folders that Homebrew installs into at the
+// end of its PATH, which an application that a Mac's desktop started and the
+// commands of an SSH session often leave out.
+func withHomebrew(goos string, environment map[string]string) map[string]string {
+	var folders string
+	switch goos {
+	case "darwin":
+		folders = "/opt/homebrew/bin:/usr/local/bin"
+	case "linux":
+		folders = "/home/linuxbrew/.linuxbrew/bin"
+	default:
+		return environment
+	}
+	searched := maps.Clone(environment)
+	if searched == nil {
+		searched = map[string]string{}
+	}
+	searched["PATH"] = strings.TrimPrefix(environment["PATH"]+":"+folders, ":")
+	return searched
 }
 
 // install downloads the release of plan, writes vfox where it goes and has the
