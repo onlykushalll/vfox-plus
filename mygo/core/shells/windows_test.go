@@ -457,8 +457,8 @@ func TestWithoutPowerShellCommandPromptIsTheDefault(t *testing.T) {
 func TestTheShellsOfWindowsAreFoundOnTheMachineOnly(t *testing.T) {
 	w := newWindows()
 	w.machine.Disk = nil
-	if _, err := w.machine.Detect(t.Context()); err == nil {
-		t.Error("the shells of Windows were looked for elsewhere")
+	if found, err := w.machine.Detect(t.Context()); err == nil || found.Shells != nil || found.Available != nil {
+		t.Errorf("the shells of Windows were looked for elsewhere: %+v %v", found, err)
 	}
 }
 
@@ -779,7 +779,7 @@ func TestFindingShellsEndsWithItsContext(t *testing.T) {
 	w := newWindows()
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if found, err := w.machine.Detect(ctx); !errors.Is(err, context.Canceled) || found != nil {
+	if found, err := w.machine.Detect(ctx); !errors.Is(err, context.Canceled) || found.Shells != nil || found.Available != nil {
 		t.Errorf("got %v %v", found, err)
 	}
 }

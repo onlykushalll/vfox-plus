@@ -17,6 +17,8 @@ package pair_test
 import (
 	"context"
 	"net/http"
+	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -57,7 +59,7 @@ func readShells(t *testing.T, url, session string) (pair.ShellsDTO, string) {
 // Other devices see the shells of the computer and of the environments that run,
 // and look again when they ask to; they activate none.
 func TestWebShells(t *testing.T) {
-	finder := fakeshells.New(fakeshells.Of("windows")...)
+	finder := fakeshells.On("windows")
 	container := testsupport.NewFakeEnvironment(env.Info{ID: "container:cccccccccccc", Kind: env.KindContainer, Name: "box"},
 		testsupport.FixtureRunner(), t.TempDir())
 	workspace := state.NewWorkspace(state.WorkspaceOptions{
@@ -84,6 +86,24 @@ func TestWebShells(t *testing.T) {
 	if len(found.Shells) != 5 || found.Shells[0].Family != shells.FamilyPowerShell || found.Error != "" {
 		t.Fatalf("%s", text)
 	}
+	// What the computer lacks is a list of its own, which a client that knows
+	// nothing of it does not read, and none of its shells.
+	if !reflect.DeepEqual(found.Available, fakeshells.Available("windows")) || len(found.Available) == 0 {
+		t.Errorf("%s", text)
+	}
+	for _, want := range []string{
+		`"available":[`, `"id":"clink"`, `"url":"https://chrisant996.github.io/clink/"`,
+		`"commands":["winget install --id chrisant996.Clink -e"]`, `"notes":[{"kind":"minimumVersion","value":"1.3.10"}]`,
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("no %s in %s", want, text)
+		}
+	}
+	for _, shell := range found.Shells {
+		if shell.State == "" || shell.ID == "" {
+			t.Errorf("a shell without a state or an ID: %+v", shell)
+		}
+	}
 	finder.Fail(context.DeadlineExceeded)
 	_, _ = webGet(t, url+"?refresh=true", session)
 	deadline := time.Now().Add(5 * time.Second)
@@ -103,7 +123,8 @@ func TestWebShells(t *testing.T) {
 	status, text := webGet(t, server.BaseURL()+"/api/environments/container%3Acccccccccccc/shells?refresh=true", session)
 	var inside pair.ShellsDTO
 	decodeJSON(t, text, &inside)
-	if status != http.StatusOK || inside.Loaded || inside.Loading || len(inside.Shells) != 0 || container.Starts() != 0 {
+	if status != http.StatusOK || inside.Loaded || inside.Loading || len(inside.Shells) != 0 || container.Starts() != 0 ||
+		!strings.Contains(text, `"available":[]`) {
 		t.Errorf("%d %s", status, text)
 	}
 }

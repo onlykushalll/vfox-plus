@@ -67,8 +67,8 @@ func familyOf(programPath string) (Family, bool) {
 }
 
 // localShells are the shells of the machine of the application with Unix, those
-// that /etc/shells and PATH name.
-func (m Machine) localShells(ctx context.Context) []Shell {
+// that /etc/shells and PATH name, and its system.
+func (m Machine) localShells(ctx context.Context) ([]Shell, System) {
 	login := m.loginShell()
 	programs := m.localPrograms(login)
 	var asked sync.WaitGroup
@@ -76,7 +76,22 @@ func (m Machine) localShells(ctx context.Context) []Shell {
 		asked.Go(func() { m.ask(ctx, &programs[i]) })
 	}
 	asked.Wait()
-	return m.unixShells(m.finder(newStartupFiles(m.Files, m.Disk.List)), login, programs)
+	system := System{OS: m.OS, Release: m.localRelease(), Root: m.Root}
+	return m.unixShells(m.finder(newStartupFiles(m.Files, m.Disk.List)), login, programs), system
+}
+
+// localRelease is what the Linux of the machine of the application says it is,
+// empty on other systems and where it cannot be read.
+func (m Machine) localRelease() string {
+	if m.OS != "linux" {
+		return ""
+	}
+	for _, name := range releaseFiles {
+		if content, err := m.Files.ReadFile(name, maxStartupFile); err == nil {
+			return string(content)
+		}
+	}
+	return ""
 }
 
 // loginShell is the login shell of the person: SHELL, or else the one of their

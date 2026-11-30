@@ -271,26 +271,37 @@ vfox 进程运行时另持所在环境的跨进程文件锁（设置旁，电脑
 
 ## 终端
 
-`GET /api/shells`（会话）回答环境里的终端以及各自是否激活了 vfox，即应用找到的结果（见
-[查找 Shell](vfox-cli-contract.md#查找-shell)与[激活状态](vfox-cli-contract.md#激活状态)）。这条路由只读：只有应用能在它自己的
+`GET /api/shells`（会话）回答环境里的终端、各自是否激活了 vfox 以及缺少哪些，即应用找到的结果（见
+[查找 Shell](vfox-cli-contract.md#查找-shell)、[未安装的 Shell](vfox-cli-contract.md#未安装的-shell) 与
+[激活状态](vfox-cli-contract.md#激活状态)）。这条路由只读：只有应用能在它自己的
 机器上、经用户同意后为终端激活 vfox，其他设备只展示激活方法并复制命令。与[系统里的 SDK](#系统里的-sdk)一样，它不等查找
 完成：什么都不知道时开始查找，回答当前已知的内容；有变化时[事件](#事件)说 `shells`。`?refresh=true` 重新查找。
 
 ```json
 {"vfox": {"availability": "ready", "version": "1.1.0", "activations": []}, "loading": false, "loaded": true,
  "shells": [
-  {"id": "pwsh:c:\\program files\\powershell\\7\\pwsh.exe", "family": "powershell", "name": "PowerShell 7",
+  {"id": "pwsh:c:\\program files\\powershell\\7\\pwsh.exe", "family": "pwsh", "name": "PowerShell 7",
    "path": "C:\\Program Files\\PowerShell\\7\\pwsh.exe", "version": "7.5.4", "default": true, "vfoxShell": "pwsh",
    "kind": "startup", "file": "C:\\Users\\u\\Documents\\PowerShell\\Microsoft.PowerShell_profile.ps1",
    "command": "Invoke-Expression \"$(vfox activate pwsh)\"", "state": "active",
    "activatedIn": "C:\\Users\\u\\Documents\\PowerShell\\Microsoft.PowerShell_profile.ps1"},
-  {"id": "wsl:Ubuntu", "family": "wsl", "name": "Ubuntu", "state": "unknown", "environment": "wsl:Ubuntu"}]}
+  {"id": "wsl:Ubuntu", "family": "wsl", "name": "Ubuntu", "state": "unknown", "environment": "wsl:Ubuntu"}],
+ "available": [
+  {"id": "clink", "name": "Clink", "url": "https://chrisant996.github.io/clink/",
+   "commands": ["winget install --id chrisant996.Clink -e"],
+   "notes": [{"kind": "minimumVersion", "value": "1.3.10"}]}]}
 ```
 
 - `vfox` 同[总览](#总览)。电脑之外的环境只在它的 vfox 回答时查找终端；电脑上的终端不论 vfox 状态都查找。
-- `loading` 表示正在查找，`loaded` 表示已经找到过；`error` 说明最近一次查找为什么失败，`shells` 仍保留之前的结果。
+- `loading` 表示正在查找，`loaded` 表示已经找到过；`error` 说明最近一次查找为什么失败，`shells` 与 `available` 仍保留之前的
+  结果。
+- `available` 列出 vfox 支持而该环境缺少的东西，单独一个列表，不认识它的客户端不会显示任何新内容；旧版应用不回答它。每项为
+  `{id, name, url, commands?, notes?}`：`id` 是 `bash`、`zsh`、`fish`、`pwsh`、`nushell`、`gitBash` 或 `clink`（仅 Windows，
+  命令提示符缺 Clink 时），`url` 是官方页面，由客户端在自己的设备上打开（只接受 `http` 或 `https` 地址），`commands` 是用
+  该环境包管理器安装它的命令，只有页面说明方法时没有。`notes` 的 `kind` 是 `minimumVersion`（vfox 支持 `value` 及以上版本）、
+  `communityPackage`（软件包可能较旧）与 `microsoftRepository`（软件包在微软的仓库里，页面说明如何添加）。
 - 终端为 `{id, family, name, path?, version?, default?, vfoxShell?, kind?, file?, command?, url?, state, activatedIn?,
-  notes?, environment?}`：`family` 是 `powershell`、`windowsPowershell`、`cmd`、`gitBash`、`bash`、`zsh`、`fish`、
+  notes?, environment?}`：`family` 是 `pwsh`、`windowsPowerShell`、`cmd`、`gitBash`、`bash`、`zsh`、`fish`、
   `nushell` 或 `wsl`；`state` 是[激活状态](vfox-cli-contract.md#激活状态)之一；`kind`、`file`、`command` 与 `url` 说明
   怎样激活，同[总览](#总览)里的激活方式；`activatedIn` 是激活 vfox 的文件（终端并不读它时也给出）；WSL 发行版带它的
   `environment`。

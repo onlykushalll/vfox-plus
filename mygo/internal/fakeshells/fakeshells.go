@@ -27,10 +27,11 @@ import (
 )
 
 // Finder is a shells.Finder of a list of shells, which Activate changes as a
-// machine would.
+// machine would, and of what is offered to a machine that lacks it.
 type Finder struct {
 	mu        sync.Mutex
 	shells    []shells.Shell
+	available []shells.Offer
 	err       error
 	activated []string
 }
@@ -38,18 +39,31 @@ type Finder struct {
 // New is a finder of list.
 func New(list ...shells.Shell) *Finder { return &Finder{shells: list} }
 
+// On is a finder of the shells played for a machine of goos, and of what it lacks.
+func On(goos string) *Finder { return &Finder{shells: Of(goos), available: Available(goos)} }
+
+// Available are the offers for the machine played for goos: what vfox works with
+// and the shells of Of(goos) are not, on a Linux that is an Ubuntu.
+func Available(goos string) []shells.Offer {
+	system := shells.System{OS: goos}
+	if goos == "linux" {
+		system.Release = "ID=ubuntu\nID_LIKE=debian\n"
+	}
+	return shells.Offers(system, Of(goos))
+}
+
 // Detect implements shells.Finder.
-func (f *Finder) Detect(context.Context) ([]shells.Shell, error) {
+func (f *Finder) Detect(context.Context) (shells.Detection, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.err != nil {
-		return nil, f.err
+		return shells.Detection{}, f.err
 	}
 	list := slices.Clone(f.shells)
 	for i := range list {
 		list[i].Notes = slices.Clone(list[i].Notes)
 	}
-	return list, nil
+	return shells.Detection{Shells: list, Available: slices.Clone(f.available)}, nil
 }
 
 // Activate implements shells.Finder: the shell of the ID of shell is activated,

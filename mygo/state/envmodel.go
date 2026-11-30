@@ -60,9 +60,9 @@ type EnvModel struct {
 	System *SystemController
 	// Installer installs vfox in the environment.
 	Installer *VfoxInstaller
-	// Shells are the shells of the environment and whether vfox is activated in
-	// them, looked for when they are shown (see ActivateShell).
-	Shells *AsyncResource[[]shells.Shell]
+	// Shells are the shells of the environment, whether vfox is activated in them,
+	// and those that it lacks, looked for when they are shown (see ActivateShell).
+	Shells *AsyncResource[shells.Detection]
 	// Tasks runs the state-changing operations of the environment.
 	Tasks *TaskView
 	// Projects are the projects of the environment, and what vfox says of them.

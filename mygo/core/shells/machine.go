@@ -17,6 +17,7 @@ package shells
 import (
 	"context"
 	"errors"
+	"os"
 	"runtime"
 	"strings"
 
@@ -52,6 +53,10 @@ type Machine struct {
 	// shells, which read other startup files: on macOS, and in the distributions
 	// of WSL.
 	LoginShells bool
+	// Root reports that the commands of the machine of the application run as
+	// root, so that a package manager needs no sudo. Detect asks another machine
+	// itself.
+	Root bool
 }
 
 // Local is the machine of the application, whose processes runner runs, with the
@@ -59,7 +64,7 @@ type Machine struct {
 func Local(environment map[string]string, runner core.ProcessRunner) Machine {
 	return Machine{
 		OS: runtime.GOOS, Environment: environment, Runner: runner, Files: core.LocalFiles{}, Disk: localDisk{},
-		Windows: systemWindows(), LoginShells: runtime.GOOS == "darwin",
+		Windows: systemWindows(), LoginShells: runtime.GOOS == "darwin", Root: os.Geteuid() == 0,
 	}
 }
 
@@ -75,36 +80,38 @@ func Remote(info env.Info, connection *env.Connection) Machine {
 	}
 }
 
-// Detect finds the shells of the machine, the default one first, and says whether
-// vfox is activated in each.
+// Detect finds the shells of the machine, the default one first, says whether
+// vfox is activated in each, and offers those that vfox works with and that the
+// machine lacks.
 //
 // It changes nothing, runs no interactive shell and loads no profile, and ends
 // within a bounded time: a program that does not answer is left out of what it
 // would have said.
-func (m Machine) Detect(ctx context.Context) ([]Shell, error) {
+func (m Machine) Detect(ctx context.Context) (Detection, error) {
 	bounded, cancel := context.WithTimeout(ctx, detectTimeout)
 	defer cancel()
 	var found []Shell
+	var system System
 	var err error
 	switch {
 	case m.OS == "windows":
 		if m.Disk == nil {
-			return nil, errors.New("the shells of Windows are found on the machine of the application only")
+			return Detection{}, errors.New("the shells of Windows are found on the machine of the application only")
 		}
-		found = m.windowsShells(bounded)
+		found, system = m.windowsShells(bounded)
 	case m.Disk == nil:
-		found, err = m.remoteShells(bounded)
+		found, system, err = m.remoteShells(bounded)
 	default:
-		found = m.localShells(bounded)
+		found, system = m.localShells(bounded)
 	}
 	// What a caller that gave up gets is not what the machine has.
 	if cancelled := ctx.Err(); cancelled != nil {
-		return nil, cancelled
+		return Detection{}, cancelled
 	}
 	if err != nil {
-		return nil, err
+		return Detection{}, err
 	}
-	return defaultFirst(found), nil
+	return Detection{Shells: defaultFirst(found), Available: Offers(system, found)}, nil
 }
 
 // variable is the environment variable called name, whatever its case on Windows,

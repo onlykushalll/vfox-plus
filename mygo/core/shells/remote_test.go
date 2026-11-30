@@ -240,7 +240,8 @@ func TestLookingIntoAnotherMachineFails(t *testing.T) {
 			runner.on("sh", func([]string, core.ProcessOptions) reply { return c.answer })
 			machine := shells.Machine{OS: "linux", Runner: runner, Files: core.LocalFiles{}, Environment: map[string]string{"HOME": "/root"}}
 			found, err := machine.Detect(t.Context())
-			if err == nil || found != nil || !strings.Contains(err.Error(), c.want) || (c.is != nil && !errors.Is(err, c.is)) {
+			if err == nil || found.Shells != nil || found.Available != nil || !strings.Contains(err.Error(), c.want) ||
+				(c.is != nil && !errors.Is(err, c.is)) {
 				t.Errorf("got %v %v", found, err)
 			}
 		})

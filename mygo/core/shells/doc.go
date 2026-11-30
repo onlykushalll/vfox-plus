@@ -13,8 +13,9 @@
 // limitations under the License.
 
 // Package shells finds the shells of a machine, as Windows Terminal finds those of
-// Windows, says whether vfox is activated in each by reading its startup files, and
-// activates vfox in one when the person asks for it (see
+// Windows, says whether vfox is activated in each by reading its startup files,
+// activates vfox in one when the person asks for it, and offers the shells that
+// vfox works with and that the machine lacks, with where to get them (see
 // docs/en/dev/vfox-cli-contract.md#finding-shells). The machine is the one of the
 // application (Local) or an environment that it is connected to (Remote).
 //

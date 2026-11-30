@@ -12,8 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// The shells of an environment and whether vfox is activated in them (see
-// package core/shells and docs/en/dev/ui-spec.md#overview).
+// The shells of an environment, whether vfox is activated in them, and those that
+// it lacks (see package core/shells and docs/en/dev/ui-spec.md#overview).
 
 package state
 
@@ -59,11 +59,12 @@ func (m *EnvModel) shellFinder() (shells.Finder, error) {
 	return machine, nil
 }
 
-// detectShells looks for the shells of the environment.
-func (m *EnvModel) detectShells() ([]shells.Shell, error) {
+// detectShells looks for the shells of the environment, and for those that it
+// lacks.
+func (m *EnvModel) detectShells() (shells.Detection, error) {
 	finder, err := m.shellFinder()
 	if err != nil {
-		return nil, err
+		return shells.Detection{}, err
 	}
 	return finder.Detect(m.workspace.context)
 }
@@ -73,15 +74,15 @@ func (m *EnvModel) detectShells() ([]shells.Shell, error) {
 // after a change. It blocks while it writes.
 func (m *EnvModel) ActivateShell(id string) (shells.Result, error) {
 	found, _ := m.Shells.Value()
-	i := slices.IndexFunc(found, func(s shells.Shell) bool { return s.ID == id })
+	i := slices.IndexFunc(found.Shells, func(s shells.Shell) bool { return s.ID == id })
 	if i < 0 {
 		return shells.Result{}, ErrNoShell
 	}
 	finder, err := m.shellFinder()
 	if err != nil {
-		return shells.Result{Shell: found[i]}, err
+		return shells.Result{Shell: found.Shells[i]}, err
 	}
-	result, err := finder.Activate(m.workspace.context, found[i])
+	result, err := finder.Activate(m.workspace.context, found.Shells[i])
 	// A failure may have changed a file too, such as half of a line.
 	if result.Changed || err != nil {
 		m.Shells.Load()

@@ -22,6 +22,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"strings"
@@ -55,7 +56,7 @@ func testEnvironment() map[string]string {
 }
 
 // logged finds the shells of machine, and logs them.
-func logged(t *testing.T, machine shells.Machine) []shells.Shell {
+func logged(t *testing.T, machine shells.Machine) shells.Detection {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
@@ -74,27 +75,51 @@ func logged(t *testing.T, machine shells.Machine) []shells.Shell {
 
 // TestTheShellsOfTheMachine finds the shells of the machine that runs it, which
 // only reads, and checks that those of VFOX_PLUS_TEST_SHELLS are there, with
-// their versions and startup files. On Unix the script that looks into another
-// machine looks into this one too, which has to find the same.
+// their versions and startup files, and that nothing found is offered. On Unix the
+// script that looks into another machine looks into this one too, which has to
+// find the same.
 func TestTheShellsOfTheMachine(t *testing.T) {
 	machine := shells.Local(testEnvironment(), core.OsProcessRunner{})
 	found := logged(t, machine)
-	check(t, found)
+	check(t, found.Shells)
+	checkOffers(t, found)
 	if runtime.GOOS == "windows" {
 		return
 	}
 	script := machine
 	script.Disk = nil
 	remote := logged(t, script)
-	check(t, remote)
-	for _, shell := range found {
-		i := slices.IndexFunc(remote, func(s shells.Shell) bool { return s.ID == shell.ID })
+	check(t, remote.Shells)
+	for _, shell := range found.Shells {
+		i := slices.IndexFunc(remote.Shells, func(s shells.Shell) bool { return s.ID == shell.ID })
 		if i < 0 {
 			t.Errorf("the script does not find %s", shell.ID)
 			continue
 		}
-		if other := remote[i]; other.File != shell.File || other.State != shell.State || other.Default != shell.Default {
+		if other := remote.Shells[i]; other.File != shell.File || other.State != shell.State || other.Default != shell.Default {
 			t.Errorf("%s: the script finds %+v, the application %+v", shell.ID, other, shell)
+		}
+	}
+	if !reflect.DeepEqual(remote.Available, found.Available) {
+		t.Errorf("the script offers %+v, the application %+v", remote.Available, found.Available)
+	}
+}
+
+// checkOffers checks that nothing that the machine has is offered, and that every
+// offer says where to get it.
+func checkOffers(t *testing.T, found shells.Detection) {
+	t.Helper()
+	families := map[shells.OfferID][]shells.Family{
+		shells.OfferBash: {shells.FamilyBash}, shells.OfferZsh: {shells.FamilyZsh}, shells.OfferFish: {shells.FamilyFish},
+		shells.OfferPowerShell: {shells.FamilyPowerShell}, shells.OfferNushell: {shells.FamilyNushell},
+		shells.OfferGitBash: {shells.FamilyGitBash},
+	}
+	for _, offer := range found.Available {
+		if !strings.HasPrefix(offer.URL, "https://") || offer.Name == "" {
+			t.Errorf("incomplete: %+v", offer)
+		}
+		if i := slices.IndexFunc(found.Shells, func(s shells.Shell) bool { return slices.Contains(families[offer.ID], s.Family) }); i >= 0 {
+			t.Errorf("%s is offered, and %s is there", offer.ID, found.Shells[i].ID)
 		}
 	}
 }
@@ -190,7 +215,7 @@ func TestActivatingTheShellsOfTheMachine(t *testing.T) {
 		return shell.File != "" && err == nil && !strings.HasPrefix(relative, "..")
 	}
 	activated := 0
-	for _, shell := range logged(t, machine) {
+	for _, shell := range logged(t, machine).Shells {
 		if !shell.CanActivate() || !inHome(shell) {
 			continue
 		}
@@ -206,7 +231,7 @@ func TestActivatingTheShellsOfTheMachine(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Logf("%s:\n%s", shell.File, content)
-			found := logged(t, machine)
+			found := logged(t, machine).Shells
 			i := slices.IndexFunc(found, func(s shells.Shell) bool { return s.ID == shell.ID })
 			if i < 0 {
 				t.Fatalf("%s is not found any more", shell.ID)

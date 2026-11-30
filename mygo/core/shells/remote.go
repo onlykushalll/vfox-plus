@@ -29,6 +29,7 @@ import (
 
 // detectScript prints, one record to a line with tabs between its fields:
 //
+//	user <id>                                 the number of the user
 //	login <path>                              the login shell of the user
 //	program <name> <path> <resolved> <version>  a shell, each file once
 //	file <path> <content in base64>           a startup file
@@ -36,9 +37,10 @@ import (
 //	missing <path>                            one that is not there
 //
 // Its arguments are the largest startup file to print, the folders to search
-// besides PATH, `--`, the startup files, `--`, and the folders whose .fish files
-// fish reads. They are never part of the script, which changes nothing, and only
-// runs programs to ask their version, without reading any input.
+// besides PATH, `--`, the startup files and the other files that finding shells
+// reads, `--`, and the folders whose .fish files fish reads. They are never part
+// of the script, which changes nothing, and only runs programs to ask their
+// version, without reading any input.
 const detectScript = `limit=$1; shift
 newline='
 '
@@ -71,6 +73,7 @@ entry=$(getent passwd "$user" 2>/dev/null || awk -F: -v u="$user" '$3 == u' /etc
 entry=$(printf '%s\n' "$entry" | head -n 1)
 login=
 case $entry in *:*:*:*:*:*:*) login=${entry##*:} ;; esac
+printf 'user\t%s\n' "$user"
 printf 'login\t%s\n' "$login"
 consider "$login"
 consider "${SHELL-}"
@@ -105,9 +108,24 @@ exit 0`
 
 // inventory is what the script found on a machine.
 type inventory struct {
+	// user is the number of the user whose commands run, 0 for root.
+	user     string
 	login    string
 	programs []program
 	files    []startupFile
+}
+
+// release is what the Linux of the machine says it is, empty where the script
+// could not read it.
+func (i inventory) release() string {
+	for _, name := range releaseFiles {
+		for _, file := range i.files {
+			if file.path == name && file.exists && file.err == nil {
+				return file.text
+			}
+		}
+	}
+	return ""
 }
 
 // list names the files that the script found in directory.
@@ -132,6 +150,8 @@ func parseInventory(output string) (inventory, error) {
 	for line := range strings.SplitSeq(output, "\n") {
 		fields := strings.Split(line, "\t")
 		switch {
+		case fields[0] == "user" && len(fields) == 2:
+			found.user = fields[1]
 		case fields[0] == "login" && len(fields) == 2:
 			found.login, looked = fields[1], true
 		case fields[0] == "program" && len(fields) == 5:
@@ -190,28 +210,28 @@ func (m Machine) startupPaths() []string {
 }
 
 // remoteShells are the shells of another machine with Unix, which one script
-// looks for, together with their startup files.
-func (m Machine) remoteShells(ctx context.Context) ([]Shell, error) {
+// looks for, together with their startup files, and its system.
+func (m Machine) remoteShells(ctx context.Context) ([]Shell, System, error) {
 	args := append([]string{"-c", detectScript, "vfox-plus", strconv.Itoa(maxStartupFile)}, m.searchDirectories()...)
-	args = append(append(args, "--"), m.startupPaths()...)
+	args = append(append(args, "--"), append(m.startupPaths(), releaseFiles...)...)
 	args = append(args, "--", "/etc/fish/conf.d")
 	if home := m.variable("HOME"); home != "" {
 		args = append(args, m.Files.Join(m.configurationHome(home), "fish", "conf.d"))
 	}
 	output, err := m.output(ctx, scriptTimeout, "sh", args, m.Environment)
 	if err != nil {
-		return nil, fmt.Errorf("looking for shells: %w", err)
+		return nil, System{}, fmt.Errorf("looking for shells: %w", err)
 	}
 	if output.ExitCode != 0 {
 		message := strings.TrimSpace(output.Stderr)
 		if message == "" {
 			message = "exit code " + strconv.Itoa(output.ExitCode)
 		}
-		return nil, fmt.Errorf("looking for shells: %s", message)
+		return nil, System{}, fmt.Errorf("looking for shells: %s", message)
 	}
 	found, err := parseInventory(output.Stdout)
 	if err != nil {
-		return nil, err
+		return nil, System{}, err
 	}
 	files := newStartupFiles(m.Files, found.list)
 	for _, file := range found.files {
@@ -221,5 +241,6 @@ func (m Machine) remoteShells(ctx context.Context) ([]Shell, error) {
 	if login == "" {
 		login = m.variable("SHELL")
 	}
-	return m.unixShells(m.finder(files), login, found.programs), nil
+	system := System{OS: m.OS, Release: found.release(), Root: found.user == "0"}
+	return m.unixShells(m.finder(files), login, found.programs), system, nil
 }

@@ -121,10 +121,19 @@ const (
 	// NoteZDotDir: File sets ZDOTDIR, where Zsh reads its startup files, in a way
 	// that cannot be worked out without running Zsh.
 	NoteZDotDir NoteKind = "zdotdir"
+	// NoteMinimumVersion, of an Offer: vfox works with version Value of it, or
+	// newer.
+	NoteMinimumVersion NoteKind = "minimumVersion"
+	// NoteCommunityPackage, of an Offer: the package of the command is kept by the
+	// community of the distribution, and may be older than the latest.
+	NoteCommunityPackage NoteKind = "communityPackage"
+	// NoteMicrosoftRepository, of an Offer: the distribution takes it from the
+	// package repository of Microsoft, which the page says how to add.
+	NoteMicrosoftRepository NoteKind = "microsoftRepository"
 )
 
-// Note is something about a shell that a person should know. The interface says it
-// in their language.
+// Note is something about a shell, or an offer of one, that a person should know.
+// The interface says it in their language.
 type Note struct {
 	Kind NoteKind `json:"kind"`
 	// File is the file that the note is about, if it is about one.
@@ -148,11 +157,22 @@ func (n Note) blocking() bool {
 // Finder finds the shells of a machine and activates vfox in them, as Machine
 // does.
 type Finder interface {
-	// Detect lists the shells, the default one first (see Machine.Detect).
-	Detect(ctx context.Context) ([]Shell, error)
+	// Detect finds the shells of the machine and those that it lacks (see
+	// Machine.Detect).
+	Detect(ctx context.Context) (Detection, error)
 	// Activate activates vfox in a shell that Detect found (see
 	// Machine.Activate).
 	Activate(ctx context.Context, shell Shell) (Result, error)
+}
+
+// Detection is what finding the shells of a machine found.
+type Detection struct {
+	// Shells are the shells of the machine, the default one first.
+	Shells []Shell `json:"shells"`
+	// Available are the shells that vfox works with and that the machine lacks,
+	// and on Windows Clink for a Command Prompt without it, with where to get them
+	// (see Offers).
+	Available []Offer `json:"available,omitempty"`
 }
 
 // Shell is a shell of a machine, or on Windows a distribution of WSL, which is an

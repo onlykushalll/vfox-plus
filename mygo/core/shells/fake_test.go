@@ -336,11 +336,26 @@ func powerShellSays(values ...string) string {
 // detect finds the shells of a machine.
 func detect(t *testing.T, machine shells.Machine) []shells.Shell {
 	t.Helper()
+	return detection(t, machine).Shells
+}
+
+// detection finds the shells of a machine and those that it lacks.
+func detection(t *testing.T, machine shells.Machine) shells.Detection {
+	t.Helper()
 	found, err := machine.Detect(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
 	return found
+}
+
+// offered are the IDs of the offers, in their order.
+func offered(offers []shells.Offer) []shells.OfferID {
+	var result []shells.OfferID
+	for _, offer := range offers {
+		result = append(result, offer.ID)
+	}
+	return result
 }
 
 // ids are the IDs of shells, in their order.

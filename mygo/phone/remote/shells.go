@@ -25,19 +25,22 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/core/shells"
 )
 
-// Shells is what GET /api/shells answers: the shells of the environment and
-// whether vfox is activated in each. The events of kind EventShells tell when it
-// changes.
+// Shells is what GET /api/shells answers: the shells of the environment,
+// whether vfox is activated in each, and those that it lacks. The events of kind
+// EventShells tell when it changes.
 type Shells struct {
 	// Vfox is the state of vfox there.
 	Vfox VfoxStatus `json:"vfox"`
 	// Loading reports that the computer looks for them, and Loaded that Shells
-	// holds what a look found.
+	// and Available hold what a look found.
 	Loading bool `json:"loading"`
 	Loaded  bool `json:"loaded"`
 	// Error says why the latest look failed.
 	Error  string         `json:"error,omitempty"`
 	Shells []shells.Shell `json:"shells"`
+	// Available are the shells that vfox works with and that the environment
+	// lacks; a computer with an older vfox+ says nothing of them.
+	Available []shells.Offer `json:"available"`
 }
 
 // Shells answers the shells of the environment, after the computer has started to

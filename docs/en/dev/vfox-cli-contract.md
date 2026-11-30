@@ -621,7 +621,8 @@ Clink's script is not run.
 
 [`mygo/core/shells`](../../../mygo/core/shells) finds the shells of a machine, as
 Windows Terminal finds those of Windows, tells whether vfox is activated in each,
-and activates it in one when a person asks for it. The machine is the computer
+activates it in one when a person asks for it, and [offers](#shells-that-are-not-installed)
+those that vfox works with and that the machine lacks. The machine is the computer
 (`shells.Local`) or an [environment](environments.md) that the application is
 connected to (`shells.Remote`). Finding shells changes nothing, runs no
 interactive shell, loads no profile and starts no environment, and it is bounded
@@ -663,14 +664,51 @@ Linuxbrew, `~/.local/bin`, `~/.cargo/bin`, `/snap/bin`, `/usr/bin`, `/bin`) and
 `/etc/shells` name, each file once, without the drives of Windows that WSL mounts
 (`/mnt/<letter>`). Each says its version with `--version`; on the computer,
 PowerShell and Nushell are asked for their files too. In another environment, one
-`sh` script finds the login shell, the shells with their versions and the startup
-files, so that looking costs one command there, and further ones only for files
-that the startup files read from elsewhere.
+`sh` script finds the login shell, the shells with their versions, the startup
+files, the number of the user and `os-release`, so that looking costs one command
+there, and further ones only for files that the startup files read from elsewhere.
 
 The default shell, listed first, is the login shell (`SHELL`, or else the entry of
 the password database; in another environment the latter comes first). On Windows
 it is PowerShell 6 or newer, or else Windows PowerShell, and Git Bash for an
 application that Git Bash started (its `SHELL`).
+
+### Shells that are not installed
+
+Finding shells also says which shells that vfox works with the machine lacks
+(`shells.Offers`), so that the interfaces can [offer](ui-spec.md#terminals) each
+with its official page, which a person opens on the device that shows it, and with
+the command of the package manager of the system, which they copy and run there.
+The application installs none.
+
+On Windows, there is no Zsh and no fish to offer, and every command is one of
+WinGet:
+
+| Offered where there is | Official page | Command |
+| ---------------------- | ------------- | ------- |
+| no PowerShell 6 or newer: PowerShell 7 | <https://learn.microsoft.com/powershell/scripting/install/install-powershell> | `winget install --id Microsoft.PowerShell --source winget` |
+| no Git Bash: Git for Windows | <https://gitforwindows.org/> | `winget install --id Git.Git -e --source winget` |
+| no Nushell: Nushell 0.106.0 or newer, which vfox 1.1.0 needs | <https://www.nushell.sh/book/installation.html> | `winget install Nushell.Nushell` |
+| a Command Prompt without Clink: Clink 1.3.10 or newer, without which only the global versions reach cmd | <https://chrisant996.github.io/clink/> | `winget install --id chrisant996.Clink -e` |
+
+On Linux and macOS, each of these is offered where it is missing:
+
+| Offered | Official page | macOS (Homebrew) | Linux |
+| ------- | ------------- | ---------------- | ----- |
+| Bash | <https://www.gnu.org/software/bash/> | `brew install bash` | `apt`, `dnf` or `apk`: package `bash` |
+| Zsh | <https://zsh.sourceforge.io/> | `brew install zsh` | `apt`, `dnf` or `apk`: package `zsh` |
+| fish | <https://fishshell.com/> | `brew install fish` | `apt`, `apk`, and `dnf` on Fedora only: package `fish` |
+| PowerShell | <https://learn.microsoft.com/powershell/scripting/install/install-powershell> | `brew install powershell` | Alpine: `apk add powershell`, from its community repository, which may be older. Elsewhere the packages are in the repository of Microsoft, so the page is that of the distribution instead of a command: [Ubuntu](https://learn.microsoft.com/powershell/scripting/install/install-ubuntu), [Debian](https://learn.microsoft.com/powershell/scripting/install/install-debian), [RHEL and Fedora](https://learn.microsoft.com/powershell/scripting/install/install-rhel) |
+| Nushell 0.106.0 or newer | <https://www.nushell.sh/book/installation.html> | `brew install nushell` | The page only: the packages of Fedora (0.99.1) and Alpine (0.104.1) are too old, and the page names the apt, dnf and apk repositories of Nushell |
+
+The package manager of a Linux is told by `ID` and `ID_LIKE` of
+`/etc/os-release` (or else `/usr/lib/os-release`): `apk` for Alpine, `apt` for
+Debian, Ubuntu and those like them, and `dnf` for Fedora, RHEL and those like
+them, from version 8 on (CentOS 7 and Amazon Linux 2 have yum, and are offered
+the page only), as are other distributions and a system whose `os-release` cannot
+be read. The commands of `apt` and `dnf` start with `sudo` unless the commands of
+the machine run as root, as in most containers; those of `apk`, which Alpine runs
+as root, do not.
 
 ### Activation state
 

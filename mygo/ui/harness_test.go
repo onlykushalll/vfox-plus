@@ -158,8 +158,9 @@ func (w *fakeWindow) windowTitle() string {
 	return w.title
 }
 
-// testShells play the shells of each environment of the tests: those of goos on
-// the machine of the application, and those of Linux in the others.
+// testShells play the shells of each environment of the tests, and those that it
+// lacks: those of goos on the machine of the application, and those of Linux in
+// the others.
 func testShells(goos string) func(string) shells.Finder {
 	var mu sync.Mutex
 	finders := map[string]*fakeshells.Finder{}
@@ -172,7 +173,7 @@ func testShells(goos string) func(string) shells.Finder {
 			if id == env.LocalID {
 				system = cmp.Or(goos, "linux")
 			}
-			finder = fakeshells.New(fakeshells.Of(system)...)
+			finder = fakeshells.On(system)
 			finders[id] = finder
 		}
 		return finder

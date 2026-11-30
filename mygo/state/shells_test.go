@@ -35,7 +35,7 @@ import (
 // looks for them again, and so do the refresh and a window that comes back once
 // they are old; before they are looked for, nothing does.
 func TestTheShellsOfAnEnvironmentAreLookedForAndActivated(t *testing.T) {
-	finder := fakeshells.New(fakeshells.Of("linux")...)
+	finder := fakeshells.On("linux")
 	workspace := state.NewWorkspace(state.WorkspaceOptions{
 		Runner: testsupport.FixtureRunner(), SettingsStore: settings.NewMemorySettingsStore(settings.DefaultSettings()),
 		Environment: map[string]string{"HOME": "/home/u"}, Discover: testsupport.Discover(),
@@ -55,8 +55,11 @@ func TestTheShellsOfAnEnvironmentAreLookedForAndActivated(t *testing.T) {
 	}
 	<-m.Shells.EnsureLoaded()
 	found, _ := m.Shells.Value()
-	if got := ids(found); !slices.Equal(got, []string{"bash:/usr/bin/bash", "zsh:/usr/bin/zsh", "nushell:/usr/bin/nu"}) {
+	if got := ids(found.Shells); !slices.Equal(got, []string{"bash:/usr/bin/bash", "zsh:/usr/bin/zsh", "nushell:/usr/bin/nu"}) {
 		t.Fatalf("%q", got)
+	}
+	if got := offers(found.Available); !slices.Equal(got, []shells.OfferID{shells.OfferFish, shells.OfferPowerShell}) {
+		t.Errorf("offered %q", got)
 	}
 	result, err := m.ActivateShell("bash:/usr/bin/bash")
 	if err != nil || !result.Changed || result.Shell.State != shells.StateActive {
@@ -64,7 +67,7 @@ func TestTheShellsOfAnEnvironmentAreLookedForAndActivated(t *testing.T) {
 	}
 	waitFor(t, "the shells after the activation", func() bool {
 		found, _ := m.Shells.Value()
-		return !m.Shells.IsLoading() && found[0].State == shells.StateActive
+		return !m.Shells.IsLoading() && found.Shells[0].State == shells.StateActive
 	})
 	if got := finder.Activated(); !slices.Equal(got, []string{"bash:/usr/bin/bash"}) {
 		t.Errorf("%q", got)
@@ -114,6 +117,14 @@ func ids(found []shells.Shell) []string {
 	var out []string
 	for _, s := range found {
 		out = append(out, s.ID)
+	}
+	return out
+}
+
+func offers(available []shells.Offer) []shells.OfferID {
+	var out []shells.OfferID
+	for _, o := range available {
+		out = append(out, o.ID)
 	}
 	return out
 }

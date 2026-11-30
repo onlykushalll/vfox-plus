@@ -176,8 +176,8 @@ func TestTheSystemSDKsAreReadAsTheComputerFindsThem(t *testing.T) {
 	read(client.RescanSystem)
 }
 
-// The shells of the computer, with their activation and notes, as the computer
-// finds them.
+// The shells of the computer, with their activation and notes, and those that it
+// lacks, as the computer finds them.
 func TestTheShellsAreReadAsTheComputerFindsThem(t *testing.T) {
 	s := startServer(t)
 	client, rec := s.paired(t)
@@ -199,6 +199,9 @@ func TestTheShellsAreReadAsTheComputerFindsThem(t *testing.T) {
 	found := read(client.Shells)
 	if !reflect.DeepEqual(found.Shells, fakeshells.Of("windows")) || found.Error != "" {
 		t.Errorf("the shells: %+v", found)
+	}
+	if len(found.Available) == 0 || !reflect.DeepEqual(found.Available, fakeshells.Available("windows")) {
+		t.Errorf("the shells that the computer lacks: %+v", found.Available)
 	}
 	read(client.RescanShells)
 }

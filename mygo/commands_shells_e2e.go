@@ -26,11 +26,11 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/internal/fakeshells"
 )
 
-// findShells plays the shells of every environment, for the scenarios and the
-// pictures, whatever the machine that runs them has: those of the system that
-// the variable VFOX_PLUS_E2E_SHELLS names, as runtime.GOOS does, or of that of
-// the application, in the machine of the application, and those of Linux in the
-// others.
+// findShells plays the shells of every environment and those that it lacks, for
+// the scenarios and the pictures, whatever the machine that runs them has: those
+// of the system that the variable VFOX_PLUS_E2E_SHELLS names, as runtime.GOOS
+// does, or of that of the application, in the machine of the application, and
+// those of Linux in the others.
 func findShells(environment map[string]string) func(string) shells.Finder {
 	var mu sync.Mutex
 	finders := map[string]*fakeshells.Finder{}
@@ -44,7 +44,7 @@ func findShells(environment map[string]string) func(string) shells.Finder {
 		if id == env.LocalID {
 			goos = cmp.Or(environment["VFOX_PLUS_E2E_SHELLS"], runtime.GOOS)
 		}
-		finder := fakeshells.New(fakeshells.Of(goos)...)
+		finder := fakeshells.On(goos)
 		finders[id] = finder
 		return finder
 	}

@@ -167,7 +167,7 @@ func newModel(t *testing.T, runner *testsupport.FakeProcessRunner, logDir string
 			}
 			return nil, nil
 		},
-		Shells:       func(string) shells.Finder { return fakeshells.New(fakeshells.Of("windows")...) },
+		Shells:       func(string) shells.Finder { return fakeshells.On("windows") },
 		FindInstalls: fakemachine.None,
 	})
 	t.Cleanup(workspace.Dispose)

@@ -113,13 +113,18 @@ func (m Machine) installed(candidates ...string) []string {
 }
 
 // windowsShells are the shells of Windows, the PowerShells first, and the
-// distributions of WSL.
-func (m Machine) windowsShells(ctx context.Context) []Shell {
+// distributions of WSL, and its system.
+func (m Machine) windowsShells(ctx context.Context) ([]Shell, System) {
 	p := m.places()
 	f := m.finder(newStartupFiles(m.Files, m.Disk.List))
+	var clink bool
 	families := []func() []Shell{
 		func() []Shell { return m.windowsPowerShells(ctx, f, p) },
-		func() []Shell { return m.commandPrompts(ctx, p) },
+		func() []Shell {
+			var cmd []Shell
+			cmd, clink = m.commandPrompts(ctx, p)
+			return cmd
+		},
 		func() []Shell { return m.gitBashes(ctx, f, p) },
 		func() []Shell { return m.windowsNushells(ctx, f, p) },
 	}
@@ -131,7 +136,7 @@ func (m Machine) windowsShells(ctx context.Context) []Shell {
 	done.Wait()
 	shells := slices.Concat(found...)
 	m.chooseDefault(shells)
-	return append(shells, m.distributions()...)
+	return append(shells, m.distributions()...), System{OS: m.OS, Clink: clink}
 }
 
 // chooseDefault marks the shell to offer first: Git Bash for an application that

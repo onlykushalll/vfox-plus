@@ -13,8 +13,9 @@
 // limitations under the License.
 
 // The shells of an environment (see docs/en/dev/remote-protocol.md#shells).
-// Other devices see them and what activates vfox in each; only the application
-// activates it, on its own machine.
+// Other devices see them, what activates vfox in each, and where to get those
+// that the environment lacks; only the application activates vfox, on its own
+// machine.
 
 package pair
 
@@ -25,8 +26,8 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/state"
 )
 
-// ShellsDTO are the shells of an environment and whether vfox is activated in
-// each.
+// ShellsDTO are the shells of an environment, whether vfox is activated in each,
+// and those that it lacks.
 type ShellsDTO struct {
 	// Vfox is the state of vfox there: the shells of another environment than the
 	// machine of the application are looked for only while vfox answers.
@@ -34,11 +35,15 @@ type ShellsDTO struct {
 	// Loading reports that they are looked for; the "shells" events tell when they
 	// were.
 	Loading bool `json:"loading"`
-	// Loaded reports that Shells holds what a look found.
+	// Loaded reports that Shells and Available hold what a look found.
 	Loaded bool `json:"loaded"`
 	// Error says why the latest look failed.
 	Error  string         `json:"error,omitempty"`
 	Shells []shells.Shell `json:"shells"`
+	// Available are the shells that vfox works with and that the environment
+	// lacks, with where to get them. A list of its own keeps them from clients
+	// that know nothing of it.
+	Available []shells.Offer `json:"available"`
 }
 
 // shellsDTO is what is known of the shells of model.
@@ -46,7 +51,7 @@ func shellsDTO(model *state.EnvModel) ShellsDTO {
 	found, loaded := model.Shells.Value()
 	return ShellsDTO{
 		Vfox: vfoxDTO(model), Loading: model.Shells.IsLoading(), Loaded: loaded, Error: errText(model.Shells.Error()),
-		Shells: orEmpty(found),
+		Shells: orEmpty(found.Shells), Available: orEmpty(found.Available),
 	}
 }
 

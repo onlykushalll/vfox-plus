@@ -55,10 +55,10 @@ func (a *App) terminalsSection(k kit.Ctx, model *state.EnvModel) {
 				ID: "shells-loading", Title: a.T("shellsLoading"), Leading: icon(k, "terminal"),
 				Trailing: func() { kit.LoadingIndicator(k, kit.LoadingSpec{ID: "shells-loading", Size: 24}) },
 			})
-		case len(list) == 0:
+		case len(list.Shells) == 0:
 			kit.Label(k, a.T("shellsNone"), kit.Type(kit.BodyMedium), cs.OnSurfaceVariant).Margin(0, gapL)
 		default:
-			a.terminalList(k, model, list)
+			a.terminalList(k, model, list.Shells)
 		}
 	})
 }

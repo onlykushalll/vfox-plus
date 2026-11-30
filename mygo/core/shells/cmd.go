@@ -44,11 +44,12 @@ type clinkInstall struct {
 	scripts []string
 }
 
-// commandPrompts is the Command Prompt of Windows.
-func (m Machine) commandPrompts(ctx context.Context, p windowsPlaces) []Shell {
+// commandPrompts is the Command Prompt of Windows, and whether Clink is installed
+// for it.
+func (m Machine) commandPrompts(ctx context.Context, p windowsPlaces) ([]Shell, bool) {
 	found := m.installed(m.join(p.system, "System32", "cmd.exe"), m.variable("ComSpec"))
 	if len(found) == 0 {
-		return nil
+		return nil, false
 	}
 	cmd := found[0]
 	var version string
@@ -66,7 +67,7 @@ func (m Machine) commandPrompts(ctx context.Context, p windowsPlaces) []Shell {
 	shell.ID = "cmd"
 	shell.Version = version
 	m.clinkActivation(&shell, p, clink)
-	return []Shell{shell}
+	return []Shell{shell}, clink.directory != ""
 }
 
 // clinkActivation says whether vfox is activated in cmd through clink. Without

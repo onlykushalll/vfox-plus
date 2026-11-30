@@ -482,8 +482,8 @@ Linux 与 macOS 上是 Bash、Zsh、fish、Nushell 与 PowerShell，Windows 上�
 ### 查找 Shell
 
 [`mygo/core/shells`](../../../mygo/core/shells) 像 Windows Terminal 查找 Windows 的 shell 那样查找一台机器上的
-shell，判断每个是否已激活 vfox，并在用户要求时在某一个里激活。机器指本机（`shells.Local`）或应用已连接的
-[环境](environments.md)（`shells.Remote`）。查找 shell 不改任何东西，不运行交互式 shell，不加载 profile，不启动任何环境，
+shell，判断每个是否已激活 vfox，在用户要求时在某一个里激活，并[列出](#未安装的-shell) vfox 支持而这台机器没有的 shell。
+机器指本机（`shells.Local`）或应用已连接的[环境](environments.md)（`shells.Remote`）。查找 shell 不改任何东西，不运行交互式 shell，不加载 profile，不启动任何环境，
 且有时间上限：总共 45 秒，其中每个 PowerShell 10 秒，其他程序 5 秒，其他环境的脚本 30 秒。
 
 Windows 上：
@@ -511,11 +511,40 @@ PowerShell 以 `-NoProfile -NonInteractive` 询问，并去掉启动应用的 Po
 Linux 与 macOS 上，shell 是登录 shell、`PATH`、常见文件夹（`/usr/local/bin`、`/opt/homebrew/bin`、Linuxbrew、
 `~/.local/bin`、`~/.cargo/bin`、`/snap/bin`、`/usr/bin`、`/bin`）与 `/etc/shells` 指到的 `bash`、`zsh`、`fish`、
 `nu` 与 `pwsh`，每个文件只列一次，不含 WSL 挂载的 Windows 盘（`/mnt/<盘符>`）。各自用 `--version` 报版本；本机上还会问
-PowerShell 与 Nushell 它们的文件在哪。在其他环境里，一个 `sh` 脚本一次找出登录 shell、各 shell 及版本和启动文件，所以查看
-只需在那里执行一条命令，只有启动文件从别处读取的文件才需要额外命令。
+PowerShell 与 Nushell 它们的文件在哪。在其他环境里，一个 `sh` 脚本一次找出登录 shell、各 shell 及版本、启动文件、用户编号与
+`os-release`，所以查看只需在那里执行一条命令，只有启动文件从别处读取的文件才需要额外命令。
 
 默认 shell 排在最前：登录 shell（`SHELL`，否则密码数据库里的记录；在其他环境里后者优先）。Windows 上是 PowerShell 6 及以上，
 否则 Windows PowerShell；由 Git Bash 启动的应用（看它的 `SHELL`）则是 Git Bash。
+
+### 未安装的 Shell
+
+查找 shell 时还会得出 vfox 支持而这台机器没有的 shell（`shells.Offers`），界面据此[提供](ui-spec.md#终端)每个 shell 的官方
+页面（用户在显示它的设备上打开），以及系统包管理器的命令（用户复制到那台机器上运行）。应用不安装任何东西。
+
+Windows 上不提供 Zsh 和 fish，命令都用 WinGet：
+
+| 何时提供 | 官方页面 | 命令 |
+| -------- | -------- | ---- |
+| 没有 PowerShell 6 及以上时：PowerShell 7 | <https://learn.microsoft.com/powershell/scripting/install/install-powershell> | `winget install --id Microsoft.PowerShell --source winget` |
+| 没有 Git Bash 时：Git for Windows | <https://gitforwindows.org/> | `winget install --id Git.Git -e --source winget` |
+| 没有 Nushell 时：Nushell 0.106.0 或更高（vfox 1.1.0 的要求） | <https://www.nushell.sh/book/installation.html> | `winget install Nushell.Nushell` |
+| 有命令提示符而没有 Clink 时：Clink 1.3.10 或更高（没有它，cmd 只能用全局版本） | <https://chrisant996.github.io/clink/> | `winget install --id chrisant996.Clink -e` |
+
+Linux 与 macOS 上，缺少下列任何一个就提供它：
+
+| 提供 | 官方页面 | macOS（Homebrew） | Linux |
+| ---- | -------- | ----------------- | ----- |
+| Bash | <https://www.gnu.org/software/bash/> | `brew install bash` | `apt`、`dnf` 或 `apk`：软件包 `bash` |
+| Zsh | <https://zsh.sourceforge.io/> | `brew install zsh` | `apt`、`dnf` 或 `apk`：软件包 `zsh` |
+| fish | <https://fishshell.com/> | `brew install fish` | `apt`、`apk`，以及仅 Fedora 的 `dnf`：软件包 `fish` |
+| PowerShell | <https://learn.microsoft.com/powershell/scripting/install/install-powershell> | `brew install powershell` | Alpine：`apk add powershell`，来自社区仓库，版本可能较旧。其他发行版的软件包在微软的仓库里，所以给出该发行版的页面而不是命令：[Ubuntu](https://learn.microsoft.com/powershell/scripting/install/install-ubuntu)、[Debian](https://learn.microsoft.com/powershell/scripting/install/install-debian)、[RHEL 与 Fedora](https://learn.microsoft.com/powershell/scripting/install/install-rhel) |
+| Nushell 0.106.0 或更高 | <https://www.nushell.sh/book/installation.html> | `brew install nushell` | 只给页面：Fedora（0.99.1）与 Alpine（0.104.1）自带的软件包太旧，页面给出 Nushell 自己的 apt、dnf 与 apk 仓库 |
+
+Linux 的包管理器按 `/etc/os-release`（否则 `/usr/lib/os-release`）的 `ID` 与 `ID_LIKE` 判断：Alpine 用 `apk`，Debian、Ubuntu 及其
+衍生版用 `apt`，Fedora、RHEL 及其衍生版从版本 8 起用 `dnf`（CentOS 7 与 Amazon Linux 2 用 yum，只给页面）；其他发行版以及读不到
+`os-release` 的系统也只给页面。`apt` 与 `dnf` 的命令前加 `sudo`，除非这台机器的命令以 root 运行（多数容器如此）；`apk` 的命令
+不加（Alpine 上以 root 运行）。
 
 ### 激活状态
 

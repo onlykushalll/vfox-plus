@@ -344,8 +344,9 @@ of its configuration or of the settings of the environment forgets everything.
 
 ## Shells
 
-`GET /api/shells` (session) answers the shells of the environment and whether vfox is activated in each, as the
-application finds them (see [finding shells](vfox-cli-contract.md#finding-shells) and
+`GET /api/shells` (session) answers the shells of the environment, whether vfox is activated in each and those that
+it lacks, as the application finds them (see [finding shells](vfox-cli-contract.md#finding-shells),
+[shells that are not installed](vfox-cli-contract.md#shells-that-are-not-installed) and
 [activation state](vfox-cli-contract.md#activation-state)). The route only reads: the application alone activates
 vfox in a shell, on its own machine, once the person agrees, so another device shows how to activate one and copies
 the command. As the [SDKs of the system](#sdks-of-the-system), it does not wait for the look: it starts one when
@@ -355,20 +356,31 @@ nothing is known, and answers what is known now; the [events](#events) say `shel
 ```json
 {"vfox": {"availability": "ready", "version": "1.1.0", "activations": []}, "loading": false, "loaded": true,
  "shells": [
-  {"id": "pwsh:c:\\program files\\powershell\\7\\pwsh.exe", "family": "powershell", "name": "PowerShell 7",
+  {"id": "pwsh:c:\\program files\\powershell\\7\\pwsh.exe", "family": "pwsh", "name": "PowerShell 7",
    "path": "C:\\Program Files\\PowerShell\\7\\pwsh.exe", "version": "7.5.4", "default": true, "vfoxShell": "pwsh",
    "kind": "startup", "file": "C:\\Users\\u\\Documents\\PowerShell\\Microsoft.PowerShell_profile.ps1",
    "command": "Invoke-Expression \"$(vfox activate pwsh)\"", "state": "active",
    "activatedIn": "C:\\Users\\u\\Documents\\PowerShell\\Microsoft.PowerShell_profile.ps1"},
-  {"id": "wsl:Ubuntu", "family": "wsl", "name": "Ubuntu", "state": "unknown", "environment": "wsl:Ubuntu"}]}
+  {"id": "wsl:Ubuntu", "family": "wsl", "name": "Ubuntu", "state": "unknown", "environment": "wsl:Ubuntu"}],
+ "available": [
+  {"id": "clink", "name": "Clink", "url": "https://chrisant996.github.io/clink/",
+   "commands": ["winget install --id chrisant996.Clink -e"],
+   "notes": [{"kind": "minimumVersion", "value": "1.3.10"}]}]}
 ```
 
 - `vfox` is as in the [inventory](#inventory). The shells of another environment than the computer are looked for
   only while its vfox answers; the computer's are looked for whatever its vfox.
 - `loading` is true while a look runs, and `loaded` once one found the shells; `error` says why the latest look failed,
-  while `shells` keeps what was found before.
+  while `shells` and `available` keep what was found before.
+- `available` lists what vfox works with and the environment lacks, a list of its own so that a client that knows
+  nothing of it shows nothing new; an older application answers none. An item is `{id, name, url, commands?, notes?}`:
+  `id` is `bash`, `zsh`, `fish`, `pwsh`, `nushell`, `gitBash` or `clink` (Windows only, for a Command Prompt without
+  Clink), `url` its official page, which a client opens on its own device (only as an `http` or `https` address),
+  and `commands` what installs it with the package manager of the environment, none where only the page says how. Its
+  notes are of the kinds `minimumVersion` (vfox works with `value` or newer), `communityPackage` (the package may be
+  older) and `microsoftRepository` (the packages are in the repository of Microsoft, which the page adds).
 - A shell is `{id, family, name, path?, version?, default?, vfoxShell?, kind?, file?, command?, url?, state,
-  activatedIn?, notes?, environment?}`: `family` is `powershell`, `windowsPowershell`, `cmd`, `gitBash`, `bash`,
+  activatedIn?, notes?, environment?}`: `family` is `pwsh`, `windowsPowerShell`, `cmd`, `gitBash`, `bash`,
   `zsh`, `fish`, `nushell` or `wsl`; `state` is one of the [activation states](vfox-cli-contract.md#activation-state);
   `kind`, `file`, `command` and `url` say how to activate it, as an activation of the [inventory](#inventory) does;
   `activatedIn` is the file that activates vfox, also where the shell does not read it; a distribution of WSL names its
