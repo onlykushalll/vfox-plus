@@ -65,7 +65,8 @@
 （Adopt）或**取消链接**（Unlink），点开看改了什么；**在用版本**（In use）是项目、它们使用的版本与插件组成的河流地图，也可以
 换成**列表**（List）：每个 SDK 的全局版本与每个项目用到的版本。左右拖动地图或传送带可以转动它，点地图上的节点打开它代表的
 东西。下面的**终端**（Terminals）列出电脑上的各种 Shell 以及是否激活了 vfox；展开一个查看激活命令并点**复制**（Copy）。
-Clink 另有**获取 clink_vfox.lua**（Get clink_vfox.lua）。电脑上的 vfox+ 较旧时显示**在终端中使用这些版本**（Use the versions
+Clink 另有**获取 clink_vfox.lua**（Get clink_vfox.lua）。它下面的**更多终端**（More shells）列出 vfox 支持而电脑上没有的终端：
+**下载**（Download）在手机上打开官方页面，**复制**（Copy）复制安装命令，到电脑上运行。电脑上的 vfox+ 较旧时显示**在终端中使用这些版本**（Use the versions
 in a terminal），按所选 Shell 说明。没有任务在运行时，**最近任务**（Recent tasks）列出最后三个，**全部任务**（All tasks）打开
 全部。
 

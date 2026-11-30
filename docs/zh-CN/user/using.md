@@ -32,7 +32,9 @@
 - **终端**：本机的各种 Shell 以及各自是否激活了 vfox：Windows 上有 PowerShell 7、Windows PowerShell、命令提示符、Git Bash、
   Nushell 与各 WSL 发行版，Linux 与 macOS 上有 Bash、Zsh、fish、Nushell 与 PowerShell。展开一个可看到写入启动文件的那一行
   或要运行的命令（带复制按钮），以及阻止激活的原因（如 PowerShell 的执行策略）。**激活**会在你同意后替你写入，并说明改哪个
-  文件；Clink 需手动设置。WSL 发行版会打开它的[运行环境](#运行环境)，里面有它自己的终端。
+  文件；Clink 需手动设置。WSL 发行版会打开它的[运行环境](#运行环境)，里面有它自己的终端。展开下面的**更多终端**，可看到
+  vfox 支持而电脑上没有的终端，如 fish、Nushell 或 PowerShell，Windows 上还有 Git for Windows 与让命令提示符使用项目版本的
+  Clink。**下载**打开其官方页面；系统的包管理器能安装时，复制命令到终端里运行。vfox-plus 本身不安装任何终端。
 - **最近任务**：没有任务运行时显示。
 
 ## 本机 SDK

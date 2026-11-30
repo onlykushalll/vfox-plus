@@ -225,10 +225,25 @@ activation `shellNeedsStep`.
 - A distribution of WSL opens its [environment](#environments), whose overview lists its
   own shells.
 
+After the shells, which `shellsNone` stands in for where there are none, come those that vfox
+works with and that the environment lacks (see
+[shells that are not installed](vfox-cli-contract.md#shells-that-are-not-installed)), in a
+segmented list of their own, folded at first: one item, an icon of a download on the
+9-sided cookie, `shellsMore` and their names. A press opens them under it, as the chevron
+turns on the fast spatial spring and the list grows on the default spatial spring, and a
+press folds them away. Each shows an avatar of its name, its name, and under it what to
+know of it (`shellOfferGitBash` for Git Bash,
+`shellOfferClink` for Clink, and its notes: `shellNoteMinimumVersion`,
+`shellNoteCommunityPackage` or `shellNoteMicrosoftRepository`), at its end `shellDownload`,
+which opens its official page, and below it each command that installs it, with a copy
+button. Nothing of it is shown where the environment lacks none.
+
 The web interface and the phone app list the same shells with the same words, without
-`shellActivate`: they copy the commands. The phone app shows a card with the activations of
-the [inventory](remote-protocol.md#inventory) for a computer whose vfox+ does not list
-shells.
+`shellActivate`: they copy the commands, and `shellDownload` opens the page on the device
+that shows them (the web interface only an `http` or `https` address). A computer whose
+vfox+ says nothing of the shells that are not installed gets none of them. The phone app
+shows a card with the activations of the [inventory](remote-protocol.md#inventory) for a
+computer whose vfox+ does not list shells.
 
 ### Findings
 

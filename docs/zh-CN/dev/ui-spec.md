@@ -142,8 +142,15 @@ vfox 运行在电脑上和它的[运行环境](environments.md)中。页面一�
   （`shellActivated`）、是否仍被某项阻止（`shellActivatedBlocked`，保持展开），或为什么失败（`shellActivateFailed`）。
 - WSL 发行版打开它的[运行环境](#运行环境)，那里的总览列出它自己的终端。
 
-Web 界面与手机端应用用同样的文字列出同样的终端，但没有 `shellActivate`：它们复制命令。电脑上的 vfox+ 不列出终端时，手机端
-应用显示[总览](remote-protocol.md#总览)里激活方式的卡片。
+终端之后（没有终端时代以 `shellsNone`）是 vfox 支持而该环境缺少的终端（见
+[未安装的 Shell](vfox-cli-contract.md#未安装的-shell)），单独一个分段列表，默认收起：一项，九边饼干形上的下载图标、
+`shellsMore` 与它们的名称。点按后在它下面展开，箭头按快速空间弹簧转动，列表按默认空间弹簧长出，再点收起。每项显示按名称生成的头像和名称，下面是应知道的事（Git Bash 为 `shellOfferGitBash`，Clink 为 `shellOfferClink`，
+以及提示 `shellNoteMinimumVersion`、`shellNoteCommunityPackage` 或 `shellNoteMicrosoftRepository`），项尾是打开官方页面的
+`shellDownload`，下面是每条安装命令与复制按钮。环境什么都不缺时这部分不显示。
+
+Web 界面与手机端应用用同样的文字列出同样的终端，但没有 `shellActivate`：它们复制命令，`shellDownload` 在显示它们的设备上打开
+页面（Web 界面只接受 `http` 或 `https` 地址）。电脑上的 vfox+ 不提供缺少的终端时，这部分不显示。电脑上的 vfox+ 不列出终端时，
+手机端应用显示[总览](remote-protocol.md#总览)里激活方式的卡片。
 
 ### 健康结果
 

@@ -64,7 +64,8 @@ colour.
 - Finds the SDKs of the computer that vfox does not manage yet and links those that you choose, tells when
   an SDK changed since vfox installed or linked it, such as after `flutter upgrade`, and lists the shells of
   the computer (PowerShell, Command Prompt, Git Bash, WSL distributions and more) with whether vfox is
-  activated in each, activating it when you ask.
+  activated in each, activating it when you ask, and offers to download those that it lacks from their official
+  pages.
 - Knows your projects: the versions that their `.vfox.toml` asks for, which of them are
   missing, and installs them or uses an installed one.
 - Installs, uninstalls and selects SDK versions, globally or for a project,

@@ -87,7 +87,9 @@ plugins drawn as rivers, or the same as a **List** (列表): the global version 
 that each project uses. Drag the map or the conveyor sideways to turn it, and tap a node of the map to open
 what it stands for. Below them, **Terminals** (终端) lists the shells of the computer with whether vfox is
 activated in each; open one for the command that activates it and tap **Copy** (复制). Clink also has **Get
-clink_vfox.lua** (获取 clink_vfox.lua). With a computer whose vfox+ is older, **Use the versions in a
+clink_vfox.lua** (获取 clink_vfox.lua). **More shells** (更多终端) below them lists those that vfox works
+with and that the computer lacks: **Download** (下载) opens the official page of one on the phone, and **Copy**
+copies the command that installs it, to run on the computer. With a computer whose vfox+ is older, **Use the versions in a
 terminal** (在终端中使用这些版本) says the same for the shell that you choose. While nothing runs,
 **Recent tasks** (最近任务) lists the last three, and **All tasks** (全部任务) opens them all.
 
