@@ -21,6 +21,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -209,13 +210,14 @@ func (l Local) isDir(path string) bool {
 }
 
 // isProgram reports whether path is a file that may be a program: executable
-// where the machine says so.
+// where the machine says so. A host of Windows keeps no bit that says it,
+// whatever machine the files are those of, such as a fake one of a test.
 func (l Local) isProgram(path string) bool {
 	info, err := os.Stat(l.file(path))
 	if err != nil || !info.Mode().IsRegular() {
 		return false
 	}
-	return l.Machine.OS == "windows" || info.Mode().Perm()&0o111 != 0
+	return l.Machine.OS == "windows" || runtime.GOOS == "windows" || info.Mode().Perm()&0o111 != 0
 }
 
 // readStart reads at most limit bytes of the start of the file at path.
