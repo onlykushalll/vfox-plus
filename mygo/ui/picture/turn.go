@@ -76,6 +76,10 @@ func (t *turn) follow(k kit.Ctx, el ui.Element, limits turnLimits, sideways bool
 	var dx, dy, vx, vy float32
 	var dragging, ended bool
 	if sideways {
+		// Draggable sideways, and nowhere: a finger that swipes up or down then
+		// scrolls the page, whatever the height of the picture. Without it, one
+		// taller than it is wide keeps such a swipe, and takes it for a tap.
+		el.Draggable(nil, ui.DraggableOptions{Axis: ui.Horizontal, Bounds: &ui.Rect{}, Rigid: true})
 		dx, vx, dragging, ended = t.swipe(k.Now(), el)
 	} else {
 		dx, dy, dragging = el.Dragged()

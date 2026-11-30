@@ -30,10 +30,17 @@ import (
 // still, so that only a finger changes what it shows.
 func scrolledAtlas(t *testing.T) *atlasHarness {
 	t.Helper()
+	return scrolledAtlasOf(t, 0)
+}
+
+// scrolledAtlasOf is scrolledAtlas with a map height dp high, the usual height
+// when 0.
+func scrolledAtlasOf(t *testing.T, height float32) *atlasHarness {
+	t.Helper()
 	h := &atlasHarness{}
 	h.spec = picture.AtlasSpec{
 		ID: "atlas", Map: exampleMap(), Bands: [3]string{"Projects", "Versions", "Plugins"}, Global: "Global",
-		Description: "Map of this computer", Sideways: true,
+		Description: "Map of this computer", Sideways: true, Height: height,
 		OnOpen: func(n scene.Node) { h.opened = append(h.opened, n.ID) },
 	}
 	h.drawing = draw(t, 400, 600, false, true, func(k kit.Ctx) {
@@ -111,6 +118,26 @@ func TestASwipeUpThatDriftsDoesNotTurnTheMap(t *testing.T) {
 		if len(h.opened) != 0 {
 			t.Errorf("a swipe by %v opened %v", drift, h.opened)
 		}
+	}
+}
+
+// A map taller than it is wide, as a crowded map of a phone is, scrolls the page
+// as a swipe up on it does, and a swipe down at the top of the page, where it
+// cannot scroll, opens nothing.
+func TestASwipeOnATallMapScrollsThePageAndOpensNothing(t *testing.T) {
+	h := scrolledAtlasOf(t, 500)
+	before := below(t, h)
+	x, y := h.find("plugin:java")
+	h.swipe(x, y, x, y+100)
+	if after := below(t, h); after != before {
+		t.Errorf("a swipe down at the top scrolled the page from %v to %v", before, after)
+	}
+	h.swipe(x, y, x, y-100)
+	if after := below(t, h); after > before-50 {
+		t.Errorf("a swipe up did not scroll the page: the text under the map is at %v, from %v", after, before)
+	}
+	if len(h.opened) != 0 {
+		t.Errorf("a swipe opened %v", h.opened)
 	}
 }
 
