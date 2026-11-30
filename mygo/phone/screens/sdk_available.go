@@ -40,11 +40,12 @@ type availState struct {
 	search string
 }
 
-// downloadPage is the page of the versions of a plugin that can be downloaded.
+// downloadPage is the page of the versions of a plugin that can be downloaded,
+// which opens searched for the search of the page, if it has one.
 func (r *Root) downloadPage(k kit.Ctx, page app.Page) {
 	column := ui.Column(k.Context).Fill()
 	st := ui.Local(column, "availState", func() availState {
-		return availState{limit: availPageSize, chosen: availChosen{}}
+		return availState{query: page.Search, limit: availPageSize, chosen: availChosen{}}
 	})
 	column.Children(func() {
 		r.availBody(k, page.Name, st)

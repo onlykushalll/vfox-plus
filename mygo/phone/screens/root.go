@@ -67,12 +67,18 @@ type Root struct {
 	// not only the first ones.
 	allFindings bool
 
-	// mu guards redraw, done and starting, which the goroutines of the calls reach
-	// (see Attach and Do).
+	// mu guards redraw, done, said, refused and starting, which the goroutines of the
+	// calls reach (see Attach and Do).
 	mu     sync.Mutex
 	redraw func()
 	// done holds the messages of the calls that succeeded, which sync shows once.
 	done []string
+	// said holds the texts that calls say, such as why the computer refused one, which
+	// sync shows once (see say).
+	said []string
+	// refused holds the links that the computer refused, which sync asks about one at
+	// a time (see askRefused).
+	refused []linkRefusal
 	// starting holds the environments that the phone asked the computer to start, and
 	// that it has not answered about yet.
 	starting map[string]bool
@@ -187,6 +193,15 @@ func (r *Root) takeDone() []string {
 	return done
 }
 
+// takeSaid returns the texts that calls say, oldest first, and forgets them.
+func (r *Root) takeSaid() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	said := r.said
+	r.said = nil
+	return said
+}
+
 // View builds the window for a frame.
 func (r *Root) View(c *ui.Context) {
 	r.applyTheme(c)
@@ -245,6 +260,10 @@ func (r *Root) sync(k kit.Ctx) {
 	for _, key := range r.takeDone() {
 		k.Env.ShowSnackbar(kit.Snack{Text: i18n.Text(key)})
 	}
+	for _, text := range r.takeSaid() {
+		k.Env.ShowSnackbar(kit.Snack{Text: text})
+	}
+	r.askRefused(k.Env)
 	// The tasks that ended are announced on every screen, as the web announces them on
 	// every page, so the watch is read here and not on the list of tasks only.
 	r.announceTasks(k, &r.tasks)

@@ -92,6 +92,9 @@ type sdkFake struct {
 	// Environments is the answer of GET /api/environments; nil answers 404, as a
 	// computer with an older vfox+ does.
 	Environments *remote.Environments
+	// System is the answer of GET /api/system; nil answers 404, as a computer with
+	// an older vfox+ does.
+	System *remote.System
 
 	mu    sync.Mutex
 	gate  chan struct{}
@@ -179,6 +182,8 @@ func (f *sdkFake) serve(w http.ResponseWriter, req *http.Request) {
 		f.reply(w, report)
 	case req.Method == http.MethodGet && req.URL.Path == "/api/environments" && f.Environments != nil:
 		f.reply(w, f.Environments)
+	case req.Method == http.MethodGet && req.URL.Path == "/api/system" && f.System != nil:
+		f.reply(w, f.System)
 	case req.Method == http.MethodGet && req.URL.Path == "/api/settings":
 		f.reply(w, remote.AppSettings{Language: remote.LanguageSystem})
 	case req.Method == http.MethodGet && req.URL.Path == "/api/events":

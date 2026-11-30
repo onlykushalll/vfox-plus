@@ -144,7 +144,12 @@ func (r *Root) sdkHeader(k kit.Ctx, name string) {
 // computer already, and installing a version by its name.
 func (r *Root) sdkAddButton(k kit.Ctx, name string, profile app.Resource[*remote.Profile]) {
 	env := k.Env
-	value, _ := profile.Value()
+	value, loaded := profile.Value()
+	if loaded && !r.canDetect(value) {
+		// Linking an SDK that is on the computer lists the installs that the computer
+		// finds besides those of vfox, which are read for the menu to open with.
+		r.service.System()
+	}
 	download := func() { r.openDownload(name) }
 	ui.Row(k.Context).Padding(8, 16, 4, 16).Children(func() {
 		kit.SplitButton(k, kit.SplitButtonSpec{

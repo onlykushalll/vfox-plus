@@ -136,8 +136,8 @@ func init() {
 			"电脑上的 SDK",
 		},
 		"systemSubtitle": {
-			"What the plugins find that vfox does not manage yet",
-			"插件找到、但 vfox 尚未管理的 SDK",
+			"SDKs that other tools installed, which vfox can use where they are",
+			"其他工具安装的 SDK，vfox 可以原地使用",
 		},
 		"systemScanning": {
 			"Looking with the plugins…",
@@ -278,6 +278,99 @@ func init() {
 		"systemLinkAll": {
 			"Link all ({count})",
 			"全部链接（{count}）",
+		},
+		// The installs that the computer lists by SDK, which other tools made.
+		"systemSourceChip": {
+			"{name} ({count})",
+			"{name}（{count}）",
+		},
+		"sourceSystem": {
+			"System",
+			"系统",
+		},
+		"sourceManual": {
+			"Installed by hand",
+			"手动安装",
+		},
+		"sourceInstaller": {
+			"Installer",
+			"安装程序",
+		},
+		"sourcePlugin": {
+			"Plugin",
+			"插件发现",
+		},
+		"systemSelectAll": {
+			"Select all",
+			"全选",
+		},
+		"systemSelectNone": {
+			"Clear",
+			"清除",
+		},
+		"systemLinkSelected": {
+			"Link {count} selected",
+			"链接所选（{count}）",
+		},
+		"systemLinkTitleOne": {
+			"Link 1 SDK?",
+			"链接 1 个 SDK？",
+		},
+		"systemAddsPlugins": {
+			"vfox+ adds these plugins first: {names}.",
+			"vfox+ 会先添加这些插件：{names}。",
+		},
+		"systemPluginNotAdded": {
+			"Plugin not added",
+			"插件未添加",
+		},
+		"systemAddAndLink": {
+			"Add and link",
+			"添加并链接",
+		},
+		"systemAddAndLinkAll": {
+			"Add and link all",
+			"添加并全部链接",
+		},
+		"systemLinkEvery": {
+			"Link all",
+			"全部链接",
+		},
+		"systemUnknownVersion": {
+			"Unknown version",
+			"版本未知",
+		},
+		"systemShared": {
+			"Shared folder",
+			"共用目录",
+		},
+		"systemSharedNote": {
+			"Shared folders hold other programs too: install their versions with vfox instead of linking them.",
+			"共用目录里还有其他程序：请用 vfox 安装这些版本，不要链接它们。",
+		},
+		"systemSourcesMore": {
+			"{count} more",
+			"更多 {count} 个",
+		},
+		"systemSourcesFewer": {
+			"Fewer",
+			"收起",
+		},
+		"systemInstallWithVfox": {
+			"Install with vfox",
+			"用 vfox 安装",
+		},
+		"systemAdding": {
+			"Adding {name}, then linking it",
+			"正在添加 {name}，随后链接",
+		},
+		"systemEmpty": {
+			"No other SDKs found",
+			"没有发现其他 SDK",
+		},
+		"systemEmptyBody": {
+			"vfox+ looks where tools such as nvm, SDKMAN!, pyenv, Homebrew, apt and Scoop install SDKs, and asks the plugins.",
+			"vfox+ 会查找 nvm、SDKMAN!、pyenv、Homebrew、apt、Scoop 等工具安装 SDK 的位置，并询问插件。",
 		},
 		"systemOverviewOne": {
 			"1 SDK not managed by vfox",

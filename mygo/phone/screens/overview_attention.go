@@ -186,14 +186,14 @@ func (r *Root) checkHealthButton(k kit.Ctx) {
 	})
 }
 
-// systemItem says how many SDKs of the system vfox does not manage yet, where
-// the plugins have found any, and opens their page.
+// systemItem says how many SDKs of the system vfox does not manage yet and can
+// link, where it has found any, and opens their page.
 func (r *Root) systemItem(k kit.Ctx) (kit.ListItemSpec, bool) {
 	system, loaded := r.service.System().Value()
 	if !loaded {
 		return kit.ListItemSpec{}, false
 	}
-	n := len(foundOf(system))
+	n := unmanaged(system)
 	if n == 0 {
 		return kit.ListItemSpec{}, false
 	}

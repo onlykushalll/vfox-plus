@@ -137,14 +137,22 @@ type availLinkForm struct {
 	version string
 	folder  string
 	force   bool
+	// problem says why the computer refused the link that the form proposes, until
+	// its name is changed.
+	problem string
 }
 
 // availOpenLink opens the dialog that links an SDK which is on the computer already: the
 // name of its version, the folder of the SDK, which is on the computer and not on this
 // phone, and whether a version that is linked already is pointed at the folder again.
 func (r *Root) availOpenLink(env *kit.Env, name string) {
-	form := &availLinkForm{}
-	env.ShowDialog("availLink", func(c kit.Ctx, close func()) kit.DialogSpec {
+	r.availOpenLinkForm(env, "availLink", name, &availLinkForm{})
+}
+
+// availOpenLinkForm opens, as the dialog id, the dialog that links an SDK of the plugin
+// name, filled in with form.
+func (r *Root) availOpenLinkForm(env *kit.Env, id, name string, form *availLinkForm) {
+	env.ShowDialog(id, func(c kit.Ctx, close func()) kit.DialogSpec {
 		ready := func() bool {
 			return availTrim(form.version) != "" && availTrim(form.folder) != ""
 		}
@@ -172,6 +180,8 @@ func (r *Root) availOpenLink(env *kit.Env, name string) {
 						Text:      &form.version,
 						Monospace: true,
 						AutoFocus: true,
+						Error:     form.problem,
+						OnChange:  func(string) { form.problem = "" },
 						OnSubmit:  func(string) { submit() },
 					})
 					kit.TextField(c, kit.TextFieldSpec{

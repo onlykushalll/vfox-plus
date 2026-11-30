@@ -16,6 +16,7 @@ package screens
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -30,6 +31,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -99,6 +101,12 @@ type pairDesktop struct {
 	// shells and system, and looks counts the requests to look for them again.
 	scene, shells, system string
 	looks                 int
+	// links are the installs of the tasks addAndLink, in order, refused the answers
+	// with 400 to the tasks of a path or of a plugin that they are the key of, and
+	// detects the plugins that the phone had look again.
+	links   [][]remote.LinkedInstall
+	refused map[string]string
+	detects []string
 	// greets has the event stream say hello as it opens, as the computer does, and
 	// streams counts the event streams that opened.
 	greets  bool
@@ -181,6 +189,17 @@ func newPairDesktop(t *testing.T) *pairDesktop {
 			pairWriteJSON(w, answer)
 		})
 	}
+	mux.HandleFunc("/api/sdks/", func(w http.ResponseWriter, r *http.Request) {
+		name, found := strings.CutSuffix(strings.TrimPrefix(r.URL.Path, "/api/sdks/"), "/detect")
+		if !found {
+			http.NotFound(w, r)
+			return
+		}
+		fd.mu.Lock()
+		fd.detects = append(fd.detects, name)
+		fd.mu.Unlock()
+		pairWriteJSON(w, `[]`)
+	})
 	mux.HandleFunc("/api/environments", fd.serveEnvironments)
 	mux.HandleFunc("/api/environments/", fd.serveEnvironment)
 	fd.server = newTLSServer(t, mux)
@@ -240,17 +259,43 @@ func (fd *pairDesktop) createTask(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}
-	var request remote.TaskRequest
-	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+	var body struct {
+		remote.TaskRequest
+		Links []remote.LinkedInstall `json:"links"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
+	request := body.TaskRequest
 	fd.mu.Lock()
 	fd.tasks = append(fd.tasks, request)
+	if request.Operation == "addAndLink" {
+		fd.links = append(fd.links, body.Links)
+	}
+	reason, refused := fd.refused[cmp.Or(request.Path, request.Source)]
 	fd.mu.Unlock()
+	if refused {
+		http.Error(w, reason, http.StatusBadRequest)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	_, _ = fmt.Fprint(w, `{"id":1,"operation":"doctorAdopt","status":"queued","commandLine":"","createdAt":"","log":[],"droppedLines":0}`)
+}
+
+// linked returns the installs of the tasks addAndLink, in order.
+func (fd *pairDesktop) linked() [][]remote.LinkedInstall {
+	fd.mu.Lock()
+	defer fd.mu.Unlock()
+	return slices.Clone(fd.links)
+}
+
+// detected returns the plugins that the phone had look again, in order.
+func (fd *pairDesktop) detected() []string {
+	fd.mu.Lock()
+	defer fd.mu.Unlock()
+	return slices.Clone(fd.detects)
 }
 
 // tasksStarted returns the tasks the phone started, in order.
