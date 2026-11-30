@@ -40,8 +40,8 @@ import (
 const pathTimeout = 30 * time.Second
 
 // environmentsHeight is the greatest height in dp of the list of the dialog of
-// the environments, beyond which it scrolls.
-const environmentsHeight = 400
+// the environments, beyond which it scrolls: room for about five of them.
+const environmentsHeight = 480
 
 // model is the state of the environment that the pages show.
 func (a *App) model() *state.EnvModel {
