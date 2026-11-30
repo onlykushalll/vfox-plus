@@ -15,8 +15,9 @@
 package screens
 
 // The shells of the computer on the overview, whether vfox is activated in each,
-// and how a person activates it there; a computer with an older vfox+, which says
-// nothing of its shells, has the card of the activations instead.
+// how a person activates it there, and those that it lacks, with where to get
+// them; a computer with an older vfox+, which says nothing of its shells, has the
+// card of the activations instead.
 
 import (
 	"strconv"
@@ -30,29 +31,32 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/phone/i18n"
 	"github.com/version-fox/vfox-plus/mygo/phone/remote"
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
+	"github.com/version-fox/vfox-plus/mygo/ui/shapes"
 )
 
 // shellCopiedFor is how long the copy button shows that the command was copied.
 const shellCopiedFor = 1200 * time.Millisecond
 
 // shellState is what the shells keep between frames: the shell the person chose in
-// the card of the activations, or the one open in the list, and the command that
-// was copied and when.
+// the card of the activations, or the one open in the list, whether the shells that
+// the computer lacks are shown, and the command that was copied and when.
 type shellState struct {
 	shell   string
 	open    string
+	more    bool
 	command string
 	copied  time.Time
 }
 
-// terminals lists the shells of the computer, or shows the card of the
-// activations for a computer that says nothing of them.
+// terminals lists the shells of the computer and offers those that it lacks, or
+// shows the card of the activations for a computer that says nothing of its
+// shells.
 func (r *Root) terminals(k kit.Ctx, inventory app.Resource[remote.Inventory], state *shellState) {
 	found := r.service.Shells()
 	value, loaded := found.Value()
 	switch {
-	case loaded && value.Loaded && len(value.Shells) > 0:
-		r.shellList(k, value.Shells, state)
+	case loaded && value.Loaded && (len(value.Shells) > 0 || len(value.Available) > 0):
+		r.shellList(k, value.Shells, value.Available, state)
 	case !loaded && found.Err() != nil:
 		r.shellCard(k, inventory, state)
 	case loaded && !value.Loading && value.Error != "":
@@ -65,8 +69,8 @@ func (r *Root) terminals(k kit.Ctx, inventory app.Resource[remote.Inventory], st
 }
 
 // shellList is the list of the shells, each with what it takes to activate vfox in
-// it once it is opened.
-func (r *Root) shellList(k kit.Ctx, list []shells.Shell, state *shellState) {
+// it once it is opened, and after it those that the computer lacks.
+func (r *Root) shellList(k kit.Ctx, list []shells.Shell, offers []shells.Offer, state *shellState) {
 	count := len(list)
 	for _, s := range list {
 		if s.ID == state.open {
@@ -75,18 +79,104 @@ func (r *Root) shellList(k kit.Ctx, list []shells.Shell, state *shellState) {
 	}
 	ui.Column(k.Key("terminals")).Gap(8).Children(func() {
 		kit.GroupHeader(k, i18n.Text("shellsTitle"), nil)
-		ui.Column(k.Context).Gap(2).Children(func() {
-			at := 0
-			for _, s := range list {
-				r.shellItem(k, s, state, kit.PositionOf(at, count))
-				at++
-				if s.ID == state.open {
-					r.shellDetail(k, s, state, at == count-1)
+		if len(list) == 0 {
+			kit.Label(k, i18n.Text("shellsNone"), kit.Type(kit.BodyMedium), k.Colors().OnSurfaceVariant).Margin(0, 16)
+		} else {
+			ui.Column(k.Context).Gap(2).Children(func() {
+				at := 0
+				for _, s := range list {
+					r.shellItem(k, s, state, kit.PositionOf(at, count))
 					at++
+					if s.ID == state.open {
+						r.shellDetail(k, s, state, at == count-1)
+						at++
+					}
 				}
-			}
+			})
+		}
+		if len(offers) > 0 {
+			r.moreShells(k, offers, state)
+		}
+	})
+}
+
+// moreShells is the part after the shells of the computer that offers those that
+// vfox works with and that it lacks, folded away until a person opens it.
+func (r *Root) moreShells(k kit.Ctx, offers []shells.Offer, state *shellState) {
+	cs := k.Colors()
+	section := ui.Column(k.Key("more-shells"))
+	turn := section.AnimateTo("turn", kit.Flag(state.more), k.Theme().Motion.FastSpatial.Anim())
+	names := make([]string, len(offers))
+	for i, offer := range offers {
+		names[i] = offer.Name
+	}
+	listed := strings.Join(names, ", ")
+	position := kit.PosSingle
+	if state.more {
+		position = kit.PosFirst
+	}
+	section.Children(func() {
+		kit.ListItem(k, kit.ListItemSpec{
+			ID: "shells/more", Title: i18n.Text("shellsMore"), Name: i18n.Text("shellsMore") + ", " + listed,
+			Subtitle: listed, SubtitleLines: 3, Position: position,
+			Leading: func(ui.Color) {
+				kit.Shape(k, shapes.ShapeCookie9, 40, cs.SecondaryContainer, func() {
+					kit.Icon(k, "install", 22, cs.OnSecondaryContainer, 0)
+				})
+			},
+			Trailing: func() { kit.Icon(k, "expandMore", 24, cs.OnSurfaceVariant, 0).Rotate(180 * turn) },
+			OnClick:  func() { state.more = !state.more },
+		})
+		kit.Collapsible(k, "offers", state.more, func() {
+			ui.Column(k.Context).Gap(2).Margin(2, 0, 0, 0).Children(func() {
+				for i, offer := range offers {
+					r.offerItem(k, offer, state, kit.PositionOf(i+1, len(offers)+1))
+				}
+			})
 		})
 	})
+}
+
+// offerItem is a shell that the computer lacks: what to know of it, the button that
+// opens its official page on the phone, and the commands that install it on the
+// computer, each with the button that copies it.
+func (r *Root) offerItem(k kit.Ctx, offer shells.Offer, state *shellState, position kit.Position) {
+	services := k.Services()
+	id := string(offer.ID)
+	item := kit.ListItemSpec{
+		ID: "offer/" + id, Title: offer.Name, Subtitle: offerLine(offer), SubtitleLines: 3, Position: position,
+		Leading: func(ui.Color) { sdkAvatar(k, offer.Name, 40) },
+		Trailing: func() {
+			kit.Button(k, kit.ButtonSpec{
+				ID: "download/" + id, Kind: kit.TonalButton, Icon: "openInNew", Label: i18n.Text("shellDownload"),
+				OnClick: func() { r.sdkOpenLink(services, offer.URL) },
+			})
+		},
+	}
+	if len(offer.Commands) > 0 {
+		item.Below = func() {
+			for i, command := range offer.Commands {
+				r.copyCommand(k, "command"+strconv.Itoa(i), command, state)
+			}
+		}
+	}
+	kit.ListItem(k, item)
+}
+
+// offerLine says what a person should know of a shell that the computer lacks,
+// before they get it.
+func offerLine(offer shells.Offer) string {
+	var said []string
+	switch offer.ID {
+	case shells.OfferGitBash:
+		said = append(said, i18n.Text("shellOfferGitBash"))
+	case shells.OfferClink:
+		said = append(said, i18n.Text("shellOfferClink"))
+	}
+	for _, note := range offer.Notes {
+		said = append(said, shellNoteText(note))
+	}
+	return strings.Join(said, " · ")
 }
 
 // phoneShellName is what a shell is called.
@@ -214,6 +304,8 @@ func shellNoteText(note shells.Note) string {
 		shells.NoteMintty: "shellNoteMintty", shells.NoteGlobalOnly: "shellNoteGlobalOnly",
 		shells.NoteClinkNotStarted: "shellNoteClinkNotStarted", shells.NoteScriptMissing: "shellNoteScriptMissing",
 		shells.NoteUnreadable: "shellNoteUnreadable", shells.NoteZDotDir: "shellNoteZdotdir",
+		shells.NoteMinimumVersion: "shellNoteMinimumVersion", shells.NoteCommunityPackage: "shellNoteCommunityPackage",
+		shells.NoteMicrosoftRepository: "shellNoteMicrosoftRepository",
 	}[note.Kind]
 	if key == "" {
 		return string(note.Kind)

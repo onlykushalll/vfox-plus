@@ -16,11 +16,13 @@ package screens
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
 
 	"github.com/version-fox/vfox-plus/mygo/internal/fakeshells"
+	"github.com/version-fox/vfox-plus/mygo/phone/app"
 	"github.com/version-fox/vfox-plus/mygo/phone/i18n"
 	"github.com/version-fox/vfox-plus/mygo/phone/remote"
 )
@@ -52,13 +54,15 @@ func systemTap(t *testing.T, tt *ui.Tester, text string) {
 	t.Fatalf("%q cannot be tapped: %v; the frame shows %q", text, err, tt.Texts())
 }
 
-// systemDesktop is a computer with the shells of Windows, SDKs of its system and a
-// version that changed since it was linked.
+// systemDesktop is a computer with the shells of Windows and those that it lacks,
+// SDKs of its system and a version that changed since it was linked.
 func systemDesktop(t *testing.T) *pairDesktop {
 	t.Helper()
 	ready := remote.VfoxStatus{Availability: remote.AvailabilityReady, Version: "1.1.0"}
 	fd := newPairDesktop(t)
-	fd.shells = systemJSON(t, remote.Shells{Vfox: ready, Loaded: true, Shells: fakeshells.Of("windows")})
+	fd.shells = systemJSON(t, remote.Shells{
+		Vfox: ready, Loaded: true, Shells: fakeshells.Of("windows"), Available: fakeshells.Available("windows"),
+	})
 	fd.system = systemJSON(t, remote.System{
 		Vfox: ready,
 		Plugins: []remote.PluginDetection{
@@ -117,6 +121,93 @@ func TestTheOverviewListsTheShellsOfTheComputer(t *testing.T) {
 	// A distribution of WSL has shells of its own: a press shows its environment.
 	systemTap(t, tt, "Ubuntu (WSL)")
 	pairWaitFor(t, tt, "vfox 1.0.13 is older than 1.1.0: read only")
+}
+
+// The shells that the computer lacks are offered after those that it has, folded
+// away until a person opens them, with their official pages, which the phone opens,
+// and the commands that install them on the computer, which it copies.
+func TestTheOverviewOffersTheShellsThatTheComputerLacks(t *testing.T) {
+	fd := systemDesktop(t)
+	tt := overviewPaired(t, fd)
+	pairWaitFor(t, tt, "More shells")
+	const nushell = "winget install Nushell.Nushell"
+	if !hasText(tt, "Nushell, Clink") || hasText(tt, nushell) {
+		t.Errorf("the shells that are not there are folded away; the frame shows %q", tt.Texts())
+	}
+	systemTap(t, tt, "More shells")
+	pairWaitFor(t, tt, nushell)
+	for _, text := range []string{
+		"Version 0.106.0 or newer", "For Command Prompt · Version 1.3.10 or newer", "winget install --id chrisant996.Clink -e",
+	} {
+		if !hasText(tt, text) {
+			t.Errorf("the shells that are not there have no %q; the frame shows %q", text, tt.Texts())
+		}
+	}
+	tt.Scroll(240, 450, 0, 600)
+	pairSavePicture(t, tt, "overview-more-shells")
+	systemTap(t, tt, "Download")
+	if got := tt.OpenedURLs(); !slices.Equal(got, []string{"https://www.nushell.sh/book/installation.html"}) {
+		t.Errorf("the official page is opened, got %q", got)
+	}
+	systemTap(t, tt, "Copy")
+	if got := tt.Clipboard(); got != nushell {
+		t.Errorf("the clipboard holds %q", got)
+	}
+	systemTap(t, tt, "More shells")
+	pairWaitUntil(t, tt, "the shells folded away again", func() bool { return !hasText(tt, nushell) })
+}
+
+// The shells that the computer lacks stay in a narrow window with text twice as
+// large.
+func TestTheShellsThatAreNotThereStayInANarrowWindowWithLargeText(t *testing.T) {
+	const width = 360
+	fd := systemDesktop(t)
+	root := pairSavedRoot(t, fd.server.URL, fd.certificate, true)
+	pairStartService(t, root)
+	tt := ui.NewTesterWith(root.View, width, 4000, ui.TesterOptions{Preferences: ui.Preferences{TextScale: 2}})
+	pairWaitUntil(t, tt, "the connection", func() bool { return root.Service().Status().Session == app.Paired })
+	pairWaitFor(t, tt, "More shells")
+	systemTap(t, tt, "More shells")
+	pairWaitFor(t, tt, "winget install --id chrisant996.Clink -e")
+	pairSavePicture(t, tt, "overview-more-shells-narrow-200")
+	for _, name := range []string{
+		"More shells", "Download", "Copy", "For Command Prompt · Version 1.3.10 or newer",
+		"winget install Nushell.Nushell", "winget install --id chrisant996.Clink -e",
+	} {
+		r, ok := tt.Find(name)
+		if !ok {
+			t.Errorf("there is no %q; the frame shows %q", name, tt.Texts())
+			continue
+		}
+		if r.X < 0 || r.X+r.W > width {
+			t.Errorf("%q is drawn from %v to %v, outside of the window of %d", name, r.X, r.X+r.W, width)
+		}
+	}
+}
+
+// A computer without any shell that vfox knows, such as a container of Alpine, is
+// offered them, and one whose vfox+ says nothing of those it lacks is offered none.
+func TestWhatTheShellsOfAComputerLackIsOfferedWhereTheComputerSaysIt(t *testing.T) {
+	ready := remote.VfoxStatus{Availability: remote.AvailabilityReady, Version: "1.1.0"}
+	t.Run("a computer without shells", func(t *testing.T) {
+		fd := newPairDesktop(t)
+		fd.shells = systemJSON(t, remote.Shells{Vfox: ready, Loaded: true, Available: fakeshells.Available("linux")})
+		tt := overviewPaired(t, fd)
+		pairWaitFor(t, tt, "More shells")
+		if !hasText(tt, "No shells were found.") || !hasText(tt, "fish, PowerShell") {
+			t.Errorf("the frame shows %q", tt.Texts())
+		}
+	})
+	t.Run("an older computer", func(t *testing.T) {
+		fd := newPairDesktop(t)
+		fd.shells = systemJSON(t, remote.Shells{Vfox: ready, Loaded: true, Shells: fakeshells.Of("linux")})
+		tt := overviewPaired(t, fd)
+		pairWaitFor(t, tt, "Bash 5.2.37")
+		settle(tt)
+		if hasText(tt, "More shells") {
+			t.Errorf("the frame shows %q", tt.Texts())
+		}
+	})
 }
 
 // The overview says how many SDKs of the system vfox does not manage, and their page

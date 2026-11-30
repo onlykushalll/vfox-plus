@@ -103,6 +103,34 @@ func init() {
 			"{file} moves the startup files of Zsh in a way that cannot be followed.",
 			"{file} 改变了 Zsh 启动文件的位置，无法确定。",
 		},
+		"shellNoteMinimumVersion": {
+			"Version {value} or newer",
+			"需要 {value} 或更高版本",
+		},
+		"shellNoteCommunityPackage": {
+			"The community package may be older",
+			"社区软件包可能版本较旧",
+		},
+		"shellNoteMicrosoftRepository": {
+			"Installed from Microsoft's package repository",
+			"从 Microsoft 软件源安装",
+		},
+		"shellsMore": {
+			"More shells",
+			"更多终端",
+		},
+		"shellDownload": {
+			"Download",
+			"下载",
+		},
+		"shellOfferGitBash": {
+			"Part of Git for Windows",
+			"包含在 Git for Windows 中",
+		},
+		"shellOfferClink": {
+			"For Command Prompt",
+			"供命令提示符使用",
+		},
 		"systemTitle": {
 			"SDKs on the computer",
 			"电脑上的 SDK",
