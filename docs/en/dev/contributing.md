@@ -332,7 +332,12 @@ for the plugins that could be added, but those that `VFOX_PLUS_E2E_COMMANDS` lis
 `python3=/usr/bin/python3,go=/usr/local/go/bin/go`
 ([`mygo/commands_e2e.go`](../../../mygo/commands_e2e.go)); it plays the shells of the system that
 `VFOX_PLUS_E2E_SHELLS` names (`linux`, `windows` or `darwin`; that of the machine without it) rather than those that
-the machine has ([`mygo/commands_shells_e2e.go`](../../../mygo/commands_shells_e2e.go)); and
+the machine has ([`mygo/commands_shells_e2e.go`](../../../mygo/commands_shells_e2e.go)); it looks for no SDKs
+of other tools, but for those of the fake machine of its operating system
+([`mygo/internal/fakemachine`](../../../mygo/internal/fakemachine/fakemachine.go)) where `VFOX_PLUS_E2E_MACHINE` is
+set ([`mygo/installs_e2e.go`](../../../mygo/installs_e2e.go)); installing vfox reads releases from the address of
+`VFOX_PLUS_E2E_VFOX_RELEASES`, and from nowhere without it
+([`mygo/releases_e2e.go`](../../../mygo/releases_e2e.go)); and
 `VFOX_PLUS_FAKE_INVENTORY=system` plays a machine with SDKs of its own, which the plugins find and
 `vfox doctor` has findings about (see [the fake vfox](fixtures.md#the-fake-vfox)). The fake vfox and the folders of the projects of the pictures are in `vfox-plus-demo` in the
 temporary directory, so that the pictures show the same paths at every run; the command refuses to start

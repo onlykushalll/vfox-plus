@@ -240,7 +240,10 @@ Ubuntu 默认壁纸而非裸 X 的黑色。它对着假 vfox 把端到端构建�
 运行假 vfox。为了让图片不依赖机器上的程序，它在 PATH 上不查找任何用于推荐插件的命令，只认 `VFOX_PLUS_E2E_COMMANDS`
 列出的命令，如 `python3=/usr/bin/python3,go=/usr/local/go/bin/go`
 （[`mygo/commands_e2e.go`](../../../mygo/commands_e2e.go)）；它扮演 `VFOX_PLUS_E2E_SHELLS` 指定系统（`linux`、`windows` 或
-`darwin`，不设时为本机系统）的 Shell，而不是机器上实际有的（[`mygo/commands_shells_e2e.go`](../../../mygo/commands_shells_e2e.go)）；`VFOX_PLUS_FAKE_INVENTORY=system` 扮演一台有自带 SDK 的
+`darwin`，不设时为本机系统）的 Shell，而不是机器上实际有的（[`mygo/commands_shells_e2e.go`](../../../mygo/commands_shells_e2e.go)）；它不查找其他工具安装的 SDK，只有设置了
+`VFOX_PLUS_E2E_MACHINE` 时查找本机操作系统对应的假机器（[`mygo/internal/fakemachine`](../../../mygo/internal/fakemachine/fakemachine.go)，
+见 [`mygo/installs_e2e.go`](../../../mygo/installs_e2e.go)）；安装 vfox 时从 `VFOX_PLUS_E2E_VFOX_RELEASES` 给出的地址读取发布信息，未设置时
+不读取任何地方（[`mygo/releases_e2e.go`](../../../mygo/releases_e2e.go)）；`VFOX_PLUS_FAKE_INVENTORY=system` 扮演一台有自带 SDK 的
 机器，插件能找到它们，`vfox doctor` 对它们有检查项（见[假 vfox](fixtures.md#假-vfox)）。图里的假 vfox 与项目文件夹放在临时目录下的 `vfox-plus-demo` 里，所以每次运行图里显示的路径都一样；
 这个文件夹已经存在时，命令拒绝启动。
 

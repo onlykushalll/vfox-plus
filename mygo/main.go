@@ -79,6 +79,7 @@ func main() {
 		Discover:      discoverEnvironments(environment),
 		FindCommands:  findCommands(environment),
 		FindInstalls:  findInstalls(environment),
+		VfoxReleases:  vfoxReleases(environment),
 		Shells:        findShells(environment),
 	})
 	// Other devices may connect once the user allows them in the settings, and the
