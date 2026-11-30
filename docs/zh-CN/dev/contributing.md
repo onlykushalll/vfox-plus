@@ -266,7 +266,7 @@ README 与[用户指南](../user/index.md)引用 `overview`（简体中文是 `z
 `home`、`project`、`connections`、`connections-pair`、`flutter-chips`、`java-available`、`java-choose`、`java-temurin`、
 `java-install-name`、`options`、`options-mirror`、`options-aliases`、`options-legacy`、`settings-languages`、
 `alias-set`、`link-manual`、`python-options`、`python-available`，以及在 `INVENTORY=system` 的机器上的 `system`（本机 SDK）、
-`finding`（有改动版本的详情）与 `terminals`（展开第一个终端）（见 `shared/tooling/internal/webheap/scenes.go`，它的测试会对照
+`finding`（有改动版本的详情）、`terminals`（展开第一个终端）与 `terminals-more`（展开电脑上缺少的终端）（见 `shared/tooling/internal/webheap/scenes.go`，它的测试会对照
 `mygo/gateway/webapp.html` 检查场景点击的元素）。场景的最后一步会等页面不比窗口宽，所以溢出的布局会让截图失败，而不是
 拍出一张图。每张图都用自己的应用与 HOME，因为所选发行版保存在应用的
 设置里，选了发行版的场景会改变它之后的每一张图。应用允许其他设备（连接卡片与给

@@ -461,6 +461,23 @@ input.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font
 .list .item.shelldetail{flex-direction:column;align-items:flex-start;gap:8px}
 .list .item.shelldetail:active{background:var(--m3-surface-container)}
 .shelldetail p{margin:0;overflow-wrap:anywhere}
+/* the shells that the computer lacks, folded away after those that it has: a row on a shape of the shape library, which
+   opens them in a segmented list of their own that grows on the default spatial spring */
+.moreshells{margin-top:8px}
+.moretile{width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--m3-secondary-container);color:var(--m3-on-secondary-container)}
+.moretile .ic{width:22px;height:22px}
+.morehead .ic.sm{flex:none;transition:transform var(--sp-fast-spatial-t) var(--sp-fast-spatial)}
+.morehead .ic.turned{transform:rotate(180deg)}
+.moreshells .list>.morehead[aria-expanded="true"]:not(:hover){border-radius:20px 20px 4px 4px}
+.fold{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows var(--sp-default-spatial-t) var(--sp-default-spatial),visibility var(--sp-default-spatial-t) var(--sp-default-spatial)}
+.fold.open{grid-template-rows:1fr;visibility:visible}
+.fold>div{min-height:0;overflow:hidden}
+.moreshells .offers{padding-top:2px}
+.moreshells .offers>.item:first-child:not(:hover){border-top-left-radius:4px;border-top-right-radius:4px}
+.list .item.offer{flex-wrap:wrap}
+.list .item.offer .grow{flex-basis:9rem}
+.list .item.offer>.btn{margin-left:auto}
+.offercommands{flex-basis:100%;min-width:0;display:flex;flex-direction:column;gap:4px}
 /* what changed since vfox installed a version, and the commands that vfox suggests, under their labels */
 .dialog h2.sectionlabel{font-size:12px;line-height:16px;margin:0}
 #sheetBody .grouphead{margin:12px 4px 4px;min-height:0}
@@ -474,6 +491,7 @@ input.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font
 .tag.warn{background:var(--m3-error-container);color:var(--m3-on-error-container)}
 .tag .ic.sm{width:14px;height:14px}
 .list .item:active{background:var(--m3-surface-container-high)}
+.list .item.offer:active{background:var(--m3-surface-container)}
 .spin{animation:spin var(--sp-default-spatial-t) var(--sp-default-spatial)}
 .filterline{display:flex;align-items:center;gap:12px;margin:8px 4px 8px;min-height:32px}
 .filterline #vChips{flex:1;min-width:0;margin:0}

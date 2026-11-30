@@ -368,7 +368,8 @@ that `--scene` plays: `home`, `project`, `connections`, `connections-pair`, `flu
 `java-choose`, `java-temurin`, `java-install-name`, `options`, `options-mirror`, `options-aliases`,
 `options-legacy`, `settings-languages`, `alias-set`, `link-manual`, `python-options`, `python-available`, and,
 on the machine of `INVENTORY=system`, `system` (the SDKs of the computer), `finding` (what a version that changed
-says) and `terminals` (the first shell, opened) (see `shared/tooling/internal/webheap/scenes.go`, whose test checks
+says), `terminals` (the first shell, opened) and `terminals-more` (the shells that the computer lacks, opened) (see
+`shared/tooling/internal/webheap/scenes.go`, whose test checks
 the elements that the scenes click against `mygo/gateway/webapp.html`). A scene ends by waiting for the page to fit its
 window, so a layout that overflows fails the shot instead of making a picture. Every picture gets
 an application and a home of its own, because choosing a distribution is kept in the settings of

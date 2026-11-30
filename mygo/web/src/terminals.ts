@@ -14,12 +14,13 @@
  * limitations under the License.
  */
 
-// The shells of the computer on the overview (mygo/ui/terminals.go): whether vfox is activated in each, and how a person
-// activates it there. The page activates none: only the application does, on its own machine.
+// The shells of the computer on the overview (mygo/ui/terminals.go): whether vfox is activated in each, how a person
+// activates it there, and those that it lacks, with where to get them. The page activates none: only the application
+// does, on its own machine.
 
 import { html, nothing } from "lit-html";
 import { repeat } from "lit-html/directives/repeat.js";
-import type { Shell, ShellNote } from "./api";
+import type { Shell, ShellNote, ShellOffer } from "./api";
 import { lookAgain } from "./data";
 import { selectEnvironment } from "./environments";
 import { commandBox } from "./findings";
@@ -81,13 +82,26 @@ export function noteText(note: ShellNote): string {
     scriptMissing: "shellNoteScriptMissing",
     unreadable: "shellNoteUnreadable",
     zdotdir: "shellNoteZdotdir",
+    minimumVersion: "shellNoteMinimumVersion",
+    communityPackage: "shellNoteCommunityPackage",
+    microsoftRepository: "shellNoteMicrosoftRepository",
   };
   const key = keys[note.kind];
   return key ? tf(key, { value: note.value ?? "", file: note.file ?? "" }) : note.kind;
 }
 
-// The shell that is open, by its ID.
+/** What a person should know of a shell that the computer lacks, before they get it. */
+export function offerLine(offer: ShellOffer): string {
+  const words: string[] = [];
+  if (offer.id === "gitBash") words.push(t("shellOfferGitBash"));
+  if (offer.id === "clink") words.push(t("shellOfferClink"));
+  words.push(...(offer.notes ?? []).map(noteText));
+  return words.join(" · ");
+}
+
+// The shell that is open, by its ID, and whether the shells that the computer lacks are shown.
 let open = "";
+let more = false;
 
 function press(shell: Shell): void {
   if (shell.family === "wsl" && shell.environment) {
@@ -142,13 +156,51 @@ function row(shell: Shell) {
     ${expanded ? details(shell) : nothing}`;
 }
 
-/** The shells of the environment, once the application looked for them. */
+// A shell that the computer lacks: the link to its official page, which opens on the device that shows the page, and the
+// commands that install it, each with the button that copies it.
+function offerRow(offer: ShellOffer) {
+  const line = offerLine(offer);
+  const address = webAddress(offer.url);
+  const commands = offer.commands ?? [];
+  return html`<div class="item offer" data-offer=${offer.id}>
+    ${avatar(offer.name)}
+    <span class="grow"><b>${offer.name}</b>${line ? html`<span class="muted t-label">${line}</span>` : nothing}</span>
+    ${address
+      ? html`<a class="btn tonal" data-download href=${address} target="_blank" rel="noopener noreferrer" aria-label=${tf("shellDownloadName", { shell: offer.name })}>${icon("open-in-new", "sm")}<span>${t("shellDownload")}</span></a>`
+      : nothing}
+    ${commands.length ? html`<div class="offercommands">${commands.map((command) => commandBox(command))}</div>` : nothing}
+  </div>`;
+}
+
+// The shells that the computer lacks, folded away after those that it has until a person opens them.
+function moreShells(offers: ShellOffer[]) {
+  const names = offers.map((offer) => offer.name).join(", ");
+  const toggle = () => {
+    more = !more;
+    update();
+  };
+  return html`<div class="moreshells">
+    <div class="list">
+      <button type="button" class="item morehead" id="moreShells" aria-expanded=${more} aria-controls="moreShellsList" @click=${toggle}>
+        <span class="moretile av-0" aria-hidden="true">${icon("download")}</span>
+        <span class="grow"><b>${t("shellsMore")}</b><span class="muted t-label">${names}</span></span>
+        ${icon("keyboard-arrow-down", "sm muted" + (more ? " turned" : ""))}
+      </button>
+    </div>
+    <div class=${more ? "fold open" : "fold"} id="moreShellsList">
+      <div><div class="list offers">${repeat(offers, (offer) => offer.id, offerRow)}</div></div>
+    </div>
+  </div>`;
+}
+
+/** The shells of the environment, once the application looked for them, and those that it lacks. */
 export function terminalsSection() {
   const read = state.shells;
   const shells = read.value;
   const list = shells?.shells ?? [];
+  const offers = shells?.available ?? [];
   const failed = read.error || (shells && !shells.loading ? shells.error : "") || "";
-  if (!list.length && !failed && !read.loading && !shells?.loading) return nothing;
+  if (!list.length && !offers.length && !failed && !read.loading && !shells?.loading) return nothing;
   const looking = read.loading || !!shells?.loading;
   const action = looking
     ? spinner(t("shellsTitle"), true)
@@ -159,6 +211,9 @@ export function terminalsSection() {
       ? html`<div class="list grouped" id="shellList" aria-labelledby="h-shells">${repeat(list, (s) => s.id, row)}</div>`
       : failed
         ? html`<p class="bad t-body">${failed}</p>`
-        : html`<div class="list"><div class="item">${spinner(t("shellsTitle"), true)}</div></div>`}
+        : shells?.loaded
+          ? html`<p class="muted t-body">${t("shellsNone")}</p>`
+          : html`<div class="list"><div class="item">${spinner(t("shellsTitle"), true)}</div></div>`}
+    ${offers.length ? moreShells(offers) : nothing}
   </section>`;
 }

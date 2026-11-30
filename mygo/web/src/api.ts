@@ -164,6 +164,18 @@ export interface Shell {
   environment?: string;
 }
 
+/** A shell that vfox works with and that the environment lacks, with where to get it (mygo/core/shells, Offer). */
+export interface ShellOffer {
+  /** bash, zsh, fish, pwsh, nushell, gitBash or clink. */
+  id: string;
+  name: string;
+  /** Its official page, to download it from. */
+  url: string;
+  /** What installs it with a package manager of the system. */
+  commands?: string[];
+  notes?: ShellNote[];
+}
+
 /** The shells of an environment: GET /api/shells. */
 export interface Shells {
   vfox: VfoxStatus;
@@ -171,6 +183,8 @@ export interface Shells {
   loaded: boolean;
   error?: string;
   shells: Shell[];
+  /** The shells that the environment lacks; an older application says nothing of them. */
+  available?: ShellOffer[];
 }
 
 export interface DoctorReport {

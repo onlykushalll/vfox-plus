@@ -175,6 +175,11 @@ func init() {
 	scenes["terminals"] = []step{
 		pick("#shellList [data-shell] .rowopen"), exists("#shellList [data-shell-detail]"), scrollTo("#terminals"),
 	}
+	// The shells that the computer lacks, opened, once their list has grown.
+	scenes["terminals-more"] = []step{
+		pick("#moreShells"), exists("#moreShellsList [data-offer]"),
+		until(`document.getElementById("moreShellsList").getAnimations().length === 0`), scrollTo("#moreShells"),
+	}
 	// A page that does not fit its window is not one to take a picture of, whatever the scene shows.
 	for name, steps := range scenes {
 		scenes[name] = concat(steps, []step{fitsTheWindow()})
