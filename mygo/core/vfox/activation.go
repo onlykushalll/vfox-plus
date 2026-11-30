@@ -67,6 +67,14 @@ var activations = map[string]Activation{
 	},
 }
 
+// ActivationOf is how the shell that `vfox activate` calls shell is activated,
+// as the quick start says it: its File is written as there, such as ~/.bashrc.
+// Package shells finds the shells of a machine and their files.
+func ActivationOf(shell string) (Activation, bool) {
+	activation, ok := activations[shell]
+	return activation, ok
+}
+
 // Activations are the ways to activate vfox in the shells of an operating system,
 // as runtime.GOOS names it. The first is the one to offer: the shell that the
 // environment names in SHELL, or the usual one of the system (PowerShell on
