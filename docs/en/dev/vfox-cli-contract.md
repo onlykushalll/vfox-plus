@@ -285,7 +285,10 @@ it. Since 1.1.0 vfox writes only the key it sets, keeping comments and the
 other keys untouched. Invalid values fail with vfox's message, for example
 `cache.availableHookDuration: time: invalid duration "notaduration"` (fixture
 `config-set-invalid-duration`). Setting a section, a list or a table as a key
-fails (`aliases holds a list or a table…: edit …`); unsetting a missing key
+fails (`aliases holds a list or a table, which cannot be set from the command
+line: edit …`), so that `diagnostics.ignore`, `path.preserve` and `aliases` can
+only be reset: the parser marks them as lists (as every value printed as `[…]`
+or `map[…]`), and an interface offers no field for them. Unsetting a missing key
 succeeds without rewriting the file. An unknown key is **silently accepted**
 (exit code 0), so only offer keys that `--list` printed. Fixtures:
 `config-list`, `config-set`, `config-get`.
@@ -299,16 +302,47 @@ $ vfox alias list
 java@j17 -> java@17.0.9-tem
 ```
 
-`vfox doctor [--json] [<sdk>[@<version>]]` checks vfox and the installed SDKs:
-`path.shadowed`, `sdk.drift`, `sdk.link-dangling`, `sdk.payload-empty`,
-`sdk.no-receipt`, `sdk.plugin-missing`, `alias.dangling` and others. The human
-output says `No problems found.` or `Found … errors, … warnings and …
+`vfox doctor [--json] [<sdk>[@<version>]]` checks vfox and the installed SDKs.
+The human output says `No problems found.` or `Found … errors, … warnings and …
 notices.` with a `fix:` per finding; `--json` answers
-`{"ok": bool, "findings": [{id, severity, sdk, version, message, hints, fix,
-ignored}]}` and exits 1 only on unignored errors, with the report on standard
-output all the same. The application therefore reads the report whether vfox
-exits with 0 or 1; another exit code, or 1 without a report, is a failure.
-`--adopt` records pre-receipt installs so drift can be detected later.
+`{"ok": bool, "findings": [{id, severity, sdk, version, message, detail, hints,
+fix, ignored}]}` (`sdk`, `version`, `detail`, `hints`, `fix` and `ignored` are
+left out when empty) and exits 1 only on unignored errors, with the report on
+standard output all the same. The application therefore reads the report whether
+vfox exits with 0 or 1; another exit code, or 1 without a report, is a failure.
+`--adopt` only writes the receipts that are missing (of versions from before
+vfox kept receipts), so that drift can be detected later.
+
+The findings of vfox 1.1.0, with the facts of `detail`, and what the
+application can do about each (`vfox.DoctorFinding.Action`, the same in every
+interface):
+
+| ID | Severity | `detail` | `fix` | Action |
+| --- | --- | --- | --- | --- |
+| `sdk.drift` | `warn` installed, `info` linked | each changed fact: `{"head": "<was> -> <now>"}` (`<now>` empty where the plugin cannot read it) | `vfox install --reinstall <sdk>@<version>`; none for a linked one, which vfox does not own | reinstall; none for a linked one |
+| `sdk.no-receipt` | `info` | | `vfox doctor --adopt <sdk>@<version>` | adopt |
+| `sdk.fingerprint-failed` | `warn` | | | none |
+| `sdk.link-dangling` | `error` | `{"target": "<folder>"}` | `vfox uninstall <sdk>@<version>` | unlink |
+| `sdk.payload-empty` | `error`, or `warn` where the folders are there | `{"directories": "…"}` | `vfox install --reinstall …` for an installed one that has none of its commands; none otherwise | reinstall with that fix; none |
+| `sdk.envkeys-failed` | `error` | | | none |
+| `sdk.install-interrupted` | `warn` | | `vfox install <sdk>@<version>` | install |
+| `sdk.plugin-missing` | `warn` | | `vfox add <sdk>` | add the plugin |
+| `plugin.incompatible` | `warn` | | `vfox upgrade` | none: vfox is upgraded the way it was installed |
+| `alias.dangling` | `warn` | | `vfox alias unset <sdk> <alias>` | remove the alias |
+| `path.shadowed` | `warn`, or `info` where kept in front on purpose | `directory`, `commands`, `winner`, `source` | | none |
+| `path.unusable` (after 1.1.0) | `error` or `warn` | `path` | | none |
+
+Only the plugins with a `Fingerprint` hook can drift: vfox-flutter records the
+commit of the checkout (`head`), which `flutter upgrade` moves, and
+vfox-gradle the launcher jar (`launcher`). vfox removes the old copy before it
+reinstalls a version, so a reinstall whose download fails leaves no version; the
+interfaces say so before. `diagnostics.ignore` silences a finding, which is then
+`ignored`.
+
+The application asks for the report when the overview shows it, and again, if it
+did, after a task, a change of the vfox executable or of its configuration, on a
+refresh, and when a window that gets the focus or a resumed application finds it
+older than it wants. It never asks a vfox that is too old.
 
 The application runs vfox outside of an activated shell (see
 [Environment](#environment)), so vfox always finds `path.not-activated`: an
@@ -349,20 +383,60 @@ application offers the installed versions that the written version names in part
 names `21.0.8`), to use in the project; without any, `vfox install --yes <plugin>@<version>`, which
 adds a missing plugin first. It never runs `vfox install --all`.
 
+### SDKs on the machine
+
 What is already on the machine is listed, without linking anything, by `vfox link --detect <sdk>`
 without `--yes`, which exits with 1 since nobody can confirm it:
 
 ```console
 $ vfox link --detect java
+Skipping 17.0.12: /opt/jdk-17 is already linked as 17-system
+Skipping 21.0.12.1+1-tem: a version of that name is already installed
 Found:
-  java@21  /usr/lib/jvm/java-21  (Temurin (LTS))
+  java@21.0.4-ms  /opt/jdk-21  (Microsoft JDK (LTS))
 Use the -y flag to link what was found in non-interactive environments
 ```
 
-The last line goes to standard error. Each install is `<sdk>@<version>`, two spaces, the path, which
-may hold spaces and parentheses, and optionally two spaces and a note in parentheses. A plugin without
-the `Detect` hook says that it `cannot detect SDKs installed elsewhere`. Without anything new, vfox
-exits with 0.
+The last line goes to standard error, the others to standard output. The `Detect` hooks of the plugins
+find the installs; vfox leaves out, with a `Skipping` line before `Found:`, those that it knows:
+
+| Line | Reason |
+| --- | --- |
+| `Skipping <name>: a version of that name is already installed` | installed |
+| `Skipping <name>: <path> is already linked as <version>` | linked |
+| `Skipping <name>: an alias of that name already points to <version>` (after 1.1.0) | alias |
+
+Each install that is offered is `<sdk>@<name>` (vfox writes the name of the SDK in lower case), two
+spaces, the path, which may hold spaces and parentheses, and optionally two spaces and a note in
+parentheses. Without anything new vfox says `No new <sdk> installations found.` and exits with 0; with
+`Skipping` lines before it, too. A plugin without the `Detect` hook says
+`<sdk>: the plugin cannot detect SDKs installed elsewhere` and exits with 1. The names that a plugin
+returns are names that vfox takes (`^[A-Za-z0-9][A-Za-z0-9._+-]*$`, not `latest`). The plugins of the
+version-fox organisation that have the hook are vfox-clang, vfox-cmake, vfox-dart, vfox-deno,
+vfox-dotnet, vfox-elixir, vfox-erlang, vfox-etcd, vfox-flutter, vfox-golang, vfox-gradle, vfox-groovy,
+vfox-java, vfox-kotlin, vfox-maven, vfox-nodejs, vfox-php, vfox-python, vfox-scala and vfox-zig.
+Fixtures: `detect-system-*`.
+
+On Windows, vfox 1.1.0 gives plugins an `io.popen` handle without `lines`, so the detection of
+vfox-java and vfox-golang, which read lines, fails: `plugin [Detect] method error: …: attempt to call a
+non-function object` with a traceback, on standard error, exit 1
+([version-fox/vfox#751](https://github.com/version-fox/vfox/pull/751) fixes it after 1.1.0). The
+application recognises it (`vfox.ErrDetectBrokenOnWindows`) and says to link the folder by hand.
+
+One find is linked with `vfox link <sdk>@<name> <path>`, with the name the person chooses, which may
+differ from the one that was found. vfox refuses a name of an installed version, and a linked one
+without `--force`, but vfox 1.1.0 links a name that an alias of the plugin has, and the alias no longer
+works (a later vfox refuses it). The application therefore checks the name against `vfox alias list
+<sdk>` first. `--yes` links everything that was found, without that check on 1.1.0.
+
+The application looks with every plugin that is added and may have the hook (a plugin whose files show
+none is not run), a few at once, and keeps what it found until a task, vfox or its configuration change
+it. It also looks for the commands that the [profiles](profiles.md#the-format) name (`commands`) on
+the PATH of the environment, to suggest the plugins that are not added: on the computer in the folders
+of PATH, in another environment with one shell script. It leaves out the files below `.vfox` and
+`.version-fox`, which vfox puts on PATH, on Windows the aliases of `Microsoft\WindowsApps`, which open
+the Store, on macOS the `java` and `javac` stand-ins without any JDK, and in a distribution of WSL the
+programs of the Windows drives.
 
 ### PATH order
 
@@ -388,11 +462,11 @@ State-changing commands run through the task queue, one at a time in each
 | Use (project)    | `vfox use --project <name>@<version>`                | project directory | Writes `.vfox.toml`, links `.vfox/sdks`, may edit `.gitignore`. |
 | Stop using       | `vfox unuse --global <name>`                         | `/`               | |
 | Remove from project | `vfox unuse --project <name>`                     | project directory | Takes the tool out of `.vfox.toml`, and its link out of `.vfox/sdks`. |
-| Link             | `vfox link <name>@<version> <path>`                  | `/`               | Uses the SDK at `path` (its `bin` directory) as `version`; `--force` repoints a linked version. Uninstalling removes the link only. |
-| Link detect      | `vfox link --detect <name> [--yes]`                  | `/`               | Lets the `Detect` hook of the plugin find SDKs (java, gradle, flutter, golang, python, maven, php, dart, kotlin, dotnet, cmake, erlang, etcd, groovy, zig, clang, elixir) and links them; `-y` links everything without asking. |
+| Link             | `vfox link <name>@<version> <path>`                  | `/`               | Uses the SDK at `path` (its `bin` directory) as `version`; `--force` repoints a linked version. Uninstalling removes the link only. vfox 1.1.0 does not check the name against the aliases, see [SDKs on the machine](#sdks-on-the-machine). |
+| Link detect      | `vfox link --detect <name> [--yes]`                  | `/`               | Lets the `Detect` hook of the plugin find [SDKs on the machine](#sdks-on-the-machine) and links them; `-y` links everything without asking. |
 | Alias set        | `vfox alias set <sdk> <alias> <version>`             | `/`               | Names an installed version, for example `java@j17`. |
 | Alias unset      | `vfox alias unset <sdk> <alias>`                     | `/`               | Removes the alias. |
-| Doctor adopt     | `vfox doctor --adopt [<sdk>[@<version>]]`            | `/`               | Records pre-receipt installs so drift can be detected later. |
+| Doctor adopt     | `vfox doctor --adopt [<sdk>[@<version>]]`            | `/`               | Writes the missing receipts of versions installed before vfox kept them, so that drift can be detected later. |
 | Add plugin       | `vfox add <name>`                                    | `/`               | |
 | Add from source  | `vfox add --source <url-or-path> [--alias <alias>] [<name>]` | `/`       | The name defaults to the plugin's own. Pass a copy of a local `.lua` file, see [the quirks](#known-quirks). |
 | Remove plugin    | `vfox remove --yes <name>`                           | `/`               | Also deletes every installed version. Without `--yes` it fails (`remove-without-yes`). |

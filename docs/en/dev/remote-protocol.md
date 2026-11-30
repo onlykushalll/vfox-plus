@@ -77,7 +77,7 @@ other environment has them under `/api/environments/<id>/`, with its ID URL-enco
 | `GET /api/environments` | The environments, the computer first, then those that the last [discovery](environments.md#discovery) found: `{environments, discovering}`. |
 | `POST /api/environments/refresh` | Look for them again (same-origin) and answer the list; `504` when that takes more than two minutes. |
 | `POST /api/environments/<id>/start` | Start an environment that does not run (same-origin), and answer the list once it runs. A failure answers `502` with `{"error": "…"}`; the computer and an unknown ID `404`. |
-| `/api/environments/<id>/inventory`, `…/sdks/<name>/…`, `…/projects`, `…/projects/install`, `…/scene`, `…/doctor`, `…/tasks`, `…/tasks/…`, `…/plugins`, `…/settings`, `…/config` | The route of that name below, of the environment. An unknown ID answers `404`. |
+| `/api/environments/<id>/inventory`, `…/sdks/<name>/…`, `…/projects`, `…/projects/install`, `…/scene`, `…/system`, `…/doctor`, `…/tasks`, `…/tasks/…`, `…/plugins`, `…/settings`, `…/config` | The route of that name below, of the environment. An unknown ID answers `404`. |
 
 An environment is
 `{id, kind, name, detail?, project?, running, starting?, vfox?}`, such as
@@ -117,7 +117,9 @@ answer:
 Field names follow the Go models (`core.InstalledSdk`, `core.AvailablePlugin`,
 `core.ConfigEntry`). `Marks` says what `vfox list` says about a version besides its name, left out
 where it says nothing: `LinkedTo`, the folder that a linked version points to, `CopyOf`, the version
-that a copy holds, and `Aliases`. `complete` reports whether all three sections finished
+that a copy holds, and `Aliases`. A configuration entry that holds a list or a table, such as
+`diagnostics.ignore`, `path.preserve` or `aliases`, has `"List": true` (left out otherwise): vfox
+cannot set it, so that a client offers to reset it only. `complete` reports whether all three sections finished
 within the load timeout (2 minutes). A section that failed to load, such as the
 registry while the machine is offline, is not tried again for 3 seconds, so that a
 request within that time answers the same failure. `activations` are the ways to
@@ -135,8 +137,7 @@ is `startup` (the command goes into `file`), `once` (run it once) or `script`
 | `GET /api/sdks/<name>/profile` | The profile of the plugin, see below. Plugins without one answer 404. |
 | `PUT /api/sdks/<name>/search` | Choose what the plugin lists: `{value}`, the value of a choice of its profile; the default of the plugin is a choice too, and an empty value means it. The application keeps the choice in the settings, so that it is what the plugin lists from now on, in every interface and after a restart. Answers `{value}`, the choice now. An unknown value and a body without a value answer 400, a plugin whose search takes no argument (and one without a profile) 404. |
 | `GET /api/sdks/<name>/aliases` | Version aliases (`vfox.VersionAlias[]`): `{sdk, alias, target, display}`. Timeouts answer 504. |
-| `GET /api/sdks/<name>/detect` | The installs of the machine that the plugin finds and vfox does not know yet, without linking any (see [the CLI contract](vfox-cli-contract.md#projects)): `[{version, path, note?}]`. A plugin that cannot look answers 404; vfox failures 502. Linking one is the task `link` with its `version` and `path`. |
-| `GET /api/doctor[?sdk=<name>[&version=<version>]]` | Health (`vfox.DoctorReport`): `{ok, findings: [{id, severity, sdk, version, message, hints, fix, ignored}]}`. Timeouts answer 504. |
+| `GET /api/sdks/<name>/detect` | The installs of the machine that the plugin finds and vfox does not know yet, without linking any (see [the CLI contract](vfox-cli-contract.md#sdks-on-the-machine)): `[{version, path, note?}]`. A plugin that cannot look answers 404; vfox failures 502, with `{"error": "…"}`. It looks anew each time, and [the SDKs of the system](#sdks-of-the-system) keep what it finds. Linking one is the task `link` with its `version` and `path`. |
 | `PUT /api/sdks/<name>/variables` | Set one environment variable that the profile lists: `{key, value}`, an empty value takes it away. A variable the plugin does not read, a value it does not take and a body without a key answer 400 with the reason, a plugin without a profile 404. The value joins the extra environment of the settings. A client shows a value that is among the variable's `unvetted` ones and asks before it sends it. |
 
 ### Plugin profiles
@@ -270,6 +271,87 @@ plugin of the registry, or a remote URL, as `source`, + optional `alias`; local 
 `linkDetect` (sdk, optional `yes`), `aliasSet` (sdk + alias + version),
 `aliasUnset` (sdk + alias), `doctorAdopt` (optional sdk + version). Unknown operations and missing fields answer 400.
 
+The application checks the name of a `link` first, which blocks while vfox answers: a name that vfox does not take
+(`latest`, or other characters than letters, digits, `.`, `_`, `+` and `-`), one that an alias of the plugin has
+(vfox 1.1.0 would link it and break the alias), one of an installed version, and one of a linked version without
+`force` answer 400 with the reason, in English. `linkDetect` with `yes` links all that is found without that check:
+a client links the finds one by one with `link`.
+
+## SDKs of the system
+
+`GET /api/system` (session) answers what the environment has besides the versions that vfox installed: what each
+added plugin finds (`vfox link --detect`, which links nothing) and the plugins that could be added, because
+commands of their SDKs are on the PATH of the environment (`mygo/state/system.go`). It waits for vfox to be checked as the other routes do, but not for the looks, which may take long: it
+starts, in the background, those that are needed and answers what is known now. The [events](#events) say `system`
+when more is known, and the client reads the answer again. `?refresh=true` looks for everything again, such as when
+the person asks to: a client sends it once, and reads without it afterwards.
+
+```json
+{"vfox": {"availability": "ready", "version": "1.1.0", "activations": []}, "scanning": true,
+ "plugins": [
+  {"plugin": "java", "state": "done", "checkedAt": "2026-11-30T09:00:00Z",
+   "found": [{"version": "21.0.4-ms", "path": "/opt/jdk-21", "note": "Microsoft JDK (LTS)"}],
+   "skipped": [{"version": "17.0.12", "reason": "linked", "path": "/opt/jdk-17", "existing": "17-system",
+                "message": "17.0.12: /opt/jdk-17 is already linked as 17-system"}]},
+  {"plugin": "golang", "state": "failed", "reason": "brokenOnWindows", "error": "…", "checkedAt": "…",
+   "found": [], "skipped": []},
+  {"plugin": "mvn2", "state": "unsupported", "found": [], "skipped": [], "checkedAt": "…"},
+  {"plugin": "nodejs", "state": "running", "found": [], "skipped": []}],
+ "suggestions": [{"plugin": "python", "commands": [{"name": "python3", "path": "/usr/bin/python3"}]}]}
+```
+
+- `vfox` is as in the [inventory](#inventory). Nothing is looked for unless `availability` is `ready` (an
+  [outdated](environments.md#vfox-in-an-environment) vfox is never asked, and an environment that is stopped is not
+  started), and `plugins` and `suggestions` are then empty.
+- `scanning` is true while looks run or wait. A few plugins look at once.
+- `error` says why the added plugins are not known, such as a failure of `vfox list`.
+- `plugins` are the added plugins, in the order of the inventory. A `state` is `pending` (waiting), `running`,
+  `done`, `unsupported` (the plugin cannot look: its SDKs are linked by hand) or `failed`. While a plugin looks
+  again, `found`, `skipped`, `error` and `reason` are those of the look before. `reason` is `brokenOnWindows` where
+  vfox 1.1.0 cannot run the detection of the plugin on Windows (java and golang): a client says so and offers to
+  link the folder by hand.
+- `found` are the installs that vfox can link, `skipped` those that vfox leaves out, with `reason` `installed` (a
+  version of that name is installed), `linked` (its folder is linked as `existing`, with its `path`), `alias` (an
+  alias of the name names `existing`) or `other`, and `message`, which is vfox's sentence.
+- `suggestions` are plugins that are not added although commands that their [profile](profiles.md) names are on
+  the PATH, with each command and where it is; a plugin that was added under an alias counts as added once its
+  files were read. Adding one is the task `add` with the name as `source`. They are found by looking at the files of
+  the PATH, in one script run in another environment.
+
+The application keeps what it found until something changes it: a task that changes versions or plugins marks the
+plugins that it touched as out of date, and the next request looks with them again; a change of the vfox executable,
+of its configuration or of the settings of the environment forgets everything.
+
+## Health
+
+`GET /api/doctor[?sdk=<name>[&version=<version>]]` (session) answers the health of vfox and of the installed SDKs,
+as `vfox doctor --json` says, without the findings about the process that asked (see
+[the CLI contract](vfox-cli-contract.md#health-aliases-and-linked-versions)). Timeouts answer 504, an outdated
+vfox 502.
+
+```json
+{"ok": false, "findings": [{"id": "sdk.drift", "severity": "warn", "sdk": "flutter", "version": "3.47.7-x64",
+  "message": "flutter@3.47.7-x64 has changed since vfox installed it (head: 9e4f1c0a6b7d… -> 7c1a2f9d0e8b…).",
+  "detail": {"head": "9e4f1c0a6b7d8e2f3a4b5c6d7e8f9a0b1c2d3e4f -> 7c1a2f9d0e8b4a6c5d3e2f1a0b9c8d7e6f5a4b3c"},
+  "hints": ["…"], "fix": ["vfox install --reinstall flutter@3.47.7-x64"], "ignored": false,
+  "action": "reinstall"}]}
+```
+
+A finding is `{id, severity, sdk, version, message, detail?, hints, fix, ignored, action, alias?}`; `severity` is
+`info`, `warn` or `error`, `detail` holds facts of the check, such as each changed fact of `sdk.drift` as
+`<was> -> <now>`, and `action` is what the application can do about it, the same in every interface
+(`vfox.DoctorFinding.Action`), run as a task:
+
+| `action` | Finding | Task |
+| --- | --- | --- |
+| `reinstall` | an installed version that changed (`sdk.drift`) or has no command (`sdk.payload-empty`) | `install` with `reinstall`. vfox removes the old copy first, so a download that fails leaves no version: say so before. |
+| `adopt` | `sdk.no-receipt` | `doctorAdopt` |
+| `unlink` | `sdk.link-dangling` | `uninstall`, which removes the link only |
+| `install` | `sdk.install-interrupted` | `install` |
+| `addPlugin` | `sdk.plugin-missing` | `add` with the name as `source` |
+| `unsetAlias` | `alias.dangling` | `aliasUnset` with `alias` |
+| `none` | the others, among them a linked SDK that changed, which vfox does not own and does not replace, `plugin.incompatible` (vfox is upgraded the way it was installed) and `path.shadowed` | the hints say what the person can do |
+
 ## Plugins
 
 `POST /api/plugins` (session, same-origin) adds a plugin from a JSON body
@@ -364,12 +446,14 @@ changes. Methods other than `GET` answer `405`.
 ## Events
 
 `GET /api/events` (session) is a server-sent-events stream. Messages are
-`event: <kind>` with a JSON payload, `{}` but for `inventory`, `vfox` and `projects` of another
+`event: <kind>` with a JSON payload, `{}` but for `inventory`, `vfox`, `projects` and `system` of another
 environment than the computer, which name it: `{"environment": "<id>"}`. The
 client refetches what changed. Kinds: `hello` (after connecting), `task`,
 `inventory`, `vfox`, `projects` (the projects of an environment, or what vfox says of one, changed),
-`environments` (the list of environments, or whether they are being looked for, changed) and `web` (the
-connections of other devices, or the seed of the [theme](#theme), changed). A
+`system` (what is known of the [SDKs of the system](#sdks-of-the-system) changed, which happens as each plugin
+ends its look, and when something puts what was found out of date), `environments` (the list of environments, or
+whether they are being looked for, changed) and `web` (the connections of other devices, or the seed of the
+[theme](#theme), changed). A
 `: ping` heartbeat comment every 25 seconds keeps proxies from closing idle
 connections.
 

@@ -56,7 +56,7 @@ vfox 运行在电脑上，以及电脑能进入的[运行环境](environments.md
 | `GET /api/environments` | 运行环境列表，电脑本身在前，其后是上一次[发现](environments.md#发现)找到的环境：`{environments, discovering}`。 |
 | `POST /api/environments/refresh` | 重新查找（需同源）并返回列表；超过两分钟返回 `504`。 |
 | `POST /api/environments/<id>/start` | 启动未运行的环境（需同源），运行后返回列表。失败返回 `502` 与 `{"error": "…"}`；电脑本身和未知 ID 返回 `404`。 |
-| `/api/environments/<id>/inventory`、`…/sdks/<name>/…`、`…/projects`、`…/projects/install`、`…/scene`、`…/doctor`、`…/tasks`、`…/tasks/…`、`…/plugins`、`…/settings`、`…/config` | 该环境中与下文同名路由相同的路由。未知 ID 返回 `404`。 |
+| `/api/environments/<id>/inventory`、`…/sdks/<name>/…`、`…/projects`、`…/projects/install`、`…/scene`、`…/system`、`…/doctor`、`…/tasks`、`…/tasks/…`、`…/plugins`、`…/settings`、`…/config` | 该环境中与下文同名路由相同的路由。未知 ID 返回 `404`。 |
 
 一个运行环境为 `{id, kind, name, detail?, project?, running, starting?, vfox?}`，例如 `{"id": "wsl:Ubuntu", "kind": "wsl", "name": "Ubuntu", "running": true, "vfox": {…}}`：`kind` 为 `local`、`wsl` 或 `container`；电脑本身的 `name` 为空，客户端称之为*这台电脑*；`detail` 是容器的镜像，前面带运行它的 Docker 所在发行版；`project` 是其项目文件夹；`vfox` 与[总览](#总览)中的相同，在有请求问过该环境的 vfox 后才出现。
 
@@ -81,7 +81,8 @@ vfox 运行在电脑上，以及电脑能进入的[运行环境](environments.md
 
 字段名沿用 Go 模型（`core.InstalledSdk`、`core.AvailablePlugin`、
 `core.ConfigEntry`）。`Marks` 是 `vfox list` 在版本名之外对版本的说明，没有可说的内容时省略：`LinkedTo` 是链接版本指向的文件夹，
-`CopyOf` 是副本所拷贝的版本，`Aliases` 是别名。`complete` 表示三节是否都在加载超时（2 分钟）内完成。加载失败的一节（如电脑离线时的插件源）3 秒内不再重试，其间的请求得到同一个失败。`activations` 是运行 vfox 的那台电脑上
+`CopyOf` 是副本所拷贝的版本，`Aliases` 是别名。保存列表或表格的配置项（如 `diagnostics.ignore`、`path.preserve` 与
+`aliases`）带 `"List": true`（否则省略）：vfox 无法设置它，客户端只提供重置。`complete` 表示三节是否都在加载超时（2 分钟）内完成。加载失败的一节（如电脑离线时的插件源）3 秒内不再重试，其间的请求得到同一个失败。`activations` 是运行 vfox 的那台电脑上
 各 shell [激活 vfox](vfox-cli-contract.md#激活-shell) 的方法，该用户的 shell 排在最前（`vfox.Activation`）：`kind`
 为 `startup`（命令写入 `file`）、`once`（运行一次）或 `script`（命令给出 `url` 处脚本应放入的目录）。
 
@@ -94,8 +95,7 @@ vfox 运行在电脑上，以及电脑能进入的[运行环境](environments.md
 | `GET /api/sdks/<name>/profile` | 插件的配置档案，见下。没有档案的插件回答 404。 |
 | `PUT /api/sdks/<name>/search` | 选择插件列出什么：`{value}`，档案里某个选择项的值；插件的默认值也是一个选择，空值即默认值。应用把选择保存在设置里，从此插件列出的就是它，各个界面一致，重启后仍在。回答 `{value}`，即现在的选择。未知的值与没有 value 的请求体回答 400，搜索不带参数的插件（以及没有档案的插件）回答 404。 |
 | `GET /api/sdks/<name>/aliases` | 版本别名（`vfox.VersionAlias[]`）：`{sdk, alias, target, display}`。超时回答 504。 |
-| `GET /api/sdks/<name>/detect` | 插件找到、vfox 还不知道的本机安装，不链接任何东西（见 [CLI 契约](vfox-cli-contract.md#项目)）：`[{version, path, note?}]`。不能查找的插件回答 404；vfox 失败 502。链接其中一个是带其 `version` 与 `path` 的 `link` 任务。 |
-| `GET /api/doctor[?sdk=<name>[&version=<version>]]` | 健康检查（`vfox.DoctorReport`）：`{ok, findings: [{id, severity, sdk, version, message, hints, fix, ignored}]}`。超时回答 504。 |
+| `GET /api/sdks/<name>/detect` | 插件找到、vfox 还不知道的本机安装，不链接任何东西（见 [CLI 契约](vfox-cli-contract.md#机器上的-sdk)）：`[{version, path, note?}]`。不能查找的插件回答 404；vfox 失败 502 与 `{"error": "…"}`。每次都重新查找，[系统里的 SDK](#系统里的-sdk) 保留结果。链接其中一个是带其 `version` 与 `path` 的 `link` 任务。 |
 | `PUT /api/sdks/<name>/variables` | 设置档案里列出的一个环境变量：`{key, value}`，值为空即取消。插件不读取的变量、它不接受的值与没有 key 的请求体回答 400 并附原因，没有档案的插件回答 404。值会加入设置里的额外环境。值在变量的 `unvetted` 列表里时，客户端先展示并询问，再发送。 |
 
 ### 插件配置档案
@@ -213,6 +213,74 @@ vfox 进程运行时另持所在环境的跨进程文件锁（设置旁，电脑
 `linkDetect`（sdk，可选 `yes`）、`aliasSet`（sdk + alias + version）、
 `aliasUnset`（sdk + alias）、`doctorAdopt`（可选 sdk + version）。未知操作与缺字段回答 400。
 
+应用先检查 `link` 的名称（vfox 回答期间会等待）：vfox 不接受的名称（`latest`，或字母、数字、`.`、`_`、`+`、`-` 以外的字符）、
+插件别名占用的名称（vfox 1.1.0 会照样链接并让别名失效）、已安装版本的名称，以及不带 `force` 时链接版本的名称，回答 400
+并用英文说明原因。带 `yes` 的 `linkDetect` 链接找到的全部，没有这项检查：客户端用 `link` 逐个链接发现的安装。
+
+## 系统里的 SDK
+
+`GET /api/system`（会话）回答环境里 vfox 安装的版本之外有什么：每个已添加插件找到的安装（`vfox link --detect`，不链接任何
+东西），以及因为 SDK 的命令在环境 PATH 上而可以添加的插件（`mygo/state/system.go`）。它像其他路由一样等待 vfox 检查
+完成，但不等查找（可能很久）：它在后台开始需要的查找，回答当前已知的内容。知道得更多时[事件](#事件)说 `system`，客户端
+再读一次。`?refresh=true` 全部重新查找，用于用户要求时：客户端发一次，之后读取不带它。
+
+```json
+{"vfox": {"availability": "ready", "version": "1.1.0", "activations": []}, "scanning": true,
+ "plugins": [
+  {"plugin": "java", "state": "done", "checkedAt": "2026-11-30T09:00:00Z",
+   "found": [{"version": "21.0.4-ms", "path": "/opt/jdk-21", "note": "Microsoft JDK (LTS)"}],
+   "skipped": [{"version": "17.0.12", "reason": "linked", "path": "/opt/jdk-17", "existing": "17-system",
+                "message": "17.0.12: /opt/jdk-17 is already linked as 17-system"}]},
+  {"plugin": "golang", "state": "failed", "reason": "brokenOnWindows", "error": "…", "checkedAt": "…",
+   "found": [], "skipped": []},
+  {"plugin": "mvn2", "state": "unsupported", "found": [], "skipped": [], "checkedAt": "…"},
+  {"plugin": "nodejs", "state": "running", "found": [], "skipped": []}],
+ "suggestions": [{"plugin": "python", "commands": [{"name": "python3", "path": "/usr/bin/python3"}]}]}
+```
+
+- `vfox` 同[总览](#总览)。只有 `availability` 为 `ready` 时才查找（[过旧](environments.md#运行环境中的-vfox)的 vfox 从不
+  被询问，停止的环境不会被启动），否则 `plugins` 与 `suggestions` 为空。
+- `scanning` 表示还有查找在运行或排队。同时只有少数插件在查找。
+- `error` 说明为什么不知道已添加的插件，例如 `vfox list` 失败。
+- `plugins` 是已添加插件，按清单顺序。`state` 为 `pending`（排队）、`running`、`done`、`unsupported`（插件不能查找：它的
+  SDK 手动链接）或 `failed`。插件重新查找时，`found`、`skipped`、`error` 与 `reason` 是上一次的结果。vfox 1.1.0 在
+  Windows 上无法运行某插件（java 与 golang）的探测时，`reason` 为 `brokenOnWindows`：客户端说明情况并提供手动链接目录。
+- `found` 是 vfox 可以链接的安装，`skipped` 是 vfox 略过的，`reason` 为 `installed`（同名版本已安装）、`linked`（目录已
+  链接为 `existing`，带 `path`）、`alias`（同名别名指向 `existing`）或 `other`，`message` 是 vfox 的原话。
+- `suggestions` 是尚未添加、但其[档案](profiles.md)列出的命令在 PATH 上的插件，带每个命令及位置；用别名添加的插件在读过
+  它的文件后算作已添加。添加它是以名称为 `source` 的 `add` 任务。查找方式是查看 PATH 的文件，在其他环境里用一段脚本。
+
+应用保留查到的结果，直到有变化：改变版本或插件的任务把涉及的插件标为过期，下一次请求用它们重新查找；vfox 可执行文件、
+其配置或环境设置变化时全部丢弃。
+
+## 健康检查
+
+`GET /api/doctor[?sdk=<name>[&version=<version>]]`（会话）回答 vfox 与已安装 SDK 的健康状况，即 `vfox doctor --json`
+的结果，去掉关于发问进程的检查项（见 [CLI 契约](vfox-cli-contract.md#健康别名与链接版本)）。超时回答 504，过旧的
+vfox 回答 502。
+
+```json
+{"ok": false, "findings": [{"id": "sdk.drift", "severity": "warn", "sdk": "flutter", "version": "3.47.7-x64",
+  "message": "flutter@3.47.7-x64 has changed since vfox installed it (head: 9e4f1c0a6b7d… -> 7c1a2f9d0e8b…).",
+  "detail": {"head": "9e4f1c0a6b7d8e2f3a4b5c6d7e8f9a0b1c2d3e4f -> 7c1a2f9d0e8b4a6c5d3e2f1a0b9c8d7e6f5a4b3c"},
+  "hints": ["…"], "fix": ["vfox install --reinstall flutter@3.47.7-x64"], "ignored": false,
+  "action": "reinstall"}]}
+```
+
+检查项为 `{id, severity, sdk, version, message, detail?, hints, fix, ignored, action, alias?}`；`severity` 为 `info`、
+`warn` 或 `error`，`detail` 是检查看到的事实（如 `sdk.drift` 的每个变化事实 `<原值> -> <现值>`），`action` 是应用能为它
+做什么，各界面一致（`vfox.DoctorFinding.Action`），以任务执行：
+
+| `action` | 检查项 | 任务 |
+| --- | --- | --- |
+| `reinstall` | 已安装版本变了（`sdk.drift`）或没有命令（`sdk.payload-empty`） | 带 `reinstall` 的 `install`。vfox 先删掉旧副本，下载失败会让版本消失：执行前要说明。 |
+| `adopt` | `sdk.no-receipt` | `doctorAdopt` |
+| `unlink` | `sdk.link-dangling` | `uninstall`，只删链接 |
+| `install` | `sdk.install-interrupted` | `install` |
+| `addPlugin` | `sdk.plugin-missing` | 以名称为 `source` 的 `add` |
+| `unsetAlias` | `alias.dangling` | 带 `alias` 的 `aliasUnset` |
+| `none` | 其他，包括变化了的链接版本（vfox 不拥有它，不会替换）、`plugin.incompatible`（vfox 按安装方式升级）与 `path.shadowed` | `hints` 说明用户能做什么 |
+
 ## 插件
 
 `POST /api/plugins`（会话，需同源）从 JSON 体 `{source, alias?}`（仅远端 URL）
@@ -296,8 +364,9 @@ vfox 得到上传内容的一份副本，放在该环境中 vfox 临时目录下
 ## 事件
 
 `GET /api/events`（会话）是 server-sent-events 流。消息为 `event: <kind>` 加 JSON 负载：除电脑之外运行环境的
-`inventory`、`vfox` 与 `projects` 带 `{"environment": "<id>"}` 外，都是 `{}`。客户端按类型重拉变化的内容。类型：`hello`
+`inventory`、`vfox`、`projects` 与 `system` 带 `{"environment": "<id>"}` 外，都是 `{}`。客户端按类型重拉变化的内容。类型：`hello`
 （连接后）、`task`、`inventory`、`vfox`、`projects`（某运行环境的项目或 vfox 对其中一个的回答变了）、
+`system`（对[系统里的 SDK](#系统里的-sdk) 的了解变了：每个插件查完时，以及有变化使结果过期时）、
 `environments`（运行环境列表或是否正在查找变了）、`web`（其他设备的连接或[配色](#配色)的种子色变了）。
 每 25 秒 `: ping` 心跳注释，防止代理掐掉空闲连接。
 

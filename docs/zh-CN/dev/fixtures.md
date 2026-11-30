@@ -92,7 +92,8 @@ tab 与换行外的控制字符写成 `\x` 加两位小写十六进制（回车�
 | `config` | stdout | 每条 `key = value`，按输出顺序。 |
 | `finalProgress` | stderr 行 | 末个下载进度（0–1），无则 `null`。 |
 | `error` | stdout + stderr | 展示给用户的一行错误摘要。 |
-| `doctor` | stdout | `vfox doctor --json` 的 `ok`、`count` 与 `findings`。 |
+| `doctor` | stdout | `vfox doctor --json` 的 `ok`、`count` 与 `findings`，每项带它有的 `detail` 与应用的 `action`。 |
+| `detect` | stdout | `vfox link --detect` 的 `found`（`version`、`path`、`note`）与 `skipped`（`version`、`reason`、`existing`，vfox 说出时带 `path`）。 |
 | `aliases` | stdout | 每个别名的 `sdk`、`alias` 与 `target`。 |
 | `versionDetail` | stdout | `vfox info --json` 的 `name`、`version`、`installed`、`origin`、`target` 与 `home`。 |
 
@@ -125,6 +126,15 @@ tab 与换行外的控制字符写成 `\x` 加两位小写十六进制（回车�
 
 `vfxtool capture -plugins` 为 profile 里尚无捕获的八个插件补上捕获：etcd、Erlang/OTP、Deno、Groovy、Scala、Zig、clang 与 Elixir。每个插件捕获 `search-<插件>` 与 `info-<插件>`；另捕获它们那台机器的 `list-plugins` 与 `current-plugins`：Erlang/OTP 29.1.2 正在用，clang 23.1.6 与 etcd 3.7.4 也已安装。每个插件都从 `VFOX_PLUGIN_ZIPS` 指定的 zip（`<目录>/vfox-<插件>.zip`）添加，即 profile 所跟随的发行版。该模式把这些捕获加到已有的夹具里，其余保持不变。设置了 `VFOX_PLUS_FAKE_INVENTORY=plugins` 时，假 vfox 为 `list` 与 `current` 返回那台机器的输出；端到端场景 `plugins` 需要它。`cases.json` 记录它们的期望值。
 
+## 一台有自带 SDK 的机器
+
+名为 `*-system` 的捕获来自一台装着并非由它安装的 SDK 的机器上的 vfox 1.1.0：`list-system`、`current-system`、
+`doctor-json-system` 与 `doctor-json-system-not-activated`（一个自己升级过的 Flutter、一个变化了的链接版本、一个没有
+收据的版本和一个目录已不存在的链接），以及 java、flutter、golang、nodejs 与 maven 的 `detect-system-<插件>`
+（找到的与略过的安装）和插件不能查找的 mvn2。`vfxtool capture` 不生成它们：它们是在 Linux 用户命名空间里用一次性的
+主目录（`/home/u`）、`/opt` 下的 SDK 以及专门写的小插件（钩子返回安装与 vfox 比较的提交）采集的。每个文件都是
+vfox 打印的原样，转义方式相同。
+
 ## 跟进 vfox 新版
 
 1. 装新版 vfox 跑 `vfxtool capture`。需联网，约一分钟，写入 `vfox-<版本>/`。
@@ -138,7 +148,9 @@ tab 与换行外的控制字符写成 `\x` 加两位小写十六进制（回车�
 
 `vfxtool fake-vfox` 对 GUI 表现得像 vfox 1.1.0：只读命令用 `vfox-1.1.0/`（或
 `VFOX_PLUS_FIXTURES`）捕获回答，假装在标准错误打进度条安装版本，无 hook 环境跑
-`vfox use` 即按 vfox 失败。端到端工具把 vfxtool 二进制复制为 `vfox` 文件安装：
+`vfox use` 即按 vfox 失败。`VFOX_PLUS_FAKE_INVENTORY` 选择它扮演的机器：`profiles`、`python`、`plugins` 或
+`system`（[有自带 SDK 的机器](#一台有自带-sdk-的机器)，回放它的 `link --detect` 与 `doctor --json`）；不设时
+`link --detect` 找不到任何新东西。端到端工具把 vfxtool 二进制复制为 `vfox` 文件安装：
 以该文件名执行即回答 vfox 命令而非跑子命令（见 `cmd/vfxtool`）。它还检查 CLI 契约
 对调用者的要求：`NO_COLOR=1`、无激活 shell 的 `__VFOX_PID`、非项目命令工作目录 `/`。
 无状态。端到端测试用它不碰真实 vfox 试应用，端到端测试与 `vfxtool measure` 都用。

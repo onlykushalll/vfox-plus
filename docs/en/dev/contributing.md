@@ -326,7 +326,12 @@ an address of the kind that a home network has, the same at every run and the ad
 a sandbox that has no network, and so no address of its own, still has one to pair a phone with. It can be
 told environments that are not there, too: `VFOX_PLUS_E2E_ENVIRONMENTS`, a JSON array (see
 [`mygo/environments_e2e.go`](../../../mygo/environments_e2e.go)), makes each of them run the fake vfox on
-this computer. The fake vfox and the folders of the projects of the pictures are in `vfox-plus-demo` in the
+this computer. So that no picture depends on the programs of the machine, it finds no command on the PATH
+for the plugins that could be added, but those that `VFOX_PLUS_E2E_COMMANDS` lists, such as
+`python3=/usr/bin/python3,go=/usr/local/go/bin/go`
+([`mygo/commands_e2e.go`](../../../mygo/commands_e2e.go)); and
+`VFOX_PLUS_FAKE_INVENTORY=system` plays a machine with SDKs of its own, which the plugins find and
+`vfox doctor` has findings about (see [the fake vfox](fixtures.md#the-fake-vfox)). The fake vfox and the folders of the projects of the pictures are in `vfox-plus-demo` in the
 temporary directory, so that the pictures show the same paths at every run; the command refuses to start
 while that folder is there already.
 

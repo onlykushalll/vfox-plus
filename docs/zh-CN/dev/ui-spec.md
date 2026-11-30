@@ -203,7 +203,7 @@ fade through。完全没有插件时列表（此时是 `sdksEmptyTitle` 与它�
 
 机器上已有的 SDK 可以链接进来，不必下载。能查找这类安装的插件（插件文件没有表明它不能；见
 [插件配置档案](profiles.md#档案从哪里来)），向 vfox 查询但不链接任何东西（`vfox link --detect <插件>`，见
-[CLI 契约](vfox-cli-contract.md#项目)）：查找时显示 `detectLoading`，之后每个安装列出版本、路径与说明，并带 `detectLink`，
+[CLI 契约](vfox-cli-contract.md#机器上的-sdk)）：查找时显示 `detectLoading`，之后每个安装列出版本、路径与说明，并带 `detectLink`，
 排队 `vfox link <插件>@<版本> <路径>`；没有时 `detectNone`，插件说自己不能查找时 `detectUnsupported`。
 
 - 没有任何已安装版本的插件页面上，在 `detectTitle` 下，带刷新按钮，找不到时带 `detectChooseFolder`。

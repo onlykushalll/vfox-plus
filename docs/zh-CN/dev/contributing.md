@@ -236,7 +236,10 @@ Ubuntu 默认壁纸而非裸 X 的黑色。它对着假 vfox 把端到端构建�
 显示的是 `192.168.1.20`：家用网络常见的那种地址，每次运行都一样，也不属于任何一台机器；没有网络、因而没有
 自己地址的沙箱，也就有了一个可以给手机配对的地址。它也可以被告知实际不存在的运行环境：`VFOX_PLUS_E2E_ENVIRONMENTS`
 是一个 JSON 数组（见 [`mygo/environments_e2e.go`](../../../mygo/environments_e2e.go)），其中每个环境都在这台电脑上
-运行假 vfox。图里的假 vfox 与项目文件夹放在临时目录下的 `vfox-plus-demo` 里，所以每次运行图里显示的路径都一样；
+运行假 vfox。为了让图片不依赖机器上的程序，它在 PATH 上不查找任何用于推荐插件的命令，只认 `VFOX_PLUS_E2E_COMMANDS`
+列出的命令，如 `python3=/usr/bin/python3,go=/usr/local/go/bin/go`
+（[`mygo/commands_e2e.go`](../../../mygo/commands_e2e.go)）；`VFOX_PLUS_FAKE_INVENTORY=system` 扮演一台有自带 SDK 的
+机器，插件能找到它们，`vfox doctor` 对它们有检查项（见[假 vfox](fixtures.md#假-vfox)）。图里的假 vfox 与项目文件夹放在临时目录下的 `vfox-plus-demo` 里，所以每次运行图里显示的路径都一样；
 这个文件夹已经存在时，命令拒绝启动。
 
 要多拍一张，就在 `shared/tooling/internal/screenshots/screenshots.go` 里该运行的函数

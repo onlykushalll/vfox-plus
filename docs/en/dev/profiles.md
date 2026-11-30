@@ -104,6 +104,16 @@ every one). The platform is the one that vfox runs on.
 | `guide` | A few sentences on the version names |
 | `tips` | What is good to know before the first install |
 | `docs` | Documentation: `{title, url}`, where `url` is an `https://` address or one by language |
+| `commands` | The commands that the SDK of the plugin brings, such as `["java", "javac"]`: where one is on the PATH of an environment without the plugin, the application suggests to add it ([suggestions](#suggestions)). Each is the name of a file without folders and without the extension of Windows, such as `python3` |
+
+### Suggestions
+
+An interface can suggest the plugins that are not added whose `commands` it finds on the PATH of an
+environment, besides the SDKs that the added plugins find (see [SDKs on the
+machine](vfox-cli-contract.md#sdks-on-the-machine)). The lookup only reads the file system and
+leaves out the files of vfox itself and the stand-ins of Windows and macOS for programs that are not
+installed. A plugin of one of the profiles of the application, of its online directory or of the
+user is suggested; a plugin that is added under another name counts as added.
 
 ### Variables
 

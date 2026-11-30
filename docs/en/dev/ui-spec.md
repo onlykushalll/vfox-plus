@@ -319,7 +319,7 @@ An SDK that is already on the machine is linked instead of downloaded. For a plu
 can find such installs (its files do not show that it cannot; see
 [profiles](profiles.md#where-profiles-come-from)), vfox is asked for them without linking
 any (`vfox link --detect <plugin>`, see
-[the CLI contract](vfox-cli-contract.md#projects)): `detectLoading` while it looks, then
+[the CLI contract](vfox-cli-contract.md#sdks-on-the-machine)): `detectLoading` while it looks, then
 each install with its version, path and note and `detectLink`, which queues
 `vfox link <plugin>@<version> <path>`; `detectNone` without any, and
 `detectUnsupported` for a plugin that says that it cannot look.

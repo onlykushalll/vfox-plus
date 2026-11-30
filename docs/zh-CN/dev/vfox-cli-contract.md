@@ -236,7 +236,9 @@ vfox 1.1.0 的键：
 
 `vfox config <键> <值>` 设值，`vfox config --unset <键>` 重置。
 1.1.0 起只写被设置的键。非法值按 vfox 消息失败，如 `cache.availableHookDuration: time: invalid duration "notaduration"`（夹具
-`config-set-invalid-duration`）。设 section、列表或表格为键会失败；删不存在的键成功且不重写文件。未知键**静默成功**（exit code 0），故只提供
+`config-set-invalid-duration`）。设 section、列表或表格为键会失败（`aliases holds a list or a table, which
+cannot be set from the command line: edit …`），所以 `diagnostics.ignore`、`path.preserve` 与 `aliases`
+只能重置：解析器把它们（以及任何打印成 `[…]` 或 `map[…]` 的值）标记为列表，界面不为它们提供输入框。删不存在的键成功且不重写文件。未知键**静默成功**（exit code 0），故只提供
 `--list` 打印过的键。夹具：`config-list`、`config-set`、`config-get`。
 
 ### 健康、别名与链接版本
@@ -248,12 +250,36 @@ $ vfox alias list
 java@j17 -> java@17.0.9-tem
 ```
 
-`vfox doctor [--json] [<sdk>[@<版本>]]` 检查 vfox 与已安装的 SDK：`path.shadowed`、`sdk.drift`、
-`sdk.link-dangling`、`sdk.payload-empty`、`sdk.no-receipt`、`sdk.plugin-missing`、`alias.dangling` 等。
+`vfox doctor [--json] [<sdk>[@<版本>]]` 检查 vfox 与已安装的 SDK。
 给人看的输出是 `No problems found.` 或 `Found … errors, … warnings and … notices.`，每个发现带 `fix:`；
-`--json` 回答 `{"ok": bool, "findings": [{id, severity, sdk, version, message, hints, fix, ignored}]}`，
-仅未忽略的 error 才以 1 退出，报告照样写在标准输出。所以应用在退出码为 0 或 1 时都读取报告；其他退出码，
-或退出码 1 却没有报告，才算失败。`--adopt` 记录收据出现前的安装，以后能查漂移。
+`--json` 回答 `{"ok": bool, "findings": [{id, severity, sdk, version, message, detail, hints, fix, ignored}]}`
+（`sdk`、`version`、`detail`、`hints`、`fix` 与 `ignored` 为空时省略），仅未忽略的 error 才以 1 退出，报告照样写在
+标准输出。所以应用在退出码为 0 或 1 时都读取报告；其他退出码，或退出码 1 却没有报告，才算失败。`--adopt` 只补写
+缺失的收据（收据出现前安装的版本），以后能查漂移。
+
+vfox 1.1.0 的检查项、`detail` 里的事实，以及应用对每一项能做什么（`vfox.DoctorFinding.Action`，各界面一致）：
+
+| ID | 级别 | `detail` | `fix` | 操作 |
+| --- | --- | --- | --- | --- |
+| `sdk.drift` | 安装的为 `warn`，链接的为 `info` | 每个变化的事实：`{"head": "<原值> -> <现值>"}`（插件读不出时现值为空） | `vfox install --reinstall <sdk>@<版本>`；链接版本没有，因为 vfox 不拥有它 | 重装；链接版本无操作 |
+| `sdk.no-receipt` | `info` | | `vfox doctor --adopt <sdk>@<版本>` | 收编 |
+| `sdk.fingerprint-failed` | `warn` | | | 无 |
+| `sdk.link-dangling` | `error` | `{"target": "<目录>"}` | `vfox uninstall <sdk>@<版本>` | 取消链接 |
+| `sdk.payload-empty` | `error`，目录在时为 `warn` | `{"directories": "…"}` | 缺命令的安装版本给 `vfox install --reinstall …`；其他情况没有 | 有该 `fix` 时重装；否则无 |
+| `sdk.envkeys-failed` | `error` | | | 无 |
+| `sdk.install-interrupted` | `warn` | | `vfox install <sdk>@<版本>` | 安装 |
+| `sdk.plugin-missing` | `warn` | | `vfox add <sdk>` | 添加插件 |
+| `plugin.incompatible` | `warn` | | `vfox upgrade` | 无：vfox 按其安装方式升级 |
+| `alias.dangling` | `warn` | | `vfox alias unset <sdk> <别名>` | 删除别名 |
+| `path.shadowed` | `warn`，有意保留在前时为 `info` | `directory`、`commands`、`winner`、`source` | | 无 |
+| `path.unusable`（1.1.0 之后） | `error` 或 `warn` | `path` | | 无 |
+
+只有带 `Fingerprint` 钩子的插件会漂移：vfox-flutter 记录检出的提交（`head`），`flutter upgrade` 会移动它；
+vfox-gradle 记录启动器 jar（`launcher`）。vfox 重装前先删掉旧副本，所以下载失败的重装会让这个版本消失；界面在执行前
+说明这一点。`diagnostics.ignore` 屏蔽某项，之后它是 `ignored`。
+
+应用在总览展示时读取报告；读过之后，在任务结束、vfox 可执行文件或其配置变化、刷新时，以及窗口获得焦点或应用恢复时
+发现报告超过期望的时效时重读。它从不向过旧的 vfox 要报告。
 
 应用在未激活的 shell 里运行 vfox（见[环境](#环境)），所以 vfox 总会发现 `path.not-activated`：Linux、macOS 上是 `error` 且退出码为 1，Windows 上是 `warn`。它说的是发问的进程，而不是用户的终端（总览另有激活命令给用户看），所以应用去掉它，再按剩下的结果重新得出 `ok`。夹具：`doctor` 与 `doctor-json`（在已激活的 shell 里）、`doctor-json-not-activated`（应用运行时的情况）。CI 在 Linux、macOS 与 Windows 上用真实的 vfox 运行健康检查（[`activation_integration_test.go`](../../../mygo/core/vfox/activation_integration_test.go)）。
 
@@ -279,17 +305,50 @@ java = { version = "21-tem" }
 这样的工具即缺失。对它，应用提供写法只写一部分或用别名指到的已安装版本（`21` 指 `21.0.8`）供项目使用；没有时提供
 `vfox install --yes <插件>@<版本>`，它会先添加缺少的插件。应用从不运行 `vfox install --all`。
 
+### 机器上的 SDK
+
 机器上已有的安装用不带 `--yes` 的 `vfox link --detect <sdk>` 列出，不链接任何东西；因为没有人能确认，它以 1 退出：
 
 ```console
 $ vfox link --detect java
+Skipping 17.0.12: /opt/jdk-17 is already linked as 17-system
+Skipping 21.0.12.1+1-tem: a version of that name is already installed
 Found:
-  java@21  /usr/lib/jvm/java-21  (Temurin (LTS))
+  java@21.0.4-ms  /opt/jdk-21  (Microsoft JDK (LTS))
 Use the -y flag to link what was found in non-interactive environments
 ```
 
-最后一行写到标准错误。每个安装是 `<sdk>@<版本>`、两个空格、路径（可以含空格和括号），可选地再跟两个空格和括号里的说明。
-没有 `Detect` 钩子的插件会说它 `cannot detect SDKs installed elsewhere`。没有新发现时 vfox 以 0 退出。
+最后一行写到标准错误，其他行写到标准输出。插件的 `Detect` 钩子找到安装；vfox 把它已经知道的略过，在 `Found:` 之前
+每个写一行 `Skipping`：
+
+| 行 | 原因 |
+| --- | --- |
+| `Skipping <名称>: a version of that name is already installed` | 已安装 |
+| `Skipping <名称>: <路径> is already linked as <版本>` | 已链接 |
+| `Skipping <名称>: an alias of that name already points to <版本>`（1.1.0 之后） | 别名 |
+
+提供的每个安装是 `<sdk>@<名称>`（vfox 用小写写 SDK 名）、两个空格、路径（可以含空格和括号），可选地再跟两个空格和
+括号里的说明。没有新发现时 vfox 说 `No new <sdk> installations found.` 并以 0 退出，之前可能有 `Skipping` 行。没有
+`Detect` 钩子的插件会说 `<sdk>: the plugin cannot detect SDKs installed elsewhere` 并以 1 退出。插件返回的名称都是
+vfox 接受的名称（`^[A-Za-z0-9][A-Za-z0-9._+-]*$`，且不是 `latest`）。version-fox 组织的插件中带这个钩子的有
+vfox-clang、vfox-cmake、vfox-dart、vfox-deno、vfox-dotnet、vfox-elixir、vfox-erlang、vfox-etcd、vfox-flutter、
+vfox-golang、vfox-gradle、vfox-groovy、vfox-java、vfox-kotlin、vfox-maven、vfox-nodejs、vfox-php、vfox-python、
+vfox-scala 与 vfox-zig。夹具：`detect-system-*`。
+
+在 Windows 上，vfox 1.1.0 给插件的 `io.popen` 句柄没有 `lines`，所以按行读取的 vfox-java 与 vfox-golang 探测会
+失败：`plugin [Detect] method error: …: attempt to call a non-function object`，带回溯，写到标准错误，退出码 1
+（[version-fox/vfox#751](https://github.com/version-fox/vfox/pull/751) 在 1.1.0 之后修复）。应用识别这个错误
+（`vfox.ErrDetectBrokenOnWindows`），说明情况并让用户手动链接目录。
+
+单个发现用 `vfox link <sdk>@<名称> <路径>` 链接，名称由用户决定，可以与找到的名称不同。vfox 拒绝已安装版本的名称，
+链接版本的名称则要 `--force`；但 vfox 1.1.0 会链接插件别名占用的名称，别名随即失效（更新的 vfox 会拒绝）。所以应用先
+对照 `vfox alias list <sdk>` 检查名称。`--yes` 链接找到的全部，1.1.0 上没有这项检查。
+
+应用用每个可能带这个钩子的已添加插件查找（文件表明没有钩子的插件不运行），一次几个，结果保留到任务、vfox 或其配置
+改变它为止。它还在环境的 PATH 上查找[配置档案](profiles.md#格式)列出的命令（`commands`），推荐尚未添加的插件：在本机上
+查 PATH 各目录，在其他环境里用一段 shell 脚本查。它忽略 vfox 放进 PATH 的 `.vfox` 与 `.version-fox` 之下的文件、
+Windows 上打开应用商店的 `Microsoft\WindowsApps` 别名、macOS 上没有任何 JDK 时的 `java` 与 `javac` 占位程序，以及
+WSL 发行版里 Windows 盘上的程序。
 
 ### PATH 顺序
 
@@ -311,11 +370,11 @@ Use the -y flag to link what was found in non-interactive environments
 | 使用（项目） | `vfox use --project <名称>@<版本>` | 项目目录 | 写 `.vfox.toml`，链接 `.vfox/sdks`，可改 `.gitignore`。 |
 | 停止使用 | `vfox unuse --global <名称>` | `/` | |
 | 从项目中移除 | `vfox unuse --project <名称>` | 项目目录 | 从 `.vfox.toml` 删除这个工具，并删除它在 `.vfox/sdks` 里的链接。 |
-| 链接 | `vfox link <名称>@<版本> <路径>` | `/` | 把 `<路径>` 的 SDK（它的 `bin` 目录）作为 `<版本>` 使用；`--force` 让链接版本指向别处。卸载只删链接。 |
-| 链接探测 | `vfox link --detect <名称> [--yes]` | `/` | 让插件的 `Detect` 钩子寻找 SDK（java、gradle、flutter、golang、python、maven、php、dart、kotlin、dotnet、cmake、erlang、etcd、groovy、zig、clang、elixir）并链接；`-y` 不问就链接全部。 |
+| 链接 | `vfox link <名称>@<版本> <路径>` | `/` | 把 `<路径>` 的 SDK（它的 `bin` 目录）作为 `<版本>` 使用；`--force` 让链接版本指向别处。卸载只删链接。vfox 1.1.0 不对照别名检查名称，见[机器上的 SDK](#机器上的-sdk)。 |
+| 链接探测 | `vfox link --detect <名称> [--yes]` | `/` | 让插件的 `Detect` 钩子寻找[机器上的 SDK](#机器上的-sdk) 并链接；`-y` 不问就链接全部。 |
 | 设置别名 | `vfox alias set <sdk> <alias> <version>` | `/` | 命名已安装版本，如 `java@j17`。 |
 | 删除别名 | `vfox alias unset <sdk> <alias>` | `/` | 删除别名。 |
-| 收编旧安装 | `vfox doctor --adopt [<sdk>[@<版本>]]` | `/` | 记录收据出现前的安装，以后能查漂移。 |
+| 收编旧安装 | `vfox doctor --adopt [<sdk>[@<版本>]]` | `/` | 给收据出现前安装的版本补写缺失的收据，以后能查漂移。 |
 | 添加插件 | `vfox add <名称>` | `/` | |
 | 从来源添加 | `vfox add --source <URL或路径> [--alias <别名>] [<名称>]` | `/` | 名称默认插件自带名。本地 `.lua` 传拷贝，见[已知问题](#已知问题)。 |
 | 移除插件 | `vfox remove --yes <名称>` | `/` | 连同全部已安装版本删除。无 `--yes` 失败（`remove-without-yes`）。 |

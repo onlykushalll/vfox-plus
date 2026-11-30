@@ -100,7 +100,8 @@ Expected results by parser:
 | `config`        | stdout           | Every `key = value` entry, in output order.                               |
 | `finalProgress` | stderr lines     | The last download progress (0–1) found, or `null` if there is none.       |
 | `error`         | stdout + stderr  | The one-line error summary shown to users.                                |
-| `doctor`        | stdout           | `ok`, `count` and `findings` of `vfox doctor --json`.                     |
+| `doctor`        | stdout           | `ok`, `count` and `findings` of `vfox doctor --json`, each with its `detail` and the `action` of the application where it has them. |
+| `detect`        | stdout           | `found` installs (`version`, `path`, `note`) and `skipped` ones (`version`, `reason`, `existing`, and `path` where vfox says it) of `vfox link --detect`. |
 | `aliases`       | stdout           | Every alias as `sdk`, `alias` and `target`.                               |
 | `versionDetail` | stdout           | `name`, `version`, `installed`, `origin`, `target` and `home` of `vfox info --json`. |
 
@@ -153,6 +154,17 @@ release that its profile follows. The mode adds these captures to the fixtures t
 as they are. The fake vfox serves the list and current of that machine when `VFOX_PLUS_FAKE_INVENTORY=plugins` is set,
 which the end-to-end scenario `plugins` needs. `cases.json` holds their expected values.
 
+## A machine with SDKs of its own
+
+The captures named `*-system` are of vfox 1.1.0 on a machine that has SDKs it did not install:
+`list-system`, `current-system`, `doctor-json-system` and `doctor-json-system-not-activated` (a
+Flutter that upgraded itself, a linked one that changed, a version without a receipt and a link to a
+folder that is gone), and `detect-system-<plugin>` for java, flutter, golang, nodejs and maven, with
+installs found and left out, and mvn2, whose plugin cannot look. `vfxtool capture` does not make
+them: they were taken in a Linux user namespace with a throw-away home (`/home/u`), the SDKs below
+`/opt` and small plugins written for it, whose hooks return the installs and the commit that vfox
+compares. Every file is as vfox printed it, with the same escaping.
+
 ## Updating for a new vfox release
 
 1. Install the new vfox release and run `vfxtool capture`. It needs
@@ -172,7 +184,9 @@ which the end-to-end scenario `plugins` needs. `cases.json` holds their expected
 answers the read-only commands with the captures of `vfox-1.1.0/` (or of
 `VFOX_PLUS_FIXTURES`), pretends to install versions with a progress bar on
 standard error, and fails like vfox when `vfox use` runs without the hook
-environment. The end-to-end tools install it by copying the vfxtool binary
+environment. `VFOX_PLUS_FAKE_INVENTORY` chooses what its machine has: `profiles`, `python`, `plugins` or
+`system`, the [machine with SDKs of its own](#a-machine-with-sdks-of-its-own), whose
+`link --detect` and `doctor --json` it replays; without it, `link --detect` finds nothing new. The end-to-end tools install it by copying the vfxtool binary
 itself to a file named `vfox`: executed under that name, it answers vfox
 commands instead of running a subcommand (see `cmd/vfxtool`). It also checks
 what the CLI contract requires of the caller:
