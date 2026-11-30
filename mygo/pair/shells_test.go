@@ -26,6 +26,7 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
 	"github.com/version-fox/vfox-plus/mygo/core/shells"
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
+	"github.com/version-fox/vfox-plus/mygo/internal/fakemachine"
 	"github.com/version-fox/vfox-plus/mygo/internal/fakeshells"
 	"github.com/version-fox/vfox-plus/mygo/internal/testsupport"
 	"github.com/version-fox/vfox-plus/mygo/pair"
@@ -62,9 +63,10 @@ func TestWebShells(t *testing.T) {
 	workspace := state.NewWorkspace(state.WorkspaceOptions{
 		Runner: testsupport.FixtureRunner(), SettingsStore: settings.NewMemorySettingsStore(settings.DefaultSettings()),
 		Environment: map[string]string{"HOME": t.TempDir()}, OS: "windows", Profiles: profiletest.Registry(t, profile.CurrentPlatform()),
-		Locator:  vfox.NewVfoxLocator(map[string]string{}, func(path string) bool { return path == "/usr/bin/vfox" }),
-		Discover: testsupport.Discover(container),
-		Shells:   func(string) shells.Finder { return finder },
+		Locator:      vfox.NewVfoxLocator(map[string]string{}, func(path string) bool { return path == "/usr/bin/vfox" }),
+		Discover:     testsupport.Discover(container),
+		Shells:       func(string) shells.Finder { return finder },
+		FindInstalls: fakemachine.None,
 	})
 	t.Cleanup(workspace.Dispose)
 	workspace.Start()

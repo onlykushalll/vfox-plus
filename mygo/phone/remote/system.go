@@ -36,6 +36,44 @@ type System struct {
 	Plugins []PluginDetection `json:"plugins"`
 	// Suggestions are the plugins that could be added.
 	Suggestions []Suggestion `json:"suggestions"`
+	// Outside are the SDKs with installs besides those of vfox that it does not
+	// know, or with commands of a plugin that is not added, by SDK. It is nil from
+	// a computer with an older vfox+, whose Plugins and Suggestions say what it
+	// finds.
+	Outside []OutsideSDK `json:"outside"`
+}
+
+// OutsideSDK is an SDK of which the computer has installs besides those of vfox,
+// or commands on its PATH.
+type OutsideSDK struct {
+	// Plugin is the name that the plugin is added under, or the one that
+	// RequestAddAndLink adds where it is not added.
+	Plugin   string           `json:"plugin"`
+	Added    bool             `json:"added"`
+	Installs []OutsideInstall `json:"installs"`
+	// Commands are those of the SDK on the PATH, of a plugin that is not added.
+	Commands []Command `json:"commands"`
+}
+
+// OutsideInstall is an install of an SDK besides those of vfox.
+type OutsideInstall struct {
+	Version string `json:"version,omitempty"`
+	// Name is the version name that linking it proposes, empty for a shared one.
+	Name    string          `json:"name,omitempty"`
+	Path    string          `json:"path"`
+	Sources []InstallSource `json:"sources"`
+	// Note is what the plugin says of it.
+	Note string `json:"note,omitempty"`
+	// Shared reports a folder that holds other programs besides the SDK, which is
+	// not to be linked.
+	Shared bool `json:"shared,omitempty"`
+}
+
+// InstallSource is what installed an SDK. Name is its name in every language;
+// system, manual, installer and vfox (found by the plugin alone) have none.
+type InstallSource struct {
+	ID   string `json:"id"`
+	Name string `json:"name,omitempty"`
 }
 
 // Detection states, in PluginDetection.State.
@@ -109,6 +147,27 @@ type Command struct {
 // for the looks.
 func (c *Client) System(ctx context.Context) (System, error) {
 	return result[System](ctx, c, http.MethodGet, "/api/system", nil, nil)
+}
+
+// LinkedInstall is a folder to link as a version, which takes another name where
+// vfox cannot take Version.
+type LinkedInstall struct {
+	Version string `json:"version"`
+	Path    string `json:"path"`
+}
+
+// addAndLinkRequest is the task that adds a plugin and links installs as its
+// versions.
+type addAndLinkRequest struct {
+	Operation string          `json:"operation"`
+	Source    string          `json:"source"`
+	Links     []LinkedInstall `json:"links"`
+}
+
+// AddAndLink queues adding the plugin of the registry, which vfox then links the
+// installs as versions of, and returns the task that adds it (POST /api/tasks).
+func (c *Client) AddAndLink(ctx context.Context, plugin string, links []LinkedInstall) (Task, error) {
+	return result[Task](ctx, c, http.MethodPost, "/api/tasks", nil, addAndLinkRequest{Operation: "addAndLink", Source: plugin, Links: links})
 }
 
 // RescanSystem has the computer look for everything again, and answers what is

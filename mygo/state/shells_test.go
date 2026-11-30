@@ -25,6 +25,7 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/core/profile/profiletest"
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
 	"github.com/version-fox/vfox-plus/mygo/core/shells"
+	"github.com/version-fox/vfox-plus/mygo/internal/fakemachine"
 	"github.com/version-fox/vfox-plus/mygo/internal/fakeshells"
 	"github.com/version-fox/vfox-plus/mygo/internal/testsupport"
 	"github.com/version-fox/vfox-plus/mygo/state"
@@ -38,8 +39,9 @@ func TestTheShellsOfAnEnvironmentAreLookedForAndActivated(t *testing.T) {
 	workspace := state.NewWorkspace(state.WorkspaceOptions{
 		Runner: testsupport.FixtureRunner(), SettingsStore: settings.NewMemorySettingsStore(settings.DefaultSettings()),
 		Environment: map[string]string{"HOME": "/home/u"}, Discover: testsupport.Discover(),
-		Profiles: profiletest.Registry(t, profile.CurrentPlatform()),
-		Shells:   func(string) shells.Finder { return finder },
+		Profiles:     profiletest.Registry(t, profile.CurrentPlatform()),
+		Shells:       func(string) shells.Finder { return finder },
+		FindInstalls: fakemachine.None,
 	})
 	t.Cleanup(workspace.Dispose)
 	m := workspace.Local
@@ -93,7 +95,8 @@ func TestTheShellsOfAnotherEnvironmentAreLookedForInside(t *testing.T) {
 	workspace := state.NewWorkspace(state.WorkspaceOptions{
 		Runner: testsupport.FixtureRunner(), SettingsStore: settings.NewMemorySettingsStore(settings.DefaultSettings()),
 		Environment: map[string]string{"HOME": "/home/u"}, Discover: testsupport.Discover(container),
-		Profiles: profiletest.Registry(t, profile.CurrentPlatform()),
+		Profiles:     profiletest.Registry(t, profile.CurrentPlatform()),
+		FindInstalls: fakemachine.None,
 	})
 	t.Cleanup(workspace.Dispose)
 	workspace.Start()

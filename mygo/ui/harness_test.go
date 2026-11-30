@@ -37,6 +37,7 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
 	"github.com/version-fox/vfox-plus/mygo/core/shells"
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
+	"github.com/version-fox/vfox-plus/mygo/internal/fakemachine"
 	"github.com/version-fox/vfox-plus/mygo/internal/fakeshells"
 	"github.com/version-fox/vfox-plus/mygo/internal/testsupport"
 	"github.com/version-fox/vfox-plus/mygo/pair"
@@ -236,6 +237,7 @@ func newTestAppAt(t *testing.T, home, goos string, runner *testsupport.FakeProce
 			}
 			return found, nil
 		},
+		FindInstalls: fakemachine.None,
 	})
 	settingsDir := t.TempDir()
 	var addresses atomic.Pointer[[]string]

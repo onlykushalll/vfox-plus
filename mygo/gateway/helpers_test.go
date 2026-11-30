@@ -38,6 +38,7 @@ import (
 
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
+	"github.com/version-fox/vfox-plus/mygo/internal/fakemachine"
 	"github.com/version-fox/vfox-plus/mygo/internal/testsupport"
 	"github.com/version-fox/vfox-plus/mygo/pair"
 	"github.com/version-fox/vfox-plus/mygo/state"
@@ -79,6 +80,7 @@ func testModel(t *testing.T) *state.EnvModel {
 		Environment:   map[string]string{"HOME": "/home/u"},
 		Locator: vfox.NewVfoxLocator(map[string]string{},
 			func(path string) bool { return path == "/usr/bin/vfox" }),
+		FindInstalls: fakemachine.None,
 	})
 	t.Cleanup(workspace.Dispose)
 	workspace.Start()

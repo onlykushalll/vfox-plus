@@ -27,6 +27,7 @@ import (
 
 	core "github.com/version-fox/vfox-plus/mygo/core"
 	"github.com/version-fox/vfox-plus/mygo/core/env"
+	"github.com/version-fox/vfox-plus/mygo/core/installs"
 	"github.com/version-fox/vfox-plus/mygo/core/profile"
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
 	"github.com/version-fox/vfox-plus/mygo/core/shells"
@@ -73,6 +74,11 @@ type WorkspaceOptions struct {
 	// EnvModel.System): nil searches the PATH. Tests and the end-to-end build set
 	// it, so that what they show does not depend on the machine that runs them.
 	FindCommands func(environment string, names []string) ([]vfox.CommandPath, error)
+	// FindInstalls, when set, stands for looking for the SDKs of an environment
+	// besides those of vfox, by its ID, in the places that the profiles name for
+	// each plugin (see EnvModel.System): nil looks there. Tests and the end-to-end
+	// build set it too.
+	FindInstalls func(environment string, rules map[string][]profile.InstallRule) (installs.Machine, []installs.Install, error)
 	// Shells, when set, stands for finding the shells of an environment, by its
 	// ID, and activating vfox in them (see EnvModel.Shells): nil asks the machine
 	// (package core/shells). Tests and the end-to-end build set it too.

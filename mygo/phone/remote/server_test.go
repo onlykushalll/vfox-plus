@@ -41,6 +41,7 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
 	"github.com/version-fox/vfox-plus/mygo/core/shells"
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
+	"github.com/version-fox/vfox-plus/mygo/internal/fakemachine"
 	"github.com/version-fox/vfox-plus/mygo/internal/fakeshells"
 	"github.com/version-fox/vfox-plus/mygo/internal/testsupport"
 	"github.com/version-fox/vfox-plus/mygo/pair"
@@ -166,7 +167,8 @@ func newModel(t *testing.T, runner *testsupport.FakeProcessRunner, logDir string
 			}
 			return nil, nil
 		},
-		Shells: func(string) shells.Finder { return fakeshells.New(fakeshells.Of("windows")...) },
+		Shells:       func(string) shells.Finder { return fakeshells.New(fakeshells.Of("windows")...) },
+		FindInstalls: fakemachine.None,
 	})
 	t.Cleanup(workspace.Dispose)
 	workspace.Start()

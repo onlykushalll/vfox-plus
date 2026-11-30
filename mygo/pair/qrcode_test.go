@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
+	"github.com/version-fox/vfox-plus/mygo/internal/fakemachine"
 	"github.com/version-fox/vfox-plus/mygo/internal/testsupport"
 	"github.com/version-fox/vfox-plus/mygo/state"
 )
@@ -35,6 +36,7 @@ func internalServer(t *testing.T, options Options) *Server {
 		Runner:        testsupport.FixtureRunner(),
 		SettingsStore: settings.NewMemorySettingsStore(settings.DefaultSettings()),
 		Environment:   map[string]string{"HOME": "/home/u"},
+		FindInstalls:  fakemachine.None,
 	})
 	t.Cleanup(workspace.Dispose)
 	options.Workspace = workspace

@@ -24,6 +24,7 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/core/profile/profiletest"
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
+	"github.com/version-fox/vfox-plus/mygo/internal/fakemachine"
 	"github.com/version-fox/vfox-plus/mygo/internal/testsupport"
 	"github.com/version-fox/vfox-plus/mygo/state"
 )
@@ -300,8 +301,9 @@ func TestTheChoiceOfASearchIsKeptInTheSettings(t *testing.T) {
 	open := func() *state.EnvModel {
 		workspace := state.NewWorkspace(state.WorkspaceOptions{
 			Runner: testsupport.FixtureRunner(), SettingsStore: store, Profiles: linuxProfiles(t),
-			Environment: map[string]string{"HOME": "/home/u"},
-			Locator:     vfox.NewVfoxLocator(map[string]string{}, func(path string) bool { return path == "/usr/bin/vfox" }),
+			Environment:  map[string]string{"HOME": "/home/u"},
+			Locator:      vfox.NewVfoxLocator(map[string]string{}, func(path string) bool { return path == "/usr/bin/vfox" }),
+			FindInstalls: fakemachine.None,
 		})
 		workspace.Start()
 		t.Cleanup(workspace.Dispose)

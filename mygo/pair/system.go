@@ -24,6 +24,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/version-fox/vfox-plus/mygo/core/installs"
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
 	"github.com/version-fox/vfox-plus/mygo/state"
 )
@@ -39,6 +40,44 @@ type SystemDTO struct {
 	Error       string          `json:"error,omitempty"`
 	Plugins     []DetectionDTO  `json:"plugins"`
 	Suggestions []SuggestionDTO `json:"suggestions"`
+	// Outside are the SDKs with installs besides those of vfox that it does not
+	// know, or with commands of a plugin that is not added: what the above and
+	// the places of the profiles find, together, by SDK.
+	Outside []OutsideDTO `json:"outside"`
+}
+
+// OutsideDTO is an SDK of which the environment has installs besides those of
+// vfox, or commands on its PATH.
+type OutsideDTO struct {
+	// Plugin is the name that the plugin is added under, or the one that the task
+	// addAndLink adds where it is not added.
+	Plugin   string       `json:"plugin"`
+	Added    bool         `json:"added"`
+	Installs []InstallDTO `json:"installs"`
+	// Commands are those of the SDK on the PATH, of a plugin that is not added.
+	Commands []CommandDTO `json:"commands"`
+}
+
+// InstallDTO is an install of an SDK besides those of vfox.
+type InstallDTO struct {
+	Version string `json:"version,omitempty"`
+	// Name is the version name that linking it proposes, empty for a shared one.
+	Name    string      `json:"name,omitempty"`
+	Path    string      `json:"path"`
+	Sources []SourceDTO `json:"sources"`
+	// Note is what the plugin says of it.
+	Note string `json:"note,omitempty"`
+	// Shared reports a folder that holds other programs besides the SDK, which is
+	// not to be linked.
+	Shared bool `json:"shared,omitempty"`
+}
+
+// SourceDTO is what installed an SDK. Name is its name in every language; one
+// that every client names in its own words has none: system, manual, installer
+// and vfox (found by the plugin alone).
+type SourceDTO struct {
+	ID   string `json:"id"`
+	Name string `json:"name,omitempty"`
 }
 
 // DetectionDTO is what is known of the SDKs of one added plugin.
@@ -119,19 +158,37 @@ func systemDTO(model *state.EnvModel) SystemDTO {
 	snapshot := model.System.Snapshot()
 	dto := SystemDTO{
 		Vfox: vfoxDTO(model), Scanning: snapshot.Scanning, Error: errText(snapshot.Err),
-		Plugins: []DetectionDTO{}, Suggestions: []SuggestionDTO{},
+		Plugins: []DetectionDTO{}, Suggestions: []SuggestionDTO{}, Outside: []OutsideDTO{},
 	}
 	for _, detection := range snapshot.Plugins {
 		dto.Plugins = append(dto.Plugins, detectionDTO(detection))
 	}
 	for _, suggestion := range snapshot.Suggestions {
-		one := SuggestionDTO{Plugin: suggestion.Plugin, Commands: []CommandDTO{}}
-		for _, command := range suggestion.Commands {
-			one.Commands = append(one.Commands, CommandDTO{Name: command.Name, Path: command.Path})
+		dto.Suggestions = append(dto.Suggestions, SuggestionDTO{Plugin: suggestion.Plugin, Commands: commandDTOs(suggestion.Commands)})
+	}
+	for _, sdk := range snapshot.Outside {
+		one := OutsideDTO{Plugin: sdk.Plugin, Added: sdk.Added, Installs: []InstallDTO{}, Commands: commandDTOs(sdk.Commands)}
+		for _, install := range sdk.Installs {
+			sources := make([]SourceDTO, 0, len(install.Sources))
+			for _, id := range install.Sources {
+				name, _ := installs.SourceName(id)
+				sources = append(sources, SourceDTO{ID: id, Name: name})
+			}
+			one.Installs = append(one.Installs, InstallDTO{
+				Version: install.Version, Name: install.Name, Path: install.Path, Sources: sources, Note: install.Note, Shared: install.Shared,
+			})
 		}
-		dto.Suggestions = append(dto.Suggestions, one)
+		dto.Outside = append(dto.Outside, one)
 	}
 	return dto
+}
+
+func commandDTOs(commands []vfox.CommandPath) []CommandDTO {
+	dtos := make([]CommandDTO, 0, len(commands))
+	for _, command := range commands {
+		dtos = append(dtos, CommandDTO{Name: command.Name, Path: command.Path})
+	}
+	return dtos
 }
 
 // serveSystem answers the SDKs of the system (GET): what is known now, after

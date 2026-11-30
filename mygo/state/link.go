@@ -18,6 +18,7 @@
 package state
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -116,4 +117,98 @@ func (m *EnvModel) Link(sdk, name, path string, force bool) (*VfoxTask, error) {
 		return nil, err
 	}
 	return m.Run(command), nil
+}
+
+// LinkRequest is an install to link as a version, under the first of Names that
+// vfox can take.
+type LinkRequest struct {
+	Names []string
+	Path  string
+}
+
+// pendingLinks are what waits for a plugin to be added.
+type pendingLinks struct {
+	links []LinkRequest
+	done  func(linked int, problems []error)
+}
+
+// AddAndLink queues adding the plugin that `vfox add` knows as plugin, and once
+// vfox has added it, links each install as a version of it (see LinkFirst). done,
+// if set, is then told how many it linked and why it did not link the others, on
+// a goroutine of its own; when vfox cannot add the plugin, which the task says,
+// nothing is linked and done is not told.
+func (m *EnvModel) AddAndLink(plugin string, links []LinkRequest, done func(linked int, problems []error)) (*VfoxTask, error) {
+	if len(links) == 0 {
+		return nil, errors.New("there is nothing to link")
+	}
+	links = slices.Clone(links)
+	for _, link := range links {
+		if len(link.Names) == 0 || slices.ContainsFunc(link.Names, func(name string) bool { return !vfox.IsValidLinkName(name) }) {
+			return nil, &LinkNameError{Sdk: plugin, Name: strings.Join(link.Names, " "), Problem: LinkNameInvalid}
+		}
+		if _, err := m.Cli.Link(plugin, link.Names[0], link.Path, false); err != nil {
+			return nil, err
+		}
+	}
+	command, err := m.Cli.AddPlugin(plugin, "", "")
+	if err != nil {
+		return nil, err
+	}
+	m.mu.Lock()
+	if m.pending == nil {
+		m.pending = map[string]pendingLinks{}
+	}
+	m.pending[command.Sdk] = pendingLinks{links: links, done: done}
+	m.mu.Unlock()
+	return m.Run(command), nil
+}
+
+// linkPending links what waited for task, which added a plugin, to end.
+func (m *EnvModel) linkPending(task *VfoxTask) {
+	if task.Command.Operation != vfox.OperationAddPlugin {
+		return
+	}
+	m.mu.Lock()
+	pending, ok := m.pending[task.Command.Sdk]
+	delete(m.pending, task.Command.Sdk)
+	m.mu.Unlock()
+	if !ok || task.Status() != TaskSucceeded {
+		return
+	}
+	go func() {
+		linked := 0
+		var problems []error
+		taken := map[string]bool{}
+		for _, link := range pending.links {
+			link.Names = slices.DeleteFunc(slices.Clone(link.Names), func(name string) bool { return taken[name] })
+			queued, err := m.LinkFirst(task.Command.Sdk, link)
+			if err != nil {
+				problems = append(problems, err)
+				continue
+			}
+			taken[queued.Command.Version] = true
+			linked++
+		}
+		if pending.done != nil {
+			pending.done(linked, problems)
+		}
+	}()
+}
+
+// LinkFirst links the SDK of request as a version of sdk under the first of its
+// names that vfox can take and should (see Link); where it takes none, it answers
+// why it does not take the first. It blocks while vfox is asked about the names.
+func (m *EnvModel) LinkFirst(sdk string, request LinkRequest) (*VfoxTask, error) {
+	var first error = &LinkNameError{Sdk: sdk, Problem: LinkNameInvalid}
+	for i, name := range request.Names {
+		task, err := m.Link(sdk, name, request.Path, false)
+		var problem *LinkNameError
+		if err == nil || !errors.As(err, &problem) {
+			return task, err
+		}
+		if i == 0 {
+			first = err
+		}
+	}
+	return nil, first
 }

@@ -211,7 +211,9 @@ vfox 进程运行时另持所在环境的跨进程文件锁（设置旁，电脑
 `add`（`source` 为插件源里的插件名或远端 URL，+ 可选 `alias`；本地路径拒绝）、
 `remove`（sdk）、`update`（sdk，空即 `--all`）、`link`（sdk + version + `path`，可选 `force`）、
 `linkDetect`（sdk，可选 `yes`）、`aliasSet`（sdk + alias + version）、
-`aliasUnset`（sdk + alias）、`doctorAdopt`（可选 sdk + version）。未知操作与缺字段回答 400。
+`aliasUnset`（sdk + alias）、`doctorAdopt`（可选 sdk + version）、`addAndLink`（`source` 为插件源里的插件名，`links` 最多 100 个
+`{version, path}`：先添加插件，vfox 添加成功后把每个目录链接为该版本，名称被占用时依次改用 `<版本>-system`、
+`<版本>-system-2`……中 vfox 能接受的一个；回答的是添加插件的任务，链接是各自单独的任务）。未知操作与缺字段回答 400。
 
 应用先检查 `link` 的名称（vfox 回答期间会等待）：vfox 不接受的名称（`latest`，或字母、数字、`.`、`_`、`+`、`-` 以外的字符）、
 插件别名占用的名称（vfox 1.1.0 会照样链接并让别名失效）、已安装版本的名称，以及不带 `force` 时链接版本的名称，回答 400
@@ -235,7 +237,15 @@ vfox 进程运行时另持所在环境的跨进程文件锁（设置旁，电脑
    "found": [], "skipped": []},
   {"plugin": "mvn2", "state": "unsupported", "found": [], "skipped": [], "checkedAt": "…"},
   {"plugin": "nodejs", "state": "running", "found": [], "skipped": []}],
- "suggestions": [{"plugin": "python", "commands": [{"name": "python3", "path": "/usr/bin/python3"}]}]}
+ "suggestions": [{"plugin": "python", "commands": [{"name": "python3", "path": "/usr/bin/python3"}]}],
+ "outside": [
+  {"plugin": "golang", "added": false, "commands": [], "installs": [
+    {"version": "1.23.4", "name": "1.23.4", "path": "/usr/local/go", "sources": [{"id": "golang-org", "name": "go.dev"}]}]},
+  {"plugin": "nodejs", "added": true, "commands": [], "installs": [
+    {"version": "18.20.4", "name": "18.20.4", "path": "/home/u/.nvm/versions/node/v18.20.4",
+     "sources": [{"id": "nvm", "name": "nvm"}], "note": "installed by nvm"},
+    {"version": "18.19.1", "path": "/usr", "sources": [{"id": "apt", "name": "apt"}], "shared": true}]},
+  {"plugin": "python", "added": false, "installs": [], "commands": [{"name": "python3", "path": "/usr/bin/python3"}]}]}
 ```
 
 - `vfox` 同[总览](#总览)。只有 `availability` 为 `ready` 时才查找（[过旧](environments.md#运行环境中的-vfox)的 vfox 从不
@@ -249,6 +259,12 @@ vfox 进程运行时另持所在环境的跨进程文件锁（设置旁，电脑
   链接为 `existing`，带 `path`）、`alias`（同名别名指向 `existing`）或 `other`，`message` 是 vfox 的原话。
 - `suggestions` 是尚未添加、但其[档案](profiles.md)列出的命令在 PATH 上的插件，带每个命令及位置；用别名添加的插件在读过
   它的文件后算作已添加。添加它是以名称为 `source` 的 `add` 任务。查找方式是查看 PATH 的文件，在其他环境里用一段脚本。
+- `outside` 按 SDK（按名称排序）汇总 vfox 不认识、可以链接的安装：插件找到的（`found`）和[档案](profiles.md#安装位置)
+  所列其他工具安装位置里的（见[机器上的 SDK](vfox-cli-contract.md#机器上的-sdk)），以及未添加插件的命令。`plugin`
+  是已添加插件使用的名称；`added` 为 false 时是 `addAndLink` 接受的名称。每个安装有 `version`（读不出时省略）、`path`、
+  `sources`（每项含 `id` 和各语言通用的 `name`；`system`、`manual`、`installer` 和 `vfox`（只有插件发现）没有 `name`，
+  由客户端按界面语言显示）、`note`，以及二者之一：`name`（链接时建议的版本名）或 `shared`（该目录除 SDK 外还有其他
+  程序，客户端不提供链接）。旧版 vfox+ 的电脑不返回 `outside`，客户端改用 `found` 与 `suggestions`。
 
 应用保留查到的结果，直到有变化：改变版本或插件的任务把涉及的插件标为过期，下一次请求用它们重新查找；vfox 可执行文件、
 其配置或环境设置变化时全部丢弃。

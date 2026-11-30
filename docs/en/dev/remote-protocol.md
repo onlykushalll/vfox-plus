@@ -269,7 +269,10 @@ of a listed project; a request cannot name another directory of the machine that
 plugin of the registry, or a remote URL, as `source`, + optional `alias`; local paths are rejected), `remove` (sdk),
 `update` (sdk, or empty for `--all`), `link` (sdk + version + `path`, optional `force`),
 `linkDetect` (sdk, optional `yes`), `aliasSet` (sdk + alias + version),
-`aliasUnset` (sdk + alias), `doctorAdopt` (optional sdk + version). Unknown operations and missing fields answer 400.
+`aliasUnset` (sdk + alias), `doctorAdopt` (optional sdk + version), `addAndLink` (the name of a plugin of the registry
+as `source`, and `links`, up to 100 of `{version, path}`: it adds the plugin and, once vfox has, links each folder as
+the version, or as the next of `<version>-system`, `<version>-system-2`, … that vfox can take; the answer is the task
+that adds, and the links are tasks of their own). Unknown operations and missing fields answer 400.
 
 The application checks the name of a `link` first, which blocks while vfox answers: a name that vfox does not take
 (`latest`, or other characters than letters, digits, `.`, `_`, `+` and `-`), one that an alias of the plugin has
@@ -297,7 +300,15 @@ the person asks to: a client sends it once, and reads without it afterwards.
    "found": [], "skipped": []},
   {"plugin": "mvn2", "state": "unsupported", "found": [], "skipped": [], "checkedAt": "…"},
   {"plugin": "nodejs", "state": "running", "found": [], "skipped": []}],
- "suggestions": [{"plugin": "python", "commands": [{"name": "python3", "path": "/usr/bin/python3"}]}]}
+ "suggestions": [{"plugin": "python", "commands": [{"name": "python3", "path": "/usr/bin/python3"}]}],
+ "outside": [
+  {"plugin": "golang", "added": false, "commands": [], "installs": [
+    {"version": "1.23.4", "name": "1.23.4", "path": "/usr/local/go", "sources": [{"id": "golang-org", "name": "go.dev"}]}]},
+  {"plugin": "nodejs", "added": true, "commands": [], "installs": [
+    {"version": "18.20.4", "name": "18.20.4", "path": "/home/u/.nvm/versions/node/v18.20.4",
+     "sources": [{"id": "nvm", "name": "nvm"}], "note": "installed by nvm"},
+    {"version": "18.19.1", "path": "/usr", "sources": [{"id": "apt", "name": "apt"}], "shared": true}]},
+  {"plugin": "python", "added": false, "installs": [], "commands": [{"name": "python3", "path": "/usr/bin/python3"}]}]}
 ```
 
 - `vfox` is as in the [inventory](#inventory). Nothing is looked for unless `availability` is `ready` (an
@@ -317,6 +328,15 @@ the person asks to: a client sends it once, and reads without it afterwards.
   the PATH, with each command and where it is; a plugin that was added under an alias counts as added once its
   files were read. Adding one is the task `add` with the name as `source`. They are found by looking at the files of
   the PATH, in one script run in another environment.
+- `outside` puts together, by SDK and in the order of their names, the installs that vfox does not know and could
+  link: those that the plugins find (`found`) and those where the [profiles](profiles.md#installs) say other tools
+  install them (see [SDKs on the machine](vfox-cli-contract.md#sdks-on-the-machine)), and the commands of the plugins
+  that are not added. `plugin` is the name that an added plugin has, or the one that `addAndLink` takes where `added`
+  is false. An install has `version` (left out where nothing says it), `path`, `sources` (each with an `id` and the
+  `name` that is the same in every language, but for `system`, `manual`, `installer` and `vfox` (the plugin alone),
+  which a client names in its language), `note` and either `name`, the version name that linking it proposes, or
+  `shared`: its folder holds other programs besides the SDK, which a client does not offer to link. A computer with
+  an older vfox+ leaves `outside` out; a client then shows `found` and `suggestions`.
 
 The application keeps what it found until something changes it: a task that changes versions or plugins marks the
 plugins that it touched as out of date, and the next request looks with them again; a change of the vfox executable,

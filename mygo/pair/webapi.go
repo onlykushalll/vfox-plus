@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"slices"
@@ -365,7 +366,19 @@ type taskRequest struct {
 	Yes       bool   `json:"yes"`
 	Use       bool   `json:"use"`
 	Reinstall bool   `json:"reinstall"`
+	// Links are the installs that addAndLink links once the plugin is added.
+	Links []linkRequest `json:"links"`
 }
+
+// linkRequest is an install to link as a version, which takes another name where
+// vfox cannot take Version.
+type linkRequest struct {
+	Version string `json:"version"`
+	Path    string `json:"path"`
+}
+
+// maxLinks is the most installs that one addAndLink links.
+const maxLinks = 100
 
 // serveTasks lists tasks and starts new ones: those of the environment of the
 // route, the machine of the application for /api/tasks, which lists those of
@@ -500,6 +513,32 @@ func startTask(model *state.EnvModel, req taskRequest) (*state.VfoxTask, error) 
 			return nil, &userError{"Only plugins of the registry and plugin URLs can be added from the browser; upload local files instead."}
 		}
 		return must(cli.AddPlugin(name, "", req.Alias))
+	case "addAndLink":
+		if req.Source == "" || len(req.Links) == 0 || len(req.Links) > maxLinks {
+			return nil, &userError{"A plugin and the directories to link are required."}
+		}
+		// Only a plugin of the registry, as for add.
+		name, ok := registered(model, req.Source)
+		if !ok {
+			return nil, &userError{"Only plugins of the registry can be added from the browser with their SDKs."}
+		}
+		links := make([]state.LinkRequest, 0, len(req.Links))
+		for _, link := range req.Links {
+			if link.Version == "" || link.Path == "" {
+				return nil, &userError{"A version and a directory are required for each link."}
+			}
+			links = append(links, state.LinkRequest{Names: state.LinkNames(link.Version, nil), Path: link.Path})
+		}
+		task, err := model.AddAndLink(name, links, func(linked int, problems []error) {
+			for _, problem := range problems {
+				log.Printf("linking what addAndLink asked for: %v", problem)
+			}
+		})
+		var problem *state.LinkNameError
+		if errors.As(err, &problem) {
+			return nil, &userError{problem.Error()}
+		}
+		return task, err
 	case "remove":
 		if req.Sdk == "" {
 			return nil, &userError{"A plugin is required."}

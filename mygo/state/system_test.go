@@ -31,6 +31,7 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/core/profile/profiletest"
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
+	"github.com/version-fox/vfox-plus/mygo/internal/fakemachine"
 	"github.com/version-fox/vfox-plus/mygo/internal/testsupport"
 	"github.com/version-fox/vfox-plus/mygo/state"
 )
@@ -105,7 +106,10 @@ func TestTheSystemSDKsAreFoundByEachPluginAndKept(t *testing.T) {
 	m.System.AddListener(func() { changes.Add(1) })
 	<-m.System.Ensure()
 	snapshot := m.System.Snapshot()
-	if snapshot.Scanning || states(snapshot) != "maven=done mvn2=unsupported nodejs=done" || snapshot.Found() != 1 {
+	// The SDK of /usr/local, which holds other programs, is not counted as one to
+	// link.
+	if snapshot.Scanning || states(snapshot) != "maven=done mvn2=unsupported nodejs=done" || snapshot.Found() != 0 ||
+		len(snapshot.Outside) != 3 || !snapshot.Outside[1].Installs[0].Shared {
 		t.Fatalf("%+v", snapshot)
 	}
 	node := snapshot.Plugins[2]
@@ -400,7 +404,8 @@ func TestTheSystemSDKsOfAnotherEnvironment(t *testing.T) {
 	workspace := state.NewWorkspace(state.WorkspaceOptions{
 		Runner: testsupport.FixtureRunner(), SettingsStore: settings.NewMemorySettingsStore(settings.DefaultSettings()),
 		Environment: map[string]string{"HOME": "/home/u"}, Discover: testsupport.Discover(container),
-		Profiles: profiletest.Registry(t, profile.CurrentPlatform()),
+		Profiles:     profiletest.Registry(t, profile.CurrentPlatform()),
+		FindInstalls: fakemachine.None,
 	})
 	t.Cleanup(workspace.Dispose)
 	workspace.Start()
@@ -481,6 +486,7 @@ func TestAStoppedWorkspaceEndsTheLooks(t *testing.T) {
 		Runner: runner, SettingsStore: settings.NewMemorySettingsStore(settings.DefaultSettings()),
 		Environment: map[string]string{"HOME": "/home/u"}, Locator: vfox.NewVfoxLocator(map[string]string{}, func(string) bool { return true }),
 		FindCommands: func(string, []string) ([]vfox.CommandPath, error) { return nil, env.ErrNotRunning },
+		FindInstalls: fakemachine.None,
 	})
 	m := workspace.Local
 	workspace.Start()

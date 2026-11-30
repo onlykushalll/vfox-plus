@@ -75,6 +75,8 @@ type EnvModel struct {
 	mu    sync.Mutex
 	info  env.Info
 	place env.Environment
+	// pending are the installs to link once a plugin is added, by its name.
+	pending map[string]pendingLinks
 	// starting reports that the environment is being started.
 	starting         bool
 	activations      []vfox.Activation
@@ -526,6 +528,7 @@ func (m *EnvModel) configure() {
 }
 
 func (m *EnvModel) onTaskFinished(task *VfoxTask) {
+	defer m.linkPending(task)
 	if task.Status() == TaskCancelled {
 		if _, started := task.StartedAt(); !started {
 			return

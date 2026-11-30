@@ -13,9 +13,9 @@
 // limitations under the License.
 
 // The SDKs that an environment has besides those that vfox installed: what the
-// plugins find of them (`vfox link --detect`), and the plugins that could be
-// added for the commands that are there (see
-// docs/en/dev/remote-protocol.md#sdks-of-the-system).
+// plugins find of them (`vfox link --detect`), what the profiles find where
+// other tools put them, and the plugins that could be added for the commands that
+// are there (see docs/en/dev/remote-protocol.md#sdks-of-the-system).
 
 package state
 
@@ -30,6 +30,7 @@ import (
 
 	core "github.com/version-fox/vfox-plus/mygo/core"
 	"github.com/version-fox/vfox-plus/mygo/core/env"
+	"github.com/version-fox/vfox-plus/mygo/core/installs"
 	"github.com/version-fox/vfox-plus/mygo/core/profile"
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
 )
@@ -94,17 +95,26 @@ type SystemSDKs struct {
 	Plugins []PluginDetection
 	// Suggestions are the plugins that could be added, by name.
 	Suggestions []PluginSuggestion
+	// Outside are the SDKs with installs besides those of vfox that it does not
+	// know, or with commands of a plugin that is not added, by name: what the
+	// above and the places of the profiles find, together.
+	Outside []OutsideSDK
 	// Scanning reports that looking runs or waits.
 	Scanning bool
 	// Err is why the added plugins are not known, such as when `vfox list` failed.
 	Err error
 }
 
-// Found is the number of SDKs that the plugins find and vfox can link.
+// Found is the number of installs besides those of vfox that vfox could link,
+// those of plugins that would have to be added first among them.
 func (s SystemSDKs) Found() int {
 	count := 0
-	for _, plugin := range s.Plugins {
-		count += len(plugin.Found)
+	for _, sdk := range s.Outside {
+		for _, install := range sdk.Installs {
+			if install.Linkable() {
+				count++
+			}
+		}
 	}
 	return count
 }
@@ -124,6 +134,7 @@ type SystemController struct {
 	epoch    uint64
 	plugins  map[string]*pluginScan
 	commands commandScan
+	installs installScan
 	// listing reports that the list of the added plugins is awaited.
 	listing bool
 	// running counts the looks that run or wait; idle is closed once none does.
@@ -163,9 +174,20 @@ type commandScan struct {
 	busy, again  bool
 }
 
+// installScan is what the controller keeps of the installs besides those of
+// vfox that the places of the profiles hold.
+type installScan struct {
+	// machine is that of the installs.
+	machine installs.Machine
+	found   []installs.Install
+	// As those of pluginScan.
+	wanted, seen uint64
+	busy, again  bool
+}
+
 func newSystemController(model *EnvModel) *SystemController {
 	c := &SystemController{
-		model: model, plugins: map[string]*pluginScan{}, commands: commandScan{wanted: 1},
+		model: model, plugins: map[string]*pluginScan{}, commands: commandScan{wanted: 1}, installs: installScan{wanted: 1},
 		slots: make(chan struct{}, detectionLimit),
 	}
 	c.stops = []Unsubscribe{
@@ -182,6 +204,7 @@ func (c *SystemController) Snapshot() SystemSDKs {
 	}
 	installed, loaded := c.model.Installed.Value()
 	installedErr := c.model.Installed.Error()
+	_, goos, _ := c.model.Vfox.Machine()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	snapshot := SystemSDKs{Scanning: c.scanningLocked()}
@@ -191,6 +214,7 @@ func (c *SystemController) Snapshot() SystemSDKs {
 	}
 	// The names that the added plugins stand for, whatever their case.
 	added := map[string]bool{}
+	declared := map[string]string{}
 	for _, sdk := range installed {
 		added[strings.ToLower(sdk.Name)] = true
 		detection := PluginDetection{Plugin: sdk.Name, State: DetectionPending}
@@ -199,6 +223,7 @@ func (c *SystemController) Snapshot() SystemSDKs {
 			detection.Found, detection.Skipped = slices.Clone(detection.Found), slices.Clone(detection.Skipped)
 			if scan.declared != "" {
 				added[strings.ToLower(scan.declared)] = true
+				declared[sdk.Name] = scan.declared
 			}
 		}
 		snapshot.Plugins = append(snapshot.Plugins, detection)
@@ -217,6 +242,11 @@ func (c *SystemController) Snapshot() SystemSDKs {
 			snapshot.Suggestions = append(snapshot.Suggestions, PluginSuggestion{Plugin: plugin, Commands: there})
 		}
 	}
+	machine := c.installs.machine
+	if machine.OS == "" {
+		machine.OS = goos
+	}
+	snapshot.Outside = outsideSDKs(installed, snapshot.Plugins, declared, machine, c.installs.found, snapshot.Suggestions)
 	return snapshot
 }
 
@@ -235,8 +265,8 @@ func (c *SystemController) Plugin(name string) (PluginDetection, bool) {
 }
 
 // Ensure looks, in the background, for what is not known yet and for what changed
-// since it was looked for: with every added plugin that may look, and for the
-// commands of the plugins that are not added. It does nothing while vfox is not
+// since it was looked for: with every added plugin that may look, in the places
+// of the profiles, and for the commands of the plugins that are not added. It does nothing while vfox is not
 // ready, and nothing when there is nothing to do, so that an interface may call it
 // whenever it shows the SDKs of the system, on every frame. The result closes once
 // no look runs.
@@ -267,6 +297,7 @@ func (c *SystemController) ensure(anew bool) <-chan struct{} {
 			scan.again = scan.busy
 		}
 		c.commands.again = c.commands.busy
+		c.installs.again = c.installs.busy
 	}
 	switch {
 	case loading || !loaded && !failing:
@@ -279,6 +310,7 @@ func (c *SystemController) ensure(anew bool) <-chan struct{} {
 		changed = c.scheduleLocked(installed)
 	}
 	changed = c.lookCommandsLocked() || changed
+	changed = c.lookInstallsLocked() || changed
 	idle := c.idleLocked()
 	c.mu.Unlock()
 	if changed {
@@ -502,6 +534,52 @@ func (c *SystemController) lookCommands(epoch, wanted uint64) {
 	c.NotifyListeners()
 }
 
+// lookInstallsLocked starts the search for the installs besides those of vfox
+// when it is needed, and reports whether it did.
+func (c *SystemController) lookInstallsLocked() bool {
+	scan := &c.installs
+	if scan.busy || scan.seen >= scan.wanted {
+		return false
+	}
+	scan.busy = true
+	c.startLocked()
+	go c.lookInstalls(c.epoch, scan.wanted)
+	return true
+}
+
+// lookInstalls looks in the places that the profiles name.
+func (c *SystemController) lookInstalls(epoch, wanted uint64) {
+	rules := c.model.Profiles.Installs()
+	ready := c.ready()
+	var machine installs.Machine
+	var found []installs.Install
+	var err error
+	if ready && len(rules) > 0 {
+		machine, found, err = c.model.findInstalls(rules)
+	}
+	if err != nil && !errors.Is(err, env.ErrNotRunning) {
+		log.Printf("looking for the SDKs of %s: %v", c.model.ID(), err)
+	}
+	c.mu.Lock()
+	if epoch == c.epoch {
+		scan := &c.installs
+		scan.busy = false
+		if ready {
+			scan.seen = wanted
+			if err == nil {
+				scan.machine, scan.found = machine, found
+			}
+		}
+		if scan.again && scan.seen < scan.wanted {
+			scan.again = false
+			c.lookInstallsLocked()
+		}
+	}
+	c.finishLocked()
+	c.mu.Unlock()
+	c.NotifyListeners()
+}
+
 // taskFinished puts out of date what a task of the environment changed.
 func (c *SystemController) taskFinished(command vfox.VfoxCommand) {
 	switch command.Operation {
@@ -542,6 +620,7 @@ func (c *SystemController) invalidateLocked() {
 		scan.wanted++
 	}
 	c.commands.wanted++
+	c.installs.wanted++
 }
 
 // forget drops what is known of the plugin called name.
@@ -559,7 +638,7 @@ func (c *SystemController) forget(name string) {
 func (c *SystemController) reset() {
 	c.mu.Lock()
 	c.epoch++
-	c.plugins, c.commands, c.listing = map[string]*pluginScan{}, commandScan{wanted: 1}, false
+	c.plugins, c.commands, c.installs, c.listing = map[string]*pluginScan{}, commandScan{wanted: 1}, installScan{wanted: 1}, false
 	c.mu.Unlock()
 	c.NotifyListeners()
 }
@@ -568,18 +647,20 @@ func (c *SystemController) reset() {
 // that the list of the added plugins, which Snapshot answers from, changed.
 func (c *SystemController) installedChanged() {
 	c.mu.Lock()
-	looked := c.listing || len(c.plugins) > 0 || c.commands.seen > 0
+	looked := c.listing || len(c.plugins) > 0 || c.commands.seen > 0 || c.installs.seen > 0
 	c.mu.Unlock()
 	if looked {
 		c.NotifyListeners()
 	}
 }
 
-// profilesChanged puts the commands of the suggestions out of date.
+// profilesChanged puts the commands of the suggestions and the installs out of
+// date.
 func (c *SystemController) profilesChanged() {
 	c.mu.Lock()
 	c.commands.wanted++
-	looked := c.commands.seen > 0 || c.commands.busy
+	c.installs.wanted++
+	looked := c.commands.seen > 0 || c.commands.busy || c.installs.seen > 0 || c.installs.busy
 	c.mu.Unlock()
 	if looked {
 		c.NotifyListeners()
@@ -587,7 +668,7 @@ func (c *SystemController) profilesChanged() {
 }
 
 func (c *SystemController) scanningLocked() bool {
-	if c.listing || c.commands.busy {
+	if c.listing || c.commands.busy || c.installs.busy {
 		return true
 	}
 	for _, scan := range c.plugins {
@@ -671,4 +752,31 @@ func (m *EnvModel) findCommands(names []string) ([]vfox.CommandPath, error) {
 		return nil, &env.UnreachableError{Message: "The environment is not connected."}
 	}
 	return env.FindCommands(m.workspace.context, connection, environment, names)
+}
+
+// findInstalls looks for the SDKs of the environment besides those of vfox in
+// the places of rules, by plugin, and says which machine they are of.
+func (m *EnvModel) findInstalls(rules map[string][]profile.InstallRule) (installs.Machine, []installs.Install, error) {
+	if find := m.workspace.options.FindInstalls; find != nil {
+		return find(m.id, rules)
+	}
+	_, goos, err := m.Vfox.Machine()
+	if err != nil {
+		return installs.Machine{}, nil, err
+	}
+	environment := vfox.VfoxEnvironment(m.Cli.LaunchConfig(), false)
+	machine := installs.Machine{OS: goos, Environment: environment}
+	queries := installs.Queries(machine, rules)
+	if m.Local() {
+		return machine, installs.Results(machine, queries, installs.Local{Machine: machine}.Find(queries)), nil
+	}
+	connection := m.Vfox.Connection()
+	if connection == nil {
+		return machine, nil, &env.UnreachableError{Message: "The environment is not connected."}
+	}
+	found, err := env.FindInstalls(m.workspace.context, connection, environment, queries)
+	if err != nil {
+		return machine, nil, err
+	}
+	return machine, installs.Results(machine, queries, found), nil
 }

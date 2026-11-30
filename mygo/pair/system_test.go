@@ -26,10 +26,12 @@ import (
 
 	core "github.com/version-fox/vfox-plus/mygo/core"
 	"github.com/version-fox/vfox-plus/mygo/core/env"
+	"github.com/version-fox/vfox-plus/mygo/core/installs"
 	"github.com/version-fox/vfox-plus/mygo/core/profile"
 	"github.com/version-fox/vfox-plus/mygo/core/profile/profiletest"
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
+	"github.com/version-fox/vfox-plus/mygo/internal/fakemachine"
 	"github.com/version-fox/vfox-plus/mygo/internal/testsupport"
 	"github.com/version-fox/vfox-plus/mygo/pair"
 	"github.com/version-fox/vfox-plus/mygo/state"
@@ -52,6 +54,16 @@ func systemRunner() *testsupport.FakeProcessRunner {
 // the installed SDKs and that has python among the commands of the PATH.
 func systemModel(t *testing.T, runner *testsupport.FakeProcessRunner, environments ...env.Environment) *state.EnvModel {
 	t.Helper()
+	return systemModelWith(t, runner, fakemachine.None, environments...)
+}
+
+// systemModelWith is systemModel on a machine that has the SDKs that find finds
+// besides those of vfox.
+func systemModelWith(
+	t *testing.T, runner *testsupport.FakeProcessRunner,
+	find func(string, map[string][]profile.InstallRule) (installs.Machine, []installs.Install, error), environments ...env.Environment,
+) *state.EnvModel {
+	t.Helper()
 	workspace := state.NewWorkspace(state.WorkspaceOptions{
 		Runner:        runner,
 		SettingsStore: settings.NewMemorySettingsStore(settings.DefaultSettings()),
@@ -66,6 +78,7 @@ func systemModel(t *testing.T, runner *testsupport.FakeProcessRunner, environmen
 			}
 			return nil, nil
 		},
+		FindInstalls: find,
 	})
 	t.Cleanup(workspace.Dispose)
 	workspace.Start()
@@ -169,6 +182,60 @@ func TestWebSystem(t *testing.T) {
 	status, text = webPost(t, server, session, "/api/tasks", `{"operation":"link","sdk":"nodejs","version":"system","path":"/usr/local"}`, "")
 	if status != http.StatusCreated || !strings.Contains(text, `"commandLine":"vfox link nodejs@system /usr/local"`) {
 		t.Errorf("a free name: %d %s", status, text)
+	}
+}
+
+func TestWebSystemListsTheSDKsBesidesThoseOfVfoxBySDK(t *testing.T) {
+	runner := systemRunner().On("available", testsupport.FixtureOutput("available", 0)).
+		On("add golang", core.ProcessOutput{}).On("alias list golang", core.ProcessOutput{}).
+		On("link golang@1.23.4 /usr/local/go", core.ProcessOutput{})
+	model := systemModelWith(t, runner, func(string, map[string][]profile.InstallRule) (installs.Machine, []installs.Install, error) {
+		return installs.Machine{OS: "linux"}, []installs.Install{
+			{Plugin: "golang", Sources: []string{"golang-org"}, Version: "1.23.4", Path: "/usr/local/go", Resolved: "/usr/local/go"},
+			{Plugin: "python", Sources: []string{"apt"}, Version: "3.12.3", Path: "/usr", Resolved: "/usr", Shared: true},
+			{Plugin: "nodejs", Sources: []string{"installer"}, Path: "/opt/node", Resolved: "/opt/node"},
+		}, nil
+	})
+	server := webServer(t, model)
+	session := webSession(t, server)
+	system, text := readSystem(t, server.BaseURL()+"/api/system", session)
+	want := []pair.OutsideDTO{
+		{Plugin: "golang", Installs: []pair.InstallDTO{{
+			Version: "1.23.4", Name: "1.23.4", Path: "/usr/local/go", Sources: []pair.SourceDTO{{ID: "golang-org", Name: "go.dev"}},
+		}}, Commands: []pair.CommandDTO{}},
+		{Plugin: "nodejs", Added: true, Installs: []pair.InstallDTO{
+			{Name: "system", Path: "/opt/node", Sources: []pair.SourceDTO{{ID: "installer"}}},
+			{Version: "system", Path: "/usr/local", Sources: []pair.SourceDTO{{ID: "vfox"}}, Note: "of the system", Shared: true},
+		}, Commands: []pair.CommandDTO{}},
+		{Plugin: "python", Installs: []pair.InstallDTO{{
+			Version: "3.12.3", Path: "/usr", Sources: []pair.SourceDTO{{ID: "apt", Name: "apt"}}, Shared: true,
+		}}, Commands: []pair.CommandDTO{{Name: "python", Path: `C:\Python\python.exe`}}},
+	}
+	if !reflect.DeepEqual(system.Outside, want) {
+		t.Errorf("%s", text)
+	}
+	post := func(body string) (int, string) { return webPost(t, server, session, "/api/tasks", body, "") }
+	for _, refused := range []string{
+		`{"operation":"addAndLink","source":"golang"}`,
+		`{"operation":"addAndLink","links":[{"version":"1","path":"/x"}]}`,
+		`{"operation":"addAndLink","source":"/tmp/plugin.lua","links":[{"version":"1","path":"/x"}]}`,
+		`{"operation":"addAndLink","source":"golang","links":[{"version":"1 2","path":"/x"}]}`,
+		`{"operation":"addAndLink","source":"golang","links":[{"version":"1","path":""}]}`,
+	} {
+		if status, text := post(refused); status != http.StatusBadRequest {
+			t.Errorf("%s: %d %s", refused, status, text)
+		}
+	}
+	status, answer := post(`{"operation":"addAndLink","source":"golang","links":[{"version":"1.23.4","path":"/usr/local/go"}]}`)
+	if status != http.StatusCreated || !strings.Contains(answer, `"commandLine":"vfox add golang"`) {
+		t.Fatalf("%d %s", status, answer)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for len(runner.Calls("link golang@1.23.4 /usr/local/go")) == 0 {
+		if time.Now().After(deadline) {
+			t.Fatalf("not linked: %+v", runner.Invocations())
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 }
 

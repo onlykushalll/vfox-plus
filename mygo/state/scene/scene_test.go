@@ -29,6 +29,7 @@ import (
 	pictures "github.com/version-fox/vfox-plus/mygo/core/scene"
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
+	"github.com/version-fox/vfox-plus/mygo/internal/fakemachine"
 	"github.com/version-fox/vfox-plus/mygo/internal/testsupport"
 	"github.com/version-fox/vfox-plus/mygo/state"
 	"github.com/version-fox/vfox-plus/mygo/state/scene"
@@ -52,9 +53,10 @@ func TestTheConveyorCarriesTheInstallationThatRuns(t *testing.T) {
 	runner.On("install --yes golang@1.27.0", core.ProcessOutput{ExitCode: 1, Stderr: "no such version\n"})
 	workspace := state.NewWorkspace(state.WorkspaceOptions{
 		Runner: runner, SettingsStore: settings.NewMemorySettingsStore(settings.DefaultSettings()),
-		Environment: map[string]string{"HOME": t.TempDir()},
-		Locator:     vfox.NewVfoxLocator(map[string]string{}, func(path string) bool { return path == "/usr/bin/vfox" }),
-		Discover:    testsupport.Discover(),
+		Environment:  map[string]string{"HOME": t.TempDir()},
+		Locator:      vfox.NewVfoxLocator(map[string]string{}, func(path string) bool { return path == "/usr/bin/vfox" }),
+		Discover:     testsupport.Discover(),
+		FindInstalls: fakemachine.None,
 	})
 	t.Cleanup(workspace.Dispose)
 	t.Cleanup(func() { process.Exit(0) })
@@ -238,9 +240,10 @@ func TestTheLatestToEndIsTheFirstThatEnded(t *testing.T) {
 	runner.OnStart("install --yes maven@3.9.16", func() *testsupport.FakeRunningProcess { return short })
 	workspace := state.NewWorkspace(state.WorkspaceOptions{
 		Runner: runner, SettingsStore: settings.NewMemorySettingsStore(settings.DefaultSettings()),
-		Environment: map[string]string{"HOME": t.TempDir()},
-		Locator:     vfox.NewVfoxLocator(map[string]string{}, func(path string) bool { return path == "/usr/bin/vfox" }),
-		Discover:    testsupport.Discover(),
+		Environment:  map[string]string{"HOME": t.TempDir()},
+		Locator:      vfox.NewVfoxLocator(map[string]string{}, func(path string) bool { return path == "/usr/bin/vfox" }),
+		Discover:     testsupport.Discover(),
+		FindInstalls: fakemachine.None,
 	})
 	t.Cleanup(workspace.Dispose)
 	t.Cleanup(func() { long.Exit(0) })
@@ -289,9 +292,10 @@ func TestTheSceneOfAnEnvironmentShowsItsProjects(t *testing.T) {
 	}
 	workspace := state.NewWorkspace(state.WorkspaceOptions{
 		Runner: testsupport.FixtureRunner(), SettingsStore: settings.NewMemorySettingsStore(settings.DefaultSettings()),
-		Environment: map[string]string{"HOME": t.TempDir()},
-		Locator:     vfox.NewVfoxLocator(map[string]string{}, func(path string) bool { return path == "/usr/bin/vfox" }),
-		Discover:    testsupport.Discover(),
+		Environment:  map[string]string{"HOME": t.TempDir()},
+		Locator:      vfox.NewVfoxLocator(map[string]string{}, func(path string) bool { return path == "/usr/bin/vfox" }),
+		Discover:     testsupport.Discover(),
+		FindInstalls: fakemachine.None,
 	})
 	t.Cleanup(workspace.Dispose)
 	workspace.Start()
