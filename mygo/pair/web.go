@@ -38,6 +38,7 @@ import (
 //	/api/sdks/<name>/aliases  version aliases
 //	/api/doctor               health of vfox and the installed SDKs
 //	/api/system               the SDKs that vfox did not install (GET)
+//	/api/shells               the shells and where vfox is activated (GET)
 //	/api/projects             the projects (GET), add a suggested one (POST), forget one (DELETE)
 //	/api/projects/install     install the missing versions of a project (POST)
 //	/api/scene                the conveyor of the installations and the map
@@ -215,6 +216,7 @@ func (s *Server) listen(changes *changes) {
 			model.Vfox.AddListener(func() { changes.add(event{"vfox", environment}) }),
 			model.Projects.AddListener(func() { changes.add(event{"projects", environment}) }),
 			model.System.AddListener(func() { changes.add(event{"system", environment}) }),
+			model.Shells.AddListener(func() { changes.add(event{"shells", environment}) }),
 		)
 	}
 	changes.stopWith(

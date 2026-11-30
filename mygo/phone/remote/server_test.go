@@ -39,7 +39,9 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/core/profile"
 	"github.com/version-fox/vfox-plus/mygo/core/profile/profiletest"
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
+	"github.com/version-fox/vfox-plus/mygo/core/shells"
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
+	"github.com/version-fox/vfox-plus/mygo/internal/fakeshells"
 	"github.com/version-fox/vfox-plus/mygo/internal/testsupport"
 	"github.com/version-fox/vfox-plus/mygo/pair"
 	"github.com/version-fox/vfox-plus/mygo/state"
@@ -164,6 +166,7 @@ func newModel(t *testing.T, runner *testsupport.FakeProcessRunner, logDir string
 			}
 			return nil, nil
 		},
+		Shells: func(string) shells.Finder { return fakeshells.New(fakeshells.Of("windows")...) },
 	})
 	t.Cleanup(workspace.Dispose)
 	workspace.Start()

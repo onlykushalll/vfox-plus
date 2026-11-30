@@ -24,6 +24,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/version-fox/vfox-plus/mygo/internal/fakeshells"
 )
 
 func TestInventoryReportsVfoxAndEverySection(t *testing.T) {
@@ -172,6 +174,33 @@ func TestTheSystemSDKsAreReadAsTheComputerFindsThem(t *testing.T) {
 		t.Errorf("the suggestions: %+v", system.Suggestions)
 	}
 	read(client.RescanSystem)
+}
+
+// The shells of the computer, with their activation and notes, as the computer
+// finds them.
+func TestTheShellsAreReadAsTheComputerFindsThem(t *testing.T) {
+	s := startServer(t)
+	client, rec := s.paired(t)
+	ctx := t.Context()
+	read := func(first func(context.Context) (Shells, error)) Shells {
+		t.Helper()
+		found, err := first(ctx)
+		deadline := time.Now().Add(5 * time.Second)
+		for err == nil && (found.Loading || !found.Loaded) && time.Now().Before(deadline) {
+			time.Sleep(10 * time.Millisecond)
+			found, err = client.Shells(ctx)
+		}
+		if err != nil || !found.Loaded || found.Loading {
+			t.Fatalf("the shells: %+v, %v", found, err)
+		}
+		strictly[Shells](t, rec)
+		return found
+	}
+	found := read(client.Shells)
+	if !reflect.DeepEqual(found.Shells, fakeshells.Of("windows")) || found.Error != "" {
+		t.Errorf("the shells: %+v", found)
+	}
+	read(client.RescanShells)
 }
 
 // A finding says what runs to put it right, with the facts that it found.

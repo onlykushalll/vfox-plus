@@ -39,6 +39,9 @@ const (
 	// EventSystem says that what is known of the SDKs of the system changed (see
 	// Client.System).
 	EventSystem = "system"
+	// EventShells says that what is known of the shells changed (see
+	// Client.Shells).
+	EventShells = "shells"
 )
 
 // Events streams the server-sent events of the server (GET /api/events) and calls
