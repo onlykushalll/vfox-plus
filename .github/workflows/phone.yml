@@ -18,18 +18,19 @@
 # the address 10.0.2.2 (the one at which the emulator reaches this runner), and drives the paired
 # session the way a person does: the pairing link comes in through the deep link, the tabs are
 # visited with screenshots, and the app's log is checked for errors. It does this twice, each time
-# with the app installed anew and against a computer of its own: the desktop application against the
-# fake vfox, which shared/scripts/phone-desktop.sh starts. The first run measures the memory of the
-# app cold (the median of five starts) and paired, for memory.yml (vfxtool measure-apk), against a
-# machine that has Node.js, Java and Flutter installed, and plugins to offer, and it presses the key
-# back with the dialog of the pairing open, which must close the dialog and leave the app in front
-# (--check-back-key: nothing but an emulator sees an app leave), and reads what the field of the
-# pairing link asks of the keyboard, which must be the keyboard of addresses with no capitalization and
-# no corrections (--check-input-type: nothing but an emulator sees what a keyboard is told). The second
-# one takes the pictures of the user guide (the phone-pictures artifact: raw/ as they came, framed/
-# without the status bar of the emulator; docs/en/dev/contributing.md#screenshots) against a machine
-# that has every official plugin installed in several versions, with projects that use them, so that
-# the tabs show what a person has. The signing job rehearses what
+# on an emulator of its own, where the app is installed anew, and against a computer of its own: the
+# desktop application against the fake vfox, which shared/scripts/phone-desktop.sh starts. The first
+# run measures the memory of the app cold (the median of five starts) and paired, for memory.yml
+# (vfxtool measure-apk), against a machine that has Node.js, Java and Flutter installed, and plugins
+# to offer, and it presses the key back with the dialog of the pairing open, which must close the
+# dialog and leave the app in front (--check-back-key: nothing but an emulator sees an app leave), and
+# reads what the field of the pairing link asks of the keyboard, which must be the keyboard of
+# addresses with no capitalization and no corrections (--check-input-type: nothing but an emulator
+# sees what a keyboard is told). The second one takes the pictures of the user guide (the
+# phone-pictures artifact: raw/ as they came, framed/ without the status bar of the emulator;
+# docs/en/dev/contributing.md#screenshots) against a machine that has every official plugin installed
+# in several versions, with projects that use them, so that the tabs show what a person has, on an
+# emulator that draws with lavapipe (see the step). The signing job rehearses what
 # release.yml does to the APK after the approval, on a Windows runner as the release does and with
 # the same script (shared/scripts/sign-apk.ps1), with a key that is made for the run and is no one's:
 # the release is started by hand from main, the release key is in an environment that only main and
@@ -190,7 +191,14 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+      - name: Measure the memory of the app on an emulator
+        # The memory run, against the computer that the job started, drawn by SwiftShader as in the runs of
+        # main, which the report compares it with. The memory of the first screen goes to memory-android (the
+        # one line memory.txt the report reads: the median of five cold starts, because one start of an
+        # emulator reads anything from 29 to 49 MB of PSS, and the five readings and the whole report of each
+        # are beside it), the paired one to memory-paired.txt beside memory.txt (the evidence step copies it
+        # into phone-e2e-android), and the screenshots of the tabs to shots.
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ env.ANDROID_EMULATOR_API }}
           target: ${{ env.ANDROID_SYSTEM_IMAGE_TARGET }}
@@ -202,20 +210,8 @@ jobs:
           # line that fails. A run asks for its link at the last moment, because a pairing link lasts
           # five minutes, and the emulator takes minutes to boot; the link goes to a file of its own:
           # a secret, never printed.
-          # The first line is the memory run, against the computer that the job started. The memory of
-          # the first screen goes to memory-android (the one line memory.txt the report reads: the
-          # median of five cold starts, because one start of an emulator reads anything from 29 to 49
-          # MB of PSS, and the five readings and the whole report of each are beside it), the paired
-          # one to memory-paired.txt beside memory.txt (the evidence step copies it into
-          # phone-e2e-android), and the screenshots of the tabs to shots.
-          # Then the app is uninstalled, so that the second run pairs it anew, the computer of the
-          # pictures takes the place of the first one, and the last line takes the pictures of the
-          # user guide into phone-pictures/raw. Its memory is not read by anything.
           script: |
             ${{ runner.temp }}/vfxtool phone-link --loopback-link-file ${{ runner.temp }}/phone-e2e/profiles/loopback-link.txt --host 10.0.2.2 --output ${{ runner.temp }}/phone-e2e/profiles/pairing-link.txt --wait 180 && ${{ runner.temp }}/vfxtool measure-apk --apk ${{ env.APK }} --output ${{ runner.temp }}/memory-android --cold-runs 5 --screenshot ${{ runner.temp }}/screenshot-android.png --pair-link-file ${{ runner.temp }}/phone-e2e/profiles/pairing-link.txt --shots ${{ runner.temp }}/phone-e2e/shots --check-back-key --check-input-type
-            adb uninstall dev.vfox.vfoxplus
-            shared/scripts/phone-desktop.sh official
-            ${{ runner.temp }}/vfxtool phone-link --loopback-link-file ${{ runner.temp }}/phone-e2e/official/loopback-link.txt --host 10.0.2.2 --output ${{ runner.temp }}/phone-e2e/official/pairing-link.txt --wait 180 && ${{ runner.temp }}/vfxtool measure-apk --apk ${{ env.APK }} --output ${{ runner.temp }}/phone-e2e/official/memory --pair-link-file ${{ runner.temp }}/phone-e2e/official/pairing-link.txt --shots ${{ runner.temp }}/phone-e2e/official/shots --pictures ${{ runner.temp }}/phone-pictures/raw
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: memory-android
@@ -228,6 +224,31 @@ jobs:
           path: ${{ runner.temp }}/screenshot-android.png
           if-no-files-found: error
           overwrite: true
+      - name: Take the pictures of the user guide on an emulator
+        # On a new device, so the app is installed and paired anew, with the computer of the pictures in the
+        # place of the first one; its memory is not read by anything. The device draws with lavapipe: with
+        # SwiftShader the process of the emulator ended, or froze, while the map of the 20 plugins was on
+        # screen, as it does in other projects with emulators of 37.x (Google's answer there is lavapipe).
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ env.ANDROID_EMULATOR_API }}
+          target: ${{ env.ANDROID_SYSTEM_IMAGE_TARGET }}
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu lavapipe -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          # The pictures of the user guide go to phone-pictures/raw.
+          script: |
+            shared/scripts/phone-desktop.sh official
+            ${{ runner.temp }}/vfxtool phone-link --loopback-link-file ${{ runner.temp }}/phone-e2e/official/loopback-link.txt --host 10.0.2.2 --output ${{ runner.temp }}/phone-e2e/official/pairing-link.txt --wait 180 && ${{ runner.temp }}/vfxtool measure-apk --apk ${{ env.APK }} --output ${{ runner.temp }}/phone-e2e/official/memory --pair-link-file ${{ runner.temp }}/phone-e2e/official/pairing-link.txt --shots ${{ runner.temp }}/phone-e2e/official/shots --pictures ${{ runner.temp }}/phone-pictures/raw
+      - name: Say how an emulator ended
+        # The log of its step says nothing of an emulator whose process ended; the core dumps and the messages
+        # of the kernel of the runner do.
+        if: failure()
+        run: |
+          coredumpctl list --no-pager 2>&1 | tail -n 5 || true
+          sudo dmesg 2>/dev/null | grep -iE 'qemu|segfault|out of memory|oom-kill|killed process' | tail -n 20 || true
+          free -m
       - name: Look at the server of the desktop application
         # What the emulator reaches at 10.0.2.2 is the loopback interface of this computer, at the port
         # of the pairing link of the last computer that was paired with, which is the one that still

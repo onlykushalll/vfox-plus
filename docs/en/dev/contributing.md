@@ -527,16 +527,21 @@ command needs for the fixtures of the fake vfox; `--chrome` names the Chrome as 
 
 **Android.** The `emulator` job of [`phone.yml`](../../../.github/workflows/phone.yml) takes the
 pictures of the [guide to the phone app](../user/android.md). It drives the app twice, each time
-installed anew and against a computer of its own: the end-to-end build of the desktop application
-against the fake vfox, which [`shared/scripts/phone-desktop.sh`](../../../shared/scripts/phone-desktop.sh)
-starts as the pictures of the desktop are taken, with a home of its own, a copy of `vfxtool` named `vfox`
-first on the `PATH`, `VFOX_PLUS_FIXTURES`, `VFOX_PLUS_FAKE_INVENTORY` and the projects of that machine,
+on an emulator of its own, where it is installed anew, and against a computer of its own: the end-to-end
+build of the desktop application against the fake vfox, which
+[`shared/scripts/phone-desktop.sh`](../../../shared/scripts/phone-desktop.sh) starts as the pictures of the
+desktop are taken, with a home of its own, a copy of `vfxtool` named `vfox` first on the `PATH`,
+`VFOX_PLUS_FIXTURES`, `VFOX_PLUS_FAKE_INVENTORY` and the projects of that machine,
 which `vfxtool demo-projects` makes and lists in the settings of that home. `VFOX_PLUS_E2E_ADDRESSES=10.0.2.2`
 is the address at which the emulator reaches the runner. The first run measures the memory of the app (see
 [The phone app](memory.md#the-phone-app)) against `profiles`, a machine that has Node.js, Java and Flutter
 installed, with two projects, so that the memory is measured against the same computer whatever the pictures
 show. The second one takes the pictures against `official`, the machine of every official plugin and its five
-projects, which the pictures of the desktop show, so that the tabs show what a person has. Each run runs
+projects, which the pictures of the desktop show, so that the tabs show what a person has. The emulator of
+the memory run draws with SwiftShader (`-gpu swiftshader_indirect`), as in the runs of `main` that the report
+compares it with. That of the pictures draws with lavapipe (`-gpu lavapipe`), Mesa's software GPU: with
+SwiftShader the process of the emulator ended, or froze, while the map of the 20 plugins was on screen. When an
+emulator fails, the job prints what the core dumps and the kernel of the runner say of it. Each run runs
 `vfxtool phone-link` (which allows other devices and writes a pairing link for `10.0.2.2`), and then
 `vfxtool measure-apk`, the second one with `--pictures DIR`. The tool installs the APK, starts the app cold, and
 pairs it through the deep link `vfoxplus://pair?link=…`: it taps *Trust and pair*, visits the four tabs, and

@@ -292,7 +292,7 @@ adb wait-for-device && adb shell getprop sys.boot_completed   # 启动完成后�
 
 `pixel_6` 是 1080×2400、420 dpi，和 CI 的模拟器一样。`~/.android/avd/pixel6.avd/config.ini` 里有
 `hw.camera.back=virtualscene` 时，模拟器的后置摄像头显示一间客厅（`avdmanager` 写的是 `emulated`，只是一段
-普通动画）。手机端应用用原生界面，它的画面由 GPU 绘制，所以模拟器要有 GPU：保留 `-gpu swiftshader_indirect`（CI 用的软件 GPU），或改用 `-gpu host`（本机的 GPU）。去掉 `-no-window` 就能在显示器上
+普通动画）。手机端应用用原生界面，它的画面由 GPU 绘制，所以模拟器要有 GPU：保留 `-gpu swiftshader_indirect`（CI 测内存用的软件 GPU），或改用 `-gpu host`（本机的 GPU）；屏幕上画着大图时模拟器退出的话，用 CI 拍图用的 `-gpu lavapipe`。去掉 `-no-window` 就能在显示器上
 （WSLg）看到模拟器。不想自己构建、直接装 CI 构建好的 APK，可以从该 Pull Request 的运行里下载：
 `gh run download RUN -n vfox-plus-android-amd64`。
 

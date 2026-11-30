@@ -369,8 +369,9 @@ The profile `pixel_6` is 1080 by 2400 at 420 dpi, as the emulator of CI is. The 
 living room when `hw.camera.back=virtualscene` is in
 `~/.android/avd/pixel6.avd/config.ini` (`avdmanager` writes `emulated`, which shows a
 plain animation). The phone app draws its interface with the GPU, so the emulator needs one:
-keep `-gpu swiftshader_indirect`, the software GPU that CI uses, or use `-gpu host` for the GPU
-of your machine. Leave out `-no-window` to see the emulator on a display (WSLg). To install the
+keep `-gpu swiftshader_indirect`, the software GPU that CI measures the memory with, or use `-gpu host`
+for the GPU of your machine, or `-gpu lavapipe`, which CI takes the pictures with, where the emulator ends
+while a large picture is on screen. Leave out `-no-window` to see the emulator on a display (WSLg). To install the
 APK that CI has built, without building it, download it from the run of the pull request:
 `gh run download RUN -n vfox-plus-android-amd64`.
 
