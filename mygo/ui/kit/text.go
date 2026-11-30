@@ -60,9 +60,16 @@ func Breakable() LabelOption { return func(o *labelOptions) { o.breakable = true
 // text is cut, whatever its size, and a name, which a title of a row may be, is not.
 func Heading() LabelOption { return func(o *labelOptions) { o.heading = true } }
 
+// initialScaleCap is the largest scale of the text at which the letters of an avatar are read: its shape does not grow with the
+// text, and two letters at 200 % are wider than it is.
+const initialScaleCap = 1.3
+
 // InitialText says that the text is the initial of a name in an avatar, not copy: a name may be cut short without being a
-// budget failure, so the census does not hold it to the size of the shape that holds it.
-func InitialText() LabelOption { return func(o *labelOptions) { o.initial = true } }
+// budget failure, so the census does not hold it to the size of the shape that holds it. It grows with the text to 130 % at
+// the most, as what has a room that does not grow, so that the letters stay on the shape.
+func InitialText() LabelOption {
+	return func(o *labelOptions) { o.initial, o.scaleCap = true, initialScaleCap }
+}
 
 // Excerpt says that the label shows the start of data that is read in full elsewhere, such as a message of vfox that the
 // task has in full: it may be cut short without being a budget failure.

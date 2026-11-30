@@ -179,6 +179,31 @@ func TestALabelDoesNotGrowBeyondItsScaleCap(t *testing.T) {
 	}
 }
 
+// The letters of an avatar stay on its shape with the largest text, also two letters on the smallest avatar.
+func TestTheLettersOfAnAvatarStayOnItsShape(t *testing.T) {
+	for _, name := range []string{"cmake", "dotnet", "maven", "ruby"} {
+		for _, size := range []float32{32, 40, 72} {
+			h := drawnAtScale(t, 400, 2, func(c Ctx) {
+				ui.Column(c.Context).Padding(16).AlignItems(ui.Start).Children(func() {
+					Avatar(c, AvatarSpec{Name: name, Size: size})
+				})
+			})
+			letters := 0
+			for _, n := range h.env.Reg.Nodes() {
+				if n.Initial {
+					letters++
+					if n.Natural > size*0.8 {
+						t.Errorf("%s at %v: the letters %q are %v wide", name, size, n.Text, n.Natural)
+					}
+				}
+			}
+			if letters != 1 {
+				t.Fatalf("%s at %v: %d initials", name, size, letters)
+			}
+		}
+	}
+}
+
 // listItemWith is a build of an item of a list in a window, with a button at its end.
 func listItemWith(title, subtitle string) func(c Ctx) {
 	return func(c Ctx) {

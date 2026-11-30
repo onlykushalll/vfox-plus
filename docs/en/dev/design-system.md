@@ -202,7 +202,8 @@ uses a version in a project has, at 200 % in a text that is wider by two fifths,
 card are copy, and the census counts them where it says that a text is cut, as it counts the text of a tooltip, which is the name of
 its button and goes on as many lines as it needs. What has a room that does not grow is read at 130 % at the
 most, and smaller where the longest of its labels does not fit the room, down to 100 %: the labels of the navigation bar, which
-has a quarter of the window for each of its four destinations, and those of the rail, which has its 96 dp. The bar is as high as its labels are, which a font may
+has a quarter of the window for each of its four destinations, those of the rail, which has its 96 dp, and the letters of the
+avatars and of the tiles of projects (`kit.InitialText`), whose shapes do not grow. The bar is as high as its labels are, which a font may
 set higher than they ask (Noto Sans, and the font that the Han characters of a Chinese label fall back to, by 2 to 3 dp): it grows by
 that, and is not a height that holds a line as high as it was meant to be. So is each item of the rail, and the count of a badge is as
 large as they are.
