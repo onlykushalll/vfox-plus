@@ -73,7 +73,7 @@ application shows, with the differences that
 
 | Overview | Projects | Toolchain | Settings |
 | --- | --- | --- | --- |
-| ![The overview of the phone app](https://iili.io/oBPseKN.png) | ![The projects in the phone app](https://iili.io/oBPsgNs.png) | ![The toolchain in the phone app](https://iili.io/oBPspDb.png) | ![The settings of the phone app](https://iili.io/oBPsQlS.png) |
+| ![The overview of the phone app](https://iili.io/oCCvGYN.png) | ![The projects in the phone app](https://iili.io/oCCvNCG.png) | ![The toolchain in the phone app](https://iili.io/oCCvywF.png) | ![The settings of the phone app](https://iili.io/oBPsQlS.png) |
 
 **Overview** shows the version of vfox with a refresh button; **Activity** (进行中), the installations that
 run with the stage that vfox is at (resolve, download, verify, unpack), pictured in the mode that its header
@@ -131,7 +131,7 @@ tasks, nor a failure that the bar says. The message of a failure stays until you
 
 | The page of a plugin | Adding a plugin | The tasks |
 | --- | --- | --- |
-| ![The page of nodejs, with its installed versions](https://iili.io/oBPsiil.png) | ![The dialog that adds a plugin from a source or a file](https://iili.io/oBPsWNa.png) | ![The list of the tasks](https://iili.io/oBPsZU7.png) |
+| ![The page of nodejs, with its installed versions](https://iili.io/oCCv8a2.png) | ![The dialog that adds a plugin from a source or a file](https://iili.io/oCCkmLG.png) | ![The list of the tasks](https://iili.io/oCCvZ3Q.png) |
 
 **Settings** has these sections, from the top:
 
@@ -158,7 +158,7 @@ system's settings.
 
 | The pairing page in the dark theme | The overview in the dark theme |
 | --- | --- |
-| ![The pairing page of the phone app in the dark theme](https://iili.io/oBPsjov.png) | ![The overview of the phone app in the dark theme](https://iili.io/oBPsXDJ.png) |
+| ![The pairing page of the phone app in the dark theme](https://iili.io/oBPsjov.png) | ![The overview of the phone app in the dark theme](https://iili.io/oCCvYQa.png) |
 
 ## When the phone cannot reach the PC
 

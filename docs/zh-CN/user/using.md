@@ -6,7 +6,7 @@
 
 ## 运行环境
 
-![vfox 的运行环境：这台电脑、WSL 发行版与开发容器](https://iili.io/oBr9eet.png)
+![vfox 的运行环境：这台电脑、WSL 发行版与开发容器](https://iili.io/oCC8EMb.png)
 
 除了电脑上的 vfox，vfox-plus 还管理它找到的每个 WSL 发行版和开发容器里的 vfox：包括 VS Code 与 dev container 工具用电脑上的 Docker，或运行中发行版里的 Docker 创建的容器。每个运行环境有自己的插件、SDK、设置和任务。
 
@@ -47,7 +47,7 @@ vfox-plus 让每个能查找的插件（`vfox link --detect`，不改动任何�
 
 ## 项目
 
-![项目列表与其中一个项目要求的版本](https://iili.io/oBr2KT7.png)
+![项目列表与其中一个项目要求的版本](https://iili.io/oCC4x4a.png)
 
 添加项目文件夹，查看它的 `.vfox.toml` 要求哪些版本，以及 vfox 在那里能用哪些。开发容器的项目文件夹会被建议。电脑上可以
 添加任意文件夹；网页界面与手机端应用只能添加建议的文件夹。
@@ -100,7 +100,7 @@ Node.js 24，勾选**安装后使用**可一次装好即用。**添加版本**�
 
 | 中文界面里的 Java | 中文界面里的选项 |
 | --- | --- |
-| ![中文界面里 Java 的可安装版本](https://iili.io/oBr2J24.png) | ![中文界面里 Node.js 的选项](https://iili.io/oBr22v2.png) |
+| ![中文界面里 Java 的可安装版本](https://iili.io/oCCrhqg.png) | ![中文界面里 Node.js 的选项](https://iili.io/oCCrs2f.png) |
 
 **选项**页签放的是这个插件特有的内容：
 

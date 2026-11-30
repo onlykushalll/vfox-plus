@@ -56,7 +56,7 @@
 
 | 总览 | 项目 | 工具链 | 设置 |
 | --- | --- | --- | --- |
-| ![手机端 App 的总览](https://iili.io/oBPseKN.png) | ![手机端 App 的项目页](https://iili.io/oBPsgNs.png) | ![手机端 App 的工具链](https://iili.io/oBPspDb.png) | ![手机端 App 的设置](https://iili.io/oBPsQlS.png) |
+| ![手机端 App 的总览](https://iili.io/oCCvGYN.png) | ![手机端 App 的项目页](https://iili.io/oCCvNCG.png) | ![手机端 App 的工具链](https://iili.io/oCCvywF.png) | ![手机端 App 的设置](https://iili.io/oBPsQlS.png) |
 
 **总览**显示 vfox 的版本与刷新按钮；**进行中**（Activity）画出正在安装的版本及 vfox 所在阶段（解析、下载、校验、解压），
 画法由页眉选择（**传送带** Conveyor、**轨道仪表** Orbit、**织机** Loom、**船闸** Locks 或**节拍** Rhythm），下面是排队与运行
@@ -96,7 +96,7 @@ SDK 的插件，会把找到的列在**本机发现**（Found on this computer�
 
 | 插件页面 | 添加插件 | 任务 |
 | --- | --- | --- |
-| ![nodejs 页面与已安装版本](https://iili.io/oBPsiil.png) | ![从来源或文件添加插件的对话框](https://iili.io/oBPsWNa.png) | ![任务列表](https://iili.io/oBPsZU7.png) |
+| ![nodejs 页面与已安装版本](https://iili.io/oCCv8a2.png) | ![从来源或文件添加插件的对话框](https://iili.io/oCCkmLG.png) | ![任务列表](https://iili.io/oCCvZ3Q.png) |
 
 **设置**从上到下有以下几节：
 
@@ -119,7 +119,7 @@ App 跟随手机的深色主题；文字大小与动效跟随系统设置。
 
 | 深色主题的配对界面 | 深色主题的总览 |
 | --- | --- |
-| ![深色主题下手机端 App 的配对界面](https://iili.io/oBPsjov.png) | ![深色主题下手机端 App 的总览](https://iili.io/oBPsXDJ.png) |
+| ![深色主题下手机端 App 的配对界面](https://iili.io/oBPsjov.png) | ![深色主题下手机端 App 的总览](https://iili.io/oCCvYQa.png) |
 
 ## 手机无法连到 PC 时
 

@@ -8,51 +8,51 @@ cross-platform version manager. It follows the
 English and Simplified Chinese, and follows your desktop theme and accent
 colour.
 
-![vfox+ overview: what needs attention, and the map of what is in use](https://iili.io/oBrdjrx.png)
+![vfox+ overview: what needs attention, and the map of what is in use](https://iili.io/oCCUE3x.png)
 
 | Projects, with what their `.vfox.toml` asks for | The overview in the dark theme |
 | --- | --- |
-| ![The projects, and the versions that one of them asks for](https://iili.io/oBrdO7V.png) | ![The overview in the dark theme](https://iili.io/oBr9VLJ.png) |
+| ![The projects, and the versions that one of them asks for](https://iili.io/oCCUyw7.png) | ![The overview in the dark theme](https://iili.io/oCC8Y9S.png) |
 
 | WSL distributions and development containers | The conveyor of the installations |
 | --- | --- |
-| ![The environments of vfox: the computer, distributions of WSL and a development container](https://iili.io/oBr9eet.png) | ![An installation on the conveyor, with another one waiting](https://iili.io/oBr9uWb.png) |
+| ![The environments of vfox: the computer, distributions of WSL and a development container](https://iili.io/oCC8EMb.png) | ![An installation on the conveyor, with another one waiting](https://iili.io/oCC8B9I.png) |
 
 | Installed versions of an SDK | Available versions, dark theme |
 | --- | --- |
-| ![Installed versions of nodejs](https://iili.io/oBrds7p.png) | ![Available versions of nodejs, dark theme](https://iili.io/oBr970Q.png) |
+| ![Installed versions of nodejs](https://iili.io/oCCgY9p.png) | ![Available versions of nodejs, dark theme](https://iili.io/oCC8zns.png) |
 
 | An installation in progress | Tasks, which can be followed and cancelled |
 | --- | --- |
-| ![Installing a version of nodejs](https://iili.io/oBrHNGj.png) | ![Tasks](https://iili.io/oBrd6rv.png) |
+| ![Installing a version of nodejs](https://iili.io/oCCSFWu.png) | ![Tasks](https://iili.io/oCCgB9V.png) |
 
 | The plugin registry | Settings |
 | --- | --- |
-| ![Plugins](https://iili.io/oBrdNdQ.png) | ![Settings](https://iili.io/oBrd8I1.png) |
+| ![Plugins](https://iili.io/oCCUSvp.png) | ![Settings](https://iili.io/oBrd8I1.png) |
 
 | The overview in a compact window | An SDK in a compact window |
 | --- | --- |
-| ![The overview in a compact window](https://iili.io/oBr9nJS.png) | ![An SDK in a compact window](https://iili.io/oBr93WG.png) |
+| ![The overview in a compact window](https://iili.io/oCC8Kap.png) | ![An SDK in a compact window](https://iili.io/oCC8dMJ.png) |
 
 | The distribution of Java to list | Temurin, with the chip for long-term support |
 | --- | --- |
-| ![The distributions of Java](https://iili.io/oBrJHns.png) | ![Temurin releases with long-term support](https://iili.io/oBrdfqJ.png) |
+| ![The distributions of Java](https://iili.io/oCCSagR.png) | ![Temurin releases with long-term support](https://iili.io/oCCS61j.png) |
 
 | Flutter, with its channels and architectures | The options of Node.js |
 | --- | --- |
-| ![Flutter versions of the stable channel](https://iili.io/oBrHJ2V.png) | ![The options of Node.js](https://iili.io/oBrdcdl.png) |
+| ![Flutter versions of the stable channel](https://iili.io/oCC8NN1.png) | ![The options of Node.js](https://iili.io/oCCUx4f.png) |
 
 | The web interface in a browser |
 | --- |
-| ![The overview of the web interface in a wide window](https://iili.io/oBr2U92.png) |
+| ![The overview of the web interface in a wide window](https://iili.io/oCCgZWF.png) |
 
 | The web interface, on a phone | A project in the web interface | Java in the web interface |
 | --- | --- | --- |
-| ![The overview of the web interface on a phone](https://iili.io/oBr2QFj.png) | ![A project in the web interface on a phone](https://iili.io/oBr2NGs.png) | ![Temurin releases with long-term support in the web interface](https://iili.io/oBr2hZX.png) |
+| ![The overview of the web interface on a phone](https://iili.io/oCCrFWX.png) | ![A project in the web interface on a phone](https://iili.io/oCCgXS4.png) | ![Temurin releases with long-term support in the web interface](https://iili.io/oBr2hZX.png) |
 
 | The Android app | Its projects | A plugin |
 | --- | --- | --- |
-| ![The overview of the Android app](https://iili.io/oBPseKN.png) | ![The projects in the Android app](https://iili.io/oBPsgNs.png) | ![The page of a plugin in the Android app](https://iili.io/oBPsiil.png) |
+| ![The overview of the Android app](https://iili.io/oCCvGYN.png) | ![The projects in the Android app](https://iili.io/oCCvNCG.png) | ![The page of a plugin in the Android app](https://iili.io/oCCv8a2.png) |
 
 ## What it does
 
