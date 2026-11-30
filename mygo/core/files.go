@@ -41,6 +41,10 @@ type Files interface {
 	// root, which it makes if it is missing, and returns the path of the file.
 	// dispose removes the new directory.
 	TemporaryCopy(root, name string, content []byte) (path string, dispose func(), err error)
+	// Append adds content to the end of the file at path and leaves what the file
+	// holds as it is. A missing file is made, with the directories that are
+	// missing, for the user only.
+	Append(path string, content []byte) error
 }
 
 // TemporaryPrefix starts the name of every directory that TemporaryCopy makes.
@@ -109,6 +113,20 @@ func (LocalFiles) TemporaryCopy(root, name string, content []byte) (string, func
 		return "", nil, err
 	}
 	return path, dispose, nil
+}
+
+// Append implements Files. The file is opened to append, so that a link, such as
+// a startup file that a dotfile manager keeps elsewhere, is written through.
+func (LocalFiles) Append(name string, content []byte) error {
+	if err := os.MkdirAll(filepath.Dir(name), 0o700); err != nil {
+		return err
+	}
+	file, err := os.OpenFile(name, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600) //nolint:gosec // A startup file that the user asked to change.
+	if err != nil {
+		return err
+	}
+	_, err = file.Write(content)
+	return errors.Join(err, file.Close())
 }
 
 // CopyName is the name of the copy of the file called name: the last element of

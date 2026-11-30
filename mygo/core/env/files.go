@@ -54,6 +54,9 @@ const (
 	// readScript prints at most $2 bytes of the file $1, in base64 so that they
 	// pass as text.
 	readScript = `[ -f "$1" ] || exit 3; head -c "$2" -- "$1" | base64`
+	// appendScript adds its input to the end of the file $1, which it makes with
+	// its directories where they are missing, for the user only.
+	appendScript = `umask 077; d=$(dirname -- "$1") && mkdir -p -- "$d" && cat >>"$1"`
 )
 
 // The most that Tree reads, in base64 and unpacked: a plugin is code.
@@ -173,6 +176,21 @@ func (f remoteFiles) TemporaryCopy(root, name string, content []byte) (string, f
 	}
 	dispose := func() { _, _ = f.run(removeScript, nil, directory) }
 	return path.Join(directory, name), dispose, nil
+}
+
+// Append implements core.Files.
+func (f remoteFiles) Append(name string, content []byte) error {
+	if content == nil {
+		content = []byte{}
+	}
+	output, err := f.run(appendScript, content, name)
+	if err != nil {
+		return err
+	}
+	if output.ExitCode != 0 {
+		return scriptError("writing "+name, output)
+	}
+	return nil
 }
 
 // run runs one of the scripts with args in the environment.

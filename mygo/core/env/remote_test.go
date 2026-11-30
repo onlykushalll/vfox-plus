@@ -305,6 +305,26 @@ func TestTheFilesOfAnEnvironment(t *testing.T) {
 			} else if content, err := os.ReadFile(path); err != nil || len(content) != 0 { //nolint:gosec // The copy of the test.
 				t.Errorf("content %q %v", content, err)
 			}
+			// What is appended goes into a new file with its folders, for the user
+			// only, and after what a file holds.
+			startup := filepath.Join(root, "new $HOME", "-config", "file's.fish")
+			for _, content := range []string{"one\r\n", "two $(false) \xff\n"} {
+				if err := files.Append(startup, []byte(content)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := files.Append(startup, nil); err != nil {
+				t.Fatal(err)
+			}
+			if content, err := os.ReadFile(startup); err != nil || string(content) != "one\r\ntwo $(false) \xff\n" { //nolint:gosec // The file of the test.
+				t.Errorf("content %q %v", content, err)
+			}
+			if info, err := os.Stat(startup); err != nil || info.Mode().Perm() != 0o600 {
+				t.Errorf("mode %v %v", info, err)
+			}
+			if err := files.Append(filepath.Join(startup, "below"), []byte("x")); err == nil {
+				t.Error("a file is no folder")
+			}
 		})
 	}
 }
