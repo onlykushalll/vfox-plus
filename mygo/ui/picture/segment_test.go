@@ -52,9 +52,9 @@ func TestASlantedSegmentGoesFromEndToEnd(t *testing.T) {
 	}
 }
 
-// The dashes of a link that moves start where they have got to along its curve, and what comes in at its start shows as
-// far as it has come.
-func TestDashesMarchAlongACurve(t *testing.T) {
+// The dashes along the banks of a river start where they have got to, and show
+// only on the stretch of the river that they are drawn on.
+func TestDashesMarchAlongTheBanksOfARiver(t *testing.T) {
 	red := mui.RGB(0xff, 0, 0)
 	for _, test := range []struct {
 		start         float32
@@ -66,10 +66,10 @@ func TestDashesMarchAlongACurve(t *testing.T) {
 	} {
 		tester := mui.NewTester(func(c *mui.Context) {
 			mui.Box(c).Fill().Background(mui.RGB(0xff, 0xff, 0xff)).Draw(func(p *mui.Painter, _ mui.Rect) {
-				// A straight curve from x = 10 to x = 100, so that what is s along it is at 10 + s.
-				picture.Marching(p, [4][2]float32{{10, 20}, {40, 20}, {70, 20}, {100, 20}}, test.start, 6, 6, 2, red)
-				// A bent one ends at its last point.
-				picture.Marching(p, [4][2]float32{{20, 40}, {20, 80}, {100, 60}, {100, 100}}, 0, 200, 1, 4, red)
+				// A straight river from x = 10 to x = 100, so that what is s along it is at 10 + s.
+				picture.Banks(p, 10, 100, 40, 10, 0, 1, test.start, 6, 6, 2, red)
+				// The half of a river that it is drawn on.
+				picture.Banks(p, 10, 100, 90, 10, 0.5, 1, test.start, 6, 6, 2, red)
 			})
 		}, 120, 120)
 		tester.Frame()
@@ -79,18 +79,22 @@ func TestDashesMarchAlongACurve(t *testing.T) {
 			r, g, _, _ := img.At(int(x*scale), int(y*scale)).RGBA()
 			return r > 0x8000 && g < 0x8000
 		}
-		for _, x := range test.painted {
-			if !painted(x, 20) {
-				t.Errorf("start %v: no dash at x = %v", test.start, x)
+		for _, bank := range []float32{30, 50} {
+			for _, x := range test.painted {
+				if !painted(x, bank) {
+					t.Errorf("start %v: no dash at (%v, %v)", test.start, x, bank)
+				}
+			}
+			for _, x := range test.gaps {
+				if painted(x, bank) {
+					t.Errorf("start %v: no gap at (%v, %v)", test.start, x, bank)
+				}
 			}
 		}
-		for _, x := range test.gaps {
-			if painted(x, 20) {
-				t.Errorf("start %v: no gap at x = %v", test.start, x)
+		for x := float32(12); x < 52; x += 2 {
+			if painted(x, 80) || painted(x, 100) {
+				t.Errorf("start %v: a dash at x = %v, before the stretch that is drawn", test.start, x)
 			}
-		}
-		if !painted(20, 40) || !painted(100, 99) || painted(60, 45) {
-			t.Errorf("start %v: the bent curve is not where it should be", test.start)
 		}
 	}
 }

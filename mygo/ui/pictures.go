@@ -116,7 +116,7 @@ func (a *App) mapCard(k kit.Ctx, m scene.Map) {
 	}
 	picture.Atlas(k, picture.AtlasSpec{
 		ID: "atlas", Map: m,
-		Planes: [3]string{a.T("mapProjects"), a.T("mapVersions"), a.T("mapPlugins")}, Global: a.T("mapGlobal"),
+		Bands: [3]string{a.T("mapProjects"), a.T("mapVersions"), a.T("mapPlugins")}, Global: a.T("mapGlobal"),
 		Description: a.T("mapDescription", "projects", count[scene.KindProject], "versions", count[scene.KindVersion], "plugins", count[scene.KindPlugin]),
 		Describe:    a.nodeSays,
 		OnOpen:      func(n scene.Node) { a.openNode(m, n) },

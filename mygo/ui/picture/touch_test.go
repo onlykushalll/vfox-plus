@@ -32,7 +32,7 @@ func scrolledAtlas(t *testing.T) *atlasHarness {
 	t.Helper()
 	h := &atlasHarness{}
 	h.spec = picture.AtlasSpec{
-		ID: "atlas", Map: exampleMap(), Planes: [3]string{"Projects", "Versions", "Plugins"}, Global: "Global",
+		ID: "atlas", Map: exampleMap(), Bands: [3]string{"Projects", "Versions", "Plugins"}, Global: "Global",
 		Description: "Map of this computer", Sideways: true,
 		OnOpen: func(n scene.Node) { h.opened = append(h.opened, n.ID) },
 	}

@@ -62,13 +62,13 @@ func drawAtlas(t *testing.T, width, height int, dark, reduced bool, m scene.Map)
 	t.Helper()
 	h := &atlasHarness{}
 	h.spec = picture.AtlasSpec{
-		ID: "atlas", Map: m, Planes: [3]string{"Projects", "Versions", "Plugins"}, Global: "Global",
+		ID: "atlas", Map: m, Bands: [3]string{"Projects", "Versions", "Plugins"}, Global: "Global",
 		Description: "Map of this computer",
 		Describe:    func(n scene.Node) string { return string(n.Kind) + " " + n.Label },
 		OnOpen:      func(n scene.Node) { h.opened = append(h.opened, n.ID) },
 	}
 	h.drawing = draw(t, width, height, dark, reduced, func(k kit.Ctx) { picture.Atlas(k, h.spec) })
-	h.advance(time.Second)
+	h.advance(2 * time.Second)
 	return h
 }
 
@@ -169,9 +169,9 @@ func TestTheAtlasIsMovedThroughByTheKeyboard(t *testing.T) {
 	h.picture("atlas-keyboard")
 	h.tester.Key(0, mui.KeyEnter)
 	h.advance(300 * time.Millisecond)
-	h.tester.Key(0, mui.KeyDown)
+	h.tester.Key(0, mui.KeyUp)
 	h.advance(300 * time.Millisecond)
-	h.tester.Key(0, mui.KeyDown)
+	h.tester.Key(0, mui.KeyUp)
 	h.advance(300 * time.Millisecond)
 	h.tester.Key(0, mui.KeySpace)
 	h.advance(300 * time.Millisecond)
@@ -184,21 +184,74 @@ func TestTheAtlasIsMovedThroughByTheKeyboard(t *testing.T) {
 		kinds[n.ID] = n.Kind
 	}
 	if kinds[h.opened[1]] != scene.KindPlugin {
-		t.Errorf("two steps down opened %s", h.opened[1])
+		t.Errorf("two steps up, to the springs, opened %s", h.opened[1])
 	}
 }
 
-func TestTheAtlasRestsUnlessAVersionInstalls(t *testing.T) {
+// resting is the example map without an installation.
+func resting() scene.Map {
 	m := exampleMap()
 	for i := range m.Nodes {
 		if m.Nodes[i].State == scene.StateInstalling {
 			m.Nodes[i].State = scene.StateReady
 		}
 	}
-	h := drawAtlas(t, 900, 400, false, false, m)
+	for i := range m.Links {
+		if m.Links[i].State == scene.StateInstalling {
+			m.Links[i].State = scene.StateReady
+		}
+	}
+	return m
+}
+
+// still reports whether the picture stays the same for a second.
+func (h *atlasHarness) still() bool {
 	first := h.tester.Image()
 	h.advance(time.Second)
-	if n := differs(first, h.tester.Image()); n != 0 {
-		t.Errorf("%d pixels change with nothing to install", n)
+	return differs(first, h.tester.Image()) == 0
+}
+
+// The water flows in as the map appears and goes on for a while, and then rests
+// until the pointer or the keyboard comes to it.
+func TestTheAtlasRestsUnlessAVersionInstalls(t *testing.T) {
+	h := drawAtlas(t, 900, 400, false, false, resting())
+	if h.still() {
+		t.Error("the water does not flow as the map appears")
+	}
+	h.advance(10 * time.Second)
+	if !h.still() {
+		t.Error("the water flows on with nothing to install")
+	}
+	box := h.box()
+	h.tester.Move(box.X+box.W-6, box.Y+6)
+	h.advance(100 * time.Millisecond)
+	if h.still() {
+		t.Error("the water rests under the pointer")
+	}
+	h.tester.Move(-10, -10)
+	h.advance(2 * time.Second)
+	if !h.still() {
+		t.Error("the water flows on after the pointer left")
+	}
+}
+
+func TestTheAtlasFlowsWhileAVersionInstalls(t *testing.T) {
+	h := drawAtlas(t, 900, 400, false, false, exampleMap())
+	h.advance(10 * time.Second)
+	if h.still() {
+		t.Error("the installation does not flow")
+	}
+}
+
+func TestTheAtlasNeverFlowsWithReducedMotion(t *testing.T) {
+	h := drawAtlas(t, 900, 400, false, true, exampleMap())
+	if !h.still() {
+		t.Error("the water flows with reduced motion")
+	}
+	box := h.box()
+	h.tester.Move(box.X+box.W-6, box.Y+6)
+	h.advance(time.Second)
+	if !h.still() {
+		t.Error("the water flows under the pointer with reduced motion")
 	}
 }

@@ -14,17 +14,23 @@
 
 package picture
 
-// The map of an environment in three planes, one over another: the projects, the
-// versions that they use and the plugins. It turns when it is dragged, keeps
-// turning for a moment when it is let go, lights what a node is linked to while
-// the pointer or the keyboard is on it, and opens what is pressed. The arrows of
-// the keyboard move between the nodes, and Enter opens one.
+// The map of an environment as a landscape: the plugins are springs at the back,
+// the versions that are used pools on the way, and the projects and the global
+// versions islands at the front, joined by the rivers of river.go. A missing
+// version is a dry bed, and a version that installs fills its bed as far as it
+// has come. The water flows in as the map appears and while the pointer or the
+// keyboard is on it; otherwise it rests, as everything on an idle page does. The
+// map turns when it is dragged, keeps turning for a moment when it is let go,
+// lights what a node is linked to while the pointer or the keyboard is on it, and
+// opens what is pressed. The arrows of the keyboard move between the nodes, and
+// Enter opens one.
 
 import (
 	"cmp"
 	"math"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui"
@@ -35,28 +41,31 @@ import (
 )
 
 const (
-	planeHalfW = 3.6
-	planeHalfD = 1.2
-	// planeCorner is the radius of the corners of a plane.
-	planeCorner = 0.45
-	planeGap    = 1.35
-	// The nodes stay within these distances of the middle of their plane.
-	nodeSpreadX = 3.1
-	nodeSpreadZ = 0.85
-	// nodeRise is how far over its plane a node stands.
-	nodeRise = 0.24
+	// The land is half as wide and half as deep as this, narrower in a narrow
+	// window.
+	landHalfW   = 3.8
+	landNarrowW = 2.75
+	landHalfD   = 2.75
+	// The nodes stay within this share of the land across, and the rows of a band
+	// stand apart by bandRows times their Z; wander moves each node a little off
+	// its band, so that the land does not look ruled.
+	nodeSpread = 0.8
+	bandRows   = 0.72
+	wander     = 0.12
 	// nodeSize is the width of a node in dp, and atlasMargin the room over and
-	// under the planes.
+	// under the land.
 	nodeSize    = 30
-	atlasMargin = 22
+	atlasMargin = 16
 
-	atlasYaw   = -0.3
-	atlasPitch = 0.46
+	// The map starts facing straight on.
+	atlasYaw   = 0
+	atlasPitch = 0.62
 	// How far the view turns each way from where it starts, and how low and high
-	// it is seen from.
-	atlasYawRange  = 1.0
-	atlasPitchLow  = 0.22
-	atlasPitchHigh = 0.95
+	// it is seen from; a narrow window looks down more, as it is taller than wide.
+	atlasYawRange  = 0.9
+	atlasPitchLow  = 0.36
+	atlasPitchHigh = 1.08
+	narrowPitch    = 0.14
 	// atlasCaption is the size of a name, and atlasRuneWidth the width of a
 	// character of it, before the text of the interface scales them.
 	atlasCaption    = 11
@@ -66,6 +75,22 @@ const (
 	// nameGap the room between two names.
 	pillPadding = 18
 	nameGap     = 2
+
+	// arrival is how long the water takes to flow in once the map appears, and
+	// lingering how long it flows on afterwards.
+	arrival   = 1400 * time.Millisecond
+	lingering = 6 * time.Second
+	// flowRate is how many frames a second the map draws while its water flows.
+	flowRate = 24
+)
+
+var (
+	// bandZ is how far back the band of each layer lies.
+	bandZ = [...]float64{scene.LayerProjects: -1.72, scene.LayerVersions: -0.05, scene.LayerPlugins: 1.72}
+	// nodeRise is how far over the ground the nodes of a kind stand.
+	nodeRise = map[scene.NodeKind]float64{
+		scene.KindGlobal: 0.36, scene.KindProject: 0.34, scene.KindVersion: 0.18, scene.KindPlugin: 0.42,
+	}
 )
 
 // AtlasSpec describes a map.
@@ -74,8 +99,8 @@ type AtlasSpec struct {
 	ID string
 	// Map is what the picture shows.
 	Map scene.Map
-	// Planes name the planes from the top: projects, versions and plugins.
-	Planes [3]string
+	// Bands name the bands from the front: projects, versions and plugins.
+	Bands [3]string
 	// Global names the node of the versions that new shells use.
 	Global string
 	// Description names the picture for assistive technology, and Describe a
@@ -84,7 +109,7 @@ type AtlasSpec struct {
 	Describe    func(scene.Node) string
 	// OnOpen opens what a node stands for.
 	OnOpen func(scene.Node)
-	// Height is the height of the picture in dp; 380 by default, and 300 where
+	// Height is the height of the picture in dp; 380 by default, and 320 where
 	// it is narrow.
 	Height float32
 	// Sideways turns the picture sideways only, as a finger drags it, so that a
@@ -100,6 +125,11 @@ type atlasState struct {
 	// byKeys is whether an arrow moved it since the pointer last pressed the map,
 	// which shows it even where the pointer gave the map the focus.
 	byKeys bool
+	// born is when the map was first drawn, flow how far its water has flowed, in
+	// seconds, and flowed when it last moved on.
+	born   time.Time
+	flow   float64
+	flowed time.Time
 }
 
 // look is how a node shows: how far it grew as the one that is pointed at, and
@@ -112,15 +142,25 @@ type atlas struct {
 	nodes      map[string]scene.Node
 	looks      map[string]look
 	yaw, pitch float32
+	// narrow is whether the window is narrow.
+	narrow bool
 	// lit is the node that is pointed at, or that the keyboard is on, and
 	// lineage the nodes that it is linked to.
 	lit     string
 	lineage map[string]bool
 	// ring is the node that has the ring of the keyboard focus.
-	ring  string
-	still bool
+	ring string
+	// watched is whether the pointer or the keyboard is on the map.
+	watched bool
+	still   bool
 	// text scales the text of the picture.
 	text float32
+	// reveal is how far the water has flowed in as the map appeared, from 0 to 1,
+	// flow how far it has flowed since, and flowing whether it moves.
+	reveal  float32
+	flow    float64
+	flowing bool
+	memory  *atlasState
 }
 
 // Atlas is the map of an environment.
@@ -128,17 +168,18 @@ func Atlas(k kit.Ctx, s AtlasSpec) ui.Element {
 	k.Key(s.ID)
 	el := ui.Box(k.Context).FillWidth().Cursor(ui.CursorGrab).Focusable().FocusRing(false)
 	memory := ui.Local(el, "atlas", func() atlasState { return atlasState{turn: turn{pitch: atlasPitch}} })
+	width, _ := k.Size()
 	height := s.Height
 	if height == 0 {
 		height = 380
-		if width, _ := k.Size(); width < narrowPicture {
-			height = 300
+		if width < narrowPicture {
+			height = 320
 		}
 	}
 	el.Height(height)
 	a := &atlas{
-		spec: s, nodes: make(map[string]scene.Node, len(s.Map.Nodes)),
-		still: k.Theme().Still(k.Preferences().ReduceMotion), text: textScale(k),
+		spec: s, nodes: make(map[string]scene.Node, len(s.Map.Nodes)), narrow: width < narrowPicture,
+		still: k.Theme().Still(k.Preferences().ReduceMotion), text: textScale(k), memory: memory,
 	}
 	for _, n := range s.Map.Nodes {
 		a.nodes[n.ID] = n
@@ -181,12 +222,14 @@ func Atlas(k kit.Ctx, s AtlasSpec) ui.Element {
 	}
 
 	a.lit = hovered
-	if el.FocusVisible() || el.Focused() && memory.byKeys {
+	keys := el.FocusVisible() || el.Focused() && memory.byKeys
+	if keys {
 		a.ring = memory.selected
 		if a.lit == "" || memory.byKeys {
 			a.lit = memory.selected
 		}
 	}
+	a.watched = over || keys
 	a.lineage = a.lineageOf(a.lit)
 	theme := k.Theme()
 	a.looks = make(map[string]look, len(s.Map.Nodes))
@@ -215,7 +258,7 @@ func (a *atlas) lineageOf(id string) map[string]bool {
 	lineage := map[string]bool{id: true}
 	for _, down := range []bool{true, false} {
 		reached := map[string]bool{id: true}
-		// The links join planes that are next to each other, and there are three
+		// The links join bands that are next to each other, and there are three
 		// of them, so two steps reach all.
 		for range 2 {
 			for _, link := range a.spec.Map.Links {
@@ -233,9 +276,9 @@ func (a *atlas) lineageOf(id string) map[string]bool {
 }
 
 // move moves the node of the keyboard: left and right through the nodes of its
-// plane from one side to the other, whatever row they stand in, and up and down
-// to the nearest node of the next plane that has one. It reports whether an arrow
-// was pressed.
+// band from one side to the other, whatever row they stand in, and up (towards the
+// springs, at the back) and down (towards the front) to the nearest node of the
+// next band that has one. It reports whether an arrow was pressed.
 func (a *atlas) move(el ui.Element, memory *atlasState) bool {
 	left, right := el.Shortcut(0, ui.KeyLeft), el.Shortcut(0, ui.KeyRight)
 	up, down := el.Shortcut(0, ui.KeyUp), el.Shortcut(0, ui.KeyDown)
@@ -243,7 +286,7 @@ func (a *atlas) move(el ui.Element, memory *atlasState) bool {
 	if !ok {
 		return false
 	}
-	// nearest selects the node of the plane that is nearest to the current one.
+	// nearest selects the node of the band that is nearest to the current one.
 	nearest := func(layer scene.Layer) bool {
 		best, distance := "", math.Inf(1)
 		for _, n := range a.spec.Map.Nodes {
@@ -261,22 +304,22 @@ func (a *atlas) move(el ui.Element, memory *atlasState) bool {
 	}
 	switch {
 	case left, right:
-		plane := slices.DeleteFunc(slices.Clone(a.spec.Map.Nodes), func(n scene.Node) bool { return n.Layer != current.Layer })
-		slices.SortStableFunc(plane, func(x, y scene.Node) int { return cmp.Or(cmp.Compare(x.X, y.X), cmp.Compare(x.Z, y.Z)) })
-		i := slices.IndexFunc(plane, func(n scene.Node) bool { return n.ID == current.ID })
+		band := slices.DeleteFunc(slices.Clone(a.spec.Map.Nodes), func(n scene.Node) bool { return n.Layer != current.Layer })
+		slices.SortStableFunc(band, func(x, y scene.Node) int { return cmp.Or(cmp.Compare(x.X, y.X), cmp.Compare(x.Z, y.Z)) })
+		i := slices.IndexFunc(band, func(n scene.Node) bool { return n.ID == current.ID })
 		if left && i > 0 {
-			memory.selected = plane[i-1].ID
-		} else if right && i < len(plane)-1 {
-			memory.selected = plane[i+1].ID
+			memory.selected = band[i-1].ID
+		} else if right && i < len(band)-1 {
+			memory.selected = band[i+1].ID
 		}
 	case up:
-		for layer := current.Layer - 1; layer >= scene.LayerProjects; layer-- {
+		for layer := current.Layer + 1; layer <= scene.LayerPlugins; layer++ {
 			if nearest(layer) {
 				break
 			}
 		}
 	case down:
-		for layer := current.Layer + 1; layer <= scene.LayerPlugins; layer++ {
+		for layer := current.Layer - 1; layer >= scene.LayerProjects; layer-- {
 			if nearest(layer) {
 				break
 			}
@@ -285,30 +328,54 @@ func (a *atlas) move(el ui.Element, memory *atlasState) bool {
 	return left || right || up || down
 }
 
+// halfWidth is half the width of the land of the map.
+func (a *atlas) halfWidth() float64 {
+	if a.narrow {
+		return landNarrowW
+	}
+	return landHalfW
+}
+
+// foot is where a node stands on the ground.
+func (a *atlas) foot(n scene.Node) ground {
+	off := float64(int(kit.StableHash(n.ID)%21)-10) / 10 * wander
+	return ground{n.X * a.halfWidth() * nodeSpread, bandZ[n.Layer] + n.Z*bandRows + off}
+}
+
 // view is the camera that fits the map into r, turned as the person turned it:
 // as large as it fits as it starts, and smaller where it is turned so that more
 // of it would not show.
 func (a *atlas) view(r ui.Rect) camera {
+	half := a.halfWidth()
+	start := atlasPitch
+	if a.narrow {
+		start += narrowPitch
+	}
 	// fit is the scale that fits the map seen from yaw and pitch, and its middle.
 	fit := func(yaw, pitch float64) (scale, u, v float64) {
 		c := newCamera(yaw, pitch, 1)
 		minU, maxU, minV, maxV := math.Inf(1), math.Inf(-1), math.Inf(1), math.Inf(-1)
-		for _, x := range []float64{-planeHalfW, planeHalfW} {
-			for _, y := range []float64{-planeGap, planeGap + nodeRise} {
-				for _, z := range []float64{-planeHalfD, planeHalfD} {
-					u, v, _ := c.raw(x, y, z)
-					minU, maxU = math.Min(minU, u), math.Max(maxU, u)
-					minV, maxV = math.Min(minV, v), math.Max(maxV, v)
-				}
-			}
+		take := func(x, y, z float64) {
+			u, v, _ := c.raw(x, y, z)
+			minU, maxU = math.Min(minU, u), math.Max(maxU, u)
+			minV, maxV = math.Min(minV, v), math.Max(maxV, v)
 		}
-		// Room for the nodes over the top plane and the names under the
-		// bottom one.
-		width, height := float64(r.W-24), float64(r.H-2*atlasMargin)
+		for _, x := range []float64{-half, half} {
+			for _, z := range []float64{-landHalfD, landHalfD} {
+				take(x*0.96, 0, z*0.96)
+			}
+			// The springs stand over the back of the land.
+			take(x*nodeSpread, 0.85, bandZ[scene.LayerPlugins]+bandRows)
+		}
+		width, height := float64(r.W-16), float64(r.H-2*atlasMargin)
 		return math.Max(1, math.Min(width/(maxU-minU), height/(maxV-minV))), (minU + maxU) / 2, (minV + maxV) / 2
 	}
-	yaw, pitch := float64(atlasYaw+a.yaw), float64(a.pitch)
-	rest, _, _ := fit(atlasYaw, atlasPitch)
+	yaw := float64(atlasYaw + a.yaw)
+	pitch := float64(a.pitch)
+	if a.narrow {
+		pitch += narrowPitch
+	}
+	rest, _, _ := fit(atlasYaw, start)
 	scale, u, v := fit(yaw, pitch)
 	scale = math.Min(rest, scale)
 	cam := newCamera(yaw, pitch, float32(scale))
@@ -317,15 +384,14 @@ func (a *atlas) view(r ui.Rect) camera {
 	return cam
 }
 
-// place is where a node stands, in the window.
-func place(cam camera, n scene.Node) point {
-	return cam.at(n.X*nodeSpreadX, planeY(n.Layer)+nodeRise, n.Z*nodeSpreadZ)
+// place is where a node shows, in the window.
+func (a *atlas) place(cam camera, n scene.Node) point {
+	at := a.foot(n)
+	return cam.at(at.x, nodeRise[n.Kind], at.z)
 }
 
-func planeY(layer scene.Layer) float64 { return planeGap * float64(1-int(layer)) }
-
 // labelRunes is how many characters of the name of each node fit between it and
-// the next node of its plane that stands beside it: under a shape, or in the pill
+// the next node of its band that stands beside it: under a shape, or in the pill
 // of a version.
 func (a *atlas) labelRunes(cam camera) map[string]int {
 	places := make([]point, len(a.spec.Map.Nodes))
@@ -339,7 +405,7 @@ func (a *atlas) labelRunes(cam camera) map[string]int {
 		return 0
 	}
 	for i, n := range a.spec.Map.Nodes {
-		places[i] = place(cam, n)
+		places[i] = a.place(cam, n)
 		widths[i] = float32(utf8.RuneCountInString(a.name(n)))*width + padding(n)
 	}
 	runes := make(map[string]int, len(places))
@@ -359,8 +425,8 @@ func (a *atlas) labelRunes(cam camera) map[string]int {
 }
 
 // nodeAt is the node whose shape or name (x, y) of the element is on, if one
-// is: the nearest to the point for its size, and the one of the upper plane
-// among those that are as near.
+// is: the nearest to the point for its size, and the one farther forward among
+// those that are as near.
 func (a *atlas) nodeAt(x, y float32, r ui.Rect) string {
 	cam := a.view(r)
 	runes := a.labelRunes(cam)
@@ -371,7 +437,7 @@ func (a *atlas) nodeAt(x, y float32, r ui.Rect) string {
 		return dx*dx + dy*dy
 	}
 	for _, n := range a.spec.Map.Nodes {
-		at := place(cam, n)
+		at := a.place(cam, n)
 		width := float32(utf8.RuneCountInString(shorten(a.name(n), runes[n.ID]))) * atlasRuneWidth * a.text / 2
 		distance := within(at, nodeSize*0.75, nodeSize*0.75)
 		if n.Kind == scene.KindVersion {
@@ -386,123 +452,364 @@ func (a *atlas) nodeAt(x, y float32, r ui.Rect) string {
 	return found
 }
 
+// tick moves the water on while the map is watched, installs or has just
+// appeared, and asks for the next frame as long as it moves.
+func (a *atlas) tick(p *ui.Painter, installing bool) {
+	m := a.memory
+	a.reveal, a.flowing = 1, false
+	if m == nil {
+		return
+	}
+	now := p.Now()
+	if m.born.IsZero() {
+		m.born = now
+	}
+	age := now.Sub(m.born)
+	if !a.still {
+		a.reveal = float32(min(max(age.Seconds()/arrival.Seconds(), 0), 1))
+		a.flowing = a.watched || installing || age < arrival+lingering
+	}
+	if a.flowing {
+		if !m.flowed.IsZero() {
+			m.flow += min(max(now.Sub(m.flowed).Seconds(), 0), 0.1)
+		}
+		m.flowed = now
+		p.AnimationFrameRate(flowRate)
+	} else {
+		m.flowed = time.Time{}
+	}
+	a.flow = m.flow
+}
+
 func (a *atlas) draw(p *ui.Painter, r ui.Rect, cs *kit.Palette) {
 	cam := a.view(r)
-	places := make(map[string]point, len(a.spec.Map.Nodes))
-	installing := false
-	for _, n := range a.spec.Map.Nodes {
-		places[n.ID] = place(cam, n)
-		installing = installing || n.State == scene.StateInstalling
-	}
-	phase := float32(0)
-	if installing && !a.still {
-		phase = float32(p.Now().UnixMilli()%1000) / 1000
-	}
+	installing := slices.ContainsFunc(a.spec.Map.Nodes, func(n scene.Node) bool { return n.State == scene.StateInstalling })
+	a.tick(p, installing)
+	land := mix(cs.SurfaceContainerLow, cs.PrimaryContainer, 0.24)
 	runes := a.labelRunes(cam)
+	order := a.farthestFirst(cam)
 	p.Clip(r, kit.CornerExtraLarge, func() {
 		p.Fill(r, cs.SurfaceContainerLow, 0)
-		// From the bottom plane up: each plane, the links that rise from its
-		// nodes to the plane over it, and its nodes over them.
-		for layer := scene.LayerPlugins; layer >= scene.LayerProjects; layer-- {
-			a.plane(p, cam, cs, r, layer)
-			for _, link := range a.spec.Map.Links {
-				from, fine := a.nodes[link.From]
-				to, found := a.nodes[link.To]
-				if fine && found && to.Layer == layer && from.Layer == layer-1 {
-					a.link(p, cs, places[link.From], places[link.To], link, phase)
-				}
-			}
-			// The farthest first, so that a node of a row in front covers one behind it.
-			for _, n := range a.farthestFirst(cam, layer) {
-				if n.ID != a.lit {
-					a.node(p, cs, n, places[n.ID], runes[n.ID], phase)
-				}
+		a.land(p, cam, cs, r, land)
+		a.rivers(p, cam, cs, land)
+		for _, n := range order {
+			a.shore(p, cam, cs, land, n)
+		}
+		// The farthest first, so that a node in front covers one behind it.
+		for _, n := range order {
+			if n.ID != a.lit {
+				a.node(p, cs, n, a.place(cam, n), runes[n.ID])
 			}
 		}
 		// What is pointed at is over everything, with its whole name.
 		if n, ok := a.nodes[a.lit]; ok {
-			a.node(p, cs, n, places[n.ID], math.MaxInt, phase)
+			a.node(p, cs, n, a.place(cam, n), math.MaxInt)
 		}
 	})
-	if installing && !a.still {
-		p.AnimationFrameRate(30)
-	}
 }
 
-// farthestFirst are the nodes of the plane of layer, those farther from the
-// viewer first.
-func (a *atlas) farthestFirst(cam camera, layer scene.Layer) []scene.Node {
-	plane := slices.DeleteFunc(slices.Clone(a.spec.Map.Nodes), func(n scene.Node) bool { return n.Layer != layer })
+// farthestFirst are the nodes, those farther from the viewer first.
+func (a *atlas) farthestFirst(cam camera) []scene.Node {
+	nodes := slices.Clone(a.spec.Map.Nodes)
 	depth := func(n scene.Node) float64 {
-		return cam.depth(n.X*nodeSpreadX, planeY(n.Layer)+nodeRise, n.Z*nodeSpreadZ)
+		at := a.foot(n)
+		return cam.depth(at.x, 0, at.z)
 	}
-	slices.SortStableFunc(plane, func(x, y scene.Node) int { return cmp.Compare(depth(y), depth(x)) })
-	return plane
+	slices.SortStableFunc(nodes, func(x, y scene.Node) int { return cmp.Compare(depth(y), depth(x)) })
+	return nodes
 }
 
-// plane draws the plane of a layer, with its name beside its leftmost corner
-// where there is room for it.
-func (a *atlas) plane(p *ui.Painter, cam camera, cs *kit.Palette, r ui.Rect, layer scene.Layer) {
-	y := planeY(layer)
-	corners := []point{
-		cam.at(-planeHalfW, y, planeHalfD), cam.at(planeHalfW, y, planeHalfD),
-		cam.at(planeHalfW, y, -planeHalfD), cam.at(-planeHalfW, y, -planeHalfD),
-	}
-	fill := [...]ui.Color{cs.PrimaryContainer.Alpha(0.4), cs.SurfaceContainerHighest.Alpha(0.55), cs.SecondaryContainer.Alpha(0.24)}[layer]
-	// A rounded rectangle laid on the plane, rather than a path: the masks of
-	// paths as large as the planes would grow the glyph atlas of the toolkit,
-	// which keeps what it grew to (docs/en/dev/memory.md#motion-and-memory).
-	cam.onFace(p, [3]float64{-planeHalfW, y, planeHalfD}, [3]float64{1, 0, 0}, [3]float64{0, 0, -1}, func() {
-		rect := ui.Rect{W: 200 * planeHalfW, H: 200 * planeHalfD}
-		p.Fill(rect, fill, 100*planeCorner)
-		p.Stroke(rect, cs.OutlineVariant, 100*planeCorner, 100/cam.scale)
-	})
-	left := corners[0]
-	for _, c := range corners[1:] {
-		if c.x < left.x {
-			left = c
+// land draws the land, with the contour lines of a map, which rise towards the
+// back, and the names of the bands beside it where there is room.
+func (a *atlas) land(p *ui.Painter, cam camera, cs *kit.Palette, r ui.Rect, colour ui.Color) {
+	half := a.halfWidth()
+	// The land and its contours, which rise towards the back, where the springs
+	// are. As the map starts, they are upright rounded rectangles, which cost
+	// little to draw; turned, the same shapes on the ground, filled in rows and
+	// outlined in bars.
+	turned := math.Abs(cam.sinY) > 0.005
+	for i, ring := range []struct{ z, w, d float64 }{{0, 1, 1}, {0.14, 0.9, 0.86}, {0.42, 0.72, 0.62}} {
+		edge := mix(colour, cs.OutlineVariant, 0.45)
+		if i == 0 {
+			edge = mix(colour, cs.OutlineVariant, 0.8)
 		}
-	}
-	span := ui.Span{Text: a.spec.Planes[layer], Font: kit.UIFamilies, Size: atlasCaption * a.text, Weight: 700, Color: cs.OnSurfaceVariant}
-	if w, h := p.MeasureText(0, span); left.x-w-10 >= r.X+8 {
-		p.RichText(left.x-w-6, left.y-h/2, 0, span)
-	}
-}
-
-func (a *atlas) link(p *ui.Painter, cs *kit.Palette, from, to point, link scene.Link, phase float32) {
-	colour, width := cs.Outline.Alpha(0.5), float32(1.4)
-	switch link.State {
-	case scene.StateMissing:
-		colour = cs.Error.Alpha(0.8)
-	case scene.StateInstalling:
-		colour, width = cs.Tertiary, 2
-	}
-	if a.lit != "" {
-		if a.lineage[link.From] && a.lineage[link.To] {
-			width = 2.8
-			if link.State == scene.StateReady {
-				colour = cs.Primary
+		w, d := half*ring.w, landHalfD*ring.d
+		// The corners, round as the view starts: rx across and rz deep.
+		rx := 0.92 * math.Min(w, d*cam.sinP)
+		rz := rx / cam.sinP
+		if turned {
+			pts := cam.shore(ring.z, w, d, rx, rz)
+			if i == 0 {
+				fillConvex(p, pts, colour)
 			}
-		} else {
-			colour = colour.Alpha(1 - 0.7*max(a.looks[link.From].fade, a.looks[link.To].fade))
+			for k, from := range pts {
+				segment(p, from, pts[(k+1)%len(pts)], 1, edge)
+			}
+			continue
+		}
+		corner, far := cam.at(-w, 0, ring.z+d), cam.at(w, 0, ring.z-d)
+		rect := ui.Rect{X: corner.x, Y: corner.y, W: far.x - corner.x, H: far.y - corner.y}
+		radius := float32(rx) * cam.scale
+		if i == 0 {
+			p.Fill(rect, colour, radius)
+		}
+		p.Stroke(rect, edge, radius, 1)
+	}
+	for layer, text := range a.spec.Bands {
+		at := cam.at(-half, 0, bandZ[layer])
+		span := ui.Span{Text: text, Font: kit.UIFamilies, Size: atlasCaption * a.text, Weight: 700, Color: cs.OnSurfaceVariant}
+		if w, h := p.MeasureText(0, span); at.x-w-10 >= r.X+8 {
+			p.RichText(at.x-w-8, at.y-h/2, 0, span)
 		}
 	}
-	middle := (to.y - from.y) / 2
-	curve := [4]point{from, {from.x, from.y + middle}, {to.x, to.y - middle}, to}
-	// Bars rather than a path, whose mask would cover the whole box of the curve:
-	// those of the links grew the glyph atlas of a phone to 2048 × 2048.
-	switch link.State {
-	case scene.StateInstalling:
-		// Moving from the plugin to the version, a stretch of 12 dp a second.
-		marching(p, curve, phase*12, 7, 5, width, colour)
-	case scene.StateMissing:
-		marching(p, curve, 0, 5, 4, width, colour)
-	default:
-		// The colour as it shows over the ground, opaque.
-		over := colour
-		over.A = 255
-		strand(p, curve, width, mix(cs.SurfaceContainerLow, over, float32(colour.A)/255))
+}
+
+// stream is a river of the map as it is drawn.
+type stream struct {
+	water water
+	hues  hues
+	link  scene.Link
+	// front is how far the water has come, and related whether it joins nodes of
+	// the lineage of the lit one.
+	front   float32
+	related bool
+	seed    float64
+}
+
+// rivers draws the rivers of the links, from the node that a link names last, its
+// source, to the one it names first. Those of the lineage of the lit node are
+// over the others.
+func (a *atlas) rivers(p *ui.Painter, cam camera, cs *kit.Palette, land ui.Color) {
+	streams := a.streams(cam, cs, land)
+	slices.SortStableFunc(streams, func(x, y stream) int { return cmp.Compare(kit.Flag(x.related), kit.Flag(y.related)) })
+	// The others, then the lineage: in each, the rims and the beds, the water
+	// over them, which merges where rivers meet, and the current.
+	split := slices.IndexFunc(streams, func(s stream) bool { return s.related })
+	if split < 0 {
+		split = len(streams)
 	}
+	for _, group := range [][]stream{streams[:split], streams[split:]} {
+		for i := range group {
+			a.bed(p, cs, land, &group[i])
+		}
+		for i := range group {
+			a.fill(p, cs, land, &group[i])
+		}
+		for i := range group {
+			a.ripples(p, cs, &group[i])
+		}
+	}
+}
+
+// streams are the rivers of the links, as the camera sees them.
+func (a *atlas) streams(cam camera, cs *kit.Palette, land ui.Color) []stream {
+	// How many rivers run into each node and out of it, and which one each is.
+	into, out := map[string][]int{}, map[string][]int{}
+	links := a.spec.Map.Links
+	for i, link := range links {
+		into[link.From] = append(into[link.From], i)
+		out[link.To] = append(out[link.To], i)
+	}
+	// spread keeps the rivers of a node apart where they meet it.
+	spread := func(list []int, i int, step float64) float64 {
+		return (float64(slices.Index(list, i)) - float64(len(list)-1)/2) * step / max(1, float64(len(list))/3)
+	}
+	var streams []stream
+	for i, link := range links {
+		mouth, fine := a.nodes[link.From]
+		source, found := a.nodes[link.To]
+		if !fine || !found {
+			continue
+		}
+		version := mouth
+		if source.Kind == scene.KindVersion {
+			version = source
+		}
+		from, to := a.foot(source), a.foot(mouth)
+		from.x += spread(out[link.To], i, 0.14)
+		from.z -= 0.08
+		to.x += spread(into[link.From], i, 0.18)
+		to.z += 0.1
+		seed := float64(kit.StableHash(link.From+" "+link.To)%1000) / 100
+		meander := 0.24 * math.Sin(seed*2.3)
+		course := channel{
+			course: [4]ground{from, {from.x + meander, from.z + (to.z-from.z)*0.5}, {to.x - meander, from.z + (to.z-from.z)*0.55}, to},
+			seed:   seed,
+		}
+		if mouth.Kind == scene.KindVersion {
+			course.from, course.to = 0.34, 0.25
+		} else {
+			users := float64(min(len(out[link.To]), 4))
+			course.from, course.to = 0.13+0.035*users, 0.12
+		}
+		s := stream{water: course.see(cam), hues: riverHues(cs, land, version.Sdk), link: link, seed: seed}
+		// The rivers flow in from the springs as the map appears.
+		start := float32(0)
+		if mouth.Kind != scene.KindVersion {
+			start = 0.35
+		}
+		s.front = min(max((a.reveal-start)/0.6, 0), 1)
+		if link.State == scene.StateInstalling {
+			// The water of an installation comes into its version from the
+			// plugin, and goes on to those who use it once it is there.
+			progress := float32(0)
+			if mouth.Kind == scene.KindVersion && mouth.Progress != nil {
+				progress = float32(*mouth.Progress)
+			}
+			s.front = min(s.front, progress)
+		}
+		if a.lit != "" {
+			s.related = a.lineage[link.From] && a.lineage[link.To]
+			fade := max(a.looks[link.From].fade, a.looks[link.To].fade)
+			if s.related {
+				s.hues.rim = mix(land, cs.Primary, 0.75)
+			} else {
+				s.hues = s.hues.toward(land, 0.72*fade)
+			}
+		}
+		streams = append(streams, s)
+	}
+	return streams
+}
+
+// faded is a colour of a river that is not of the lineage of the lit node, faded
+// toward the ground as its nodes are.
+func (a *atlas) faded(land ui.Color, s *stream, col ui.Color) ui.Color {
+	if a.lit == "" || s.related {
+		return col
+	}
+	return mix(col, land, 0.72*max(a.looks[s.link.From].fade, a.looks[s.link.To].fade))
+}
+
+// bed draws what lies under the water of a river: its rim, or the dry bed of a
+// version that is missing, or the bed that an installation fills.
+func (a *atlas) bed(p *ui.Painter, cs *kit.Palette, land ui.Color, s *stream) {
+	switch s.link.State {
+	case scene.StateMissing:
+		dry := a.faded(land, s, mix(land, cs.Error, 0.1))
+		s.water.ribbon(p, 1, 0, func(float32) ui.Color { return dry })
+		edge := a.faded(land, s, mix(land, cs.Error, 0.75))
+		s.water.banks(p, 0, 1, 0, 5, 4, 1.3, edge)
+		s.water.cracks(p, a.faded(land, s, mix(land, cs.Error, 0.45)))
+	case scene.StateInstalling:
+		coming := a.faded(land, s, mix(land, cs.Tertiary, 0.14))
+		s.water.ribbon(p, 1, 0, func(float32) ui.Color { return coming })
+		s.water.banks(p, s.front, 1, float32(a.flow*14), 3, 5, 1.1, a.faded(land, s, mix(land, cs.Tertiary, 0.75)))
+		s.water.ribbon(p, s.front, 1.6, func(float32) ui.Color { return a.faded(land, s, mix(land, cs.Tertiary, 0.55)) })
+	default:
+		rim := s.hues.rim
+		s.water.ribbon(p, s.front, 1.6, func(t float32) ui.Color { return mix(land, rim, 0.55+0.45*t) })
+	}
+}
+
+// fill draws the water of a river, which deepens on its way.
+func (a *atlas) fill(p *ui.Painter, cs *kit.Palette, land ui.Color, s *stream) {
+	var colour ui.Color
+	switch s.link.State {
+	case scene.StateMissing:
+		return
+	case scene.StateInstalling:
+		colour = a.faded(land, s, mix(land, cs.Tertiary, 0.34))
+	default:
+		colour = s.hues.water
+	}
+	s.water.ribbon(p, s.front, 0, func(t float32) ui.Color { return mix(land, colour, 0.65+0.35*t) })
+}
+
+// ripples draws the current of a river, and the front of the water of an
+// installation.
+func (a *atlas) ripples(p *ui.Painter, cs *kit.Palette, s *stream) {
+	if s.link.State == scene.StateMissing || s.front <= 0 {
+		return
+	}
+	light, deep := s.hues.light, s.hues.deep
+	if s.link.State == scene.StateInstalling {
+		land := mix(cs.SurfaceContainerLow, cs.PrimaryContainer, 0.24)
+		light, deep = mix(land, cs.Surface, 0.7), a.faded(land, s, cs.Tertiary)
+	}
+	s.water.current(p, a.flow, s.front, s.seed, light, deep)
+	if s.link.State == scene.StateInstalling && s.front < 1 {
+		s.water.wavefront(p, s.front, a.flow, a.faded(mix(cs.SurfaceContainerLow, cs.PrimaryContainer, 0.24), s, cs.Tertiary))
+	}
+}
+
+// shore draws the ground around a node: the pool of a spring or of a version, the
+// island of a project and the planted island of the global versions.
+func (a *atlas) shore(p *ui.Painter, cam camera, cs *kit.Palette, land ui.Color, n scene.Node) {
+	s := a.appear(n)
+	if s <= 0 {
+		return
+	}
+	shown := a.looks[n.ID]
+	tint := func(c ui.Color) ui.Color { return mix(c, land, 0.65*shown.fade) }
+	at := a.foot(n)
+	size := float64(s)
+	switch n.Kind {
+	case scene.KindPlugin:
+		h := riverHues(cs, land, n.Sdk)
+		water := mix(h.water, h.rim, 0.25)
+		if n.State == scene.StateMissing {
+			water = mix(land, cs.Error, 0.18)
+		}
+		cam.pool(p, at.x, at.z-0.03, 0.5*size, 0.32*size, tint(water))
+		a.reeds(p, cam, tint(mix(land, cs.Tertiary, 0.75)), ground{at.x - 0.46, at.z}, n.ID)
+	case scene.KindVersion:
+		water := mix(riverHues(cs, land, n.Sdk).water, land, 0.05)
+		switch n.State {
+		case scene.StateMissing:
+			water = mix(land, cs.Error, 0.2)
+		case scene.StateInstalling:
+			water = mix(land, cs.Tertiary, 0.3)
+		}
+		cam.pool(p, at.x, at.z, 0.55*size, 0.36*size, tint(water))
+	case scene.KindProject:
+		cam.pool(p, at.x, at.z-0.02, 0.62*size, 0.42*size, tint(mix(land, cs.PrimaryContainer, 0.85)))
+		cam.pool(p, at.x, at.z-0.02, 0.5*size, 0.32*size, tint(mix(land, cs.OutlineVariant, 0.6)))
+	case scene.KindGlobal:
+		// A planter in the middle of the water, with what grows in it.
+		cam.pool(p, at.x, at.z-0.04, 0.98*size, 0.62*size, tint(mix(land, cs.Primary, 0.28)))
+		cam.pool(p, at.x, at.z-0.02, 0.84*size, 0.52*size, tint(mix(land, cs.Primary, 0.55)))
+		cam.pool(p, at.x, at.z, 0.76*size, 0.46*size, tint(cs.SurfaceContainerHighest))
+		for _, tree := range []struct {
+			x, y, z float64
+			size    float32
+			cubics  []shapes.Cubic
+			colour  ui.Color
+		}{
+			{-0.6, 0.16, 0.12, 0.62, shapes.ShapeSunny.Cubics, cs.TertiaryContainer},
+			{0.62, 0.14, 0.1, 0.52, shapes.ShapeClover4.Cubics, cs.Tertiary},
+		} {
+			c := cam.at(at.x+tree.x, tree.y, at.z+tree.z)
+			shapeAt(p, tree.cubics, c.x, c.y, nodeSize*tree.size*s, 0, tint(tree.colour))
+		}
+		a.reeds(p, cam, tint(mix(land, cs.Tertiary, 0.75)), ground{at.x + 0.7, at.z - 0.18}, n.ID)
+	}
+}
+
+// reeds draws the reeds at a place, which sway as the water flows.
+func (a *atlas) reeds(p *ui.Painter, cam camera, colour ui.Color, at ground, seed string) {
+	h := float64(kit.StableHash(seed) % 17)
+	base := cam.at(at.x, 0, at.z)
+	for i := range 5 {
+		x := float64(i-2) * 0.055
+		sway := math.Sin(a.flow*1.4+float64(i)+h) * 0.025
+		top := cam.at(at.x+x*1.7+sway, 0.2+0.05*math.Mod(h+float64(i)*3, 4), at.z)
+		bar(p, point{base.x + float32(x)*cam.scale, base.y}, top, 1.2, colour)
+	}
+}
+
+// appear is how large a node shows as the map appears, 1 once it has: the springs
+// first, then the versions and last those who use them, each with a little
+// overshoot.
+func (a *atlas) appear(n scene.Node) float32 {
+	delay := [...]float32{scene.LayerProjects: 0.45, scene.LayerVersions: 0.22, scene.LayerPlugins: 0}[n.Layer]
+	t := min(max((a.reveal-delay)/0.4, 0), 1)
+	if t >= 1 {
+		return 1
+	}
+	// Past the end and back, as the expressive springs of Material 3 go.
+	u := t - 1
+	return max(0, 1+u*u*(2.4*u+1.4))
 }
 
 // name is the name of a node as the map writes it.
@@ -515,15 +822,19 @@ func (a *atlas) name(n scene.Node) string {
 
 // node draws a node: its shape, with its name under it, or for a version its
 // pill.
-func (a *atlas) node(p *ui.Painter, cs *kit.Palette, n scene.Node, at point, runes int, phase float32) {
+func (a *atlas) node(p *ui.Painter, cs *kit.Palette, n scene.Node, at point, runes int) {
 	shown := a.looks[n.ID]
-	size := nodeSize * (1 + 0.18*shown.grow)
-	tint := func(c ui.Color) ui.Color { return c.Alpha(1 - 0.6*shown.fade) }
+	grown := a.appear(n)
+	if grown <= 0 {
+		return
+	}
+	size := nodeSize * (1 + 0.18*shown.grow) * grown
+	tint := func(c ui.Color) ui.Color { return c.Alpha((1 - 0.6*shown.fade) * min(grown, 1)) }
 	switch n.Kind {
 	case scene.KindGlobal:
 		p.Shadow(square(at, size*0.9), size*0.45, 0, 2, 6, 0, tint(black.Alpha(0.16)))
-		shapeAt(p, shapes.ShapeCookie9.Cubics, at.x, at.y, size*1.15, 0, tint(cs.Primary))
-		icon(p, "globalScope", at.x, at.y, size*0.6, tint(cs.OnPrimary))
+		shapeAt(p, shapes.ShapeCookie9.Cubics, at.x, at.y, size*1.3, 0, tint(cs.Primary))
+		icon(p, "globalScope", at.x, at.y, size*0.66, tint(cs.OnPrimary))
 	case scene.KindProject:
 		p.Shadow(square(at, size), size*0.3, 0, 2, 6, 0, tint(black.Alpha(0.16)))
 		p.Fill(square(at, size), tint(cs.PrimaryContainer), size*0.3)
@@ -534,7 +845,7 @@ func (a *atlas) node(p *ui.Painter, cs *kit.Palette, n scene.Node, at point, run
 			icon(p, "warning", badge.x, badge.y, 11, tint(cs.OnError))
 		}
 	case scene.KindVersion:
-		a.version(p, cs, n, at, size, runes, tint, phase)
+		a.version(p, cs, n, at, size, runes, tint)
 		return
 	case scene.KindPlugin:
 		background, foreground := kit.AvatarColors(cs, n.Sdk)
@@ -546,7 +857,7 @@ func (a *atlas) node(p *ui.Painter, cs *kit.Palette, n scene.Node, at point, run
 		label(p, kit.Initial(n.Sdk), at.x, at.y, size*0.42, 800, tint(foreground))
 	}
 	if a.ring == n.ID {
-		p.Stroke(square(at, size*1.4), cs.Secondary, size*0.5, 3)
+		p.Stroke(square(at, size*1.45), cs.Secondary, size*0.5, 3)
 	}
 	caption(p, cs, shorten(a.name(n), runes), at.x, at.y+size*0.62+8*a.text, atlasCaption*a.text, tint)
 }
@@ -557,7 +868,7 @@ func square(at point, side float32) ui.Rect {
 }
 
 // version is a pill with the name of a version.
-func (a *atlas) version(p *ui.Painter, cs *kit.Palette, n scene.Node, at point, size float32, runes int, tint func(ui.Color) ui.Color, phase float32) {
+func (a *atlas) version(p *ui.Painter, cs *kit.Palette, n scene.Node, at point, size float32, runes int, tint func(ui.Color) ui.Color) {
 	background, foreground := cs.SecondaryContainer, cs.OnSecondaryContainer
 	switch n.State {
 	case scene.StateMissing:
@@ -574,13 +885,11 @@ func (a *atlas) version(p *ui.Painter, cs *kit.Palette, n scene.Node, at point, 
 	case scene.StateMissing:
 		p.StrokeDashed(box, tint(cs.Error), box.H/2, 1.2)
 	case scene.StateInstalling:
-		// A spinner on a disc at the corner.
-		corner := point{box.X + box.W - 2, box.Y + 2}
-		p.Fill(square(corner, 16), tint(cs.Tertiary), 8)
-		var spinner ui.Path
-		spinner.Circle(corner.x, corner.y, 4.5)
-		spinner.Dash(-phase*28.3, 19, 9.3)
-		p.StrokePath(&spinner, 2, tint(cs.OnTertiary))
+		// The wavy progress indicator of Material 3 Expressive, turning on a disc
+		// at the corner.
+		corner := point{box.X + box.W - 1, box.Y + 1}
+		p.Fill(square(corner, 18), tint(cs.Tertiary), 9)
+		wavyArc(p, corner, 4.8, 0.9, a.flow*5, 4.6, 1.8, tint(cs.OnTertiary))
 	}
 	if a.ring == n.ID {
 		p.Stroke(ui.Rect{X: box.X - 4, Y: box.Y - 4, W: box.W + 8, H: box.H + 8}, cs.Secondary, box.H/2+4, 3)
@@ -588,12 +897,28 @@ func (a *atlas) version(p *ui.Painter, cs *kit.Palette, n scene.Node, at point, 
 	p.RichText(at.x-w/2, at.y-h/2, 0, span)
 }
 
+// wavyArc draws an arc of a circle of radius r around c, sweeping from start by
+// sweep radians, with a wave of the amplitude across it, in bars of width w.
+func wavyArc(p *ui.Painter, c point, r, amplitude float32, start, sweep float64, w float32, col ui.Color) {
+	const steps = 16
+	var last point
+	for i := range steps + 1 {
+		a := start + sweep*float64(i)/steps
+		radius := float64(r) + float64(amplitude)*math.Sin(a*7)
+		next := point{c.x + float32(radius*math.Cos(a)), c.y + float32(radius*math.Sin(a))}
+		if i > 0 {
+			segment(p, last, next, w, col)
+		}
+		last = next
+	}
+}
+
 // caption is the name under a node, on a ground that keeps it readable over what
 // is behind it.
 func caption(p *ui.Painter, cs *kit.Palette, text string, x, y, size float32, tint func(ui.Color) ui.Color) {
 	span := ui.Span{Text: text, Font: kit.UIFamilies, Size: size, Weight: 600, Color: tint(cs.OnSurface)}
 	w, h := p.MeasureText(0, span)
-	p.Fill(ui.Rect{X: x - w/2 - 4, Y: y - h/2, W: w + 8, H: h}, tint(cs.Surface.Alpha(0.8)), h/2)
+	p.Fill(ui.Rect{X: x - w/2 - 4, Y: y - h/2, W: w + 8, H: h}, tint(cs.Surface.Alpha(0.84)), h/2)
 	p.RichText(x-w/2, y-h/2, 0, span)
 }
 

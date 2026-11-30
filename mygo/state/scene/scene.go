@@ -188,6 +188,11 @@ func NewMap(installed []core.InstalledSdk, projects []Project, installs []pictur
 		id := versionID(parcel.Sdk, parcel.Version)
 		node := b.version(parcel.Sdk, parcel.Version, pictures.StateInstalling)
 		node.State = pictures.StateInstalling
+		// A version that installs more than once, as in a reinstall that waits
+		// for the first, is as far as the one that has come farthest.
+		if front := parcel.Front(); node.Progress == nil || front > *node.Progress {
+			node.Progress = &front
+		}
 		for i, link := range b.links {
 			if link.From == id || link.To == id {
 				b.links[i].State = pictures.StateInstalling

@@ -44,7 +44,7 @@ func TestOnAPhoneThePicturesTakeNoLargeMasks(t *testing.T) {
 		return int64(stats.HeapAlloc) //nolint:gosec // A heap fits.
 	}
 	empty := held(func(kit.Ctx) {})
-	spec := picture.AtlasSpec{ID: "atlas", Map: exampleMap(), Planes: [3]string{"Projects", "Versions", "Plugins"},
+	spec := picture.AtlasSpec{ID: "atlas", Map: exampleMap(), Bands: [3]string{"Projects", "Versions", "Plugins"},
 		Global: "Global", Description: "Map of this computer"}
 	pictures := held(func(k kit.Ctx) {
 		picture.Conveyor(k, conveyorSpec(stages[1].pipeline))
@@ -58,48 +58,59 @@ func TestOnAPhoneThePicturesTakeNoLargeMasks(t *testing.T) {
 	}
 }
 
-// What is drawn without masks looks as what is drawn with paths.
+// What is drawn without masks looks as what is drawn on the processor of a
+// computer, with paths and, on the map, with discs.
 func TestThePicturesWithoutMasksLookAsThoseWithPaths(t *testing.T) {
-	spec := picture.AtlasSpec{ID: "atlas", Map: exampleMap(), Planes: [3]string{"Projects", "Versions", "Plugins"},
+	spec := picture.AtlasSpec{ID: "atlas", Map: exampleMap(), Bands: [3]string{"Projects", "Versions", "Plugins"},
 		Global: "Global", Description: "Map of this computer"}
-	for _, stage := range stages {
-		for _, window := range []struct {
-			name  string
-			width int
-			dark  bool
-		}{{"wide", 1000, false}, {"narrow", 380, true}} {
-			// shown is the picture as it is drawn with paths, or without masks.
-			shown := func(how string) image.Image {
-				var img image.Image
-				t.Run(stage.name+" "+window.name+" "+how, func(t *testing.T) {
-					if how == "maskless" {
-						picture.Maskless(t)
-					}
-					d := draw(t, window.width, 640, window.dark, true, func(k kit.Ctx) {
-						picture.Conveyor(k, conveyorSpec(stage.pipeline))
-						picture.Atlas(k, spec)
-					})
-					d.advance(2 * time.Second)
-					img = d.tester.Image()
-				})
-				return img
-			}
-			paths, bars := shown("paths"), shown("maskless")
+	for _, window := range []struct {
+		name  string
+		width int
+		dark  bool
+	}{{"wide", 1000, false}, {"narrow", 380, true}} {
+		for _, stage := range stages {
 			// The soft edges differ by a few levels; a face in a wrong place by many.
-			far, bounds := 0, paths.Bounds()
-			for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
-				for x := bounds.Min.X; x < bounds.Max.X; x++ {
-					r1, g1, b1, _ := paths.At(x, y).RGBA()
-					r2, g2, b2, _ := bars.At(x, y).RGBA()
-					if max(apart(r1, r2), apart(g1, g2), apart(b1, b2)) > 48 {
-						far++
-					}
-				}
+			alike(t, stage.name+" "+window.name, window.width, window.dark, 1000, func(k kit.Ctx) {
+				picture.Conveyor(k, conveyorSpec(stage.pipeline))
+			})
+		}
+		// The banks of the rivers, which are discs or bars, are soft along their
+		// whole length, which is more edge than the conveyor has.
+		alike(t, "map "+window.name, window.width, window.dark, 300, func(k kit.Ctx) { picture.Atlas(k, spec) })
+	}
+}
+
+// alike fails when more than one of share pixels of what build draws without masks
+// is far from what it draws on the processor of a computer.
+func alike(t *testing.T, name string, width int, dark bool, share int, build func(k kit.Ctx)) {
+	t.Helper()
+	shown := func(how string) image.Image {
+		var img image.Image
+		t.Run(name+" "+how, func(t *testing.T) {
+			if how == "maskless" {
+				picture.Maskless(t)
 			}
-			if pixels := bounds.Dx() * bounds.Dy(); far > pixels/1000 {
-				t.Errorf("%s, %s: %d of %d pixels drawn without masks are far from those drawn with paths", stage.name, window.name, far, pixels)
+			d := draw(t, width, 480, dark, true, build)
+			d.advance(2 * time.Second)
+			img = d.tester.Image()
+		})
+		return img
+	}
+	computer, maskless := shown("paths"), shown("maskless")
+	far, bounds := 0, computer.Bounds()
+	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
+		for x := bounds.Min.X; x < bounds.Max.X; x++ {
+			r1, g1, b1, _ := computer.At(x, y).RGBA()
+			r2, g2, b2, _ := maskless.At(x, y).RGBA()
+			if max(apart(r1, r2), apart(g1, g2), apart(b1, b2)) > 48 {
+				far++
 			}
 		}
+	}
+	if pixels := bounds.Dx() * bounds.Dy(); far > pixels/share {
+		t.Errorf("%s: %d of %d pixels drawn without masks are far from those drawn on a computer", name, far, pixels)
+	} else {
+		t.Logf("%s: %d of %d pixels are far apart", name, far, pixels)
 	}
 }
 

@@ -117,8 +117,24 @@ func TestTheMapOfAnEnvironment(t *testing.T) {
 		}},
 		{Name: "empty", Path: "/work/empty"},
 	}
-	installs := []pictures.Parcel{{Sdk: "golang", Version: "1.27.0"}, {Sdk: "maven", Version: "3.10.0"}}
+	installs := []pictures.Parcel{
+		{Sdk: "golang", Version: "1.27.0", Status: pictures.StatusRunning, Stage: pictures.StageUnpacking},
+		{Sdk: "maven", Version: "3.10.0", Status: pictures.StatusQueued},
+		// A reinstall that waits for the first.
+		{Sdk: "golang", Version: "1.27.0", Status: pictures.StatusQueued},
+	}
 	m := scene.NewMap(installed, projects, installs)
+	// The water of a version that installs has come as far as its installation
+	// that has come farthest.
+	fronts := map[string]float64{}
+	for _, n := range m.Nodes {
+		if n.Progress != nil {
+			fronts[n.ID] = *n.Progress
+		}
+	}
+	if want := map[string]float64{"version:golang@1.27.0": 0.93, "version:maven@3.10.0": 0}; !reflect.DeepEqual(fronts, want) {
+		t.Errorf("fronts %v, want %v", fronts, want)
+	}
 	ids := func(layer pictures.Layer) []string {
 		var out []string
 		for _, n := range m.Nodes {

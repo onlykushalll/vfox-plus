@@ -15,6 +15,7 @@
 package scene_test
 
 import (
+	"math"
 	"testing"
 
 	"github.com/version-fox/vfox-plus/mygo/core/scene"
@@ -37,6 +38,30 @@ func TestAParcelIsAtTheStationOfItsStage(t *testing.T) {
 	} {
 		if got := (scene.Parcel{Status: tt.status, Stage: string(tt.stage)}).Station(); got != tt.want {
 			t.Errorf("%s at %q is at %d, want %d", tt.status, tt.stage, got, tt.want)
+		}
+	}
+}
+
+// The water of an installation comes as far along its river as the stage that
+// vfox reached, and while it downloads as far as the download has come.
+func TestTheWaterOfAnInstallationComesAsFarAsItsStage(t *testing.T) {
+	progress := func(p float64) *float64 { return &p }
+	for _, tt := range []struct {
+		parcel scene.Parcel
+		want   float64
+	}{
+		{scene.Parcel{Status: scene.StatusQueued}, 0},
+		{scene.Parcel{Status: scene.StatusRunning}, 0.08},
+		{scene.Parcel{Status: scene.StatusRunning, Stage: scene.StageDownloading}, 0.15},
+		{scene.Parcel{Status: scene.StatusRunning, Stage: scene.StageDownloading, Progress: progress(0.4)}, 0.41},
+		{scene.Parcel{Status: scene.StatusRunning, Stage: scene.StageDownloading, Progress: progress(1.5)}, 0.8},
+		{scene.Parcel{Status: scene.StatusFailed, Stage: scene.StageVerifying}, 0.85},
+		{scene.Parcel{Status: scene.StatusRunning, Stage: scene.StageUnpacking}, 0.93},
+		{scene.Parcel{Status: scene.StatusRunning, Stage: scene.StageInstalled}, 1},
+		{scene.Parcel{Status: scene.StatusSucceeded}, 1},
+	} {
+		if got := tt.parcel.Front(); math.Abs(got-tt.want) > 1e-9 {
+			t.Errorf("%s at %q: %v, want %v", tt.parcel.Status, tt.parcel.Stage, got, tt.want)
 		}
 	}
 }

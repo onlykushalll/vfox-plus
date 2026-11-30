@@ -104,7 +104,7 @@ func (r *Root) mapCard(k kit.Ctx, m scene.Map) {
 	}
 	picture.Atlas(k, picture.AtlasSpec{
 		ID: "atlas", Map: m,
-		Planes: [3]string{i18n.Text("mapProjects"), i18n.Text("mapVersions"), i18n.Text("mapPlugins")},
+		Bands:  [3]string{i18n.Text("mapProjects"), i18n.Text("mapVersions"), i18n.Text("mapPlugins")},
 		Global: i18n.Text("mapGlobal"),
 		Description: message("mapDescription", "projects", count[scene.KindProject], "versions", count[scene.KindVersion],
 			"plugins", count[scene.KindPlugin]),

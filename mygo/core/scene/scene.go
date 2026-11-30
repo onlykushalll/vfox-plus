@@ -94,6 +94,33 @@ func (p Parcel) Station() int {
 	return StationResolve
 }
 
+// Front is how far the water of the installation has come along its river of the
+// map, from 0 to 1: as far as the stage that vfox reached, and while it downloads
+// as far as the download has come.
+func (p Parcel) Front() float64 {
+	switch p.Status {
+	case StatusSucceeded:
+		return 1
+	case StatusQueued:
+		return 0
+	}
+	switch p.Station() {
+	case StationDownload:
+		progress := 0.0
+		if p.Progress != nil {
+			progress = min(max(*p.Progress, 0), 1)
+		}
+		return 0.15 + 0.65*progress
+	case StationVerify:
+		return 0.85
+	case StationUnpack:
+		return 0.93
+	case StationDone:
+		return 1
+	}
+	return 0.08
+}
+
 // Pipeline is the conveyor: the installation on it, those that wait for their
 // turn, the oldest first, and the latest that ended, the newest first.
 type Pipeline struct {
@@ -163,19 +190,23 @@ type Node struct {
 	Path     string    `json:"path,omitempty"`
 	Versions int       `json:"versions,omitempty"`
 	State    NodeState `json:"state"`
-	// X and Z place the node on its plane, from -1 to 1.
+	// X and Z place the node in its band of the map, from -1 to 1: across it, and
+	// from front to back.
 	X float64 `json:"x"`
 	Z float64 `json:"z"`
+	// Progress is how far the water of a version that installs has come along its
+	// river, as Parcel.Front says it.
+	Progress *float64 `json:"progress,omitempty"`
 }
 
-// Link joins a node to one of the plane under it that it uses.
+// Link joins a node to one of the next band that it uses.
 type Link struct {
 	From  string    `json:"from"`
 	To    string    `json:"to"`
 	State NodeState `json:"state"`
 }
 
-// Map is the map of an environment: the nodes of a plane in the order that they
+// Map is the map of an environment: the nodes of each band in the order that they
 // are placed in, and the links between them.
 type Map struct {
 	Nodes []Node `json:"nodes"`
