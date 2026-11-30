@@ -15,14 +15,27 @@
  */
 
 // The environments that vfox runs in on the computer: the switcher of the rail and
-// the strip of a narrow page, the sheet that chooses another one and starts one,
-// and what the pages say of a vfox that is read only or cannot run there.
+// the strip of a narrow page, the sheet that chooses another one and starts one, or
+// connects to an SSH host, and what the pages say of a vfox that is read only or
+// cannot run there.
 
 import { html, nothing, render } from "lit-html";
 import { repeat } from "lit-html/directives/repeat.js";
-import { api, dismissConfirm, messageOf, showError, snack, type Environment, type Environments, type VfoxStatus } from "./api";
+import { api, dismissConfirm, messageOf, showError, snack, type Environment, type Environments, type SshFailure, type VfoxStatus } from "./api";
 import { el } from "./dom";
-import { environmentAbout, environmentHealth, environmentIcon, environmentName, environmentState, findEnvironment, type Health } from "./environment-text";
+import {
+  environmentAbout,
+  environmentHealth,
+  environmentIcon,
+  environmentName,
+  environmentState,
+  findEnvironment,
+  sshCommandHelps,
+  sshFailureText,
+  sshShortFailure,
+  type Health,
+} from "./environment-text";
+import { commandBox } from "./findings";
 import { t, tf } from "./i18n";
 import { computerBlock, installButton, installOffered } from "./installer";
 import { closeMenu, closeSheet, openSheet } from "./overlay";
@@ -120,8 +133,43 @@ function bannerContent(e: Environment, vfox: VfoxStatus) {
     <a class="btn text" target="_blank" rel="noopener noreferrer" href="https://vfox.dev/guides/quick-start.html">${icon("open-in-new", "sm")}${t("envUpgrade")}</a>`;
 }
 
+// The button that connects to an SSH host.
+function connectButton(e: Environment) {
+  const busy = isStarting(e);
+  return html`<button type="button" class="btn primary" data-act data-start=${e.id} ?disabled=${busy} @click=${() => void startEnvironment(e.id)}>
+    ${icon("cable", "sm")}${t(busy ? "envConnecting" : "envConnect")}</button>`;
+}
+
+// The command that connects to a host in a terminal of the computer, where it helps, and what ssh said.
+function sshDetails(failure: SshFailure) {
+  return html`${sshCommandHelps(failure.reason) && failure.command ? commandBox(failure.command) : nothing}
+  ${failure.message ? html`<details class="sshsaid"><summary>${t("sshDetails")}</summary><pre>${failure.message}</pre></details>` : nothing}`;
+}
+
+// What the pages say of an SSH host that is not connected or cannot be reached; null for one whose vfox fails, which is
+// said as of the others.
+function sshBlock(e: Environment, availability: string) {
+  const name = environmentName(e);
+  const stopped = availability === "stopped" && !e.running;
+  if (stopped && !e.failure) {
+    return stateBlock({ icon: "dns", title: tf("envNotConnectedTitle", { name }), body: t("envNotConnectedBody"), actions: connectButton(e) });
+  }
+  if (!e.failure || (!stopped && availability !== "broken")) return null;
+  const retry = html`<button type="button" class="btn primary" data-act @click=${() => void discover()}>${t("retry")}</button>`;
+  return stateBlock({
+    error: true,
+    icon: "error",
+    title: tf("sshFailureTitle", { name }),
+    body: sshFailureText(e.failure.reason),
+    extra: sshDetails(e.failure),
+    actions: e.running ? retry : connectButton(e),
+  });
+}
+
 // In place of the pages about vfox, why it cannot run in another environment than the computer.
 function blockContent(e: Environment, vfox: VfoxStatus | undefined, availability: string) {
+  const ssh = e.kind === "ssh" ? sshBlock(e, availability) : null;
+  if (ssh) return ssh;
   const name = environmentName(e);
   const action = (label: string, run: () => void, disabled = false) =>
     html`<button type="button" class="btn primary" data-act ?disabled=${disabled} @click=${run}>${label}</button>`;
@@ -158,7 +206,7 @@ export function renderEnvironments(): void {
   const line = environmentState(e, vfox, isStarting(e));
   // The switcher of the rail says how the environment is in a few words, and the banner more.
   const short: Record<string, string> = { outdated: t("envShortOutdated"), notFound: t("envShortNoVfox"), broken: t("envShortBroken") };
-  const shortLine = (e.running || e.id === LOCAL) && vfox && short[vfox.availability] ? short[vfox.availability] : line;
+  const shortLine = (e.running || e.id === LOCAL) && !e.failure && vfox && short[vfox.availability] ? short[vfox.availability] : line;
   const switcher = el("envSwitch");
   switcher.hidden = !shown;
   switcher.setAttribute("aria-label", [environmentName(e), shortLine].filter(Boolean).join(", "));
@@ -208,11 +256,23 @@ export async function startEnvironment(id: string): Promise<void> {
       changed();
     }
   } catch (error) {
-    showError(messageOf(error));
+    if (findEnvironment(state.environments, id).kind === "ssh") await announceConnectFailure(id, messageOf(error));
+    else showError(messageOf(error));
   } finally {
     starting.delete(id);
     update();
   }
+}
+
+// Reads why connecting to an SSH host failed, and says so where no page does: the page of the host explains it.
+async function announceConnectFailure(id: string, message: string): Promise<void> {
+  starting.delete(id);
+  await loadEnvironments();
+  const e = findEnvironment(state.environments, id);
+  const page = document.body.dataset.page;
+  if (id === state.environment && page !== "settings" && page !== "tasks" && e.failure) return;
+  if (e.failure) snack(tf("envConnectFailed", { name: environmentName(e), reason: sshShortFailure(e.failure.reason) }));
+  else showError(message);
 }
 
 function choice(e: Environment, close: () => void) {
@@ -222,6 +282,7 @@ function choice(e: Environment, close: () => void) {
   const health = environmentHealth(e, e.vfox, busy);
   const about = environmentAbout(e);
   const stopped = !e.running && e.id !== LOCAL;
+  const ssh = e.kind === "ssh";
   return html`<div class=${chosen ? "item envitem chosen" : "item envitem"}>
     <button type="button" class="envpick" data-env=${e.id} aria-current=${chosen}
       @click=${() => {
@@ -236,8 +297,10 @@ function choice(e: Environment, close: () => void) {
       </span>
     </button>
     ${stopped
-      ? html`<button type="button" class="btn primary" data-start=${e.id} ?disabled=${busy} @click=${() => void startEnvironment(e.id)}>
-          ${icon("play-arrow", "sm")}${t(busy ? "envStarting" : "envStart")}</button>`
+      ? ssh
+        ? connectButton(e)
+        : html`<button type="button" class="btn primary" data-start=${e.id} ?disabled=${busy} @click=${() => void startEnvironment(e.id)}>
+            ${icon("play-arrow", "sm")}${t(busy ? "envStarting" : "envStart")}</button>`
       : chosen
         ? icon("check", "chosen")
         : nothing}

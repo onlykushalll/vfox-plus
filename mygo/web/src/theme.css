@@ -283,6 +283,10 @@ a.btn{text-decoration:none}
 .state.err .shape{background:var(--m3-error-container);color:var(--m3-on-error-container)}
 .state h2{margin:8px 0 0;color:var(--m3-on-surface);font-size:16px;font-weight:700}
 .state .t-body{max-width:36em;overflow-wrap:anywhere}
+.state .stateextra{display:flex;flex-direction:column;gap:8px;width:100%;max-width:36em;min-width:0;text-align:left}
+/* what ssh said of a host that cannot be reached, behind its summary */
+.sshsaid summary{cursor:pointer;font-weight:500;color:var(--m3-primary);padding:4px 0;text-align:center}
+.sshsaid pre{margin:0;padding:12px 16px;border-radius:12px;background:var(--m3-surface-container-lowest);color:var(--m3-on-surface-variant);font:400 12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 .stateactions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:8px}
 /* wavy progress: 4dp, primary on secondary-container, stop dot */
 .wavy{position:relative;height:8px;border-radius:4px;background:var(--m3-secondary-container);overflow:hidden;min-width:120px}

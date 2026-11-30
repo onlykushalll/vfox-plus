@@ -17,7 +17,7 @@
 // What the page says of an environment: its name, what it is and how it is.
 
 import type { Environment, Environments, VfoxStatus } from "./api";
-import { t } from "./i18n";
+import { t, type Key } from "./i18n";
 import { LOCAL } from "./scope";
 
 /** How an environment is, which marks it: nothing asked yet, working, working with a limit, failing or not running. */
@@ -28,7 +28,7 @@ export function findEnvironment(list: Environments | null, id: string): Environm
   const found = list?.environments.find((e) => e.id === id);
   if (found) return found;
   const prefix = id.split(":")[0];
-  const kind = prefix === "wsl" || prefix === "container" ? prefix : LOCAL;
+  const kind = prefix === "wsl" || prefix === "container" || prefix === "ssh" ? prefix : LOCAL;
   return { id, kind, name: kind === LOCAL ? "" : id, running: true };
 }
 
@@ -39,20 +39,61 @@ export function environmentName(e: Environment): string {
 
 /** The icon of the kind of an environment. */
 export function environmentIcon(e: Environment): string {
-  return e.kind === "wsl" ? "terminal" : e.kind === "container" ? "package-2" : "computer";
+  switch (e.kind) {
+    case "wsl":
+      return "terminal";
+    case "container":
+      return "package-2";
+    case "ssh":
+      return "dns";
+  }
+  return "computer";
 }
 
-/** What an environment is: its kind, with the image of a container or the distribution whose Docker runs it. */
+const KINDS: Record<string, Key> = { wsl: "envKindWsl", container: "envKindContainer", ssh: "envKindSsh" };
+
+/** What an environment is: its kind, with the image of a container, the distribution whose Docker runs it or the destination of an SSH host. */
 export function environmentAbout(e: Environment): string {
-  const kind = e.kind === "wsl" ? t("envKindWsl") : e.kind === "container" ? t("envKindContainer") : "";
+  const kind = KINDS[e.kind] ? t(KINDS[e.kind]) : "";
   return [kind, e.detail || ""].filter(Boolean).join(" · ");
+}
+
+// How an SSH host failed, in a few words, and why with what to do about it, by the reason that the computer gives.
+const SSH_FAILURES: Record<string, [Key, Key]> = {
+  authentication: ["sshShortAuthentication", "sshFailureAuthentication"],
+  unknownHostKey: ["sshShortUnknownHostKey", "sshFailureUnknownHostKey"],
+  changedHostKey: ["sshShortChangedHostKey", "sshFailureChangedHostKey"],
+  unreachable: ["sshShortUnreachable", "sshFailureUnreachable"],
+  unsupported: ["sshShortUnsupported", "sshFailureUnsupported"],
+  noClient: ["sshShortNoClient", "sshFailureNoClient"],
+  failed: ["sshShortFailed", "sshFailureFailed"],
+};
+
+/** How an SSH host failed, in a few words; a reason of a newer computer is a failure. */
+export function sshShortFailure(reason: string): string {
+  return t((SSH_FAILURES[reason] ?? SSH_FAILURES.failed)[0]);
+}
+
+/** Why an SSH host cannot be reached, and what to do about it. */
+export function sshFailureText(reason: string): string {
+  return t((SSH_FAILURES[reason] ?? SSH_FAILURES.failed)[1]);
+}
+
+/** Whether the command that connects to a host in a terminal helps with a failure. */
+export function sshCommandHelps(reason: string): boolean {
+  return reason !== "unreachable" && reason !== "unsupported" && reason !== "noClient";
 }
 
 /** How an environment is, once something asked for it; empty for a computer that said nothing of its vfox. */
 export function environmentState(e: Environment, vfox: VfoxStatus | undefined, starting: boolean): string {
   const local = e.id === LOCAL;
-  if (starting) return t("envStarting");
-  if (!e.running && !local) return t("envStopped");
+  const ssh = e.kind === "ssh";
+  if (starting) return t(ssh ? "envConnecting" : "envStarting");
+  if (!e.running && !local) {
+    if (!ssh) return t("envStopped");
+    return e.failure ? sshShortFailure(e.failure.reason) : t("envNotConnected");
+  }
+  if (ssh && e.failure && vfox?.availability === "broken") return sshShortFailure(e.failure.reason);
   if (!vfox || vfox.availability === "unknown") return local ? "" : t("envRunning");
   switch (vfox.availability) {
     case "ready":
@@ -71,7 +112,7 @@ export function environmentState(e: Environment, vfox: VfoxStatus | undefined, s
 
 export function environmentHealth(e: Environment, vfox: VfoxStatus | undefined, starting: boolean): Health {
   if (starting) return "";
-  if (!e.running && e.id !== LOCAL) return "off";
+  if (!e.running && e.id !== LOCAL) return e.kind === "ssh" && e.failure ? "error" : "off";
   switch (vfox?.availability) {
     case "ready":
       return "good";

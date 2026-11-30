@@ -67,6 +67,8 @@ export interface State {
   icon: string;
   title: string;
   body?: unknown;
+  /** What follows the text across the width of the state, such as a command to copy. */
+  extra?: unknown;
   /** The buttons, under the text. */
   actions?: unknown;
 }
@@ -77,6 +79,7 @@ export function stateBlock(state: State) {
     <div class="shape">${icon(state.icon)}</div>
     <h2>${state.title}</h2>
     ${state.body ? html`<div class="t-body">${state.body}</div>` : nothing}
+    ${state.extra ? html`<div class="stateextra">${state.extra}</div>` : nothing}
     ${state.actions ? html`<div class="stateactions">${state.actions}</div>` : nothing}
   </div>`;
 }

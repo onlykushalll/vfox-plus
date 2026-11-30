@@ -281,6 +281,18 @@ export interface Environment {
   running: boolean;
   starting?: boolean;
   vfox?: VfoxStatus;
+  /** Why the computer cannot reach an SSH host. */
+  failure?: SshFailure;
+}
+
+/** Why the computer cannot reach an SSH host. */
+export interface SshFailure {
+  /** authentication, unknownHostKey, changedHostKey, unreachable, unsupported, noClient or failed. */
+  reason: string;
+  /** Connects to the host in a terminal of the computer. */
+  command?: string;
+  /** What ssh said. */
+  message?: string;
 }
 
 export interface Environments {

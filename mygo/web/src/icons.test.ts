@@ -34,7 +34,7 @@ describe("icons", () => {
     for (const m of text.matchAll(/\bicon:\s*["']([a-z0-9-]+)["']/g)) referred.add("i-" + m[1]);
   }
   // The icons of the kinds of environments, which environment-text.ts names.
-  for (const kind of ["local", "wsl", "container"]) referred.add("i-" + environmentIcon({ id: kind, kind, name: kind, running: true }));
+  for (const kind of ["local", "wsl", "container", "ssh"]) referred.add("i-" + environmentIcon({ id: kind, kind, name: kind, running: true }));
 
   it("has a symbol for every icon that it names", () => {
     expect([...referred].filter((name) => !symbols.has(name))).toEqual([]);
