@@ -50,4 +50,18 @@ describe("the shapes of the pictures", () => {
       for (const [x, y] of morph.start) expect(Math.hypot(x - 0.5, y - 0.5)).toBeCloseTo(0.5, 2);
     }
   });
+
+  it("morph each into the next in the middle of the orbit, and the last into the first", () => {
+    expect(morphs.orbit).toHaveLength(4);
+    morphs.orbit.forEach((morph, i) => {
+      expect(morph.start.length).toBe(morph.end.length);
+      // Where a morph ends, the next begins, with another cut of the same outline into curves, in the box of the other.
+      const next = morphs.orbit[(i + 1) % morphs.orbit.length];
+      const extent = (cubics: readonly (readonly number[])[]) => [0, 1].map((axis) => Math.max(...cubics.map((c) => c[axis])) - Math.min(...cubics.map((c) => c[axis])));
+      expect(extent(morph.end)[0]).toBeCloseTo(extent(next.start)[0], 1);
+      expect(extent(morph.end)[1]).toBeCloseTo(extent(next.start)[1], 1);
+      // Each shape fits the circle of the square, as on the desktop, whose corners may stand a little beyond it.
+      for (const cubic of [...morph.start, ...morph.end]) for (const v of cubic) expect(v >= -0.02 && v <= 1.02, `shape ${i}: ${v}`).toBe(true);
+    });
+  });
 });

@@ -14,18 +14,21 @@
  * limitations under the License.
  */
 
-// The pictures of the overview (mygo/ui/pictures.go): the conveyor of the installations with its stages in words, and the
-// map of what is in use, which the list stands for on request (docs/en/dev/ui-spec.md#overview).
+// The pictures of the overview (mygo/ui/pictures.go): that of the installations, in the mode that the person chooses,
+// with its stages in words, and the map of what is in use, which the list stands for on request
+// (docs/en/dev/ui-spec.md#overview).
 
+import "./activity";
+import "./activity-choice";
 import "./atlas";
-import "./conveyor";
 import { html, nothing } from "lit-html";
+import { chooseMode, chosenMode, type ActivityMode } from "./activity-view";
 import { getLang, t } from "./i18n";
 import { openProject } from "./project-actions";
 import { update } from "./render";
 import { navigate } from "./router";
 import { opening, shownParcel, steps, type MapNode, type Parcel, type Pipeline, type SceneMap } from "./scene";
-import { icon } from "./ui";
+import { groupHeader, icon } from "./ui";
 
 /** The stages of an installation in a row: those that are over, the one that it is at, and those to come. */
 function stepsRow(parcel: Parcel) {
@@ -36,10 +39,26 @@ function stepsRow(parcel: Parcel) {
   )}</ol>`;
 }
 
-/** The conveyor of the installations, which opens the tasks, and under it the stages of the one that it shows. */
-export function conveyorCard(pipeline: Pipeline) {
+/**
+ * The title of what installs, with the choice of how it is pictured, which the browser keeps, and the way to all tasks.
+ */
+export function activityHeader(action: unknown) {
+  return groupHeader(
+    t("activity"),
+    html`<div class="groupactions">
+      <vfox-activity-choice id="activityChoice" .mode=${chosenMode()} .language=${getLang()}
+        @vfox-choose=${(event: CustomEvent<ActivityMode>) => chooseMode(event.detail)}></vfox-activity-choice>
+      ${action}
+    </div>`,
+    "h-activity",
+  );
+}
+
+/** The picture of the installations, which opens the tasks, and under it the stages of the one that it shows. */
+export function activityCard(pipeline: Pipeline) {
   const parcel = shownParcel(pipeline);
-  return html`<vfox-conveyor id="conveyor" .pipeline=${pipeline} .language=${getLang()} @vfox-open=${() => navigate({ page: "tasks" })}></vfox-conveyor>
+  return html`<vfox-activity id="activity" .mode=${chosenMode()} .pipeline=${pipeline} .language=${getLang()}
+      @vfox-open=${() => navigate({ page: "tasks" })}></vfox-activity>
     ${parcel ? stepsRow(parcel) : nothing}`;
 }
 

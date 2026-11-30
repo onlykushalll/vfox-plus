@@ -29,6 +29,8 @@ export interface MenuItem {
   icon: string;
   label: string;
   danger?: boolean;
+  /** Set on the entries of a menu of choices: whether this one holds the choice. */
+  selected?: boolean;
   onclick?: () => void;
 }
 
@@ -37,7 +39,8 @@ let opener: HTMLElement | null = null;
 
 const menuElement = () => document.getElementById("menu");
 
-export function openMenu(anchor: Element, items: MenuItem[]): void {
+/** Opens a menu under `anchor`, whose end the menu aligns with where `alignEnd`, as for a button at the end of a row. */
+export function openMenu(anchor: Element, items: MenuItem[], { alignEnd = false } = {}): void {
   const menu = menuElement();
   if (!menu) return;
   closeMenu();
@@ -46,7 +49,8 @@ export function openMenu(anchor: Element, items: MenuItem[]): void {
     html`${repeat(
       items,
       (item) => item.label,
-      (item) => html`<button type="button" role="menuitem" class=${item.danger ? "danger" : ""} data-item=${item.id ?? ""}
+      (item) => html`<button type="button" role=${item.selected === undefined ? "menuitem" : "menuitemradio"}
+        aria-checked=${item.selected === undefined ? nothing : String(item.selected)} class=${item.danger ? "danger" : ""} data-item=${item.id ?? ""}
         @click=${() => {
           closeMenu();
           // A dialog that the item opens gives the focus back to the button of the menu.
@@ -62,13 +66,14 @@ export function openMenu(anchor: Element, items: MenuItem[]): void {
   const box = anchor.getBoundingClientRect();
   const width = Math.max(220, menu.offsetWidth);
   const height = menu.offsetHeight;
-  const x = Math.min(box.left, window.innerWidth - width - 8);
+  const x = Math.min(alignEnd ? box.right - width : box.left, window.innerWidth - width - 8);
   let y = box.bottom + 6;
   if (y + height > window.innerHeight - 8) y = Math.max(8, box.top - height - 6);
   menu.style.minWidth = width + "px";
   menu.style.left = Math.max(8, x) + "px";
   menu.style.top = y + "px";
-  menu.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+  // The focus starts on the choice of a menu of choices, and else on the first entry.
+  (menu.querySelector<HTMLElement>('button[aria-checked="true"]') ?? menu.querySelector<HTMLElement>("button"))?.focus({ preventScroll: true });
   window.setTimeout(() => {
     document.addEventListener("click", closeMenu, { once: true });
     document.addEventListener("keydown", menuKeys);

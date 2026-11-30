@@ -309,6 +309,8 @@ a.btn{text-decoration:none}
 .menu.open{display:block;animation:scaleIn var(--sp-fast-spatial-t) var(--sp-fast-spatial),fadeIn var(--sp-fast-effects-t) var(--sp-fast-effects)}
 .menu button{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;text-align:left;padding:10px 16px;border-radius:4px}
 .menu button:hover,.menu button:focus-visible{background:color-mix(in srgb,var(--m3-on-surface) 8%,transparent)}
+.menu button[aria-checked=true]{background:var(--m3-secondary-container);color:var(--m3-on-secondary-container)}
+.menu button[aria-checked=true]:hover,.menu button[aria-checked=true]:focus-visible{background:color-mix(in srgb,var(--m3-on-secondary-container) 8%,var(--m3-secondary-container))}
 .menu button.danger{color:var(--m3-error)}
 /* snackbar */
 #snacks{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + var(--sai-bottom));z-index:50;display:flex;flex-direction:column;gap:8px;align-items:center;width:max-content;max-width:92vw}
@@ -617,24 +619,49 @@ code.key{font-size:12px;overflow-wrap:anywhere}
 /* ---------- the pictures of the overview (docs/en/dev/design-system.md#pictures) ---------- */
 /* Canvases as large as the desktop draws them: lower in a narrow window. A drag across turns them, and a swipe up or
    down scrolls the page. */
-vfox-conveyor,vfox-atlas{display:block;position:relative;border-radius:28px;background:var(--m3-surface-container-low);cursor:grab;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
-vfox-conveyor{height:300px}
+vfox-activity,vfox-atlas{display:block;position:relative;border-radius:28px;background:var(--m3-surface-container-low);user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+/* what a drag turns: a swipe up or down on it scrolls the page */
+vfox-atlas,vfox-activity[mode=conveyor]{cursor:grab;touch-action:pan-y pinch-zoom}
+vfox-activity{height:300px;cursor:pointer}
 vfox-atlas{height:380px}
-vfox-conveyor>canvas,vfox-atlas>canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit}
-vfox-conveyor:focus-visible,vfox-atlas:focus-visible{outline:3px solid var(--m3-secondary);outline-offset:2px}
+vfox-activity>canvas,vfox-atlas>canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit}
+vfox-activity:focus-visible,vfox-atlas:focus-visible{outline:3px solid var(--m3-secondary);outline-offset:2px}
 .mapwait{display:flex;align-items:center;justify-content:center;height:380px}
 @media (max-width:559.98px){
-  vfox-conveyor{height:260px}
+  vfox-activity{height:260px}
   vfox-atlas,.mapwait{height:320px}
 }
-/* the stages of the installation under the conveyor */
+/* the stages of the installation under its picture */
 .steps{display:flex;flex-wrap:wrap;gap:4px 8px;margin:12px 4px 0;padding:0;list-style:none}
 .step{display:inline-flex;align-items:center;gap:4px;padding:4px 12px 4px 8px;border-radius:8px;background:var(--m3-surface-container-high);color:var(--m3-on-surface-variant);font-size:14px;line-height:20px;font-weight:500}
 .step .ic.sm{width:18px;height:18px}
 .step.done{background:var(--m3-tertiary-container);color:var(--m3-on-tertiary-container)}
 .step.current{background:var(--m3-primary-container);color:var(--m3-on-primary-container)}
 .step.failed{background:var(--m3-error-container);color:var(--m3-on-error-container)}
-vfox-conveyor~.tasklist{margin-top:12px}
+vfox-activity~.tasklist{margin-top:12px}
+/* the choice of how the installations are pictured, in the header of their section: a connected button group, which gives
+   up its icons and some padding to fit, or a tonal button with a menu where there is no room (activity-choice.ts) */
+.groupactions{display:flex;align-items:center;gap:8px;margin-left:auto}
+vfox-activity-choice{display:flex;--segment-pad:16px}
+.connected{display:flex;flex:none;gap:2px}
+.connected button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:48px;min-height:40px;padding:0 var(--segment-pad);border-radius:8px;background:var(--m3-secondary-container);color:var(--m3-on-secondary-container);font-weight:500;white-space:nowrap;transition:border-radius var(--sp-fast-spatial-t) var(--sp-fast-spatial),background-color var(--sp-fast-effects-t) var(--sp-fast-effects),color var(--sp-fast-effects-t) var(--sp-fast-effects)}
+.connected button:hover{background:color-mix(in srgb,var(--m3-on-secondary-container) 8%,var(--m3-secondary-container))}
+.connected button:first-child{border-radius:20px 8px 8px 20px}
+.connected button:last-child{border-radius:8px 20px 20px 8px}
+.connected button[aria-pressed=true]{border-radius:20px;background:var(--m3-primary);color:var(--m3-on-primary)}
+.connected button[aria-pressed=true]:hover{background:color-mix(in srgb,var(--m3-on-primary) 8%,var(--m3-primary))}
+/* a pressed button pinches its inner corners */
+.connected button:active{border-radius:4px}
+.connected button:first-child:active{border-radius:20px 4px 4px 20px}
+.connected button:last-child:active{border-radius:4px 20px 20px 4px}
+vfox-activity-choice[data-fit="1"],vfox-activity-choice[data-fit="3"]{--segment-pad:12px}
+vfox-activity-choice[data-fit="4"]{--segment-pad:8px}
+vfox-activity-choice:is([data-fit="2"],[data-fit="3"],[data-fit="4"]) .connected .ic{display:none}
+.iconbtn.tonal{background:var(--m3-secondary-container);color:var(--m3-on-secondary-container)}
+.iconbtn.tonal:hover{background:color-mix(in srgb,var(--m3-on-secondary-container) 8%,var(--m3-secondary-container))}
+.iconbtn.tonal:active{border-radius:12px}
+.modemenu,vfox-activity-choice[data-fit=menu] .connected{display:none}
+vfox-activity-choice[data-fit=menu] .modemenu{display:inline-flex}
 /* the choice between the map and the list */
 .viewseg{flex:none}
 .viewseg button{padding:0 12px}

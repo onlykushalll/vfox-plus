@@ -15,7 +15,8 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { binSlide, conveyorCamera, conveyorFrame, moves, newMemory, QUEUE_X, remember, restart, SHELF_X, STATION_X, type ConveyorMemory } from "./conveyor-model";
+import { newMemory, remember, type ActivityMemory } from "./activity-model";
+import { binSlide, conveyorCamera, conveyorFrame, QUEUE_X, restart, SHELF_X, STATION_X } from "./conveyor-model";
 import type { Parcel, Pipeline } from "./scene";
 import { Motions } from "./spring";
 
@@ -24,39 +25,10 @@ const current = (over: Partial<Parcel> = {}): Pipeline => ({ current: parcel(ove
 const ended = (over: Partial<Parcel>): Pipeline => ({ queue: [], ended: [parcel(over)] });
 
 /** The frame of a pipeline that has just appeared, at `now`. */
-function frame(pipeline: Pipeline, now = 0, still = false, memory: ConveyorMemory = newMemory()) {
+function frame(pipeline: Pipeline, now = 0, still = false, memory: ActivityMemory = newMemory()) {
   remember(memory, pipeline.current ?? pipeline.ended[0] ?? null, now);
   return conveyorFrame(pipeline, memory, new Motions(() => still), now, { yaw: 0, text: 1, still });
 }
-
-describe("what the conveyor remembers", () => {
-  it("is that the motion of what happened before it appeared is over", () => {
-    const memory = newMemory();
-    remember(memory, parcel({ status: "succeeded", stage: "done" }), 1000);
-    expect(memory).toMatchObject({ since: null, ended: null, station: 4, seen: true });
-  });
-
-  it("is when the parcel reached a station, and when its task ended", () => {
-    const memory = newMemory();
-    remember(memory, parcel(), 0);
-    remember(memory, parcel({ stage: "download" }), 100);
-    expect(memory).toMatchObject({ station: 1, since: 100, ended: null });
-    remember(memory, parcel({ stage: "download", progress: 0.5 }), 200);
-    expect(memory.since).toBe(100);
-    remember(memory, parcel({ status: "failed", stage: "download" }), 300);
-    expect(memory).toMatchObject({ status: "failed", ended: 300 });
-  });
-
-  it("starts anew with another installation, which moves from now", () => {
-    const memory = newMemory();
-    remember(memory, parcel({ status: "succeeded" }), 0);
-    remember(memory, parcel({ task: 3 }), 500);
-    expect(memory).toMatchObject({ task: 3, since: 500, ended: null, station: 0 });
-    // One that appears already over ends from the moment that the picture learns of it.
-    remember(memory, parcel({ task: 4, status: "failed", stage: "verify" }), 900);
-    expect(memory).toMatchObject({ task: 4, since: 900, status: "failed" });
-  });
-});
 
 describe("another parcel", () => {
   it("starts at the queue, closed and empty, rather than where the one before it ended", () => {
@@ -70,8 +42,10 @@ describe("another parcel", () => {
     expect(remember(memory, next.current!, 1000)).toBe(true);
     restart(motions, 1000);
     const first = conveyorFrame(next, memory, motions, 1000, options);
-    expect([first.x, first.lid, first.gone, first.fill]).toEqual([QUEUE_X, 0, 0, 0]);
-    expect(conveyorFrame(next, memory, motions, 1100, options).x).toBeGreaterThan(QUEUE_X);
+    expect([first.x, first.lid, first.gone, first.fill, first.at]).toEqual([QUEUE_X, 0, 0, 0, 0]);
+    const later = conveyorFrame(next, memory, motions, 1100, options);
+    expect(later.x).toBeGreaterThan(QUEUE_X);
+    expect(later.at).toBeGreaterThan(0);
     expect(remember(memory, next.current!, 1100)).toBe(false);
   });
 });
@@ -81,8 +55,9 @@ describe("the frame of the conveyor", () => {
     const f = frame(current({ stage: "download", progress: 0.42 }));
     expect(f.x).toBeCloseTo(STATION_X[1]);
     expect(f.fill).toBeCloseTo(0.42);
-    expect(f.on).toEqual([0, 1, 0, 0]);
-    expect(f.over).toEqual([1, 0, 0, 0]);
+    expect(f.mode).toBe("conveyor");
+    expect(f.on).toEqual([0, 1, 0, 0, 0]);
+    expect(f.over).toEqual([1, 0, 0, 0, 0]);
     expect(f.lid).toBe(0);
   });
 
@@ -91,15 +66,15 @@ describe("the frame of the conveyor", () => {
     expect([unpacking.fill, unpacking.lid, unpacking.gone]).toEqual([1, 1, 0]);
     const done = frame(ended({ status: "succeeded", stage: "done" }));
     expect([done.x, done.gone, done.tile]).toEqual([STATION_X[3], 1, 1]);
-    expect(done.over).toEqual([1, 1, 1, 1]);
-    expect(done.on).toEqual([0, 0, 0, 0]);
+    expect(done.over).toEqual([1, 1, 1, 1, 1]);
+    expect(done.on).toEqual([0, 0, 0, 0, 0]);
   });
 
   it("marks where it failed, where it stays with what it had downloaded", () => {
     const f = frame(ended({ status: "failed", stage: "download", progress: 0.2 }));
     expect(f.x).toBeCloseTo(STATION_X[1]);
     expect(f.fill).toBeCloseTo(0.2);
-    expect(f.bad).toEqual([0, 1, 0, 0]);
+    expect(f.bad).toEqual([0, 1, 0, 0, 0]);
     expect([f.errored, f.lid, f.gone]).toEqual([1, 0, 0]);
   });
 
@@ -109,25 +84,7 @@ describe("the frame of the conveyor", () => {
   });
 });
 
-describe("what moves with the time", () => {
-  it("is what runs", () => {
-    expect(moves(frame(current()))).toBe(true);
-    expect(moves(frame(ended({ status: "cancelled" })))).toBe(false);
-  });
-
-  it("is a failure for as long as its parcel goes to the bin, and confetti as long as it falls", () => {
-    for (const [status, lasts] of [["failed", 1600], ["succeeded", 1500]] as const) {
-      const memory = newMemory();
-      remember(memory, parcel(), 0);
-      const at = (now: number) => frame(ended({ status }), now, false, memory);
-      expect(moves(at(1000)), status).toBe(true);
-      expect(moves(at(1000 + lasts - 1)), status).toBe(true);
-      expect(moves(at(1000 + lasts)), status).toBe(false);
-    }
-    // A picture that appears after the end shows it as it ended.
-    expect(moves(frame(ended({ status: "failed" })))).toBe(false);
-  });
-
+describe("the bin of what failed", () => {
   it("slides the parcel of a failure into the bin after a moment, at once while nothing moves", () => {
     const memory = newMemory();
     remember(memory, parcel(), 0);

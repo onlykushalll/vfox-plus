@@ -15,15 +15,19 @@
  */
 
 import { describe, expect, it } from "vitest";
+import { drawActivity } from "./activity-draw";
+import { newMemory, remember } from "./activity-model";
+import type { ActivityTexts } from "./activity-paint";
 import { recordingPainter } from "./canvas-recorder";
-import { confettiPieces, drawConveyor, type ConveyorTexts } from "./conveyor-draw";
-import { conveyorFrame, newMemory, remember } from "./conveyor-model";
+import { confettiPieces } from "./conveyor-draw";
+import { conveyorFrame } from "./conveyor-model";
 import { shownParcel, type Parcel, type Pipeline } from "./scene";
 import { Motions } from "./spring";
 
-const texts: ConveyorTexts = {
-  stations: ["Resolve", "Download", "Verify", "Unpack"],
+const texts: ActivityTexts = {
+  stages: ["Resolve", "Download", "Verify", "Unpack", "Installed"],
   failed: "Failed",
+  cancelled: "Cancelled",
   shelf: "Versions",
   percent: (percent) => percent + "%",
   queued: (count) => count + " waiting",
@@ -55,7 +59,7 @@ function draw(pipeline: Pipeline, options: { after?: number; still?: boolean; si
   conveyorFrame(pipeline, memory, motions, 0, { yaw: 0, text: 1, still });
   const frame = conveyorFrame(pipeline, memory, motions, after, { yaw: 0.2, text: 1.3, still });
   const recording = recordingPainter(theme);
-  drawConveyor(recording.painter, frame, size, texts);
+  drawActivity(recording.painter, frame, size, texts);
   return recording;
 }
 

@@ -193,9 +193,14 @@ func TestTheSpringsOfThePicturesAreTheExpressiveSprings(t *testing.T) {
 	}
 }
 
-// morphsModule is the module of the page with the signs of the stations of the conveyor: a circle that morphs into the
-// shape of a stage that runs, that is over or that failed, as the curves of its start and of its end, which the page
-// interpolates between as shapes.Morph.AsCubics does.
+// orbitShapes are the shapes that the middle of the orbit of the installations morphs through while one runs, as
+// mygo/ui/picture/orbit.go has them.
+var orbitShapes = []*shapes.Polygon{shapes.ShapeCookie9, shapes.ShapeSunny, shapes.ShapeClover4, shapes.ShapePentagon}
+
+// morphsModule is the module of the page with the shapes that morph in the pictures: the signs of the stations of the
+// conveyor, a circle that morphs into the shape of a stage that runs, that is over or that failed, and the shapes of the
+// orbit, each morphing into the next. Each morph is the curves of its start and of its end, which the page interpolates
+// between as shapes.Morph.AsCubics does.
 func morphsModule() string {
 	var module strings.Builder
 	module.WriteString(`/*
@@ -214,9 +219,10 @@ func morphsModule() string {
  * limitations under the License.
  */
 
-// The signs of the stations of the conveyor: a circle that morphs into the shape of a stage that runs, that is over or
-// that failed. Each is a list of curves of the unit square, those of the circle and those of the shape that they become,
-// which shapes.ts interpolates between. Generated from mygo/ui/shapes; webapp_design_test.go says when it differs:
+// The shapes that morph in the pictures: the signs of the stations of the conveyor, a circle that morphs into the shape of
+// a stage that runs, that is over or that failed, and the shapes of the middle of the orbit, each morphing into the next.
+// Each morph is a list of curves of the unit square at its start and at its end, which shapes.ts interpolates between.
+// Generated from mygo/ui/shapes; webapp_design_test.go says when it differs:
 // VFOX_PLUS_WRITE_MORPHS=1 go test ./gateway/ -run Morph writes it again.
 
 /** The curves of the start and of the end of a morph, each eight numbers: [x0, y0, x1, y1, x2, y2, x3, y3]. */
@@ -225,28 +231,39 @@ export interface MorphData {
   end: readonly (readonly number[])[];
 }
 `)
-	for _, morph := range []struct {
-		name  string
-		shape *shapes.Polygon
-	}{{"running", shapes.ShapeCookie9}, {"over", shapes.ShapeSunny}, {"failed", shapes.ShapeSoftBurst}} {
-		m := shapes.NewMorph(shapes.ShapeCircle, morph.shape)
-		fmt.Fprintf(&module, "\nexport const %s: MorphData = {\n", morph.name)
+	// write writes the curves of the start and of the end of a morph, indented by indent.
+	write := func(m *shapes.Morph, indent string) {
 		for _, end := range []struct {
 			name     string
 			progress float64
 		}{{"start", 0}, {"end", 1}} {
-			fmt.Fprintf(&module, "  %s: [\n", end.name)
+			fmt.Fprintf(&module, "%s%s: [\n", indent, end.name)
 			for _, cubic := range m.AsCubics(end.progress) {
 				numbers := make([]string, len(cubic))
 				for i, x := range cubic {
 					numbers[i] = svgNumber(x)
 				}
-				fmt.Fprintf(&module, "    [%s],\n", strings.Join(numbers, ", "))
+				fmt.Fprintf(&module, "%s  [%s],\n", indent, strings.Join(numbers, ", "))
 			}
-			module.WriteString("  ],\n")
+			fmt.Fprintf(&module, "%s],\n", indent)
 		}
+	}
+	for _, morph := range []struct {
+		name  string
+		shape *shapes.Polygon
+	}{{"running", shapes.ShapeCookie9}, {"over", shapes.ShapeSunny}, {"failed", shapes.ShapeSoftBurst}} {
+		fmt.Fprintf(&module, "\nexport const %s: MorphData = {\n", morph.name)
+		write(shapes.NewMorph(shapes.ShapeCircle, morph.shape), "  ")
 		module.WriteString("};\n")
 	}
+	module.WriteString("\n/** The shapes in the middle of the orbit: each morphs into the next, and the last into the first. */\n")
+	module.WriteString("export const orbit: readonly MorphData[] = [\n")
+	for i, shape := range orbitShapes {
+		module.WriteString("  {\n")
+		write(shapes.NewMorph(shape.FitToCircle(), orbitShapes[(i+1)%len(orbitShapes)].FitToCircle()), "    ")
+		module.WriteString("  },\n")
+	}
+	module.WriteString("];\n")
 	return module.String()
 }
 

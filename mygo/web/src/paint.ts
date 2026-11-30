@@ -46,6 +46,8 @@ export interface Resources {
   icon(name: string): IconShape | null;
   /** The font family of the page. */
   font: string;
+  /** The family of the monospaced text of the page, such as the lines of vfox. */
+  mono: string;
 }
 
 /**
@@ -133,6 +135,11 @@ export class Painter {
     this.strokePath(color, width);
   }
 
+  /** A straight line from `from` to `to`, `width` wide, with round ends; nothing where the two are one point. */
+  bar(from: Point, to: Point, width: number, color: Color): void {
+    this.bars([[from, to]], width, color);
+  }
+
   /**
    * Straight lines of one width and colour, with round ends, as one path, which a canvas strokes at once; those of no
    * length are left out. The colour of lines that cross each other has to be opaque, as it shows where they meet once.
@@ -146,6 +153,14 @@ export class Painter {
       ctx.moveTo(from.x, from.y);
       ctx.lineTo(to.x, to.y);
     }
+    this.strokeRound(color, width);
+  }
+
+  /** An arc of the circle of `radius` around `center` from the angle `from` to `to`, `width` wide, with round ends. */
+  arc(center: Point, radius: number, from: number, to: number, width: number, color: Color): void {
+    if (color.a <= 0 || radius <= 0 || to <= from) return;
+    this.ctx.beginPath();
+    this.ctx.arc(center.x, center.y, radius, from, to);
     this.strokeRound(color, width);
   }
 
@@ -273,8 +288,8 @@ export class Painter {
     this.ctx.restore();
   }
 
-  measure(text: string, size: number, weight: number): TextSize {
-    this.ctx.font = `${weight} ${size}px ${this.res.font}`;
+  measure(text: string, size: number, weight: number, family: string = this.res.font): TextSize {
+    this.ctx.font = `${weight} ${size}px ${family}`;
     const metrics = this.ctx.measureText(text);
     const ascent = metrics.fontBoundingBoxAscent ?? size * 0.95;
     const descent = metrics.fontBoundingBoxDescent ?? size * 0.35;
@@ -282,8 +297,8 @@ export class Painter {
   }
 
   /** A line of text with its top left corner at (x, y). */
-  text(text: string, x: number, y: number, size: number, weight: number, color: Color): void {
-    const { ascent } = this.measure(text, size, weight);
+  text(text: string, x: number, y: number, size: number, weight: number, color: Color, family?: string): void {
+    const { ascent } = this.measure(text, size, weight, family);
     this.ctx.fillStyle = css(color);
     this.ctx.textBaseline = "alphabetic";
     this.ctx.textAlign = "left";

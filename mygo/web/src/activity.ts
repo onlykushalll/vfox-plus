@@ -14,29 +14,35 @@
  * limitations under the License.
  */
 
-// <vfox-conveyor>: the picture of the installations on their way, which turns when it is dragged and opens the tasks when
-// it is pressed (it says so with the event vfox-open).
+// <vfox-activity>: the picture of the installations on their way, in the mode that its `mode` says: a conveyor, which
+// turns when it is dragged, an orbit, a loom, locks or a rhythm. A press opens the tasks (it says so with the event
+// vfox-open).
 
+import { drawActivity } from "./activity-draw";
+import { activityFrame, moves, newMemory, remember } from "./activity-model";
+import type { ActivityTexts } from "./activity-paint";
+import { parseMode, type ActivityMode } from "./activity-view";
 import type { Size } from "./camera";
-import { drawConveyor, type ConveyorTexts } from "./conveyor-draw";
-import { conveyorFrame, moves, newMemory, remember, restart, YAW_RANGE } from "./conveyor-model";
+import { conveyorFrame, restart, YAW_RANGE } from "./conveyor-model";
 import { t, tf, type Lang } from "./i18n";
 import type { Painter } from "./paint";
 import { Picture } from "./picture";
 import { pipelineSays, shownParcel, type Pipeline } from "./scene";
 
-function texts(): ConveyorTexts {
+function texts(): ActivityTexts {
   return {
-    stations: [t("conveyorResolve"), t("conveyorDownload"), t("conveyorVerify"), t("conveyorUnpack")],
+    stages: [t("conveyorResolve"), t("conveyorDownload"), t("conveyorVerify"), t("conveyorUnpack"), t("conveyorInstalled")],
     failed: t("conveyorFailed"),
+    cancelled: t("statusCancelled"),
     shelf: t("conveyorShelf"),
     percent: (percent) => tf("conveyorPercent", { percent }),
     queued: (count) => tf("conveyorQueued", { count }),
   };
 }
 
-export class ConveyorPicture extends Picture {
+export class ActivityPicture extends Picture {
   private shown: Pipeline = { queue: [], ended: [] };
+  private chosen: ActivityMode = "conveyor";
   private memory = newMemory();
   private spoken: Lang | null = null;
 
@@ -44,7 +50,18 @@ export class ConveyorPicture extends Picture {
     super({ yaw: YAW_RANGE, low: 0, high: 0 });
   }
 
-  /** What the conveyor shows. */
+  /** How the picture shows the installations; another mode starts anew, with nothing that it remembers. */
+  set mode(mode: ActivityMode) {
+    const chosen = parseMode(mode);
+    // The style of a mode, such as the cursor of one that turns, goes by the attribute.
+    this.setAttribute("mode", chosen);
+    if (chosen === this.chosen) return;
+    this.chosen = chosen;
+    this.reset();
+    this.invalidate();
+  }
+
+  /** What the picture shows. */
   set pipeline(pipeline: Pipeline) {
     if (pipeline === this.shown) return;
     this.shown = pipeline;
@@ -62,6 +79,7 @@ export class ConveyorPicture extends Picture {
 
   override connectedCallback(): void {
     this.setAttribute("role", "button");
+    if (!this.hasAttribute("mode")) this.setAttribute("mode", this.chosen);
     this.tabIndex = 0;
     this.describe();
     super.connectedCallback();
@@ -74,10 +92,13 @@ export class ConveyorPicture extends Picture {
 
   protected draw(painter: Painter, now: number, size: Size): boolean {
     if (remember(this.memory, shownParcel(this.shown), now)) restart(this.motions, now);
-    const { yaw } = this.view(now);
-    const frame = conveyorFrame(this.shown, this.memory, this.motions, now, { yaw, text: this.textSize, still: this.still });
-    drawConveyor(painter, frame, size, texts());
-    this.style.cursor = this.turn.dragging ? "grabbing" : "";
+    const options = { text: this.textSize, still: this.still };
+    const turns = this.chosen === "conveyor";
+    const frame = turns
+      ? conveyorFrame(this.shown, this.memory, this.motions, now, { ...options, yaw: this.view(now).yaw })
+      : activityFrame(this.chosen, this.shown, this.memory, this.motions, now, options);
+    drawActivity(painter, frame, size, texts());
+    this.style.cursor = turns && this.turn.dragging ? "grabbing" : "";
     return moves(frame);
   }
 
@@ -90,4 +111,4 @@ export class ConveyorPicture extends Picture {
   }
 }
 
-customElements.define("vfox-conveyor", ConveyorPicture);
+customElements.define("vfox-activity", ActivityPicture);

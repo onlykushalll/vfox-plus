@@ -36,6 +36,7 @@ export function sheetPalette(theme: "light" | "dark"): Palette {
 export function pageResources(missing: string[] = []): Resources {
   return {
     font: "sans-serif",
+    mono: "monospace",
     outline: (index) => parseOutline(new RegExp(`<clipPath id="av-shape-${index}"[^>]*><path d="([^"]+)"`).exec(page)?.[1] ?? ""),
     icon: (name) => {
       const found = new RegExp(`<symbol id="${name.slice(1)}" viewBox="([^"]+)"`).exec(page)?.[1];

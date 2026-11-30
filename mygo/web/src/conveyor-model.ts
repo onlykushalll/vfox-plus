@@ -14,13 +14,14 @@
  * limitations under the License.
  */
 
-// What the conveyor of the installations remembers and where it puts everything (mygo/ui/picture/conveyor.go): a parcel
-// with the version that installs rides a belt from station to station as vfox says which stage it reached, fills with its
-// download, is checked, opens and goes to the shelf, or into the bin of what failed.
+// Where the conveyor of the installations puts everything (mygo/ui/picture/conveyor.go): a parcel with the version that
+// installs rides a belt from station to station as vfox says which stage it reached, fills with its download, is checked,
+// opens and goes to the shelf, or into the bin of what failed.
 
-import { Bounds, Camera, type Size } from "./camera";
+import { activityFrame, BIN_DELAY, BIN_TIME, elapsed, smooth, type ActivityFrame, type ActivityMemory } from "./activity-model";
+import { Bounds, Camera, NARROW, type Size } from "./camera";
+import { STATION, type Pipeline } from "./scene";
 import { SPRINGS, type Motions } from "./spring";
-import { shownParcel, station as stationOf, STATION, type Parcel, type Pipeline } from "./scene";
 
 /** The places of the stations of the world of the conveyor, along x. */
 export const STATION_X = [-3.3, -1.1, 1.15, 3.35] as const;
@@ -40,154 +41,47 @@ const NAME_ROOM = 14;
 const NAME_TEXT = 12;
 /** How far the view turns each way from where it starts, radians. */
 export const YAW_RANGE = 0.6;
-// The times of what moves with the time, in milliseconds.
-export const SHAKE = 600;
-export const BIN_DELAY = 900;
-export const BIN_TIME = 700;
+// The times of what the parcel unpacks, in milliseconds.
 export const CUBE_DELAY = 350;
 export const CUBE_EVERY = 200;
 export const CUBE_FLIGHT = 520;
-export const CONFETTI = 1500;
-/** The width below which the picture shows the part of the conveyor where the parcel is. */
-export const NARROW = 560;
-
-/** What a conveyor remembers between frames. */
-export interface ConveyorMemory {
-  task: number;
-  station: number;
-  status: string;
-  /**
-   * When the parcel reached its station, and when its task ended, in milliseconds; null for what happened before the
-   * picture was first drawn, whose motion is over.
-   */
-  since: number | null;
-  ended: number | null;
-  seen: boolean;
-}
-
-export function newMemory(): ConveyorMemory {
-  return { task: 0, station: 0, status: "", since: null, ended: null, seen: false };
-}
-
-/**
- * Notes what changed of the parcel that the conveyor shows, and returns whether another parcel took the place of the one
- * that it showed.
- */
-export function remember(memory: ConveyorMemory, parcel: Parcel | null, now: number): boolean {
-  const station = parcel ? stationOf(parcel) : STATION.resolve;
-  let next = false;
-  if (parcel && (parcel.task !== memory.task || !memory.seen)) {
-    next = memory.seen;
-    Object.assign(memory, { ...newMemory(), task: parcel.task, station, status: parcel.status, seen: true });
-    if (next) memory.since = now;
-  }
-  if (station !== memory.station) {
-    memory.station = station;
-    memory.since = now;
-  }
-  const status = parcel?.status ?? "";
-  if (status !== memory.status) {
-    memory.status = status;
-    if (status !== "queued" && status !== "running") memory.ended = now;
-  }
-  return next;
-}
 
 /** Puts another parcel at the queue, closed and empty, rather than where the one before it ended. */
 export function restart(motions: Motions, now: number): void {
   motions.set("x", QUEUE_X, now);
-  for (const key of ["fill", "lid", "gone", "errored", "tile"]) motions.set(key, 0, now);
+  for (const key of ["fill", "lid", "gone", "errored", "tile", "at"]) motions.set(key, 0, now);
 }
 
-/** The milliseconds since `at`, an hour for what happened before: its motion is over. */
-export function elapsed(now: number, at: number | null): number {
-  return at === null ? 3600_000 : now - at;
-}
-
-export const clamp01 = (v: number) => Math.min(Math.max(v, 0), 1);
-
-/** Eases from 0 to 1. */
-export function smooth(u: number): number {
-  const k = clamp01(u);
-  return k * k * (3 - 2 * k);
-}
-
-/** What one painting of the conveyor draws: the positions on their springs, and the time. */
-export interface ConveyorFrame {
-  pipeline: Pipeline;
-  parcel: Parcel | null;
-  station: number;
-  failed: boolean;
-  done: boolean;
-  running: boolean;
+/** What one painting of the conveyor draws, with the positions of its parcel on their springs. */
+export interface ConveyorFrame extends ActivityFrame {
+  mode: "conveyor";
   x: number;
-  fill: number;
   lid: number;
   gone: number;
-  errored: number;
   tile: number;
   yaw: number;
-  /** For each station: whether its stage runs, is over, or failed. */
-  on: number[];
-  over: number[];
-  bad: number[];
-  /** The scale of the text. */
-  text: number;
-  since: number | null;
-  ended: number | null;
-  /** Nothing moves with the time. */
-  still: boolean;
-  now: number;
 }
 
 /** The frame of the conveyor at `now`, with its springs on their way. */
 export function conveyorFrame(
   pipeline: Pipeline,
-  memory: ConveyorMemory,
+  memory: ActivityMemory,
   motions: Motions,
   now: number,
   options: { yaw: number; text: number; still: boolean },
 ): ConveyorFrame {
-  const parcel = shownParcel(pipeline);
-  const station = parcel ? stationOf(parcel) : STATION.resolve;
-  const failed = parcel?.status === "failed";
-  const done = parcel?.status === "succeeded";
-  const running = parcel?.status === "running";
+  const frame = activityFrame("conveyor", pipeline, memory, motions, now, options);
+  const { parcel, station, done, failed } = frame;
   const target = !parcel ? QUEUE_X : done ? STATION_X[3] : STATION_X[Math.min(station, 3)];
-  const progress = !parcel ? 0 : station > 1 && !failed ? 1 : (parcel.progress ?? 0);
   const flag = (on: boolean) => (on ? 1 : 0);
-  const to = (key: string, value: number, spring: (typeof SPRINGS)[keyof typeof SPRINGS]) => motions.to(key, value, spring, now);
-  const stations = [0, 1, 2, 3];
   return {
-    pipeline,
-    parcel,
-    station,
-    failed,
-    done,
-    running,
-    x: to("x", target, SPRINGS.slowSpatial),
-    fill: to("fill", progress, SPRINGS.defaultEffects),
-    lid: to("lid", flag(station >= 3 && !failed), SPRINGS.defaultSpatial),
-    gone: to("gone", flag(done), SPRINGS.defaultSpatial),
-    errored: to("errored", flag(failed), SPRINGS.defaultEffects),
-    tile: to("tile", flag(done), SPRINGS.fastSpatial),
+    ...frame,
+    x: motions.to("x", target, SPRINGS.slowSpatial, now),
+    lid: motions.to("lid", flag(station >= STATION.unpack && !failed), SPRINGS.defaultSpatial, now),
+    gone: motions.to("gone", flag(done), SPRINGS.defaultSpatial, now),
+    tile: motions.to("tile", flag(done), SPRINGS.fastSpatial, now),
     yaw: options.yaw,
-    on: stations.map((i) => to("on" + i, flag(running && i === station), SPRINGS.fastSpatial)),
-    over: stations.map((i) => to("over" + i, flag(!!parcel && (done || i < station)), SPRINGS.fastSpatial)),
-    bad: stations.map((i) => to("bad" + i, flag(failed && i === Math.min(station, 3)), SPRINGS.fastSpatial)),
-    text: options.text,
-    since: memory.since,
-    ended: memory.ended,
-    still: options.still,
-    now,
   };
-}
-
-/** Whether something moves with the time: what runs, and the motions that end by themselves. */
-export function moves(f: ConveyorFrame): boolean {
-  if (f.running) return true;
-  if (f.failed && elapsed(f.now, f.ended) < BIN_DELAY + BIN_TIME) return true;
-  return f.done && elapsed(f.now, f.ended) < CONFETTI;
 }
 
 /** How far the parcel of a failure has gone into the bin, from 0 to 1. */

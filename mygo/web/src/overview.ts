@@ -23,7 +23,7 @@ import type { InstalledSdk, Project } from "./api";
 import { loadDoctor, loadScene, loadShells, loadSystem, refreshAll } from "./data";
 import { findingRow } from "./findings";
 import { t, tn } from "./i18n";
-import { chosenView, conveyorCard, mapCard, viewChoice } from "./pictures";
+import { activityCard, activityHeader, chosenView, mapCard, viewChoice } from "./pictures";
 import { installing, installMissing, openProject } from "./project-actions";
 import { installableTools, missingList, missingTitle, projectsWithFile, projectsWithMissing, toolInUse } from "./project-model";
 import { update } from "./render";
@@ -67,14 +67,14 @@ function checkHealth(): void {
 const allTasksButton = () =>
   html`<button type="button" class="btn text" data-all-tasks @click=${() => navigate({ page: "tasks" })}>${t("allTasks")}</button>`;
 
-// What installs, on the conveyor, and the tasks that run and wait; none without either.
+// What installs, in its picture, and the tasks that run and wait; none without either.
 function activity() {
   const active = state.tasks.filter(isActive);
   const pipeline = state.pipeline && !isEmptyPipeline(state.pipeline) ? state.pipeline : null;
   if (!pipeline && !active.length) return nothing;
   return html`<section class="group">
-    ${groupHeader(t("activity"), allTasksButton(), "h-activity")}
-    ${pipeline ? conveyorCard(pipeline) : nothing}
+    ${pipeline ? activityHeader(allTasksButton()) : groupHeader(t("activity"), allTasksButton(), "h-activity")}
+    ${pipeline ? activityCard(pipeline) : nothing}
     ${active.length ? taskList(active, "activityList") : nothing}
   </section>`;
 }

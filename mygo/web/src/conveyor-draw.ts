@@ -16,81 +16,59 @@
 
 // The drawing of the conveyor of the installations, the same as the desktop's (mygo/ui/picture/conveyor.go).
 
-import type { Camera, Point, Size } from "./camera";
+import { clamp01, CONFETTI, elapsed, seeded, SHAKE, smooth } from "./activity-model";
+import type { Painting } from "./activity-paint";
+import type { Camera, Point } from "./camera";
 import { alpha, avatarColors, BLACK, css, mix, shade, WHITE, type Color } from "./color";
 import {
   BELT_Y,
   BIN_Z,
   binSlide,
-  clamp01,
-  CONFETTI,
   conveyorCamera,
   CUBE_DELAY,
   CUBE_EVERY,
   CUBE_FLIGHT,
-  elapsed,
   HEAD_Y,
   PARCEL,
   QUEUE_X,
-  SHAKE,
   SHELF_X,
-  smooth,
   STATION_X,
   type ConveyorFrame,
 } from "./conveyor-model";
 import { initial } from "./dom";
 import * as morphs from "./morphs";
-import { CORNER, type Painter } from "./paint";
+import type { Painter } from "./paint";
 import type { Parcel } from "./scene";
 import { morphed, SHAPE, shapeOf, type Cubic } from "./shapes";
 
-/** What the conveyor writes, in the language of the page. */
-export interface ConveyorTexts {
-  /** The names of the stages: resolve, download, verify and unpack. */
-  stations: readonly string[];
-  failed: string;
-  /** The name of the shelf of the versions. */
-  shelf: string;
-  percent: (percent: number) => string;
-  queued: (count: number) => string;
-}
-
-const STATION_ICONS = ["#i-search-fill", "#i-download-fill", "#i-verified-fill", "#i-unarchive-fill"];
-
-/** Draws the conveyor into a picture of `size`. */
-export function drawConveyor(painter: Painter, f: ConveyorFrame, size: Size, texts: ConveyorTexts): void {
-  const bounds = { x: 0, y: 0, w: size.w, h: size.h };
-  const scene = new ConveyorScene(painter, f, conveyorCamera(f, size), size, texts);
-  painter.clip(bounds, CORNER, () => {
-    painter.fill(bounds, painter.cs.surfaceContainerLow);
-    scene.floor();
-    scene.queue();
-    scene.belt();
-    scene.stations();
-    scene.bin(false);
-    scene.parcel();
-    scene.bin(true);
-    scene.scan();
-    scene.cubes();
-    scene.name();
-    scene.badges();
-    scene.confetti();
-  });
+/** Draws the conveyor. */
+export function drawConveyor(s: Painting<ConveyorFrame>): void {
+  const scene = new ConveyorScene(s, conveyorCamera(s.f, s.size));
+  scene.floor();
+  scene.queue();
+  scene.belt();
+  scene.stations();
+  scene.bin(false);
+  scene.parcel();
+  scene.bin(true);
+  scene.scan();
+  scene.cubes();
+  scene.name();
+  scene.badges();
+  scene.confetti();
 }
 
 /** Draws the world of a conveyor. */
 class ConveyorScene {
-  /** The seconds that what turns or waves has gone on, 0 while nothing does. */
-  private readonly spin: number;
+  private readonly p: Painter;
+  private readonly f: ConveyorFrame;
 
   constructor(
-    private readonly p: Painter,
-    private readonly f: ConveyorFrame,
+    private readonly s: Painting<ConveyorFrame>,
     private readonly camera: Camera,
-    private readonly size: Size,
-    private readonly texts: ConveyorTexts,
   ) {
-    this.spin = !f.still && f.running ? (f.now % 100000) / 1000 : 0;
+    this.p = s.p;
+    this.f = s.f;
   }
 
   private at(x: number, y: number, z: number): Point {
@@ -102,7 +80,7 @@ class ConveyorScene {
   }
 
   private chip(text: string, x: number, y: number, size: number, background: Color, foreground: Color): void {
-    this.p.chip(text, x, y, size, background, foreground, 0, this.size.w);
+    this.p.chip(text, x, y, size, background, foreground, 0, this.s.size.w);
   }
 
   floor(): void {
@@ -199,7 +177,7 @@ class ConveyorScene {
       this.p.icon("#i-check-fill", badge.x, badge.y, size * 0.7, cs.onTertiary);
     }
     const at = this.at(SHELF_X, 2.0, 0);
-    this.chip(this.texts.shelf, at.x, at.y - 8, 11 * f.text, cs.surfaceContainer, cs.onSurfaceVariant);
+    this.chip(this.s.texts.shelf, at.x, at.y - 8, 11 * f.text, cs.surfaceContainer, cs.onSurfaceVariant);
   }
 
   /** The tray of the installations that wait, with a parcel for each of the first two. */
@@ -220,7 +198,7 @@ class ConveyorScene {
     });
     if (!waiting.length) return;
     const at = this.at(QUEUE_X, 0.6 + 0.62 * Math.min(waiting.length, 2), 0);
-    this.chip(this.texts.queued(waiting.length), at.x, at.y, 11 * this.f.text, cs.surfaceContainer, cs.onSurfaceVariant);
+    this.chip(this.s.texts.queued(waiting.length), at.x, at.y, 11 * this.f.text, cs.surfaceContainer, cs.onSurfaceVariant);
   }
 
   bin(front: boolean): void {
@@ -275,7 +253,10 @@ class ConveyorScene {
     const fh = h * 100;
     this.p.onFace(this.camera, [left + lean, y + h, front], [1, 0, 0], [-lean / h, -1, 0], () => {
       this.p.clip({ x: 0, y: 0, w: fw, h: fh }, 8, () => {
-        if (fill > 0.002 && fill < 0.996 && !f.failed) this.wave(fw, fh, fill, base);
+        if (fill > 0.002 && fill < 0.996 && !f.failed) {
+          const amplitude = f.still ? 0 : 3.4 * clamp01(fill * 6) * clamp01((1 - fill) * 6);
+          this.s.liquid({ x: 0, y: 0, w: fw, h: fh }, fh * (1 - fill), amplitude, base);
+        }
         // The ribs of a container.
         for (let u = 14; u < fw - 8; u += 13) {
           this.p.fill({ x: u, y: 6, w: 3, h: fh - 12 }, alpha(BLACK, 0.07));
@@ -308,20 +289,6 @@ class ConveyorScene {
     let color = shade(base, angle > 1.57 ? 0.24 : -0.2);
     if (f.gone > 0) color = alpha(color, 1 - f.gone);
     this.p.fillPolygon(color, 7, this.at(left, y + h, back), this.at(x + w / 2, y + h, back), this.at(x + w / 2, ly, lz), this.at(left, ly, lz));
-  }
-
-  /** The download that fills the face of the parcel, with a wave on top while it goes on. */
-  private wave(width: number, height: number, fill: number, color: Color): void {
-    const ctx = this.p.ctx;
-    const level = height * (1 - fill);
-    const amplitude = this.f.still ? 0 : 3.4 * clamp01(fill * 6) * clamp01((1 - fill) * 6);
-    ctx.beginPath();
-    ctx.moveTo(0, height);
-    for (let u = 0; u <= width + 3; u += 3) ctx.lineTo(u, level + Math.sin(u * 0.09 + this.spin * 6) * amplitude);
-    ctx.lineTo(width, height);
-    ctx.closePath();
-    ctx.fillStyle = css(color);
-    ctx.fill();
   }
 
   /** What the parcel holds, under it. */
@@ -381,25 +348,23 @@ class ConveyorScene {
       const bad = f.bad[i];
       const at = this.at(STATION_X[i], HEAD_Y, -0.04);
       const size = Math.min(Math.max(this.camera.scale * 0.76, 28), 50) * (1 + 0.12 * on + 0.08 * bad);
-      if (at.x < size * 0.2 || at.x > this.size.w - size * 0.2) continue;
+      if (at.x < size * 0.2 || at.x > this.s.size.w - size * 0.2) continue;
       let outline: Cubic[];
       let rotation = 0;
       if (bad > 0.01) outline = morphed(morphs.failed, clamp01(bad));
       else if (over > 0.01) outline = morphed(morphs.over, clamp01(over));
       else {
         outline = morphed(morphs.running, clamp01(on));
-        rotation = on * this.spin * 0.9;
+        rotation = on * this.s.spin * 0.9;
       }
-      const background = mix(mix(mix(cs.surfaceContainerHighest, cs.primary, on), cs.tertiaryContainer, over), cs.errorContainer, bad);
-      const foreground = mix(mix(mix(cs.onSurfaceVariant, cs.onPrimary, on), cs.onTertiaryContainer, over), cs.onErrorContainer, bad);
+      const { background, foreground } = this.s.stageColors(i);
       this.p.shadow({ x: at.x - size * 0.45, y: at.y - size * 0.45, w: size * 0.9, h: size * 0.9 }, size * 0.45, 0, 3, 8, alpha(BLACK, 0.18));
       this.p.shape(outline, at.x, at.y, size, rotation, background);
-      const icon = bad > 0.5 ? "#i-error-fill" : over > 0.5 ? "#i-check-fill" : STATION_ICONS[i];
-      this.p.icon(icon, at.x, at.y, size * 0.56, foreground);
-      if (i === 1 && on > 0.05 && !f.failed) this.ring(at, size * 0.72, f.fill, on);
-      let text = this.texts.stations[i];
-      if (bad > 0.5) text = this.texts.failed;
-      else if (i === 1 && on > 0.5 && f.parcel?.progress !== undefined) text += " " + this.texts.percent(Math.round(f.fill * 100));
+      this.p.icon(this.s.stageIcon(i), at.x, at.y, size * 0.56, foreground);
+      if (i === 1 && on > 0.05 && !f.failed) this.s.ring(at, size * 0.72, f.fill, on);
+      let text = this.s.texts.stages[i];
+      if (bad > 0.5) text = this.s.texts.failed;
+      else if (i === 1 && on > 0.5 && f.parcel?.progress !== undefined) text += " " + this.s.texts.percent(Math.round(f.fill * 100));
       this.chip(
         text,
         at.x,
@@ -409,23 +374,6 @@ class ConveyorScene {
         mix(mix(mix(cs.onSurfaceVariant, cs.onPrimaryContainer, on), cs.onTertiaryContainer, over), cs.onErrorContainer, bad),
       );
     }
-  }
-
-  /** The wavy ring of the download around its station. */
-  private ring(at: Point, radius: number, progress: number, opacity: number): void {
-    const ctx = this.p.ctx;
-    const steps = Math.max(2, Math.trunc(120 * progress));
-    const wave = this.f.still ? 0 : 1.9 * clamp01(progress * 8) * clamp01((1 - progress) * 8);
-    ctx.beginPath();
-    for (let i = 0; i <= steps; i++) {
-      const a = -Math.PI / 2 + (i / steps) * progress * Math.PI * 2;
-      const r = radius + Math.sin(a * 13 - this.spin * 9) * wave;
-      const x = at.x + r * Math.cos(a);
-      const y = at.y + r * Math.sin(a);
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    this.p.strokePath(alpha(this.p.cs.primary, Math.min(opacity, 1)), 3.5);
   }
 
   /** The confetti that bursts over the shelf when a version lands. */
@@ -449,12 +397,8 @@ class ConveyorScene {
   }
 }
 
-/** The pieces of the confetti of a task, the same in every frame: from a small generator seeded by its number. */
+/** The pieces of the confetti of a task, the same in every frame (see seeded). */
 export function confettiPieces(parcel: Pick<Parcel, "task">): { angle: number; speed: number; rise: number; size: number }[] {
-  let seed = parcel.task * 7919 + 7;
-  const random = () => {
-    seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
-    return seed / 2147483648;
-  };
+  const random = seeded(parcel.task);
   return Array.from({ length: 22 }, () => ({ angle: random() * Math.PI * 2, speed: 0.8 + random() * 1.8, rise: 1.2 + random() * 1.9, size: 0.12 + random() * 0.1 }));
 }

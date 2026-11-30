@@ -28,6 +28,8 @@ import { Motions, SPRINGS } from "./spring";
 import { onThemeChange } from "./theme";
 import { CLICK_SLOP, Turn, type TurnLimits } from "./turn";
 
+/** The monospaced family of the text of the page, as the style sheet has it. */
+const MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
 /** The most that the text of a picture grows with that of the system: beyond it, names meet one another. */
 const TEXT_LIMIT = 1.3;
 /** The most pixels of the screen that a pixel of a picture is drawn with. */
@@ -40,6 +42,7 @@ const icons = new Map<string, IconShape | null>();
 function pageResources(): Resources {
   return {
     font: getComputedStyle(document.body).fontFamily,
+    mono: MONO,
     outline(index) {
       let outline = outlines.get(index);
       if (!outline) {
