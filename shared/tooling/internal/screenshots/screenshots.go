@@ -21,12 +21,16 @@
 package screenshots
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -39,16 +43,41 @@ type shooter struct {
 	dir string
 }
 
-// shot waits for the page to settle, and captures the screen.
+// shot waits for the page to settle, and captures the screen around the window (see around).
 func (c shooter) shot(s *appsession.Session, name string) {
 	s.Settle()
 	s.Pause(1500 * time.Millisecond)
+	windows, err := s.Client().Windows()
+	if err != nil || len(windows) == 0 {
+		s.Fail("capture screenshot %s: the window of the application: %v", name, err)
+	}
 	target := filepath.Join(c.dir, name+".png")
-	command := exec.Command("import", "-window", "root", target)
+	command := exec.Command("import", "-window", "root", "-crop", around(windows[0].Bounds), "+repage", target) //nolint:gosec // The file of the picture.
 	if out, err := command.CombinedOutput(); err != nil {
 		s.Fail("capture screenshot %s: %v: %s", name, err, strings.TrimSpace(string(out)))
 	}
 	fmt.Println(name + ".png")
+}
+
+// margin is how much of the screen a picture shows above and below the window, where the screen has it.
+const margin = 20
+
+// around is the part of the screen (Screen) that a picture of a window with the bounds shows, as the -crop option of
+// ImageMagick says it: the whole width, and the window with the margin above and below it, so that a window lower than
+// the tallest one has no more of the wallpaper around it than the tallest one.
+func around(window automation.Rect) string {
+	width, height := screenSize()
+	shown := min(int(window.Height)+2*margin, height)
+	top := max(0, min(int(window.Y)-margin, height-shown))
+	return fmt.Sprintf("%dx%d+0+%d", width, shown, top)
+}
+
+// screenSize is the width and the height of Screen.
+func screenSize() (width, height int) {
+	if _, err := fmt.Sscanf(Screen, "%dx%d", &width, &height); err != nil {
+		panic(fmt.Sprintf("the screen %q: %v", Screen, err))
+	}
+	return width, height
 }
 
 // A run of the application: what the fake vfox plays (its environment), the
@@ -66,15 +95,81 @@ type run struct {
 // network has, the same at every run, and the address of no machine.
 const documentationAddress = "192.168.1.20"
 
+// official is the machine of every official plugin of vfox, with several versions of each (the files named `*-official`
+// of shared/fixtures), which every picture shows but those of the settings of other devices, which show none of it.
+const official = "VFOX_PLUS_FAKE_INVENTORY=official"
+
+// The windows of the pictures of that machine, whose lists are long: taller than the 1280 by 820 dp that the
+// application opens in, and the compact one, narrower than 600 dp (and as wide as the emblem of the wallpaper, which
+// would show around a narrower one). Screen is the screen that the pictures are taken on, the argument -screen of Xvfb,
+// which shows the tallest window whole.
+const (
+	tallWindow    = "VFOX_PLUS_E2E_WINDOW=1280x1120"
+	compactWindow = "VFOX_PLUS_E2E_WINDOW=480x960"
+	Screen        = "1280x1160x24"
+)
+
 // demoDirectory holds the fake vfox and the folders of the projects of the pictures: the pictures show their paths, so
 // they are the same at every run.
 func demoDirectory() string { return filepath.Join(os.TempDir(), "vfox-plus-demo") }
 
-// demoProjects are the folders of the projects of the pictures, with the .vfox.toml of each: one that misses a version,
-// and one whose versions vfox can all use on a machine that has Java and Flutter next to Node.js.
-var demoProjects = []struct{ name, file string }{
-	{"payments-api", "[tools]\njava = \"21.0.12.1+1-tem\"\nmaven = \"3.9.16\"\nnodejs = \"24.11.1\"\n"},
-	{"mobile-app", "[tools]\nflutter = \"3.47.7-x64\"\nnodejs = \"24.11.1\"\n"},
+// demoProject is a folder of a project of the pictures, with the versions that its .vfox.toml asks for, each written as
+// the plugin and the version.
+type demoProject struct {
+	name  string
+	tools []string
+}
+
+// file is the .vfox.toml of the project.
+func (p demoProject) file() string {
+	content := "[tools]\n"
+	for _, tool := range p.tools {
+		plugin, version, _ := strings.Cut(tool, " ")
+		content += plugin + " = \"" + version + "\"\n"
+	}
+	return content
+}
+
+// The machines of the fake vfox that have projects of the pictures, by their inventory (VFOX_PLUS_FAKE_INVENTORY).
+const (
+	officialMachine = "official"
+	profilesMachine = "profiles"
+)
+
+// demoMachines are the projects of each machine, in the order that the application lists them in.
+var demoMachines = map[string][]demoProject{
+	// The pictures: a project that asks for every official plugin and misses four versions, installed versions standing
+	// for two of them (cmake 4.2 and java 21), and projects that use a few that are installed.
+	officialMachine: {
+		{"polyglot-monorepo", []string{
+			"clang 22.1.3", "cmake 4.2", "dart 3.11.0", "deno 2.9.7", "dotnet 10.0.0-rc.2", "elixir 1.19.4-otp-28",
+			"erlang 29.1.3", "etcd 3.6.7", "flutter 3.47.9-x64", "golang 1.27.0", "gradle 8.14.3", "groovy 4.0.29",
+			"java 21", "kotlin 2.2.21", "maven 3.9.16", "nodejs 22.21.0", "php 8.2", "python 3.14.4", "scala 2.13.17",
+			"zig 0.16.0",
+		}},
+		{"payments-api", []string{"java 21.0.12.1+1-tem", "maven 3.9.16", "nodejs 24.11.1"}},
+		{"mobile-app", []string{"dart 3.10.4", "flutter 3.47.9-x64", "gradle 8.14.3", "kotlin 2.2.21", "nodejs 20.19.5"}},
+		{"ml-research", []string{"clang 23.1.6", "cmake 4.2.1", "python 3.16.0a2"}},
+		{"legacy-services", []string{"dotnet 8.0.22", "groovy 4.0.29", "java 17-system", "php 8.3.28", "scala 2.13.17"}},
+	},
+	// The machine that has Node.js, Java and Flutter, which the memory of the paired phone app is measured on: a
+	// project that asks for Maven too, and one that uses what is installed.
+	profilesMachine: {
+		{"payments-api", []string{"java 21.0.12.1+1-tem", "maven 3.9.16", "nodejs 24.11.1"}},
+		{"mobile-app", []string{"flutter 3.47.7-x64", "nodejs 24.11.1"}},
+	},
+}
+
+// demoFolder is the folder of a project of the pictures.
+func demoFolder(name string) string { return filepath.Join(demoDirectory(), name) }
+
+// demoSettings are the settings that list the projects of the machine of the pictures.
+func demoSettings() map[string]any {
+	var folders []string
+	for _, project := range demoMachines[officialMachine] {
+		folders = append(folders, demoFolder(project.name))
+	}
+	return map[string]any{"projects": folders}
 }
 
 // environment is an environment that the end-to-end build plays (VFOX_PLUS_E2E_ENVIRONMENTS).
@@ -91,10 +186,10 @@ type environment struct {
 // the development container of a project.
 func demoEnvironments() string {
 	list, err := json.Marshal([]environment{
-		{Kind: "wsl", Name: "Ubuntu-26.04", Running: true, Inventory: "profiles"},
+		{Kind: "wsl", Name: "Ubuntu-26.04", Running: true, Inventory: officialMachine},
 		{Kind: "wsl", Name: "Debian"},
 		{Kind: "container", Name: "payments-api", Detail: "mcr.microsoft.com/devcontainers/java:21", Running: true,
-			Project: filepath.Join(demoDirectory(), "payments-api"), Inventory: "profiles"},
+			Project: demoFolder("payments-api"), Inventory: profilesMachine},
 	})
 	if err != nil {
 		panic(err)
@@ -103,25 +198,28 @@ func demoEnvironments() string {
 }
 
 var runs = []run{
-	{name: "pages", scenario: pages},
-	// A slow fake vfox, so that an installation is in progress, and stays so while another is queued behind it.
-	{name: "installing", env: []string{"VFOX_PLUS_FAKE_DELAY=8"}, scenario: installing},
-	// The overview and the projects of a machine with projects.
-	{name: "projects", env: []string{"VFOX_PLUS_FAKE_INVENTORY=profiles"}, scenario: projects},
+	// The toolchain and the versions that can be downloaded, in both themes.
+	{name: "toolchain", env: []string{official, tallWindow}, settings: demoSettings(), scenario: toolchainPages},
+	// The registry of the plugins and the settings, in the window that the application opens in.
+	{name: "plugins and settings", env: []string{official}, settings: demoSettings(), scenario: settingsPages},
+	// A slow fake vfox, so that an installation is in progress, and stays so while others are queued behind it, long
+	// enough for the pictures: each of the four steps of its download takes that many seconds.
+	{name: "installing", env: []string{official, tallWindow, "VFOX_PLUS_FAKE_DELAY=20"}, settings: demoSettings(), scenario: installing},
+	// The overview and the projects.
+	{name: "projects", env: []string{official, tallWindow}, settings: demoSettings(), scenario: projects},
+	// The findings of the doctor, the SDKs of the computer, and the shells of Windows.
+	{name: "findings and shells", env: []string{official, tallWindow, "VFOX_PLUS_E2E_SHELLS=windows"}, settings: demoSettings(),
+		scenario: findings},
 	// The distributions of WSL and a development container beside the machine.
-	{name: "environments", env: []string{"VFOX_PLUS_FAKE_INVENTORY=profiles", "VFOX_PLUS_E2E_ENVIRONMENTS=" + demoEnvironments()},
-		scenario: environments},
-	// The pages of the plugins that have a profile need a machine that has them.
-	{name: "profiles", env: []string{"VFOX_PLUS_FAKE_INVENTORY=profiles"}, scenario: profiles},
-	// Python has a profile too: its options, and the filter of the GraalPy builds, on a machine that has it.
-	{name: "python", env: []string{"VFOX_PLUS_FAKE_INVENTORY=python"}, scenario: pythonPages},
-	// A machine with SDKs of its own besides those of vfox, with the shells of Windows and commands of plugins that are
-	// not added.
-	{name: "system", env: []string{"VFOX_PLUS_FAKE_INVENTORY=system", "VFOX_PLUS_E2E_SHELLS=windows",
-		"VFOX_PLUS_E2E_COMMANDS=clang=/usr/bin/clang,cmake=/usr/bin/cmake"}, scenario: systemPages},
+	{name: "environments", env: []string{official, tallWindow, "VFOX_PLUS_E2E_ENVIRONMENTS=" + demoEnvironments()},
+		settings: demoSettings(), scenario: environments},
+	// The pages of the plugins that have a profile.
+	{name: "profiles", env: []string{official, tallWindow}, settings: demoSettings(), scenario: profiles},
+	// Python has a profile too: its options, and the filter of the GraalPy builds.
+	{name: "python", env: []string{official, tallWindow}, settings: demoSettings(), scenario: pythonPages},
 	// The compact layout is that of a window less than 600 dp wide.
-	{name: "compact pages", env: []string{"VFOX_PLUS_E2E_WINDOW=412x800"}, scenario: compactPages},
-	{name: "compact profiles", env: []string{"VFOX_PLUS_E2E_WINDOW=412x800", "VFOX_PLUS_FAKE_INVENTORY=profiles"}, scenario: compactProfiles},
+	{name: "compact pages", env: []string{official, compactWindow}, settings: demoSettings(), scenario: compactPages},
+	{name: "compact profiles", env: []string{official, compactWindow}, settings: demoSettings(), scenario: compactProfiles},
 	// The settings of other devices: they are off at first, as a person finds them, and the computer has an address to pair
 	// a phone with. The pictures for the guide in Simplified Chinese are the same in that language, which the run chooses first,
 	// as a person does.
@@ -146,7 +244,7 @@ func Run(args []string) error {
 		return err
 	}
 	demo := demoDirectory()
-	if err := makeDemoProjects(demo); err != nil {
+	if err := makeDemoProjects(demo, demoMachines[officialMachine]); err != nil {
 		return err
 	}
 	defer func() { _ = os.RemoveAll(demo) }()
@@ -167,38 +265,49 @@ func Run(args []string) error {
 	return nil
 }
 
-// makeDemoProjects makes the folders of the projects of the pictures, and refuses to touch a folder that is there
-// already.
-func makeDemoProjects(directory string) error {
+// makeDemoProjects makes the folders of the projects, with their .vfox.toml, and refuses to touch a folder that is
+// there already.
+func makeDemoProjects(directory string, projects []demoProject) error {
 	if err := os.Mkdir(directory, 0o755); err != nil {
 		return fmt.Errorf("make the folders of the projects of the pictures (remove %s if an earlier run left it): %w",
 			directory, err)
 	}
-	for _, project := range demoProjects {
+	for _, project := range projects {
 		folder := filepath.Join(directory, project.name)
 		if err := os.Mkdir(folder, 0o755); err != nil {
 			return err
 		}
-		if err := os.WriteFile(filepath.Join(folder, ".vfox.toml"), []byte(project.file), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(folder, ".vfox.toml"), []byte(project.file()), 0o644); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// DemoProjects implements `demo-projects <directory> <settings file>`: it makes the folders of the projects of the
-// pictures in the directory, which must not be there, and writes the settings of the application that list them to a new
-// file, for the pictures that `screenshots` does not take, as those of the phone app.
+// demoUsage is the command line of demo-projects, as its errors print it.
+const demoUsage = "Usage: demo-projects [--machine official|profiles] <directory> <settings file>"
+
+// DemoProjects implements `demo-projects [--machine official|profiles] <directory> <settings file>`: it makes the folders
+// of the projects of a machine of the fake vfox in the directory, which must not be there, and writes the settings of the
+// application that list them to a new file, for the pictures that `screenshots` does not take, as those of the phone
+// app. The machine is that of every official plugin, which the pictures show, unless --machine says profiles.
 func DemoProjects(args []string) error {
-	if len(args) != 2 {
-		return errors.New("Usage: demo-projects <directory> <settings file>")
+	flags := flag.NewFlagSet("demo-projects", flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	machine := flags.String("machine", officialMachine, "the machine of the projects: official or profiles")
+	if err := flags.Parse(args); err != nil {
+		return fmt.Errorf("%w\n%s", err, demoUsage)
 	}
-	directory, settings := args[0], args[1]
-	if err := makeDemoProjects(directory); err != nil {
+	projects, known := demoMachines[*machine]
+	if flags.NArg() != 2 || !known {
+		return errors.New(demoUsage)
+	}
+	directory, settings := flags.Arg(0), flags.Arg(1)
+	if err := makeDemoProjects(directory, projects); err != nil {
 		return err
 	}
-	folders := make([]string, 0, len(demoProjects))
-	for _, project := range demoProjects {
+	folders := make([]string, 0, len(projects))
+	for _, project := range projects {
 		folders = append(folders, filepath.Join(directory, project.name))
 	}
 	content, err := json.Marshal(map[string][]string{"projects": folders})
@@ -213,24 +322,35 @@ func DemoProjects(args []string) error {
 	return errors.Join(err, file.Close())
 }
 
-// pages shows the pages against the fake vfox, in the light theme and in the
-// dark, and in Chinese.
-func pages(s *appsession.Session, c shooter) {
-	s.Navigate(appsession.Toolchain)
-	s.ClickItem("nodejs")
+// toolchainPages shows the toolchain and the versions of Node.js that can be downloaded, the overview with the labels of
+// the navigation, and the versions of Java, in the light theme and in the dark.
+func toolchainPages(s *appsession.Session, c shooter) {
+	choose(s, "nodejs")
 	s.WaitForText("Node.js runtime environment.")
 	c.shot(s, "toolchain")
 	s.ClickButton("Add version")
 	s.WaitForText("877 versions")
 	c.shot(s, "download")
-	s.Fill("Filter versions", "24.11.0", false)
-	s.WaitForText("1 version")
-	s.ClickButtonNear("24.11.0", "Install")
-	s.WaitForTask("Install nodejs@24.11.0")
-	s.OpenTasks()
-	// A click on the row of a task shows what vfox printed.
-	s.ClickItem("Install nodejs@24.11.0")
-	c.shot(s, "tasks")
+
+	s.Navigate(appsession.Settings)
+	s.PressKey("dark")
+	s.ClickButton("Show labels")
+	s.Navigate(appsession.Overview)
+	showMap(s)
+	c.shot(s, "dark-expanded")
+	choose(s, "java")
+	s.WaitForText("17-system")
+	c.shot(s, "dark-toolchain")
+	choose(s, "nodejs")
+	s.WaitForText("Node.js runtime environment.")
+	s.ClickButton("Add version")
+	s.WaitForText("877 versions")
+	c.shot(s, "dark-download")
+}
+
+// settingsPages shows the registry of the plugins, the dialog that adds one from its source, and the settings, in
+// English and in Simplified Chinese.
+func settingsPages(s *appsession.Session, c shooter) {
 	s.OpenRegistry()
 	s.WaitForText("dotnet")
 	c.shot(s, "plugins")
@@ -242,23 +362,6 @@ func pages(s *appsession.Session, c shooter) {
 	s.WaitForText("Plugin registry")
 	c.shot(s, "settings")
 
-	s.PressKey("dark")
-	s.ClickButton("Show labels")
-	s.Navigate(appsession.Overview)
-	c.shot(s, "dark-expanded")
-	s.Navigate(appsession.Toolchain)
-	s.ClickItem("maven")
-	s.WaitForText("3.8.9")
-	c.shot(s, "dark-toolchain")
-	s.ClickItem("nodejs")
-	s.WaitForText("Node.js runtime environment.")
-	s.ClickButton("Add version")
-	s.WaitForText("877 versions")
-	c.shot(s, "dark-download")
-
-	s.Navigate(appsession.Settings)
-	s.PressKey("light")
-	s.ClickButton("Hide labels")
 	s.PressKey("simplifiedChinese")
 	s.Navigate(appsession.Settings)
 	s.WaitForText("插件仓库")
@@ -278,6 +381,84 @@ func scrollTo(s *appsession.Session, key string) {
 		s.Fail("scroll to %s: %v", key, err)
 	}
 	s.Settle()
+}
+
+// pluginRow is the start of the key of the row of a plugin in the list of the toolchain, and in the list of what is in
+// use, before the name of the plugin.
+const pluginRow = "sdk:"
+
+// choose opens the toolchain and the plugin in its list, which it scrolls until the row of the plugin shows whole, as a
+// person does: a list of every official plugin is longer than the window, and builds only the rows near what it shows.
+func choose(s *appsession.Session, plugin string) {
+	s.Navigate(appsession.Toolchain)
+	row := pluginRow + plugin
+	// From the end, which shows the last plugins of the alphabet, such as Node.js, among those around them, and up to
+	// the rows above.
+	turnList(s, 100_000)
+	for range 100 {
+		if wholly(s, row) {
+			s.PressKey(row)
+			return
+		}
+		turnList(s, -200)
+	}
+	s.Fail("the list of the toolchain does not show %s", plugin)
+}
+
+// rows are the rows of the list of the toolchain that the window shows whole, from the top one down.
+func rows(s *appsession.Session) []automation.Node {
+	windows, err := s.Client().Windows()
+	if err != nil || len(windows) == 0 {
+		s.Fail("the window of the application: %v", err)
+	}
+	height := windows[0].ContentBounds.Height
+	found := s.Tree().Filter(func(n automation.Node) bool {
+		return n.Role == "listItem" && strings.HasPrefix(n.KeyText(), pluginRow) && !n.Has("offscreen") &&
+			n.Bounds.Y >= 0 && n.Bounds.Y+n.Bounds.Height <= height
+	})
+	slices.SortFunc(found, func(a, b automation.Node) int { return cmp.Compare(a.Bounds.Y, b.Bounds.Y) })
+	return found
+}
+
+// wholly reports whether the window shows the row with the key whole.
+func wholly(s *appsession.Session, key string) bool {
+	return slices.ContainsFunc(rows(s), func(n automation.Node) bool { return n.KeyText() == key })
+}
+
+// turnList turns the wheel over the list of the toolchain by dy DIPs, down when dy is positive.
+func turnList(s *appsession.Session, dy float64) {
+	var found []automation.Node
+	s.WaitFor("a plugin in the list", 30*time.Second, func() bool {
+		found = rows(s)
+		return len(found) > 0
+	})
+	// Over a row in the middle of them, which is within the list whatever is above or below it. The pointer leaves for
+	// the corner of the window afterwards, so that no row shows that it is under it.
+	row := found[len(found)/2]
+	wheel := automation.Event{
+		Type: "wheel", X: row.Bounds.X + row.Bounds.Width/2, Y: row.Bounds.Y + row.Bounds.Height/2, DY: dy, Precise: true,
+	}
+	if err := s.Client().Input(wheel, automation.Event{Type: "pointerMove", X: 1, Y: 1}); err != nil {
+		s.Fail("scroll the list of the toolchain: %v", err)
+	}
+	s.Settle()
+}
+
+// overview waits until the overview has what it asks vfox for: the findings of the doctor, what the plugins find that
+// vfox does not manage, the five SDKs of the machine, and what the projects miss, when it has them.
+func overview(s *appsession.Session, projects bool) {
+	s.WaitUntil("what the overview shows", 30*time.Second, func(t automation.Tree) bool {
+		_, findings := t.Find(func(n automation.Node) bool { return n.KeyText() == "findings-all" })
+		_, found := t.Find(func(n automation.Node) bool { return n.KeyText() == "system-found" && strings.Contains(n.Label, "5") })
+		_, missing := t.Find(func(n automation.Node) bool { return n.KeyText() == "missing:"+demoFolder("polyglot-monorepo") })
+		return findings && found && missing == projects
+	})
+}
+
+// showMap waits for the overview, with the projects, and scrolls it to the map of what is in use.
+func showMap(s *appsession.Session) {
+	overview(s, true)
+	scrollTo(s, "atlas")
 }
 
 // words are what the scenario of the web interface waits for and clicks, in the language of the run, and the
@@ -324,10 +505,14 @@ func webInterface(w words) func(*appsession.Session, shooter) {
 	}
 }
 
-// installing shows an installation in progress.
+// installing shows an installation in progress, the conveyor of the overview with others waiting behind it, and the
+// list of the tasks, with one that has ended before them.
 func installing(s *appsession.Session, c shooter) {
-	s.Navigate(appsession.Toolchain)
-	s.ClickItem("nodejs")
+	choose(s, "nodejs")
+	// A task that ends at once, which the list of the tasks shows after those that run and wait.
+	s.ClickButtonNear("22.21.0", "Use")
+	s.WaitForTask("Use nodejs@22.21.0")
+	s.WaitForTextGone("Use nodejs@22.21.0: done")
 	s.ClickButton("Add version")
 	s.WaitForText("877 versions")
 	s.ClickButtonNear("26.12.0", "Install")
@@ -336,13 +521,21 @@ func installing(s *appsession.Session, c shooter) {
 		return percent > 0
 	})
 	c.shot(s, "installing")
-	// Another one waits behind it, at the start of the conveyor of the overview.
+	// Others wait behind it: another release of Node.js, one of Python, and what the project that asks for every plugin
+	// misses and only installing puts right. The overview names the next two and counts the rest.
 	s.Fill("Filter versions", "24.11.0", false)
 	s.WaitForText("1 version")
 	s.ClickButtonNear("24.11.0", "Install")
+	choose(s, "python")
+	s.ClickButton("Add version")
+	s.WaitForText("999 versions")
+	s.ClickButtonNear("3.15.1", "Install")
 	s.Navigate(appsession.Overview)
+	s.PressKey("install:" + demoFolder("polyglot-monorepo"))
+	s.WaitForText("2 more queued")
+	scrollTo(s, "refresh")
 	// Taken as the download has just gone on, so that the conveyor has caught up with it before it goes on again, while
-	// the other installation waits.
+	// the others wait.
 	last := -1
 	s.WaitUntil("the download on the conveyor to go on", 30*time.Second, func(t automation.Tree) bool {
 		percent, _ := t.Downloading()
@@ -351,38 +544,61 @@ func installing(s *appsession.Session, c shooter) {
 		return went
 	})
 	c.shot(s, "conveyor")
+	s.OpenTasks()
+	// A click on the row of a task shows what vfox printed.
+	s.ClickItem("Install nodejs@26.12.0")
+	c.shot(s, "tasks")
 }
 
-// projects adds the projects of the pictures, and shows them and the overview: what needs attention, and the map of
-// what is in use, in both themes and languages.
+// projects shows the projects of the pictures, and the overview: what needs attention, and the map of what is in use,
+// in both themes and languages.
 func projects(s *appsession.Session, c shooter) {
 	s.Navigate(appsession.Projects)
-	for _, project := range demoProjects {
-		s.ClickButton("Add project")
-		s.Fill("Project folder", filepath.Join(demoDirectory(), project.name), false)
-		s.TapDialog(true)
-		s.WaitForText(project.name)
-	}
-	// The first one, which misses a version.
-	s.PressKey("project:" + filepath.Join(demoDirectory(), demoProjects[0].name))
-	s.WaitForText("maven 3.9.16")
+	// The first one, which asks for every plugin and misses versions of some.
+	s.WaitForText("erlang 29.1.3")
+	s.WaitForTextGone("Asking vfox…")
 	c.shot(s, "projects")
 	s.Navigate(appsession.Overview)
-	s.WaitForText("In use")
+	showMap(s)
 	c.shot(s, "overview")
 	s.Navigate(appsession.Settings)
 	s.PressKey("dark")
 	s.Navigate(appsession.Overview)
+	showMap(s)
 	c.shot(s, "dark-overview")
 	s.Navigate(appsession.Settings)
 	s.PressKey("light")
 	s.PressKey("simplifiedChinese")
 	s.Navigate(appsession.Overview)
 	s.WaitForText("在用版本")
+	showMap(s)
 	c.shot(s, "zh-overview")
 	s.Navigate(appsession.Projects)
-	s.WaitForText("maven 3.9.16")
+	s.WaitForText("erlang 29.1.3")
 	c.shot(s, "zh-projects")
+}
+
+// findings shows the overview of a computer with SDKs of its own, with all that the doctor finds, what a version that
+// changed says, the page that links the SDKs, and the shells of Windows, one of them opened.
+func findings(s *appsession.Session, c shooter) {
+	overview(s, true)
+	s.PressKey("findings-all")
+	s.WaitForText("flutter@system changed")
+	scrollTo(s, "refresh")
+	c.shot(s, "system-overview")
+	s.ClickItem("flutter@3.47.7-x64 changed")
+	s.WaitForText("What changed")
+	c.shot(s, "finding-drift")
+	s.ClickButton("Close")
+	s.WaitForTextGone("What changed")
+	s.ClickButton("View")
+	s.WaitForText("Ready to link")
+	s.WaitForTextGone("Looking with the plugins…")
+	c.shot(s, "system")
+	s.Navigate(appsession.Overview)
+	s.PressKey("details:windows-powershell")
+	scrollTo(s, "shell:wsl:Ubuntu")
+	c.shot(s, "terminals")
 }
 
 // environments shows the distributions of WSL and the development container beside the machine: the overview of a
@@ -393,36 +609,19 @@ func environments(s *appsession.Session, c shooter) {
 	s.PressKey("environment:wsl:Ubuntu-26.04")
 	s.WaitForTextGone("Environments")
 	s.WaitForText("In use")
+	overview(s, false)
+	scrollTo(s, "atlas")
 	c.shot(s, "environment")
 	s.PressKey("switcher")
 	s.WaitForText("Environments")
 	c.shot(s, "environments")
 }
 
-// systemPages shows the overview of a machine with SDKs of its own, which says how many vfox does not manage and
-// what the doctor finds, what a finding says changed since vfox linked the version, and the page that links the SDKs.
-func systemPages(s *appsession.Session, c shooter) {
-	s.WaitForText("5 SDKs not managed by vfox")
-	s.WaitForText("flutter@system changed")
-	c.shot(s, "system-overview")
-	s.ClickItem("flutter@system changed")
-	s.WaitForText("What changed")
-	c.shot(s, "finding-drift")
-	s.ClickButton("Close")
-	s.WaitForTextGone("What changed")
-	s.ClickButton("View")
-	s.WaitForText("Ready to link")
-	s.WaitForTextGone("Looking with the plugins…")
-	c.shot(s, "system")
-}
-
 // profiles shows what vfox-plus offers for the plugins that it knows: the
 // distributions of Java, the filter chips of its versions and of Flutter's, the
-// installation by name, the options of Node.js, and its aliases and the link of an SDK. The
-// fake vfox plays a machine that has Java and Flutter installed next to Node.js.
+// installation by name, the options of Node.js, and its aliases and the link of an SDK.
 func profiles(s *appsession.Session, c shooter) {
-	s.Navigate(appsession.Toolchain)
-	s.ClickItem("java")
+	choose(s, "java")
 	s.WaitForText("Support for multiple JDK distributions, such as: Oracle, Graalvm, Eclipse & more.")
 	s.WaitForText("Liberica · JavaFX")
 	c.shot(s, "java-installed")
@@ -455,16 +654,14 @@ func profiles(s *appsession.Session, c shooter) {
 	s.ClickItem("OpenJDK")
 	s.WaitForText("75 versions")
 
-	s.Navigate(appsession.Toolchain)
-	s.ClickItem("flutter")
+	choose(s, "flutter")
 	s.ClickButton("Add version")
 	s.WaitForText("460 versions")
 	s.ClickButton("stable")
 	s.WaitForTextGone("460 versions")
 	c.shot(s, "flutter-available")
 
-	s.Navigate(appsession.Toolchain)
-	s.ClickItem("nodejs")
+	choose(s, "nodejs")
 	s.ClickButton("Options")
 	s.WaitForText("Download mirror")
 	c.shot(s, "options")
@@ -479,7 +676,7 @@ func profiles(s *appsession.Session, c shooter) {
 	s.Navigate(appsession.Toolchain)
 	s.WaitForText("下载镜像")
 	c.shot(s, "zh-options")
-	s.ClickItem("java")
+	choose(s, "java")
 	s.ClickButton("添加版本")
 	s.WaitForText("75 个版本")
 	c.shot(s, "zh-java-available")
@@ -489,8 +686,7 @@ func profiles(s *appsession.Session, c shooter) {
 	// page of the options was not scrolled when they were taken.
 	s.Navigate(appsession.Settings)
 	s.PressKey("english")
-	s.Navigate(appsession.Toolchain)
-	s.ClickItem("nodejs")
+	choose(s, "nodejs")
 	s.ClickButton("Options")
 	scrollTo(s, "alias-set")
 	c.shot(s, "options-aliases")
@@ -498,8 +694,8 @@ func profiles(s *appsession.Session, c shooter) {
 	s.WaitForText("Name an alias for nodejs")
 	c.shot(s, "alias-set")
 	s.TapDialog(false)
-	s.ClickItem("nodejs")
-	s.ClickButton("Versions (2)")
+	choose(s, "nodejs")
+	s.ClickButton("Versions (4)")
 	s.ChooseMenuItem("More ways to add", "Link one on this computer…")
 	s.ClickButton("Choose a folder…")
 	s.WaitForText("Link nodejs at a directory")
@@ -507,22 +703,22 @@ func profiles(s *appsession.Session, c shooter) {
 	s.TapDialog(false)
 }
 
-// compactPages shows the overview and the versions of Node.js in a window of the
+// compactPages shows the overview, scrolled to the map of what is in use, and the versions of Node.js in a window of the
 // compact layout, where the navigation is at the bottom.
 func compactPages(s *appsession.Session, c shooter) {
+	showMap(s)
 	c.shot(s, "compact-overview")
 	// The versions in use on the overview lead to their plugin, in the list that shows what the map does.
 	s.ClickButton("List")
-	s.ClickItem("nodejs")
+	s.PressKey(pluginRow + "nodejs")
 	s.WaitForText("Node.js runtime environment.")
 	c.shot(s, "compact-detail")
 }
 
-// pythonPages are the options of Python and its versions on the machine that has Python installed: the dialog of the
-// install method, the filter of the GraalPy builds, and the options in the dark theme, which the settings switch.
+// pythonPages are the options of Python and its versions: the dialog of the install method, the filter of the GraalPy
+// builds, and the options in the dark theme, which the settings switch.
 func pythonPages(s *appsession.Session, c shooter) {
-	s.Navigate(appsession.Toolchain)
-	s.ClickItem("python")
+	choose(s, "python")
 	s.WaitForText("Python language support for CPython and GraalPy, https://www.python.org")
 	s.ClickButton("Options")
 	s.WaitForText("Version used from legacy files")
@@ -535,12 +731,13 @@ func pythonPages(s *appsession.Session, c shooter) {
 	s.ClickButton("Add version")
 	s.ClickButton("GraalPy Community")
 	s.WaitForText("18 versions")
+	// The message that the option is saved leaves the picture of the versions.
+	s.WaitForTextGone("Saved")
 	c.shot(s, "python-graalpy-community")
 
 	s.Navigate(appsession.Settings)
 	s.PressKey("dark")
-	s.Navigate(appsession.Toolchain)
-	s.ClickItem("python")
+	choose(s, "python")
 	s.ClickButton("Options")
 	s.WaitForText("Version used from legacy files")
 	c.shot(s, "dark-python-options")
@@ -551,7 +748,7 @@ func pythonPages(s *appsession.Session, c shooter) {
 // compactProfiles shows the distributions of Java in a window of the compact layout.
 func compactProfiles(s *appsession.Session, c shooter) {
 	s.ClickButton("List")
-	s.ClickItem("java")
+	s.PressKey(pluginRow + "java")
 	s.ClickButton("Add version")
 	s.WaitForText("75 versions")
 	s.ClickButton("Distribution: OpenJDK")

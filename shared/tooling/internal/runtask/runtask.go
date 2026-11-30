@@ -37,6 +37,7 @@ import (
 	"unicode"
 
 	"github.com/version-fox/vfox-plus/shared/tooling/internal/display"
+	"github.com/version-fox/vfox-plus/shared/tooling/internal/screenshots"
 )
 
 const usage = "Usage: runtask <task>"
@@ -380,14 +381,14 @@ func Run(args []string) error {
 		if err := build("e2e", binary); err != nil {
 			return err
 		}
-		// Taller than the window, so that the captures show the whole
-		// window with its title bar. Metacity draws it with the Yaru theme:
-		// the server-side decorations of an Ubuntu 26.04 GNOME session on
-		// X11 (this window has no custom title bar, so GTK leaves the
-		// decorations to the window manager). The default wallpaper of
-		// Ubuntu fills the root window behind it, instead of the black of
-		// a bare X server.
-		d, err := startDisplay("1280x860x24")
+		// Taller than the tallest window of the pictures, so that the captures
+		// show the whole window with its title bar (see screenshots.Screen).
+		// Metacity draws it with the Yaru theme: the server-side decorations
+		// of an Ubuntu 26.04 GNOME session on X11 (this window has no custom
+		// title bar, so GTK leaves the decorations to the window manager).
+		// The default wallpaper of Ubuntu fills the root window behind it,
+		// instead of the black of a bare X server.
+		d, err := startDisplay(screenshots.Screen)
 		if err != nil {
 			return err
 		}

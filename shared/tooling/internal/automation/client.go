@@ -236,6 +236,11 @@ type Event struct {
 	X    float64 `json:"x,omitempty"`
 	Y    float64 `json:"y,omitempty"`
 	Text string  `json:"text,omitempty"`
+	// DX and DY are the distances of a wheel in DIPs, and Precise marks those of a touchpad, which scroll by as much
+	// at once.
+	DX      float64 `json:"dx,omitempty"`
+	DY      float64 `json:"dy,omitempty"`
+	Precise bool    `json:"precise,omitempty"`
 	// Key is a key with its modifiers as menu accelerators write them, such as
 	// Enter or CmdOrCtrl+A.
 	Key string `json:"key,omitempty"`

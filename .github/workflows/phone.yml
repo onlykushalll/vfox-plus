@@ -164,7 +164,7 @@ jobs:
         # fake vfox, as the pictures of the documentation are taken (docs/en/dev/contributing.md): a
         # copy of vfxtool named vfox is first on the PATH, and acts as vfox with the fixtures, as a
         # machine that has Node.js, Java and Flutter installed (VFOX_PLUS_FAKE_INVENTORY=profiles),
-        # with the two projects of the pictures of the desktop (vfxtool demo-projects). Its home is a
+        # with its two projects (vfxtool demo-projects). Its home is a
         # directory of its own. It runs until the last step of the job stops it.
         run: |
           set -eu
@@ -172,7 +172,7 @@ jobs:
           mkdir -p "$home/bin" "$home/run" "$home/.config/vfox-plus"
           chmod 700 "$home/run"
           cp "$RUNNER_TEMP/vfxtool" "$home/bin/vfox"
-          "$RUNNER_TEMP/vfxtool" demo-projects /tmp/vfox-plus-demo "$home/.config/vfox-plus/settings.json"
+          "$RUNNER_TEMP/vfxtool" demo-projects --machine profiles /tmp/vfox-plus-demo "$home/.config/vfox-plus/settings.json"
           HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_RUNTIME_DIR="$home/run" PATH="$home/bin:$PATH" NO_COLOR=1 \
             VFOX_PLUS_FIXTURES="$PWD/shared/fixtures/vfox-1.1.0" VFOX_PLUS_FAKE_INVENTORY=profiles \
             VFOX_PLUS_E2E_ADDRESSES=10.0.2.2 VFOX_PLUS_E2E_LINK="$RUNNER_TEMP/phone-e2e/loopback-link.txt" \
