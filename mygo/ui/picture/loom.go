@@ -86,7 +86,7 @@ func (s *painting) loom() {
 	}
 	s.queued(r.X+r.W-12, r.Y+r.H-bottom/2-2)
 	if f.has {
-		s.text(s.parcelName()+" · "+s.stageName(), r.X+r.W/2, r.Y+r.H-bottom/2-2, 12, 600, cs.OnSurface, 0.5)
+		s.textWithin(s.parcelName()+" · "+s.stageName(), r.X+r.W/2, r.Y+r.H-bottom/2-2, 12, 600, cs.OnSurface, 0.5, r.X+8, s.beside(r.X+r.W-12))
 	}
 }
 

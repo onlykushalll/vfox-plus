@@ -118,6 +118,42 @@ func TestEveryModeMovesWhileSomethingRunsAndRests(t *testing.T) {
 	}
 }
 
+// The notes of the rhythm that fall as an installation is cancelled fall on to the
+// line, and then the picture rests.
+func TestTheNotesOfTheRhythmFallOnAfterACancel(t *testing.T) {
+	pipeline := history()
+	spec := conveyorSpec(pipeline)
+	spec.Mode = picture.ModeRhythm
+	d := draw(t, 900, 300, false, false, func(k kit.Ctx) {
+		spec.Pipeline = pipeline
+		picture.Activity(k, spec)
+	})
+	// A line of vfox, whose note falls when the installation is cancelled.
+	d.advance(2 * time.Second)
+	said := *pipeline.Current
+	said.Line = "Downloading... 60%"
+	pipeline.Current = &said
+	d.tester.Frame()
+	d.advance(200 * time.Millisecond)
+	cancelled := said
+	cancelled.Status = scene.StatusCancelled
+	pipeline = scene.Pipeline{Ended: append([]scene.Parcel{cancelled}, pipeline.Ended...)}
+	d.tester.Frame()
+	// Past the springs of the cancel, while the note is on its way.
+	d.advance(600 * time.Millisecond)
+	falling := d.picture("rhythm-cancelled-falling")
+	d.advance(150 * time.Millisecond)
+	if differs(falling, d.picture("rhythm-cancelled-falling-later")) == 0 {
+		t.Error("the notes stop in the air")
+	}
+	d.advance(3 * time.Second)
+	rest := d.picture("rhythm-cancelled-rest")
+	d.advance(time.Second)
+	if n := differs(rest, d.picture("rhythm-cancelled-still")); n != 0 {
+		t.Errorf("%d pixels change once the notes have landed", n)
+	}
+}
+
 func TestAModeOfNoNameIsTheConveyor(t *testing.T) {
 	for name, want := range map[string]picture.Mode{
 		"": picture.ModeConveyor, "orbit": picture.ModeOrbit, "loom": picture.ModeLoom, "locks": picture.ModeLocks,

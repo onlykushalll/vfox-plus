@@ -24,6 +24,7 @@ package picture
 
 import (
 	"math"
+	"slices"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -302,10 +303,13 @@ func (f *frame) draw(p *ui.Painter, r ui.Rect, cs *kit.Palette) {
 }
 
 // moving reports whether something moves with the time: what runs, and the
-// motions that end by themselves.
+// motions that end by themselves, such as the notes of the rhythm that still fall.
 func (s *painting) moving() bool {
 	f := s.f
 	if f.running {
+		return true
+	}
+	if f.spec.Mode == ModeRhythm && slices.ContainsFunc(f.notes, func(n note) bool { return s.now.Sub(n.born) < noteFall+noteBurst }) {
 		return true
 	}
 	if f.failed && elapsed(s.now, f.ended) < failedTime {
@@ -375,32 +379,55 @@ func (s *painting) stageIcon(i int) string {
 	return stageIcons[i]
 }
 
-// text writes a line of text centred at x, or ending at x where right is set, and
-// held within the picture, at the height y of its middle.
+// text writes text at (x, y), aligned by align (0 starts there, 0.5 is centred, 1
+// ends there), within the picture, cut to its width.
 func (s *painting) text(text string, x, y, size float32, weight int, col ui.Color, align float32) {
+	s.textWithin(text, x, y, size, weight, col, align, s.r.X+8, s.r.X+s.r.W-8)
+}
+
+// textWithin is text kept between left and right, such as beside the chip of the
+// installations that wait.
+func (s *painting) textWithin(text string, x, y, size float32, weight int, col ui.Color, align, left, right float32) {
 	span := ui.Span{Text: text, Font: kit.UIFamilies, Size: size * s.f.text, Weight: weight, Color: col}
-	room := s.r.W - 16
 	w, h := s.p.MeasureText(0, span)
-	for w > room && len([]rune(span.Text)) > 4 {
+	for w > right-left && len([]rune(span.Text)) > 4 {
 		span.Text = shorten(text, len([]rune(span.Text))-2)
 		w, h = s.p.MeasureText(0, span)
 	}
-	x = min(max(x-w*align, s.r.X+8), s.r.X+s.r.W-w-8)
+	x = max(min(x-w*align, right-w), left)
 	s.p.RichText(x, y-h/2, 0, span)
+}
+
+// queuedChip is what the chip of the installations that wait says, and its size;
+// none without any.
+func (s *painting) queuedChip() (span ui.Span, size, text ui.Rect, ok bool) {
+	n := len(s.f.spec.Pipeline.Queue)
+	if n == 0 || s.f.spec.Queued == nil {
+		return span, size, text, false
+	}
+	span = ui.Span{Text: s.f.spec.Queued(n), Font: kit.UIFamilies, Size: 11 * s.f.text, Weight: 600, Color: s.cs.OnSurfaceVariant}
+	w, h := s.p.MeasureText(0, span)
+	return span, ui.Rect{W: w + 18*s.f.text, H: max(h, 23*s.f.text)}, ui.Rect{W: w, H: h}, true
+}
+
+// beside is where text beside the chip of the installations that wait, which
+// ends at x, has to end: before it, or at x without a chip.
+func (s *painting) beside(x float32) float32 {
+	if _, size, _, ok := s.queuedChip(); ok {
+		return x - size.W - 8
+	}
+	return x
 }
 
 // queued writes how many installations wait, in a chip that ends at x.
 func (s *painting) queued(x, y float32) {
-	n := len(s.f.spec.Pipeline.Queue)
-	if n == 0 || s.f.spec.Queued == nil {
+	span, size, text, ok := s.queuedChip()
+	if !ok {
 		return
 	}
-	span := ui.Span{Text: s.f.spec.Queued(n), Font: kit.UIFamilies, Size: 11 * s.f.text, Weight: 600, Color: s.cs.OnSurfaceVariant}
-	w, h := s.p.MeasureText(0, span)
-	width, height := w+18*s.f.text, max(h, 23*s.f.text)
-	box := ui.Rect{X: x - width, Y: y - height/2, W: width, H: height}
-	s.p.Fill(box, s.cs.SurfaceContainerHigh, height/2)
-	s.p.RichText(box.X+(width-w)/2, y-h/2, 0, span)
+	box := ui.Rect{X: x - size.W, Y: y - size.H/2, W: size.W, H: size.H}
+	s.p.Fill(box, s.cs.SurfaceContainerHigh, size.H/2)
+	s.p.RichText(box.X+(size.W-text.W)/2, y-text.H/2, 0, span)
 }
 
 // avatar draws the shape of a plugin with its initial, size dp wide at c.

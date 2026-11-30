@@ -141,7 +141,7 @@ func (s *painting) locks() {
 	}
 	if f.has {
 		s.boat(left, width, floor, level, box)
-		s.text(s.parcelName()+" · "+s.stageName(), r.X+r.W/2, r.Y+top/2+2, 12, 700, cs.OnSurface, 0.5)
+		s.textWithin(s.parcelName()+" · "+s.stageName(), r.X+r.W/2, r.Y+top/2+2, 12, 700, cs.OnSurface, 0.5, r.X+8, s.beside(r.X+r.W-12))
 	}
 	s.queued(r.X+r.W-12, r.Y+top/2+2)
 	s.burst(point{box.X + box.W/2, box.Y + 8}, 80)

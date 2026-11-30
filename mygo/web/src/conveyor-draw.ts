@@ -35,7 +35,7 @@ import {
   STATION_X,
   type ConveyorFrame,
 } from "./conveyor-model";
-import { initial, initialScale } from "./dom";
+import { initial, initialScale, shorten } from "./dom";
 import * as morphs from "./morphs";
 import type { Painter } from "./paint";
 import type { Parcel } from "./scene";
@@ -161,8 +161,11 @@ class ConveyorScene {
     [0.57, 0.12].forEach((y, i) => {
       if (i >= before.length) return;
       this.box(SHELF_X, y, -0.05, 1.0, 0.28, 0.66, mix(cs.surfaceContainerHighest, cs.outlineVariant, 0.35), 7);
-      const at = this.at(SHELF_X, y + 0.14, -0.38);
-      this.p.label(before[i].version, at.x, at.y, Math.min(Math.max(this.camera.scale * 0.17, 8), 11) * f.text, 700, cs.onSurfaceVariant);
+      // A little below the middle, where the shelf above does not hide it.
+      const at = this.at(SHELF_X, y + 0.11, -0.38);
+      const size = Math.min(Math.max(this.camera.scale * 0.17, 8), 11) * f.text;
+      const room = this.at(SHELF_X + 0.5, y + 0.11, -0.38).x - this.at(SHELF_X - 0.5, y + 0.11, -0.38).x;
+      this.p.label(this.fitted(before[i].version, size, 700, room), at.x, at.y, size, 700, cs.onSurfaceVariant);
     });
     const t = f.tile;
     if (t > 0.001 && f.done && f.parcel) {
@@ -170,7 +173,9 @@ class ConveyorScene {
       const h = 0.44 * Math.min(Math.max(t * 1.4, 0.4), 1.15);
       this.box(SHELF_X, 1.0, -0.05, w, h, 0.68, cs.primaryFixedDim, 10);
       const at = this.at(SHELF_X, 1.0 + h / 2, -0.39);
-      this.p.label(f.parcel.version, at.x, at.y, Math.min(Math.max(this.camera.scale * 0.19, 9), 12) * f.text, 800, cs.onPrimaryFixed);
+      const letters = Math.min(Math.max(this.camera.scale * 0.19, 9), 12) * f.text;
+      const room = this.at(SHELF_X + w / 2, 1.0 + h / 2, -0.39).x - this.at(SHELF_X - w / 2, 1.0 + h / 2, -0.39).x;
+      this.p.label(this.fitted(f.parcel.version, letters, 800, room), at.x, at.y, letters, 800, cs.onPrimaryFixed);
       const badge = this.at(SHELF_X + 0.55, 1.0 + h + 0.06, -0.4);
       const size = Math.min(Math.max(this.camera.scale * 0.4, 16), 26) * t;
       this.p.shape(this.p.res.outline(SHAPE.sunny), badge.x, badge.y, size, 0, cs.tertiary);
@@ -178,6 +183,15 @@ class ConveyorScene {
     }
     const at = this.at(SHELF_X, 2.0, 0);
     this.chip(this.s.texts.shelf, at.x, at.y - 8, 11 * f.text, cs.surfaceContainer, cs.onSurfaceVariant);
+  }
+
+  // The text cut so that it is at most `room` wide, such as a long version on a shelf.
+  private fitted(text: string, size: number, weight: number, room: number): string {
+    let shown = text;
+    for (let runes = Array.from(text).length; runes > 4 && this.p.measure(shown, size, weight).w > room - 4; runes--) {
+      shown = shorten(text, runes - 1);
+    }
+    return shown;
   }
 
   /** The tray of the installations that wait, with a parcel for each of the first two. */

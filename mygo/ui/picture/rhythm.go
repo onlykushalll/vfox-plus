@@ -118,7 +118,6 @@ func (s *painting) rhythm() {
 		s.queued(r.X+r.W-12, r.Y+top/2+2)
 		return
 	}
-	s.text(s.parcelName(), r.X+14, r.Y+top/2+2, 12, 700, cs.OnSurface, 0)
 	big := s.stageName()
 	if f.running && f.station == scene.StationDownload && f.parcel.Progress != nil && f.spec.Words.Percent != nil {
 		big = f.spec.Words.Percent(int(math.Round(float64(f.fill) * 100)))
@@ -133,6 +132,15 @@ func (s *painting) rhythm() {
 		col = cs.OnSurfaceVariant
 	}
 	s.text(big, r.X+r.W-14, r.Y+top/2+2, 17, 800, col, 1)
+	// The chip of those that wait is right of the middle, or, where the name of
+	// the parcel needs the room, beside the stage at the end.
+	bigWidth, _ := p.MeasureText(0, ui.Span{Text: big, Font: kit.UIFamilies, Size: 17 * f.text, Weight: 800})
+	nameWidth, _ := p.MeasureText(0, ui.Span{Text: s.parcelName(), Font: kit.UIFamilies, Size: 12 * f.text, Weight: 700})
+	at := r.X + r.W/2 + min(r.W*0.18, 90)
+	if r.X+14+nameWidth > s.beside(at) {
+		at = r.X + r.W - 14 - bigWidth - 10
+	}
+	s.textWithin(s.parcelName(), r.X+14, r.Y+top/2+2, 12, 700, cs.OnSurface, 0, r.X+14, s.beside(at))
 	said := f.parcel.Line
 	if f.failed && f.parcel.Error != "" {
 		said = f.parcel.Error
@@ -140,7 +148,7 @@ func (s *painting) rhythm() {
 	if said != "" {
 		s.mono(said, r.X+r.W/2, r.Y+r.H-labelRoom*f.text/2-4, cs.OnSurfaceVariant)
 	}
-	s.queued(r.X+r.W/2+min(r.W*0.18, 90), r.Y+top/2+2)
+	s.queued(at, r.Y+top/2+2)
 }
 
 // ambient are the notes that fall in the lane of the stage that runs, one every

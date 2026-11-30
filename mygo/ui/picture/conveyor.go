@@ -283,14 +283,19 @@ func (s *conveyorPainter) shelf() {
 			break
 		}
 		cam.draw(p, solid{x: shelfX, y: y, z: -0.05, w: 1.0, h: 0.28, d: 0.66, colour: mix(cs.SurfaceContainerHighest, cs.OutlineVariant, 0.35), radius: 7})
-		at := cam.at(shelfX, y+0.14, -0.38)
-		label(p, before[i].Version, at.x, at.y, min(max(cam.scale*0.17, 8), 11)*f.text, 700, cs.OnSurfaceVariant)
+		// A little below the middle, where the shelf above does not hide it.
+		at := cam.at(shelfX, y+0.11, -0.38)
+		size := min(max(cam.scale*0.17, 8), 11) * f.text
+		room := cam.at(shelfX+0.5, y+0.11, -0.38).x - cam.at(shelfX-0.5, y+0.11, -0.38).x
+		label(p, fitted(p, before[i].Version, size, 700, room), at.x, at.y, size, 700, cs.OnSurfaceVariant)
 	}
 	if t := float64(f.tile); t > 0.001 && f.done {
 		w, h := 0.9+0.14*t, 0.44*min(max(t*1.4, 0.4), 1.15)
 		cam.draw(p, solid{x: shelfX, y: 1.0, z: -0.05, w: w, h: h, d: 0.68, colour: cs.PrimaryFixedDim, radius: 10})
 		at := cam.at(shelfX, 1.0+h/2, -0.39)
-		label(p, f.parcel.Version, at.x, at.y, min(max(cam.scale*0.19, 9), 12)*f.text, 800, cs.OnPrimaryFixed)
+		letters := min(max(cam.scale*0.19, 9), 12) * f.text
+		room := cam.at(shelfX+w/2, 1.0+h/2, -0.39).x - cam.at(shelfX-w/2, 1.0+h/2, -0.39).x
+		label(p, fitted(p, f.parcel.Version, letters, 800, room), at.x, at.y, letters, 800, cs.OnPrimaryFixed)
 		badge := cam.at(shelfX+0.55, 1.0+h+0.06, -0.4)
 		size := min(max(cam.scale*0.4, 16), 26) * float32(t)
 		shapeAt(p, shapes.ShapeSunny.Cubics, badge.x, badge.y, size, 0, cs.Tertiary)
