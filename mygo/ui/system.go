@@ -603,8 +603,9 @@ func (a *App) skippedItem(k kit.Ctx, plugin string, skipped vfox.SkippedInstall)
 	if skipped.Path != "" {
 		why += " · " + skipped.Path
 	}
+	// Why is said whole, however long its version and its path are.
 	return kit.ListItemSpec{
-		ID: "skipped:" + plugin + "@" + skipped.Version + skipped.Path, Title: plugin + " " + skipped.Version, Subtitle: why, SubtitleLines: 2,
+		ID: "skipped:" + plugin + "@" + skipped.Version + skipped.Path, Title: plugin + " " + skipped.Version, Subtitle: why,
 		Leading: func(mui.Color) { avatar(k, plugin, 40) },
 	}
 }

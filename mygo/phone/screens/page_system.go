@@ -319,9 +319,10 @@ func skippedItem(k kit.Ctx, plugin string, skipped remote.Skipped) kit.ListItemS
 	case remote.SkippedAlias:
 		why = message("systemSkippedAlias", "version", skipped.Version)
 	}
+	// Why is said whole, however long its version and its path are.
 	return kit.ListItemSpec{
 		ID: "skipped/" + plugin + "/" + skipped.Version + skipped.Path, Title: plugin + " " + skipped.Version,
-		Subtitle: sdkJoin(" · ", why, skipped.Path), SubtitleLines: 2,
-		Leading: func(ui.Color) { sdkAvatar(k, plugin, 40) },
+		Subtitle: sdkJoin(" · ", why, skipped.Path),
+		Leading:  func(ui.Color) { sdkAvatar(k, plugin, 40) },
 	}
 }

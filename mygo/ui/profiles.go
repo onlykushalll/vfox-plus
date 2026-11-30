@@ -173,7 +173,7 @@ func (a *App) detectedList(k kit.Ctx, d *detailState, chosen func(), others bool
 					subtitle += " · " + install.Note
 				}
 				kit.ListItem(k, kit.ListItemSpec{
-					ID: "found:" + install.Version, Title: install.Version, Subtitle: subtitle, SubtitleLines: 2,
+					ID: "found:" + install.Version, Title: install.Version, Subtitle: subtitle, SubtitleLines: 4,
 					Position: kit.PositionOf(i, len(found)), Leading: icon(k, "detect"), Wrap: a.itemWraps(),
 					Trailing: func() {
 						kit.Button(k, kit.ButtonSpec{

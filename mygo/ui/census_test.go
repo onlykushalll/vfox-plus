@@ -288,7 +288,7 @@ var censusScenes = []censusScene{
 		ta.reveal(kit.RoleButton, "Link 34 selected")
 		ta.button("Link 34 selected")
 	}},
-	{name: "system-nothing", reach: func(ta *testApp) {
+	{name: "system-nothing", tall: true, reach: func(ta *testApp) {
 		for _, plugin := range []string{"maven", "mvn2", "nodejs"} {
 			ta.runner.On("link --detect "+plugin, core.ProcessOutput{Stdout: "No new " + plugin + " installations found.\n"})
 		}
