@@ -541,8 +541,10 @@ projects, which the pictures of the desktop show, so that the tabs show what a p
 the memory run draws with SwiftShader (`-gpu swiftshader_indirect`), as in the runs of `main` that the report
 compares it with. That of the pictures is started with `-gpu lavapipe`, under which OpenGL ES, which the app
 uses, is drawn by ANGLE on SwiftShader's Vulkan, and Vulkan by Mesa's lavapipe: with SwiftShader's own OpenGL ES
-renderer the process of the emulator ended, or froze, while the map of the 20 plugins was on screen. When an
-emulator fails, the job prints what the core dumps and the kernel of the runner say of it. Each run runs
+renderer the process of the emulator ended, or froze, while the map of the 20 plugins was on screen. It runs
+AOSP's system image (`default`), which has none of Google's apps to compete with that slower drawing after the
+first boot, with navigation by gestures. When an emulator fails, the job prints what the core dumps and the
+kernel of the runner say of it. Each run runs
 `vfxtool phone-link` (which allows other devices and writes a pairing link for `10.0.2.2`), and then
 `vfxtool measure-apk`, the second one with `--pictures DIR`. The tool installs the APK, starts the app cold, and
 pairs it through the deep link `vfoxplus://pair?link=…`: it taps *Trust and pair*, visits the four tabs, and

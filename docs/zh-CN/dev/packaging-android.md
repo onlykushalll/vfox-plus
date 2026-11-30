@@ -56,7 +56,8 @@ mygo build -platform android
 | `ANDROID_SDK_PLATFORM`、`ANDROID_SDK_BUILD_TOOLS` | 平台 `android-36` 与构建工具 36.0.0，后者含 `aapt2` 与 `apksigner`。 |
 | `ANDROID_GRADLE_BUILD_TOOLS` | 构建工具 35.0.0：Android Gradle 插件除上面那些之外还要它，缺了它会在构建中途下载，而在 SDK 不可写的地方（如开发容器）下载会失败。 |
 | `ANDROID_NDK_VERSION` | NDK，28.2.13676358。 |
-| `ANDROID_EMULATOR_API`、`ANDROID_SYSTEM_IMAGE_TARGET` | [CI](#持续集成) 的模拟器：API 36，x86_64 的 `google_apis`。 |
+| `ANDROID_EMULATOR_API`、`ANDROID_SYSTEM_IMAGE_TARGET` | [CI](#持续集成) 的模拟器：API 36，x86_64；测内存的那台运行 `google_apis`。 |
+| `ANDROID_PICTURES_IMAGE_TARGET` | 拍指南用图的模拟器的系统镜像：AOSP 的 `default`。 |
 
 CI、开发容器及其检查（[`devcontainer.yml`](../../../.github/workflows/devcontainer.yml)）都读取这个文件，所以改动会传到它们全部。
 

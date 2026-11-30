@@ -230,16 +230,22 @@ jobs:
         # ES, which the app uses, with ANGLE on SwiftShader's Vulkan, and Vulkan with lavapipe. With the OpenGL
         # ES renderer of SwiftShader itself the process of the emulator ended, or froze, while the map of the 20
         # plugins was on screen, as in other projects with emulators of 37.x (Google points them to lavapipe).
+        # It runs AOSP's system image: on that of the Google APIs, the work of its apps after the first boot,
+        # beside that slower drawing, once kept a thread of system_server from being suspended in time, and
+        # Android restarted under the app.
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ env.ANDROID_EMULATOR_API }}
-          target: ${{ env.ANDROID_SYSTEM_IMAGE_TARGET }}
+          target: ${{ env.ANDROID_PICTURES_IMAGE_TARGET }}
           arch: x86_64
           profile: pixel_6
           emulator-options: -no-window -gpu lavapipe -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          # The pictures of the user guide go to phone-pictures/raw.
+          # The navigation is by gestures, as on a Pixel, and the run waits for what the boot has queued. The
+          # pictures of the user guide go to phone-pictures/raw.
           script: |
+            adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural
+            timeout 300 adb shell am wait-for-broadcast-idle || true
             shared/scripts/phone-desktop.sh official
             ${{ runner.temp }}/vfxtool phone-link --loopback-link-file ${{ runner.temp }}/phone-e2e/official/loopback-link.txt --host 10.0.2.2 --output ${{ runner.temp }}/phone-e2e/official/pairing-link.txt --wait 180 && ${{ runner.temp }}/vfxtool measure-apk --apk ${{ env.APK }} --output ${{ runner.temp }}/phone-e2e/official/memory --pair-link-file ${{ runner.temp }}/phone-e2e/official/pairing-link.txt --shots ${{ runner.temp }}/phone-e2e/official/shots --pictures ${{ runner.temp }}/phone-pictures/raw
       - name: Say how an emulator ended

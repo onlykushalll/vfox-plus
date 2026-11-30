@@ -89,7 +89,8 @@ size, which is quicker than an emulator for the screens.
 | `ANDROID_SDK_PLATFORM`, `ANDROID_SDK_BUILD_TOOLS` | The platform `android-36` and the build tools 36.0.0, which hold `aapt2` and `apksigner`. |
 | `ANDROID_GRADLE_BUILD_TOOLS` | The build tools 35.0.0, which the Android Gradle plugin asks for besides the ones above, and which it would download in the middle of the build: that fails where the SDK is not writable, as in the dev container. |
 | `ANDROID_NDK_VERSION` | The NDK, 28.2.13676358. |
-| `ANDROID_EMULATOR_API`, `ANDROID_SYSTEM_IMAGE_TARGET` | The emulator of [CI](#continuous-integration): API 36 with `google_apis`, for x86_64. |
+| `ANDROID_EMULATOR_API`, `ANDROID_SYSTEM_IMAGE_TARGET` | The emulators of [CI](#continuous-integration): API 36, for x86_64; the one that measures the memory runs `google_apis`. |
+| `ANDROID_PICTURES_IMAGE_TARGET` | The system image of the emulator that takes the pictures of the guide: AOSP's, `default`. |
 
 CI, the dev container and its check ([`devcontainer.yml`](../../../.github/workflows/devcontainer.yml))
 all read this file, so a change reaches every one of them.
