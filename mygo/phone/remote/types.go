@@ -17,6 +17,8 @@ package remote
 import (
 	"slices"
 	"strings"
+
+	"github.com/version-fox/vfox-plus/mygo/core/vfox"
 )
 
 // The types of the answers of the remote API. Their JSON keys are those that the
@@ -354,7 +356,7 @@ type DoctorFinding struct {
 	Fix     []string          `json:"fix"`
 	Ignored bool              `json:"ignored"`
 	// Action is what the application can do about the finding, one of the Action
-	// constants; a computer with an older vfox+ says none (see Request).
+	// constants; a computer with an older vfox+ says none (see WithAction).
 	Action string `json:"action,omitempty"`
 	// Alias is the alias that ActionUnsetAlias removes.
 	Alias string `json:"alias,omitempty"`
@@ -378,8 +380,20 @@ const (
 	ActionUnsetAlias = "unsetAlias"
 )
 
+// WithAction is the finding with Action and Alias, which a computer with an older
+// vfox+ leaves out: they are then worked out from what vfox says, as the desktop
+// works them out (vfox.DoctorFinding.Action).
+func (f DoctorFinding) WithAction() DoctorFinding {
+	if f.Action != "" {
+		return f
+	}
+	found := vfox.DoctorFinding{ID: f.ID, Sdk: f.Sdk, Version: f.Version, Fix: f.Fix}
+	f.Action, f.Alias = string(found.Action()), found.AliasName()
+	return f
+}
+
 // Request is the task that does the action of the finding, and false for one that
-// has nothing to run.
+// has nothing to run (see WithAction).
 func (f DoctorFinding) Request() (TaskRequest, bool) {
 	switch f.Action {
 	case ActionReinstall:

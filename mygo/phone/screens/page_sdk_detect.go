@@ -103,7 +103,11 @@ func (r *Root) detected(k kit.Ctx, name string, detection app.Resource[remote.De
 		})
 	case len(found.Found) == 0:
 		ui.Column(k.Context).Gap(8).Padding(0, 16).AlignItems(ui.Start).Children(func() {
-			kit.Label(k, i18n.Text("nothingFound"), kit.Type(kit.BodyMedium), cs.OnSurfaceVariant, kit.Breakable())
+			none := "nothingFound"
+			if found.Unsupported {
+				none = "systemCannotLook"
+			}
+			kit.Label(k, i18n.Text(none), kit.Type(kit.BodyMedium), cs.OnSurfaceVariant, kit.Breakable())
 			if offerFolder {
 				kit.Button(k, kit.ButtonSpec{
 					ID: "chooseFolder", Kind: kit.TonalButton, Icon: "folder", Label: i18n.Text("chooseFolder"),

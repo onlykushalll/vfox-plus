@@ -95,12 +95,22 @@ type pairDesktop struct {
 	// starts are the environments that the phone started, in order.
 	starts []string
 	// scene is the body of GET /api/scene; a computer with an older vfox+ answers
-	// nothing of it.
-	scene string
+	// nothing of it, nor of its shells and the SDKs of its system, whose bodies are
+	// shells and system, and looks counts the requests to look for them again.
+	scene, shells, system string
+	looks                 int
 	// greets has the event stream say hello as it opens, as the computer does, and
 	// streams counts the event streams that opened.
 	greets  bool
 	streams int
+}
+
+// rescans is how often the phone had the computer look for its shells or the SDKs
+// of its system again.
+func (fd *pairDesktop) rescans() int {
+	fd.mu.Lock()
+	defer fd.mu.Unlock()
+	return fd.looks
 }
 
 // openStreams is how many event streams opened.
@@ -156,6 +166,21 @@ func newPairDesktop(t *testing.T) *pairDesktop {
 		}
 		pairWriteJSON(w, body)
 	})
+	for path, body := range map[string]*string{"/api/shells": &fd.shells, "/api/system": &fd.system} {
+		mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
+			fd.mu.Lock()
+			if r.URL.Query().Get("refresh") == "true" {
+				fd.looks++
+			}
+			answer := *body
+			fd.mu.Unlock()
+			if answer == "" {
+				http.NotFound(w, r)
+				return
+			}
+			pairWriteJSON(w, answer)
+		})
+	}
 	mux.HandleFunc("/api/environments", fd.serveEnvironments)
 	mux.HandleFunc("/api/environments/", fd.serveEnvironment)
 	fd.server = newTLSServer(t, mux)

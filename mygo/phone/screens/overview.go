@@ -14,10 +14,10 @@
 
 package screens
 
-// The overview tab: what runs now, what needs the person, the versions in use, how a
-// terminal uses them, and what ran lately. What needs the person is in
+// The overview tab: what runs now, what needs the person, the versions in use, the
+// shells of the computer, and what ran lately. What needs the person is in
 // overview_attention.go, the pictures of what runs and of what is in use in
-// overview_pictures.go, and the card of the terminal in overview_shell.go.
+// overview_pictures.go, and the shells in overview_shell.go.
 
 import (
 	"cmp"
@@ -57,7 +57,7 @@ func (r *Root) overviewTab(k kit.Ctx) {
 				} else {
 					r.overviewAttention(k, view)
 					r.overviewInUse(k, inventory)
-					r.shellCard(k, inventory, shell)
+					r.terminals(k, inventory, shell)
 				}
 				if recent := recentTasks(tasks); len(active) == 0 && len(recent) > 0 {
 					r.overviewTasks(k, "recent", i18n.Text("recentTasks"), recent)

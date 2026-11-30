@@ -45,6 +45,8 @@ const (
 	PageLog
 	// PagePair is the pairing with a new link.
 	PagePair
+	// PageSystem is the SDKs of the system that vfox does not manage yet.
+	PageSystem
 )
 
 // Page is a page above the tabs.
@@ -61,7 +63,7 @@ func (p Page) valid() bool {
 	switch p.Kind {
 	case PageSDK, PageDownload, PageProject, PageTask, PageLog:
 		return p.Name != ""
-	case PagePlugins, PageTasks, PagePair:
+	case PagePlugins, PageTasks, PagePair, PageSystem:
 		return p.Name == ""
 	}
 	return false
@@ -74,7 +76,7 @@ var folderEncoding = base64.RawURLEncoding
 
 // Path returns the path of the page, which the history of the window shows:
 // /sdk/<name>, /sdk/<name>/download, /plugins, /project/<folder>, /tasks,
-// /tasks/<id>, /tasks/<id>/log or /pair. A name is escaped as one segment of the
+// /tasks/<id>, /tasks/<id>/log, /pair or /system. A name is escaped as one segment of the
 // path, and the folder of a project is encoded (see folderEncoding).
 func (p Page) Path() string {
 	switch p.Kind {
@@ -94,6 +96,8 @@ func (p Page) Path() string {
 		return "/tasks/" + url.PathEscape(p.Name) + "/log"
 	case PagePair:
 		return "/pair"
+	case PageSystem:
+		return "/system"
 	}
 	return RootPath
 }
@@ -112,6 +116,8 @@ func ParsePage(path string) (Page, bool) {
 		return Page{Kind: PageTasks}, true
 	case len(segments) == 1 && segments[0] == "pair":
 		return Page{Kind: PagePair}, true
+	case len(segments) == 1 && segments[0] == "system":
+		return Page{Kind: PageSystem}, true
 	case len(segments) == 2 && segments[0] == "sdk":
 		return named(PageSDK, segments[1])
 	case len(segments) == 3 && segments[0] == "sdk" && segments[2] == "download":

@@ -18,11 +18,14 @@ package screens
 // the health check of vfox finds.
 
 import (
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/version-fox/vfox-plus/mygo/core/vfox"
 	"github.com/version-fox/vfox-plus/mygo/phone/app"
 	"github.com/version-fox/vfox-plus/mygo/phone/i18n"
 	"github.com/version-fox/vfox-plus/mygo/phone/remote"
@@ -32,16 +35,9 @@ import (
 // findingsShown is how many findings of the health check the overview lists.
 const findingsShown = 5
 
-// The kinds of finding that have an action on the overview: an SDK's receipt that is
-// missing, which is adopted, and an SDK whose files differ from its receipt, which is
-// installed again.
-const (
-	findingNoReceipt = "sdk.no-receipt"
-	findingDrift     = "sdk.drift"
-)
-
 // overviewAttention lists what needs the person: each project that misses versions,
-// and the first findings of the health check, with the action of those that have one.
+// the SDKs of the system that vfox does not manage yet, and the first findings of
+// the health check, with the action of those that have one.
 // When there is nothing, it says so, with the button that checks the health again. An
 // outdated vfox has no health check, so its group is there only for the projects.
 func (r *Root) overviewAttention(k kit.Ctx, view environmentView) {
@@ -57,6 +53,11 @@ func (r *Root) overviewAttention(k kit.Ctx, view environmentView) {
 	// check it, or could not say.
 	known := view.vfox != nil || r.service.Inventory().Err() != nil
 	checking := !known
+	if known && !view.outdated() {
+		if item, ok := r.systemItem(k); ok {
+			items = append(items, item)
+		}
+	}
 	if known && !view.outdated() {
 		report := r.service.Doctor("", "")
 		value, loaded := report.Value()
@@ -159,47 +160,172 @@ func (r *Root) checkHealthButton(k kit.Ctx) {
 	})
 }
 
-// findingItem is one finding of the health check: what it is about, its severity, and
-// the action that fixes it, when it has one.
-func (r *Root) findingItem(k kit.Ctx, index int, finding remote.DoctorFinding) kit.ListItemSpec {
-	title := finding.Message
-	if title == "" {
-		title = finding.ID
+// systemItem says how many SDKs of the system vfox does not manage yet, where
+// the plugins have found any, and opens their page.
+func (r *Root) systemItem(k kit.Ctx) (kit.ListItemSpec, bool) {
+	system, loaded := r.service.System().Value()
+	if !loaded {
+		return kit.ListItemSpec{}, false
 	}
-	subtitle := finding.Severity
-	if subject := findingSubject(finding); subject != "" {
-		subtitle = subject + " · " + finding.Severity
+	n := len(foundOf(system))
+	if n == 0 {
+		return kit.ListItemSpec{}, false
+	}
+	title := message("systemOverview", "count", n)
+	if n == 1 {
+		title = i18n.Text("systemOverviewOne")
+	}
+	return kit.ListItemSpec{
+		ID: "system", Title: title, Wrap: true,
+		Leading: func(foreground ui.Color) { kit.Icon(k, "detect", 24, foreground, 0) },
+		Trailing: func() {
+			kit.Button(k, kit.ButtonSpec{ID: "systemView", Kind: kit.TonalButton, Label: i18n.Text("systemView"), OnClick: r.openSystem})
+		},
+		OnClick: r.openSystem,
+	}, true
+}
+
+// findingItem is one finding of the health check: what it is, in a few words, its
+// severity, and the action that fixes it, when it has one. A press shows its
+// details.
+func (r *Root) findingItem(k kit.Ctx, index int, finding remote.DoctorFinding) kit.ListItemSpec {
+	env := k.Env
+	leading := func(foreground ui.Color) { kit.Icon(k, "health", 24, foreground, 0) }
+	if finding.Sdk != "" {
+		leading = func(ui.Color) { sdkAvatar(k, finding.Sdk, 40) }
 	}
 	item := kit.ListItemSpec{
 		ID:       index,
-		Title:    title,
-		Subtitle: subtitle,
+		Title:    findingTitle(finding),
+		Subtitle: findingSeverity(finding.Severity),
+		Wrap:     true,
+		Leading:  leading,
+		OnClick:  func() { r.showFinding(env, finding) },
 	}
-	switch finding.ID {
-	case findingNoReceipt:
+	if label, run := r.findingAction(env, finding); run != nil {
 		item.Trailing = func() {
-			kit.Button(k, kit.ButtonSpec{
-				ID:    "adopt",
-				Kind:  kit.TonalButton,
-				Label: i18n.Text("doctorAdopt"),
-				OnClick: func() {
-					r.queueTask(remote.TaskRequest{Operation: remote.RequestDoctorAdopt, Sdk: finding.Sdk, Version: finding.Version})
-				},
-			})
-		}
-	case findingDrift:
-		item.Trailing = func() {
-			kit.Button(k, kit.ButtonSpec{
-				ID:    "reinstall",
-				Kind:  kit.TonalButton,
-				Label: i18n.Text("versionReinstall"),
-				OnClick: func() {
-					r.queueTask(remote.TaskRequest{Operation: remote.RequestInstall, Sdk: finding.Sdk, Version: finding.Version, Reinstall: true})
-				},
-			})
+			kit.Button(k, kit.ButtonSpec{ID: "fix", Kind: kit.TonalButton, Label: label, OnClick: run})
 		}
 	}
 	return item
+}
+
+// findingAction is the label of what can be done about a finding and what does it,
+// which asks first where it removes something; none for a finding that nothing
+// can be done about.
+func (r *Root) findingAction(env *kit.Env, finding remote.DoctorFinding) (string, func()) {
+	finding = finding.WithAction()
+	request, ok := finding.Request()
+	if !ok {
+		return "", nil
+	}
+	run := func() { r.queueTask(request) }
+	subject := findingSubject(finding)
+	ask := func(icon, title, body, label string) (string, func()) {
+		return label, func() { confirmDialog(env, "fix/"+subject, icon, title, body, label, true, run) }
+	}
+	switch finding.Action {
+	case remote.ActionReinstall:
+		return ask("refresh", message("findingReinstallTitle", "name", subject), i18n.Text("findingReinstallBody"), i18n.Text("versionReinstall"))
+	case remote.ActionUnlink:
+		return ask("link", message("findingUnlinkTitle", "name", subject), i18n.Text("findingUnlinkBody"), i18n.Text("findingUnlink"))
+	case remote.ActionUnsetAlias:
+		return ask("alias", message("findingUnsetAliasTitle", "name", finding.Alias), i18n.Text("findingUnsetAliasBody"),
+			i18n.Text("findingUnsetAlias"))
+	case remote.ActionAdopt:
+		return i18n.Text("doctorAdopt"), run
+	case remote.ActionInstall:
+		return i18n.Text("fillMissing"), run
+	}
+	return i18n.Text("systemAddPlugin"), run
+}
+
+// showFinding shows what vfox says of a finding: its message, what changed since
+// vfox installed or linked the version, and what vfox suggests.
+func (r *Root) showFinding(env *kit.Env, finding remote.DoctorFinding) {
+	env.ShowDialog("finding", func(c kit.Ctx, close func()) kit.DialogSpec {
+		cs := c.Colors()
+		actions := []func(){func() {
+			kit.Button(c, kit.ButtonSpec{ID: "close", Kind: kit.TextButton, Label: i18n.Text("close"), OnClick: close})
+		}}
+		if label, run := r.findingAction(env, finding); run != nil {
+			actions = append(actions, func() {
+				kit.Button(c, kit.ButtonSpec{ID: "fix", Kind: kit.FilledButton, Label: label, OnClick: func() {
+					close()
+					run()
+				}})
+			})
+		}
+		text := finding.Message
+		if text == "" {
+			text = finding.ID
+		}
+		title := findingSubject(finding)
+		if title == "" {
+			title = finding.ID
+		}
+		return kit.DialogSpec{
+			Icon: "health", Title: title,
+			Content: func() {
+				kit.Label(c, text, kit.Type(kit.BodyMedium), cs.OnSurface, kit.Breakable())
+				if keys := slices.Sorted(maps.Keys(finding.Detail)); finding.ID == vfox.FindingDrift && len(keys) > 0 {
+					kit.GroupHeader(c, i18n.Text("findingChanges"), nil)
+					for _, fact := range keys {
+						was, now, ok := strings.Cut(finding.Detail[fact], " -> ")
+						if !ok {
+							continue
+						}
+						kit.Label(c, message("findingChange", "fact", fact, "was", was, "now", now),
+							kit.Type(kit.BodyMedium), cs.OnSurfaceVariant, kit.Monospace(), kit.Breakable()).Key("change/"+fact).Margin(4, 16, 0, 16)
+					}
+				}
+				if len(finding.Hints) > 0 || len(finding.Fix) > 0 {
+					kit.GroupHeader(c, i18n.Text("findingHints"), nil)
+					for i, hint := range finding.Hints {
+						kit.Label(c, hint, kit.Type(kit.BodyMedium), cs.OnSurfaceVariant, kit.Breakable()).Key("hint"+strconv.Itoa(i)).Margin(4, 16, 0, 16)
+					}
+					for i, fix := range finding.Fix {
+						kit.Label(c, fix, kit.Type(kit.BodyMedium), cs.OnSurface, kit.Monospace(), kit.Breakable(), kit.Selectable()).
+							Key("fix"+strconv.Itoa(i)).Margin(8, 16, 0, 16)
+					}
+				}
+			},
+			Actions: actions,
+		}
+	})
+}
+
+// findingTitle says in a few words what a finding is, in the language of the
+// phone; the message of vfox is in its details.
+func findingTitle(finding remote.DoctorFinding) string {
+	key := map[string]string{
+		vfox.FindingDrift: "findingTitleDrift", vfox.FindingNoReceipt: "findingTitleNoReceipt",
+		vfox.FindingFingerprintFailed: "findingTitleFingerprint", vfox.FindingLinkDangling: "findingTitleDangling",
+		vfox.FindingPayloadEmpty: "findingTitleEmpty", vfox.FindingEnvKeysFailed: "findingTitleEnvKeys",
+		vfox.FindingInstallInterrupted: "findingTitleInterrupted", vfox.FindingPluginMissing: "findingTitlePluginMissing",
+		vfox.FindingPluginIncompatible: "findingTitleIncompatible", vfox.FindingAliasDangling: "findingTitleAlias",
+		vfox.FindingPathShadowed: "findingTitleShadowed", vfox.FindingPathUnusable: "findingTitleUnusable",
+	}[finding.ID]
+	switch {
+	case key != "" && (finding.Sdk != "" || finding.ID == vfox.FindingPathUnusable):
+		return message(key, "name", findingSubject(finding))
+	case finding.Message != "":
+		return finding.Message
+	}
+	return finding.ID
+}
+
+// findingSeverity says how bad a finding is, as vfox ranks it.
+func findingSeverity(severity string) string {
+	switch severity {
+	case "error":
+		return i18n.Text("findingSeverityError")
+	case "warn":
+		return i18n.Text("findingSeverityWarning")
+	case "info":
+		return i18n.Text("findingSeverityNotice")
+	}
+	return severity
 }
 
 // findingSubject names what a finding is about: the SDK, with its version after an @.

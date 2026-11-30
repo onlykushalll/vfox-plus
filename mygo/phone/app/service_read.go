@@ -274,6 +274,53 @@ func (s *Service) Scene() Resource[scene.Scene] {
 	return s.pictures.res
 }
 
+// Shells returns the shells of the chosen environment, which the computer looks
+// for the first time they are asked for, and again after RefreshShells. A computer
+// with an older vfox+ says nothing of them, which is a failed resource. An event
+// of the shells, or of vfox, marks it out of date.
+func (s *Service) Shells() Resource[remote.Shells] {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if c := s.client; c != nil {
+		scoped := s.scopedLocked()
+		load(s, c, s.shells, func(ctx context.Context) (remote.Shells, error) {
+			if s.takeFlag(&s.shellsAnew) {
+				return scoped.RescanShells(ctx)
+			}
+			return scoped.Shells(ctx)
+		})
+	}
+	return s.shells.res
+}
+
+// System returns what is known of the SDKs of the system of the chosen
+// environment, which the computer looks for the first time they are asked for,
+// and again after RescanSystem. An event of them, of the inventory or of vfox
+// marks it out of date.
+func (s *Service) System() Resource[remote.System] {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if c := s.client; c != nil {
+		scoped := s.scopedLocked()
+		load(s, c, s.system, func(ctx context.Context) (remote.System, error) {
+			if s.takeFlag(&s.systemAnew) {
+				return scoped.RescanSystem(ctx)
+			}
+			return scoped.System(ctx)
+		})
+	}
+	return s.system.res
+}
+
+// takeFlag reports whether flag, which s.mu guards, is set, and clears it.
+func (s *Service) takeFlag(flag *bool) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	set := *flag
+	*flag = false
+	return set
+}
+
 // Detection returns the SDKs on the computer that the plugin name finds and that
 // vfox does not know yet. A change of the installed SDKs, and an event of vfox,
 // mark it out of date. The computer runs the plugin to look, so a page asks only

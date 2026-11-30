@@ -55,6 +55,8 @@ func (r *Root) pageActions(k kit.Ctx, page app.Page) []func() {
 		return r.pluginsActions(k)
 	case app.PageTasks:
 		return []func(){func() { r.taskClearButton(k) }}
+	case app.PageSystem:
+		return r.systemActions(k)
 	}
 	return nil
 }
@@ -79,6 +81,8 @@ func (r *Root) pageBody(k kit.Ctx, page app.Page) {
 		r.logPage(k, page)
 	case app.PagePair:
 		r.pairPage(k)
+	case app.PageSystem:
+		r.systemPage(k)
 	}
 }
 
@@ -165,6 +169,8 @@ func pageTitle(page app.Page) string {
 		return i18n.Text("log")
 	case app.PagePair:
 		return i18n.Text("phonePair")
+	case app.PageSystem:
+		return i18n.Text("systemTitle")
 	}
 	return ""
 }

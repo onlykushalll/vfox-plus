@@ -54,6 +54,9 @@ func (r *Root) toolchainTab(k kit.Ctx) {
 					OnClick:  func() { r.runTask(remote.TaskRequest{Operation: remote.RequestUpdate}) },
 				})
 			},
+			func() {
+				kit.IconButton(k, kit.IconButtonSpec{ID: "system", Icon: "detect", Tooltip: i18n.Text("systemTitle"), OnClick: r.openSystem})
+			},
 			func() { r.addPluginButton(k, "addPlugin") },
 		)
 		r.sdkListBody(k)

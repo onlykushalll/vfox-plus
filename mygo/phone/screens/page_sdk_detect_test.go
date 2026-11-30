@@ -151,7 +151,7 @@ func TestNoDetectionForAnOutdatedVfoxOrAPluginThatCannotLook(t *testing.T) {
 			sdkSettle(tt)
 			if name == "a plugin that the computer says cannot look" {
 				sdkWaitText(t, tt, "Link one on this computer")
-				sdkWaitText(t, tt, "Nothing found")
+				sdkWaitText(t, tt, "This plugin cannot look for installs.")
 				return
 			}
 			sdkWaitText(t, tt, "Link existing SDK")

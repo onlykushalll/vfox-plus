@@ -61,24 +61,25 @@ func (r *Root) settingsConfigItem(k kit.Ctx, entry remote.ConfigEntry) kit.ListI
 	if value == "" {
 		subtitle = i18n.Text("empty")
 	}
+	// vfox cannot set a list with `vfox config`: it is reset only.
+	menu := []kit.MenuItem{
+		{Label: i18n.Text("edit"), Icon: "vfoxConfig", OnClick: func() { r.settingsEditConfig(k, key, value) }},
+		{Label: i18n.Text("reset"), Icon: "legacyFiles", Danger: true, OnClick: func() { r.settingsResetConfig(key) }},
+	}
+	lines := 2
+	if entry.List {
+		menu = menu[1:]
+		subtitle += "\n" + i18n.Text("configListReadOnly")
+		lines = 4
+	}
 	return kit.ListItemSpec{
 		ID: key, Name: key,
 		TitleWidget: func(ui.Color) {
 			kit.Label(k, key, kit.Type(kit.BodyLarge), cs.OnSurface, kit.Monospace(), kit.Breakable())
 		},
-		Subtitle: subtitle, SubtitleLines: 2,
+		Subtitle: subtitle, SubtitleLines: lines,
 		Trailing: func() {
-			kit.IconButton(k, kit.IconButtonSpec{
-				ID: "more", Icon: "more", Tooltip: i18n.Text("actions"),
-				Menu: []kit.MenuItem{
-					{Label: i18n.Text("edit"), Icon: "vfoxConfig", OnClick: func() {
-						r.settingsEditConfig(k, key, value)
-					}},
-					{Label: i18n.Text("reset"), Icon: "legacyFiles", Danger: true, OnClick: func() {
-						r.settingsResetConfig(key)
-					}},
-				},
-			})
+			kit.IconButton(k, kit.IconButtonSpec{ID: "more", Icon: "more", Tooltip: i18n.Text("actions"), Menu: menu})
 		},
 	}
 }

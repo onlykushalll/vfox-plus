@@ -256,6 +256,31 @@ func TestThePortOutOfRangeIsSaidAndNotSaved(t *testing.T) {
 	settingsWaitCall(t, tt, f, `PUT /api/web {"port":9000}`)
 }
 
+// A value of the configuration that holds a list says that it is set in config.yaml,
+// and can only be reset: `vfox config` cannot set it.
+func TestAListOfTheConfigurationIsOnlyReset(t *testing.T) {
+	f := settingsServer(t)
+	f.config = []remote.ConfigEntry{{Key: "path.preserve", Value: "[/opt/corp/bin]", List: true}}
+	_, tt := settingsWindow(t, f)
+	tsWaitText(t, tt, "Quit")
+	tsWaitText(t, tt, "path.preserve")
+	// The configuration is below the other sections, which the page scrolls past.
+	tt.Scroll(240, 450, 0, 3000)
+	tsSettle(tt)
+	tsWaitText(t, tt, "[/opt/corp/bin]\nSet in config.yaml.")
+	if err := tt.Click("Actions"); err != nil {
+		t.Fatalf("Click(Actions): %v", err)
+	}
+	tsSettle(tt)
+	if tsHas(tt, "Edit") {
+		t.Errorf("a list is offered to be edited: %q", tt.Texts())
+	}
+	if err := tt.Click("Reset"); err != nil {
+		t.Fatalf("Click(Reset): %v", err)
+	}
+	settingsWaitCall(t, tt, f, "DELETE /api/config")
+}
+
 func TestTheConfigurationEditSavesEvenAnEmptyValue(t *testing.T) {
 	f := settingsServer(t)
 	_, tt := settingsWindow(t, f)

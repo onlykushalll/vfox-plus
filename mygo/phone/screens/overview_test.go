@@ -85,18 +85,21 @@ func TestTheOverviewShowsAFailedInventoryInRed(t *testing.T) {
 }
 
 // TestTheHealthOfTheSDKsOffersItsActions checks the findings of the health check: an
-// SDK without its receipt is adopted, and one that drifted is installed again, which
-// both start tasks; the other findings only say what they are.
+// SDK without its receipt is adopted, and one that drifted is installed again once the
+// person agreed, which both start tasks; the other findings only say what they are. The
+// computer is an older vfox+, which says no actions, so that they are worked out from
+// the fixes of vfox.
 func TestTheHealthOfTheSDKsOffersItsActions(t *testing.T) {
 	fd := newPairDesktop(t)
 	fd.doctor = `{"ok":false,"findings":[` +
-		`{"id":"sdk.no-receipt","severity":"warning","sdk":"go","version":"1.21.0","message":"go 1.21.0 has no receipt"},` +
-		`{"id":"sdk.drift","severity":"warning","sdk":"node","version":"20.1.0","message":"node 20.1.0 differs from its receipt"},` +
+		`{"id":"sdk.no-receipt","severity":"info","sdk":"go","version":"1.21.0","message":"go 1.21.0 has no receipt"},` +
+		`{"id":"sdk.drift","severity":"warn","sdk":"node","version":"20.1.0","message":"node 20.1.0 differs from its receipt",` +
+		`"fix":["vfox install --reinstall node@20.1.0"]},` +
 		`{"id":"vfox.path","severity":"info","sdk":"","version":"","message":"vfox is not first on the path"}` +
 		`]}`
 	tt := overviewPaired(t, fd)
 	pairWaitFor(t, tt, "Adopt")
-	for _, text := range []string{"Reinstall", "go 1.21.0 has no receipt", "vfox is not first on the path"} {
+	for _, text := range []string{"Reinstall", "go@1.21.0 has no install record", "node@20.1.0 changed", "vfox is not first on the path"} {
 		if !hasText(tt, text) {
 			t.Errorf("the health check has no %q; the frame shows %q", text, tt.Texts())
 		}
@@ -110,6 +113,14 @@ func TestTheHealthOfTheSDKsOffersItsActions(t *testing.T) {
 	}
 	if err := tt.Click("Reinstall"); err != nil {
 		t.Fatalf("Click(Reinstall): %v", err)
+	}
+	// The question says that a download that fails leaves no version.
+	pairWaitFor(t, tt, "Reinstall node@20.1.0?")
+	if got := len(fd.tasksStarted()); got != 1 {
+		t.Fatalf("%d tasks before the person agreed", got)
+	}
+	if err := tt.Click("Reinstall"); err != nil {
+		t.Fatalf("Click(Reinstall) of the question: %v", err)
 	}
 	pairWaitUntil(t, tt, "the task of the reinstall", func() bool { return len(fd.tasksStarted()) == 2 })
 	if got := fd.tasksStarted()[1]; got.Operation != remote.RequestInstall || !got.Reinstall || got.Sdk != "node" {

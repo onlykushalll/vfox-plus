@@ -335,6 +335,17 @@ func (s *Service) RefreshProjects() {
 	s.touch(func() { s.projects.dirty, s.projectsAnew = true, true })
 }
 
+// RefreshShells has the computer look for the shells again at the next read.
+func (s *Service) RefreshShells() {
+	s.touch(func() { s.shells.dirty, s.shellsAnew = true, true })
+}
+
+// RescanSystem has the computer look for the SDKs of the system again at the next
+// read.
+func (s *Service) RescanSystem() {
+	s.touch(func() { s.system.dirty, s.systemAnew = true, true })
+}
+
 // RefreshDoctor marks the health of vfox and of the installed SDKs out of date, so
 // that the next read has the computer check it again.
 func (s *Service) RefreshDoctor() {

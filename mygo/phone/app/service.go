@@ -102,6 +102,11 @@ type Service struct {
 	// pictures is what the pictures of the overview show.
 	pictures   *entry[scene.Scene]
 	detections cache[string, remote.Detection]
+	// shells are the shells of the chosen environment, and system the SDKs of its
+	// system; the flags have the computer look again at the next read.
+	shells                 *entry[remote.Shells]
+	system                 *entry[remote.System]
+	shellsAnew, systemAnew bool
 	// seen are the failed tasks that the person has seen (see Unseen).
 	seen map[taskIdentity]bool
 }
@@ -288,7 +293,7 @@ func (s *Service) RefreshRegistry() { s.refresh("installed", "registry") }
 func (s *Service) refresh(sections ...string) {
 	s.mu.Lock()
 	s.markAllLocked()
-	s.inventoryAnew, s.projectsAnew = sections, true
+	s.inventoryAnew, s.projectsAnew, s.shellsAnew = sections, true, true
 	s.kickLocked()
 	s.mu.Unlock()
 	s.notify()
@@ -545,6 +550,8 @@ func (s *Service) resetEnvironmentLocked() {
 	s.projects = &entry[remote.Projects]{}
 	s.pictures = &entry[scene.Scene]{}
 	s.detections = newCache[string, remote.Detection](detectLimit)
+	s.shells, s.system = &entry[remote.Shells]{}, &entry[remote.System]{}
+	s.shellsAnew, s.systemAnew = false, false
 }
 
 // markAllLocked marks every resource out of date. The caller holds s.mu.
@@ -564,4 +571,6 @@ func (s *Service) markAllLocked() {
 	s.projects.dirty = true
 	s.pictures.dirty = true
 	s.detections.mark(nil)
+	s.shells.dirty = true
+	s.system.dirty = true
 }
