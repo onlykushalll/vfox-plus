@@ -101,6 +101,7 @@ func (s *Server) routeEnvironments(mux *http.ServeMux) {
 	environment.HandleFunc("/api/projects", s.serveProjects)
 	environment.HandleFunc("/api/projects/install", s.serveInstallProject)
 	environment.HandleFunc("/api/scene", s.serveScene)
+	environment.HandleFunc("/api/system", s.serveSystem)
 	mux.HandleFunc("/api/environments", s.serveEnvironments)
 	mux.HandleFunc("/api/environments/refresh", s.serveDiscover)
 	mux.HandleFunc("/api/environments/{environment}/start", s.serveStartEnvironment)

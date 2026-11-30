@@ -18,7 +18,9 @@ package remote
 // server, and the answer decodes strictly into the type that the client returns.
 
 import (
+	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -120,8 +122,80 @@ func TestDoctorReportsVfox(t *testing.T) {
 		t.Fatal(err)
 	}
 	strictly[DoctorReport](t, rec)
-	if report.OK || len(report.Findings) != 1 || report.Findings[0].Sdk != "nodejs" {
-		t.Errorf("the doctor report = %+v, want one finding for nodejs", report)
+	if report.OK || len(report.Findings) != 2 || report.Findings[0].Sdk != "nodejs" || report.Findings[0].Action != ActionReinstall ||
+		report.Findings[0].Detail["head"] != "a -> b" || report.Findings[1].Action != ActionUnsetAlias || report.Findings[1].Alias != "old" {
+		t.Errorf("the doctor report = %+v, want two findings for nodejs", report)
+	}
+}
+
+// The SDKs that vfox did not install, as the computer finds them.
+func TestTheSystemSDKsAreReadAsTheComputerFindsThem(t *testing.T) {
+	s := startServer(t)
+	client, rec := s.paired(t)
+	ctx := t.Context()
+	read := func(first func(context.Context) (System, error)) System {
+		t.Helper()
+		system, err := first(ctx)
+		deadline := time.Now().Add(5 * time.Second)
+		for err == nil && system.Scanning && time.Now().Before(deadline) {
+			time.Sleep(10 * time.Millisecond)
+			system, err = client.System(ctx)
+		}
+		if err != nil || system.Scanning {
+			t.Fatalf("the system SDKs: %+v, %v", system, err)
+		}
+		strictly[System](t, rec)
+		return system
+	}
+	system := read(client.System)
+	if system.Vfox.Availability != AvailabilityReady || len(system.Plugins) != 4 {
+		t.Fatalf("the system SDKs: %+v", system)
+	}
+	byName := map[string]PluginDetection{}
+	for _, plugin := range system.Plugins {
+		byName[plugin.Plugin] = plugin
+	}
+	node := byName["nodejs"]
+	if node.State != DetectionDone || len(node.Found) != 2 || len(node.Skipped) != 2 || node.CheckedAt == "" {
+		t.Errorf("nodejs: %+v", node)
+	}
+	want := Skipped{Version: "20", Reason: SkippedLinked, Path: "/opt/node20", Existing: "lts", Message: "20: /opt/node20 is already linked as lts"}
+	if node.Skipped[1] != want || node.Skipped[0].Reason != SkippedInstalled {
+		t.Errorf("what nodejs leaves out: %+v", node.Skipped)
+	}
+	if byName["java"].State != DetectionUnsupported || byName["mvn2"].State != DetectionDone || byName["maven"].State != DetectionFailed ||
+		byName["maven"].Error == "" || byName["maven"].Reason != "" {
+		t.Errorf("the others: %+v", system.Plugins)
+	}
+	suggested := []Suggestion{{Plugin: "python", Commands: []Command{{Name: "python3", Path: "/usr/bin/python3"}}}}
+	if !reflect.DeepEqual(system.Suggestions, suggested) {
+		t.Errorf("the suggestions: %+v", system.Suggestions)
+	}
+	read(client.RescanSystem)
+}
+
+// A finding says what runs to put it right, with the facts that it found.
+func TestAFindingSaysWhatRunsToPutItRight(t *testing.T) {
+	for _, c := range []struct {
+		action string
+		want   TaskRequest
+	}{
+		{ActionReinstall, TaskRequest{Operation: RequestInstall, Sdk: "x", Version: "1", Reinstall: true}},
+		{ActionAdopt, TaskRequest{Operation: RequestDoctorAdopt, Sdk: "x", Version: "1"}},
+		{ActionUnlink, TaskRequest{Operation: RequestUninstall, Sdk: "x", Version: "1"}},
+		{ActionInstall, TaskRequest{Operation: RequestInstall, Sdk: "x", Version: "1"}},
+		{ActionAddPlugin, TaskRequest{Operation: RequestAdd, Source: "x"}},
+		{ActionUnsetAlias, TaskRequest{Operation: RequestAliasUnset, Sdk: "x", Alias: "lts"}},
+	} {
+		got, ok := DoctorFinding{Sdk: "x", Version: "1", Alias: "lts", Action: c.action}.Request()
+		if !ok || got != c.want {
+			t.Errorf("%s: %+v %v", c.action, got, ok)
+		}
+	}
+	for _, action := range []string{"", ActionNone, "later"} {
+		if got, ok := (DoctorFinding{Sdk: "x", Action: action}).Request(); ok {
+			t.Errorf("%q runs %+v", action, got)
+		}
 	}
 }
 

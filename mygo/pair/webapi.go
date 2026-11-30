@@ -316,18 +316,15 @@ func (s *Server) serveSdks(writer http.ResponseWriter, request *http.Request) {
 		s.serveProfile(writer, model, detail)
 	case "detect":
 		model.Vfox.EnsureChecked()
-		found, err := model.Cli.Detect(name)
+		// What the plugin finds is kept for the SDKs of the system as well.
+		detection, err := model.System.Detect(name)
 		switch {
 		case errors.Is(err, vfox.ErrDetectUnsupported):
 			http.Error(writer, err.Error(), http.StatusNotFound)
 		case err != nil:
 			writeVfoxError(writer, err)
 		default:
-			installs := make([]DetectedDTO, 0, len(found))
-			for _, one := range found {
-				installs = append(installs, DetectedDTO{Version: one.Version, Path: one.Path, Note: one.Note})
-			}
-			writeJSON(writer, installs)
+			writeJSON(writer, detectedDTOs(detection.Found))
 		}
 	case "aliases":
 		if request.Method != http.MethodGet {
@@ -350,28 +347,6 @@ func (s *Server) serveSdks(writer http.ResponseWriter, request *http.Request) {
 	default:
 		http.Error(writer, "No such endpoint.", http.StatusNotFound)
 	}
-}
-
-// serveDoctor answers the health of vfox and the installed SDKs:
-// GET /api/doctor[?sdk=<name>[&version=<version>]].
-func (s *Server) serveDoctor(writer http.ResponseWriter, request *http.Request) {
-	if !s.requireSession(writer, request) {
-		return
-	}
-	if request.Method != http.MethodGet {
-		http.Error(writer, "Method not allowed.", http.StatusMethodNotAllowed)
-		return
-	}
-	model := s.modelOf(request)
-	model.Vfox.EnsureChecked()
-	sdk := strings.TrimSpace(request.URL.Query().Get("sdk"))
-	version := strings.TrimSpace(request.URL.Query().Get("version"))
-	report, err := model.Cli.DoctorReport(sdk, version)
-	if err != nil {
-		writeVfoxError(writer, err)
-		return
-	}
-	writeJSON(writer, report)
 }
 
 // taskRequest starts a state-changing task from the web interface. Of the project
@@ -539,7 +514,13 @@ func startTask(model *state.EnvModel, req taskRequest) (*state.VfoxTask, error) 
 		if req.Sdk == "" || req.Version == "" || req.Path == "" {
 			return nil, &userError{"An SDK, a version and a directory are required."}
 		}
-		return must(cli.Link(req.Sdk, req.Version, req.Path, req.Force))
+		// The name is checked first: vfox 1.1.0 would break an alias of that name.
+		task, err := model.Link(req.Sdk, req.Version, req.Path, req.Force)
+		var name *state.LinkNameError
+		if errors.As(err, &name) {
+			return nil, &userError{name.Error()}
+		}
+		return task, err
 	case "linkDetect":
 		if req.Sdk == "" {
 			return nil, &userError{"An SDK is required."}

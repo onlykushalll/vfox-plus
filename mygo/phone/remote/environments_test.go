@@ -73,6 +73,17 @@ func TestTheCallsOfAnEnvironmentReachIt(t *testing.T) {
 	if inventory.Vfox.Availability != AvailabilityReady || inventory.Vfox.Version != "1.1.0" {
 		t.Fatalf("the vfox of the container is %+v", inventory.Vfox)
 	}
+	// The SDKs of the system are those that its plugins find: it has no Java, which
+	// the computer has.
+	system, err := scoped.System(ctx)
+	for wait := time.Now().Add(5 * time.Second); err == nil && system.Scanning && time.Now().Before(wait); {
+		time.Sleep(5 * time.Millisecond)
+		system, err = scoped.System(ctx)
+	}
+	if err != nil || system.Scanning || len(inside.Calls("link --detect")) == 0 ||
+		slices.ContainsFunc(system.Plugins, func(p PluginDetection) bool { return p.Plugin == "java" }) {
+		t.Fatalf("the system SDKs of the container: %+v, %v", system, err)
+	}
 	// The projects of the container are its own: that of the folder it was made for.
 	projects, err := scoped.Projects(ctx)
 	if err != nil {

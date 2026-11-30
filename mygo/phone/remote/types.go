@@ -342,14 +342,60 @@ type DoctorReport struct {
 
 // DoctorFinding is one problem, warning or notice of a DoctorReport.
 type DoctorFinding struct {
-	ID       string   `json:"id"`
-	Severity string   `json:"severity"`
-	Sdk      string   `json:"sdk"`
-	Version  string   `json:"version"`
-	Message  string   `json:"message"`
-	Hints    []string `json:"hints"`
-	Fix      []string `json:"fix"`
-	Ignored  bool     `json:"ignored"`
+	ID       string `json:"id"`
+	Severity string `json:"severity"`
+	Sdk      string `json:"sdk"`
+	Version  string `json:"version"`
+	Message  string `json:"message"`
+	// Detail are facts that the check found: for sdk.drift each fact that changed,
+	// as `<was> -> <now>`.
+	Detail  map[string]string `json:"detail,omitempty"`
+	Hints   []string          `json:"hints"`
+	Fix     []string          `json:"fix"`
+	Ignored bool              `json:"ignored"`
+	// Action is what the application can do about the finding, one of the Action
+	// constants; a computer with an older vfox+ says none (see Request).
+	Action string `json:"action,omitempty"`
+	// Alias is the alias that ActionUnsetAlias removes.
+	Alias string `json:"alias,omitempty"`
+}
+
+// Actions of DoctorFinding.Action.
+const (
+	ActionNone = "none"
+	// ActionReinstall installs the version again, after vfox has removed the old
+	// copy: a download that fails leaves no version, which is said first.
+	ActionReinstall = "reinstall"
+	// ActionAdopt records the version as it is now.
+	ActionAdopt = "adopt"
+	// ActionUnlink removes a version that links to a folder that is gone.
+	ActionUnlink = "unlink"
+	// ActionInstall installs a version whose installation did not finish.
+	ActionInstall = "install"
+	// ActionAddPlugin adds the plugin that installed versions miss.
+	ActionAddPlugin = "addPlugin"
+	// ActionUnsetAlias removes the alias Alias.
+	ActionUnsetAlias = "unsetAlias"
+)
+
+// Request is the task that does the action of the finding, and false for one that
+// has nothing to run.
+func (f DoctorFinding) Request() (TaskRequest, bool) {
+	switch f.Action {
+	case ActionReinstall:
+		return TaskRequest{Operation: RequestInstall, Sdk: f.Sdk, Version: f.Version, Reinstall: true}, true
+	case ActionAdopt:
+		return TaskRequest{Operation: RequestDoctorAdopt, Sdk: f.Sdk, Version: f.Version}, true
+	case ActionUnlink:
+		return TaskRequest{Operation: RequestUninstall, Sdk: f.Sdk, Version: f.Version}, true
+	case ActionInstall:
+		return TaskRequest{Operation: RequestInstall, Sdk: f.Sdk, Version: f.Version}, true
+	case ActionAddPlugin:
+		return TaskRequest{Operation: RequestAdd, Source: f.Sdk}, true
+	case ActionUnsetAlias:
+		return TaskRequest{Operation: RequestAliasUnset, Sdk: f.Sdk, Alias: f.Alias}, true
+	}
+	return TaskRequest{}, false
 }
 
 // Task is a vfox operation that runs in the queue of the desktop. Log holds the

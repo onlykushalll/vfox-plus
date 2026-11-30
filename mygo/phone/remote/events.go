@@ -36,6 +36,9 @@ const (
 	// EventProjects says that the list of projects, or what vfox says of one,
 	// changed.
 	EventProjects = "projects"
+	// EventSystem says that what is known of the SDKs of the system changed (see
+	// Client.System).
+	EventSystem = "system"
 )
 
 // Events streams the server-sent events of the server (GET /api/events) and calls

@@ -27,6 +27,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -90,8 +91,9 @@ type testServer struct {
 // fixtures, so that every kind of answer has content: a config change; an install
 // of a version that does not exist, which fails and so keeps its full log; two
 // installed Java versions, which the profile of Java takes apart, one of them a
-// copy and one linked, with an alias; a finding of the doctor; an alias of nodejs;
-// and what nodejs finds on the computer, where java cannot look.
+// copy and one linked, with an alias; findings of the doctor; an alias of nodejs;
+// what nodejs finds on the computer and leaves out, where java cannot look, mvn2
+// finds nothing and maven fails; and the python of the computer's PATH.
 func startServer(t *testing.T, environments ...env.Environment) *testServer {
 	t.Helper()
 	certFile, keyFile, fingerprint, err := pair.EnsureServerCert(t.TempDir(), nil)
@@ -105,9 +107,10 @@ func startServer(t *testing.T, environments ...env.Environment) *testServer {
 	installed := testsupport.FixtureOutput("list", 0)
 	installed.Stdout += "\n├─┬java\n│ ├──17.0.9-tem (17.0.8-tem)\n│ └──21.0.5-tem (linked → /usr/lib/jvm/21) [alias: j21, lts]\n"
 	doctor := testsupport.FixtureOutput("doctor-json", 0)
-	doctor.Stdout = `{"ok": false, "findings": [{"id": "sdk.missing", "severity": "warning", "sdk": "nodejs", ` +
-		`"version": "22.21.0", "message": "a version is missing", "hints": ["install it"], ` +
-		`"fix": ["vfox install nodejs@22.21.0"], "ignored": false}]}`
+	doctor.Stdout = `{"ok": false, "findings": [{"id": "sdk.drift", "severity": "warn", "sdk": "nodejs", ` +
+		`"version": "22.21.0", "message": "a version changed", "detail": {"head": "a -> b"}, "hints": ["install it"], ` +
+		`"fix": ["vfox install --reinstall nodejs@22.21.0"], "ignored": false}, {"id": "alias.dangling", "severity": "warn", ` +
+		`"sdk": "nodejs", "version": "18.0.0", "message": "an alias names nothing", "fix": ["vfox alias unset nodejs old"]}]}`
 	runner := testsupport.FixtureRunner().
 		On("list", installed).
 		On("doctor --json", doctor).
@@ -116,9 +119,12 @@ func startServer(t *testing.T, environments ...env.Environment) *testServer {
 		On("config --unset proxy.url", core.ProcessOutput{}).
 		On("install --yes nodejs@99.0.0", core.ProcessOutput{ExitCode: 1, Stderr: "no such version"}).
 		On("link --detect nodejs", core.ProcessOutput{ExitCode: 1,
-			Stdout: "Found:\n  nodejs@system  /usr/local  (the Node.js of the system)\n  nodejs@18.19.0  /opt/node18\n",
+			Stdout: "Skipping 22.21.0: a version of that name is already installed\nSkipping 20: /opt/node20 is already linked as lts\n" +
+				"Found:\n  nodejs@system  /usr/local  (the Node.js of the system)\n  nodejs@18.19.0  /opt/node18\n",
 			Stderr: "Use the -y flag to link what was found in non-interactive environments\n"}).
-		On("link --detect java", core.ProcessOutput{ExitCode: 1, Stderr: "java: the plugin cannot detect SDKs installed elsewhere\n"})
+		On("link --detect java", core.ProcessOutput{ExitCode: 1, Stderr: "java: the plugin cannot detect SDKs installed elsewhere\n"}).
+		On("link --detect maven", core.ProcessOutput{ExitCode: 1, Stderr: "plugin [Detect] method error: cannot look\n"}).
+		On("link --detect mvn2", core.ProcessOutput{Stdout: "No new mvn2 installations found.\n"})
 	model := newModel(t, runner, t.TempDir(), environments...)
 	control := &fakeControl{}
 	server, err := pair.NewServer(pair.Options{
@@ -152,6 +158,12 @@ func newModel(t *testing.T, runner *testsupport.FakeProcessRunner, logDir string
 			func(path string) bool { return path == "/usr/bin/vfox" }),
 		TaskLogDir: logDir,
 		Discover:   testsupport.Discover(environments...),
+		FindCommands: func(_ string, names []string) ([]vfox.CommandPath, error) {
+			if slices.Contains(names, "python3") {
+				return []vfox.CommandPath{{Name: "python3", Path: "/usr/bin/python3"}}, nil
+			}
+			return nil, nil
+		},
 	})
 	t.Cleanup(workspace.Dispose)
 	workspace.Start()
