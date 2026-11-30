@@ -56,13 +56,13 @@ func officialMap(more ...string) scene.Map {
 	}
 	projects := []layout.Project{
 		project("polyglot-monorepo", "clang 23.1.6", "cmake 3.31.10", "dart 3.11.0", "deno 2.9.7",
-			"dotnet 10.0.100-rc.2.25502.107", "elixir 1.19.4-otp-28", "erlang 28.5.0.2", "etcd 3.6.7",
+			"dotnet 10.0.0-rc.2", "elixir 1.19.4-otp-28", "erlang 28.5.0.2", "etcd 3.6.7",
 			"flutter 3.47.9-x64", "golang 1.28.0", "gradle 8.14.3", "groovy 4.0.29", "java 21", "kotlin 2.2.21",
 			"maven 3.9.16", "nodejs 22.21.0", "php 8.2", "python 3.14.4", "scala 2.13.17", "zig 0.16.0"),
 		project("payments-api", "java 21.0.12.1+1-tem", "maven 3.9.16", "nodejs 24.11.1"),
 		project("mobile-app", "flutter 3.47.9-x64", "dart 3.10.4", "kotlin 2.2.21", "gradle 8.14.3", "nodejs 20.19.5"),
 		project("ml-research", "python 3.16.0a2", "clang 22.1.3", "erlang 29.1.2", "elixir 1.20.5"),
-		project("legacy-services", "java 17-system", "groovy 4.0.29", "scala 2.13.17", "php 8.3.28", "dotnet 8.0.416"),
+		project("legacy-services", "java 17-system", "groovy 4.0.29", "scala 2.13.17", "php 8.3.28", "dotnet 8.0.22"),
 	}
 	for _, name := range more {
 		projects = append(projects, project(name, "java 21.0.12.1+1-tem", "nodejs 24.11.1"))

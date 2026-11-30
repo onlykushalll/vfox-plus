@@ -37,7 +37,7 @@ var officialProjects = []struct {
 	tools []string
 }{
 	{"polyglot-monorepo", []string{
-		"clang 23.1.6", "cmake 3.31.10", "dart 3.11.0", "deno 2.9.7", "dotnet 10.0.100-rc.2.25502.107",
+		"clang 23.1.6", "cmake 3.31.10", "dart 3.11.0", "deno 2.9.7", "dotnet 10.0.0-rc.2",
 		"elixir 1.19.4-otp-28", "erlang 28.5.0.2", "etcd 3.6.7", "flutter 3.47.9-x64", "golang 1.28.0",
 		"gradle 8.14.3", "groovy 4.0.29", "java 21", "kotlin 2.2.21", "maven 3.9.16", "nodejs 22.21.0", "php 8.2",
 		"python 3.14.4", "scala 2.13.17", "zig 0.16.0",
@@ -45,7 +45,7 @@ var officialProjects = []struct {
 	{"payments-api", []string{"java 21.0.12.1+1-tem", "maven 3.9.16", "nodejs 24.11.1"}},
 	{"mobile-app", []string{"flutter 3.47.9-x64", "dart 3.10.4", "kotlin 2.2.21", "gradle 8.14.3", "nodejs 20.19.5"}},
 	{"ml-research", []string{"python 3.16.0a2", "clang 22.1.3", "erlang 29.1.2", "elixir 1.20.5"}},
-	{"legacy-services", []string{"java 17-system", "groovy 4.0.29", "scala 2.13.17", "php 8.3.28", "dotnet 8.0.416"}},
+	{"legacy-services", []string{"java 17-system", "groovy 4.0.29", "scala 2.13.17", "php 8.3.28", "dotnet 8.0.22"}},
 }
 
 // officialFolders are folders of officialProjects with their .vfox.toml, in a
@@ -85,7 +85,7 @@ func (ta *testApp) installMany() {
 	ta.runner.OnStart("install --yes golang@1.28.0", func() *testsupport.FakeRunningProcess { return process })
 	var first *state.VfoxTask
 	for _, tool := range []string{
-		"golang 1.28.0", "dotnet 10.0.100-rc.2.25502.107", "java 27.0.1+1", "flutter 3.47.9-x64", "nodejs 26.13.0",
+		"golang 1.28.0", "dotnet 11.0.0-rc.3-aspnetcore", "java 27.0.1+1", "flutter 3.47.9-x64", "nodejs 26.13.0",
 		"python 3.15.2t", "php 8.2.29", "kotlin 2.3.0", "scala 3.10.1", "elixir 1.19.4-otp-28", "clang 23.1.6",
 		"erlang 29.1.3", "zig 0.17.1",
 	} {
@@ -112,7 +112,7 @@ func TestALongLineOfInstallationsIsShownInItsOrder(t *testing.T) {
 	ta.start()
 	ta.officialReady()
 	ta.installMany()
-	for _, text := range []string{"Install golang@1.28.0", "Install dotnet@10.0.100-rc.2.25502.107", "Install java@27.0.1+1", "10 more queued"} {
+	for _, text := range []string{"Install golang@1.28.0", "Install dotnet@11.0.0-rc.3-aspnetcore", "Install java@27.0.1+1", "10 more queued"} {
 		ta.mustText(text)
 	}
 	if ta.text("Install zig@0.17.1") {
@@ -126,7 +126,7 @@ func TestALongLineOfInstallationsIsShownInItsOrder(t *testing.T) {
 			titles = append(titles, text)
 		}
 	}
-	if len(titles) < 3 || titles[0] != "Install golang@1.28.0" || titles[1] != "Install dotnet@10.0.100-rc.2.25502.107" || titles[len(titles)-1] != "Install zig@0.17.1" {
+	if len(titles) < 3 || titles[0] != "Install golang@1.28.0" || titles[1] != "Install dotnet@11.0.0-rc.3-aspnetcore" || titles[len(titles)-1] != "Install zig@0.17.1" {
 		t.Errorf("the list of the tasks is in the order %q", titles)
 	}
 	ta.mustText("12")

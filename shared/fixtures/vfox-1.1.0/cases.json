@@ -1525,6 +1525,496 @@
       }
     },
     {
+      "name": "search-cmake",
+      "command": [
+        "search",
+        "cmake"
+      ],
+      "exitCode": 0,
+      "expect": {
+        "search": {
+          "count": 378,
+          "items": {
+            "0": {
+              "additions": [],
+              "installed": false,
+              "note": null,
+              "version": "4.5.1"
+            },
+            "31": {
+              "additions": [],
+              "installed": false,
+              "note": null,
+              "version": "4.2.1"
+            },
+            "34": {
+              "additions": [],
+              "installed": false,
+              "note": null,
+              "version": "4.2.0-rc3"
+            },
+            "63": {
+              "additions": [],
+              "installed": false,
+              "note": null,
+              "version": "3.31.10"
+            },
+            "377": {
+              "additions": [],
+              "installed": false,
+              "note": null,
+              "version": "3.1.0-rc3"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "info-cmake",
+      "command": [
+        "info",
+        "cmake",
+        "--format",
+        "{{.Name}}{{\"\\x1f\"}}{{.Version}}{{\"\\x1f\"}}{{.Homepage}}{{\"\\x1f\"}}{{.InstallPath}}{{\"\\x1f\"}}{{.Description}}"
+      ],
+      "exitCode": 0,
+      "expect": {
+        "pluginInfo": {
+          "description": "Cmake plugin, https://cmake.org/",
+          "homepage": "https://github.com/version-fox/vfox-cmake",
+          "installPath": "/tmp/vfox-sb/home/.vfox/cache/cmake",
+          "name": "cmake",
+          "version": "0.1.9"
+        }
+      }
+    },
+    {
+      "name": "search-dart",
+      "command": [
+        "search",
+        "dart"
+      ],
+      "exitCode": 0,
+      "expect": {
+        "search": {
+          "count": 1285,
+          "items": {
+            "0": {
+              "additions": [],
+              "installed": false,
+              "note": "dev",
+              "version": "3.15.0-164.0.dev"
+            },
+            "110": {
+              "additions": [],
+              "installed": false,
+              "note": "stable",
+              "version": "3.11.0"
+            },
+            "111": {
+              "additions": [],
+              "installed": false,
+              "note": "beta",
+              "version": "3.11.0-296.5.beta"
+            },
+            "140": {
+              "additions": [],
+              "installed": false,
+              "note": "stable",
+              "version": "3.10.4"
+            },
+            "1284": {
+              "additions": [],
+              "installed": false,
+              "note": "dev",
+              "version": "1.11.0-dev.3.0"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "info-dart",
+      "command": [
+        "info",
+        "dart",
+        "--format",
+        "{{.Name}}{{\"\\x1f\"}}{{.Version}}{{\"\\x1f\"}}{{.Homepage}}{{\"\\x1f\"}}{{.InstallPath}}{{\"\\x1f\"}}{{.Description}}"
+      ],
+      "exitCode": 0,
+      "expect": {
+        "pluginInfo": {
+          "description": "dart plugin, support for getting stable, dev, beta version",
+          "homepage": "https://github.com/version-fox/vfox-dart",
+          "installPath": "/tmp/vfox-sb/home/.vfox/cache/dart",
+          "name": "dart",
+          "version": "0.1.3"
+        }
+      }
+    },
+    {
+      "name": "search-dotnet",
+      "command": [
+        "search",
+        "dotnet"
+      ],
+      "exitCode": 0,
+      "expect": {
+        "search": {
+          "count": 982,
+          "items": {
+            "0": {
+              "additions": [
+                {
+                  "name": "SDK",
+                  "version": "11.0.100"
+                }
+              ],
+              "installed": false,
+              "note": "Security Patch",
+              "version": "11.0.0"
+            },
+            "2": {
+              "additions": [
+                {
+                  "name": "ASP.NET",
+                  "version": "Core Runtime 11.0.0"
+                }
+              ],
+              "installed": false,
+              "note": "ASP.NET Core Runtime - Security Patch",
+              "version": "11.0.0-aspnetcore"
+            },
+            "78": {
+              "additions": [
+                {
+                  "name": "SDK",
+                  "version": "10.0.100"
+                }
+              ],
+              "installed": false,
+              "note": "LTS",
+              "version": "10.0.0"
+            },
+            "81": {
+              "additions": [
+                {
+                  "name": "SDK",
+                  "version": "10.0.100-rc.2.25502.107"
+                }
+              ],
+              "installed": false,
+              "note": "LTS - Security Patch",
+              "version": "10.0.0-rc.2"
+            },
+            "144": {
+              "additions": [
+                {
+                  "name": "SDK",
+                  "version": "9.0.308"
+                }
+              ],
+              "installed": false,
+              "note": null,
+              "version": "9.0.11"
+            },
+            "243": {
+              "additions": [
+                {
+                  "name": "SDK",
+                  "version": "8.0.416"
+                }
+              ],
+              "installed": false,
+              "note": "LTS",
+              "version": "8.0.22"
+            },
+            "981": {
+              "additions": [
+                {
+                  "name": "Runtime",
+                  "version": "2.0.0-preview2-25407-01"
+                }
+              ],
+              "installed": false,
+              "note": "Runtime",
+              "version": "2.0.0-preview2-runtime"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "info-dotnet",
+      "command": [
+        "info",
+        "dotnet",
+        "--format",
+        "{{.Name}}{{\"\\x1f\"}}{{.Version}}{{\"\\x1f\"}}{{.Homepage}}{{\"\\x1f\"}}{{.InstallPath}}{{\"\\x1f\"}}{{.Description}}"
+      ],
+      "exitCode": 0,
+      "expect": {
+        "pluginInfo": {
+          "description": "dotnet plugin, supports SDK, .NET Runtime and ASP.NET Core Runtime distributions",
+          "homepage": "https://github.com/version-fox/vfox-dotnet",
+          "installPath": "/tmp/vfox-sb/home/.vfox/cache/dotnet",
+          "name": "dotnet",
+          "version": "0.3.7"
+        }
+      }
+    },
+    {
+      "name": "search-golang",
+      "command": [
+        "search",
+        "golang"
+      ],
+      "exitCode": 0,
+      "expect": {
+        "search": {
+          "count": 370,
+          "items": {
+            "0": {
+              "additions": [],
+              "installed": false,
+              "note": "stable",
+              "version": "1.27.4"
+            },
+            "5": {
+              "additions": [],
+              "installed": false,
+              "note": null,
+              "version": "1.27.0"
+            },
+            "22": {
+              "additions": [],
+              "installed": false,
+              "note": null,
+              "version": "1.25.9"
+            },
+            "369": {
+              "additions": [],
+              "installed": false,
+              "note": null,
+              "version": "1.9.2rc2"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "info-golang",
+      "command": [
+        "info",
+        "golang",
+        "--format",
+        "{{.Name}}{{\"\\x1f\"}}{{.Version}}{{\"\\x1f\"}}{{.Homepage}}{{\"\\x1f\"}}{{.InstallPath}}{{\"\\x1f\"}}{{.Description}}"
+      ],
+      "exitCode": 0,
+      "expect": {
+        "pluginInfo": {
+          "description": "Golang plugin, https://go.dev/dl/",
+          "homepage": "https://github.com/version-fox/vfox-golang",
+          "installPath": "/tmp/vfox-sb/home/.vfox/cache/golang",
+          "name": "golang",
+          "version": "0.4.3"
+        }
+      }
+    },
+    {
+      "name": "search-gradle",
+      "command": [
+        "search",
+        "gradle"
+      ],
+      "exitCode": 0,
+      "expect": {
+        "search": {
+          "count": 180,
+          "items": {
+            "0": {
+              "additions": [],
+              "installed": false,
+              "note": null,
+              "version": "9.9.3"
+            },
+            "16": {
+              "additions": [],
+              "installed": false,
+              "note": null,
+              "version": "9.3.0"
+            },
+            "26": {
+              "additions": [],
+              "installed": false,
+              "note": null,
+              "version": "8.14.3"
+            },
+            "179": {
+              "additions": [],
+              "installed": false,
+              "note": null,
+              "version": "0.7"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "info-gradle",
+      "command": [
+        "info",
+        "gradle",
+        "--format",
+        "{{.Name}}{{\"\\x1f\"}}{{.Version}}{{\"\\x1f\"}}{{.Homepage}}{{\"\\x1f\"}}{{.InstallPath}}{{\"\\x1f\"}}{{.Description}}"
+      ],
+      "exitCode": 0,
+      "expect": {
+        "pluginInfo": {
+          "description": "Gradle runtime environment.",
+          "homepage": "https://github.com/version-fox/vfox-gradle",
+          "installPath": "/tmp/vfox-sb/home/.vfox/cache/gradle",
+          "name": "gradle",
+          "version": "0.1.3"
+        }
+      }
+    },
+    {
+      "name": "search-kotlin",
+      "command": [
+        "search",
+        "kotlin"
+      ],
+      "exitCode": 0,
+      "expect": {
+        "search": {
+          "count": 56,
+          "items": {
+            "0": {
+              "additions": [],
+              "installed": false,
+              "note": null,
+              "version": "2.4.21"
+            },
+            "7": {
+              "additions": [],
+              "installed": false,
+              "note": null,
+              "version": "2.3.0"
+            },
+            "12": {
+              "additions": [],
+              "installed": false,
+              "note": null,
+              "version": "2.1.21"
+            },
+            "55": {
+              "additions": [],
+              "installed": false,
+              "note": null,
+              "version": "1.3.72"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "info-kotlin",
+      "command": [
+        "info",
+        "kotlin",
+        "--format",
+        "{{.Name}}{{\"\\x1f\"}}{{.Version}}{{\"\\x1f\"}}{{.Homepage}}{{\"\\x1f\"}}{{.InstallPath}}{{\"\\x1f\"}}{{.Description}}"
+      ],
+      "exitCode": 0,
+      "expect": {
+        "pluginInfo": {
+          "description": "Kotlin plugin",
+          "homepage": "https://github.com/version-fox/vfox-kotlin",
+          "installPath": "/tmp/vfox-sb/home/.vfox/cache/kotlin",
+          "name": "kotlin",
+          "version": "0.1.5"
+        }
+      }
+    },
+    {
+      "name": "info-maven",
+      "command": [
+        "info",
+        "maven",
+        "--format",
+        "{{.Name}}{{\"\\x1f\"}}{{.Version}}{{\"\\x1f\"}}{{.Homepage}}{{\"\\x1f\"}}{{.InstallPath}}{{\"\\x1f\"}}{{.Description}}"
+      ],
+      "exitCode": 0,
+      "expect": {
+        "pluginInfo": {
+          "description": "Maven runtime environment.",
+          "homepage": "https://github.com/version-fox/vfox-maven",
+          "installPath": "/tmp/vfox-sb/home/.vfox/cache/maven",
+          "name": "maven",
+          "version": "0.1.3"
+        }
+      }
+    },
+    {
+      "name": "search-php",
+      "command": [
+        "search",
+        "php"
+      ],
+      "exitCode": 0,
+      "expect": {
+        "search": {
+          "count": 502,
+          "items": {
+            "0": {
+              "additions": [],
+              "installed": false,
+              "note": null,
+              "version": "8.6.0"
+            },
+            "14": {
+              "additions": [],
+              "installed": false,
+              "note": null,
+              "version": "8.5.0"
+            },
+            "50": {
+              "additions": [],
+              "installed": false,
+              "note": null,
+              "version": "8.3.28"
+            },
+            "501": {
+              "additions": [],
+              "installed": false,
+              "note": null,
+              "version": "5.3.2"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "info-php",
+      "command": [
+        "info",
+        "php",
+        "--format",
+        "{{.Name}}{{\"\\x1f\"}}{{.Version}}{{\"\\x1f\"}}{{.Homepage}}{{\"\\x1f\"}}{{.InstallPath}}{{\"\\x1f\"}}{{.Description}}"
+      ],
+      "exitCode": 0,
+      "expect": {
+        "pluginInfo": {
+          "description": "php plugin",
+          "homepage": "https://github.com/version-fox/vfox-php",
+          "installPath": "/tmp/vfox-sb/home/.vfox/cache/php",
+          "name": "php",
+          "version": "0.3.4"
+        }
+      }
+    },
+    {
       "name": "list-plugins",
       "command": [
         "list"

@@ -134,8 +134,9 @@ creates a directory for each version, so that nothing is downloaded. `list-profi
 in use, 25.0.4+9-librca-fx and 25.0.2+10) and Flutter (3.47.7-x64 in use, 3.44.9-x64) next to
 Node.js and Maven, and `info-java` and `info-flutter` are what the two plugins say about
 themselves. The fake vfox serves them for `list` and `current` when
-`VFOX_PLUS_FAKE_INVENTORY=profiles` is set, which the screenshots of those plugins need; the
-searches and the plugin information it always serves.
+`VFOX_PLUS_FAKE_INVENTORY=profiles` is set, as for the development container of the pictures and the
+computer that the memory of the phone app is measured against; the searches and the plugin information it
+always serves.
 
 `vfxtool capture` adds vfox-python last as well, from the zip that `VFOX_PYTHON_PLUGIN` names: when
 these were captured the registry listed 0.6.3, and the profile follows 0.6.4, which the zip is of.
@@ -152,7 +153,8 @@ Deno, Groovy, Scala, Zig, clang and Elixir. It captures `search-<plugin>` and `i
 installed. Each plugin is added from the zip that `VFOX_PLUGIN_ZIPS` names (`<dir>/vfox-<plugin>.zip`), which is the
 release that its profile follows. The mode adds these captures to the fixtures that are there and leaves the others
 as they are. The fake vfox serves the list and current of that machine when `VFOX_PLUS_FAKE_INVENTORY=plugins` is set,
-which the end-to-end scenario `plugins` needs. `cases.json` holds their expected values.
+which the end-to-end scenario `plugins` needs. `cases.json` holds their expected values. The captures of
+the other official plugins are those of the [machine with every official plugin](#a-machine-with-every-official-plugin).
 
 ## A machine with SDKs of its own
 
@@ -170,15 +172,27 @@ compares. Every file is as vfox printed it, with the same escaping.
 The files named `*-official` are the machine of a person who uses every official plugin of vfox:
 clang, CMake, Dart, Deno, .NET, Elixir, Erlang/OTP, etcd, Flutter, Go, Gradle, Groovy, Java,
 Kotlin, Maven, Node.js, PHP, Python, Scala and Zig, 64 versions of them, with linked and aliased
-ones among them: `list-official`, `current-official` (Zig has no version in use) and
+ones among them: `list-official`, `current-official` (Zig has no version in use),
+`alias-list-official` (`java@lts`, `nodejs@lts`, and `nodejs@old`, whose version is not installed),
 `doctor-json-official[-not-activated]` (errors, warnings and notices about many of the plugins,
 which vfox lists by plugin and version, so that an error of one of the last comes after the notices of
-the first). vfox did not print them: they are
-written in the format that vfox 1.1.0 prints, so that every interface is held to a machine with many
-plugins and versions. The tests of the application answer with them (`testsupport.OfficialRunner`),
-and so does the fake vfox; both answer `link --detect` for java, flutter, golang, nodejs and
-maven with the captures of the machine above, say that CMake and etcd cannot look, and answer `vfox
-current` in a project with the versions that the project asks for and that are installed.
+the first) and `detect-official-<plugin>` for java, golang and nodejs, whose finds leave out a version
+that vfox has already. vfox did not print them: they are written in the format that vfox 1.1.0 prints, so
+that every interface is held to a machine with many plugins and versions.
+
+The searches and the plugin information of its plugins are captures of vfox 1.1.0, but for `search-gradle`:
+vfox-gradle 0.1.3 finds no version since the releases page of gradle.org changed, so it is written from that
+page in the format that vfox prints. `vfxtool capture -official` adds the captures that no other mode makes,
+`search-<plugin>` and `info-<plugin>` for CMake, Dart, .NET, Go, Gradle, Kotlin and PHP, and `info-maven`
+(the search of Maven is `search-maven-installed`), adding each plugin from the zip that `VFOX_PLUGIN_ZIPS`
+names, or from the registry; it leaves the other captures as they are.
+
+The tests of the application answer with these files (`testsupport.OfficialRunner`), and so does the fake
+vfox. Every official plugin can look for the SDKs of the computer: both answer `link --detect` for flutter
+and maven with the captures of the machine above, and for java, golang and nodejs with their own, and say
+that the other plugins find nothing new. Both answer `alias list`, of every plugin or of one, `vfox info
+<plugin>@<version>` with the folder of an installed version, and `vfox current` in a project with the versions
+that the project asks for and that are installed.
 
 ## Updating for a new vfox release
 

@@ -1,0 +1,3 @@
+java@lts -> java@21.0.12.1+1-tem
+nodejs@lts -> nodejs@24.11.1
+nodejs@old -> nodejs@18.20.8

@@ -1,0 +1,4 @@
+Skipping 20.19.5: a version of that name is already installed
+Found:
+  nodejs@18.20.4  /home/u/.nvm/versions/node/v18.20.4  (installed by nvm)
+  nodejs@20.11.1  /opt/node-20  (found in /opt)

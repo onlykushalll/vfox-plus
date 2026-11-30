@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -283,7 +284,7 @@ func TestRunCommandDoctorSaysThatItsCallerIsNotActivated(t *testing.T) {
 
 func TestRunCommandReplaysTheCapturesOfTheProfilePlugins(t *testing.T) {
 	dir := t.TempDir()
-	plugins := []string{"etcd", "erlang", "deno", "groovy", "scala", "zig", "clang", "elixir"}
+	plugins := []string{"etcd", "erlang", "deno", "groovy", "scala", "zig", "clang", "elixir", "cmake", "dart", "dotnet", "golang", "gradle", "kotlin", "php"}
 	for _, p := range plugins {
 		writeFixture(t, dir, "search-"+p, "search-"+p+"\n", "")
 		writeFixture(t, dir, "info-"+p, "info-"+p+"\n", "")
@@ -304,7 +305,7 @@ func TestRunCommandReplaysTheCapturesOfTheProfilePlugins(t *testing.T) {
 
 func TestRunCommandReplaysTheCapturesOfJavaAndFlutter(t *testing.T) {
 	dir := t.TempDir()
-	for _, name := range []string{"search-java", "search-java-tem", "search-java-all", "search-flutter", "info-java", "info-flutter", "search-python", "info-python"} {
+	for _, name := range []string{"search-java", "search-java-tem", "search-java-all", "search-flutter", "info-java", "info-flutter", "search-python", "info-python", "info-maven"} {
 		writeFixture(t, dir, name, name+"\n", "")
 	}
 	fixtureEnv(t, dir)
@@ -318,6 +319,7 @@ func TestRunCommandReplaysTheCapturesOfJavaAndFlutter(t *testing.T) {
 		{"info flutter --format {{.Name}}", "info-flutter\n"},
 		{"search python", "search-python\n"},
 		{"info python --format {{.Name}}", "info-python\n"},
+		{"info maven --format {{.Name}}", "info-maven\n"},
 	} {
 		var out, errOut strings.Builder
 		if code := runCommand(strings.Fields(c.command), &out, &errOut); code != 0 || out.String() != c.want {
@@ -427,7 +429,10 @@ func TestRunCommandAnswersForTheMachineOfEveryOfficialPlugin(t *testing.T) {
 	writeFixture(t, dir, "current-official", "java -> 25.0.4+9-librca-fx\nzig -> N/A \n", "")
 	writeFixture(t, dir, "doctor-json-official", "doctor\n", "")
 	writeFixture(t, dir, "doctor-json-official-not-activated", "doctor outside\n", "")
-	writeFixture(t, dir, "detect-system-java", "Found:\n", "Use the -y flag\n")
+	writeFixture(t, dir, "alias-list-official", "java@lts -> java@21.0.12.1+1-tem\nnodejs@lts -> nodejs@24.11.1\nnodejs@old -> nodejs@18.20.8\n", "")
+	writeFixture(t, dir, "alias-list", "no aliases\n", "")
+	writeFixture(t, dir, "detect-official-java", "Found:\n", "Use the -y flag\n")
+	writeFixture(t, dir, "detect-system-maven", "No new maven installations found.\n", "")
 	writeFixture(t, dir, "version", "vfox version 1.1.0\n", "")
 	fixtureEnv(t, dir)
 	t.Setenv("VFOX_PLUS_FAKE_INVENTORY", "official")
@@ -440,13 +445,22 @@ func TestRunCommandAnswersForTheMachineOfEveryOfficialPlugin(t *testing.T) {
 		code   int
 		stdout string
 	}{
-		"--version":           {0, "vfox version 1.1.0\n"},
-		"current":             {0, "java -> 25.0.4+9-librca-fx\nzig -> N/A \n"},
-		"doctor --json":       {1, "doctor outside\n"},
-		"link --detect java":  {1, "Found:\n"},
-		"alias list java":     {0, "java@lts -> java@21.0.12.1+1-tem\n"},
-		"link --detect cmake": {1, "cmake: the plugin cannot detect SDKs installed elsewhere\n"},
-		"link --detect zig":   {0, "No new zig installations found.\n"},
+		"--version":                             {0, "vfox version 1.1.0\n"},
+		"current":                               {0, "java -> 25.0.4+9-librca-fx\nzig -> N/A \n"},
+		"doctor --json":                         {1, "doctor outside\n"},
+		"link --detect java":                    {1, "Found:\n"},
+		"link --detect maven":                   {0, "No new maven installations found.\n"},
+		"link --detect cmake":                   {0, "No new cmake installations found.\n"},
+		"link --detect zig":                     {0, "No new zig installations found.\n"},
+		"alias list":                            {0, "java@lts -> java@21.0.12.1+1-tem\nnodejs@lts -> nodejs@24.11.1\nnodejs@old -> nodejs@18.20.8\n"},
+		"alias list java":                       {0, "java@lts -> java@21.0.12.1+1-tem\n"},
+		"alias list nodejs":                     {0, "nodejs@lts -> nodejs@24.11.1\nnodejs@old -> nodejs@18.20.8\n"},
+		"alias list zig":                        {0, "no aliases\n"},
+		"info java@25.0.4+9-librca-fx":          {0, "/tmp/vfox-sb/home/.vfox/cache/java/v-25.0.4+9-librca-fx\n"},
+		"info java@17-system":                   {0, "/tmp/vfox-sb/home/.vfox/cache/java/v-17-system\n"},
+		"info zig@0.1.0":                        {0, "notfound\n"},
+		"info coffee@1.0.0":                     {0, "notfound\n"},
+		"alias set java j25 25.0.4+9-librca-fx": {0, "java@j25 now stands for java@25.0.4+9-librca-fx.\n"},
 	} {
 		if code, out := run(command); code != want.code || out != want.stdout {
 			t.Errorf("%s: exit %d, %q; want %d, %q", command, code, out, want.code, want.stdout)
@@ -460,5 +474,53 @@ func TestRunCommandAnswersForTheMachineOfEveryOfficialPlugin(t *testing.T) {
 	t.Chdir(folder)
 	if code, out := run("current"); code != 0 || out != "java -> 17-system\nzig -> N/A \n" {
 		t.Errorf("current in a project: exit %d, %q", code, out)
+	}
+}
+
+// The fake vfox answers the searches, the information and the detections of the machine of every official plugin with
+// the files that the test runner of the application answers them with (testsupport.OfficialRunner), so that the two
+// stand-ins agree.
+func TestRunCommandReplaysTheCapturesOfEveryOfficialPlugin(t *testing.T) {
+	_, source, _, _ := runtime.Caller(0)
+	dir := filepath.Join(filepath.Dir(source), "..", "..", "..", "fixtures", "vfox-1.1.0")
+	fixtureEnv(t, dir)
+	t.Setenv("VFOX_PLUS_FAKE_INVENTORY", "official")
+	replay := func(name string) string {
+		content, err := os.ReadFile(filepath.Join(dir, name+".stdout"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(DecodePercentB(string(content)))
+	}
+	plugins := []string{
+		"clang", "cmake", "dart", "deno", "dotnet", "elixir", "erlang", "etcd", "flutter", "golang",
+		"gradle", "groovy", "java", "kotlin", "maven", "nodejs", "php", "python", "scala", "zig",
+	}
+	detections := map[string]string{
+		"flutter": "detect-system-flutter", "golang": "detect-official-golang", "java": "detect-official-java",
+		"maven": "detect-system-maven", "nodejs": "detect-official-nodejs",
+	}
+	for _, plugin := range plugins {
+		search, info, detect := "search-"+plugin, "info-"+plugin, "No new "+plugin+" installations found.\n"
+		switch plugin {
+		case "maven":
+			search = "search-maven-installed"
+		case "nodejs":
+			info = "info"
+		}
+		if capture, ok := detections[plugin]; ok {
+			detect = replay(capture)
+		}
+		for command, want := range map[string]string{
+			"search " + plugin:                       replay(search),
+			"info " + plugin + " --format {{.Name}}": replay(info),
+			"link --detect " + plugin:                detect,
+		} {
+			var out, errOut strings.Builder
+			runCommand(strings.Fields(command), &out, &errOut)
+			if out.String() != want {
+				t.Errorf("%s: stdout %.200q, want %.200q", command, out.String(), want)
+			}
+		}
 	}
 }

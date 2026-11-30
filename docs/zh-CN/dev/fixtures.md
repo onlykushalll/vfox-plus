@@ -115,7 +115,7 @@ tab 与换行外的控制字符写成 `\x` 加两位小写十六进制（回车�
 `list-profiles` 与 `current-profiles` 是一台装了 Java（正在用 21.0.12.1+1-tem，另有 25.0.4+9-librca-fx 与
 25.0.2+10）和 Flutter（正在用 3.47.7-x64，另有 3.44.9-x64），同时装着 Node.js 与 Maven 的机器的 `list` 与
 `current`；`info-java` 与 `info-flutter` 是这两个插件对自己的描述。设置了 `VFOX_PLUS_FAKE_INVENTORY=profiles`
-时，假 vfox 用它们回答 `list` 与 `current`，这两个插件的截图需要它；搜索与插件信息则始终由它回答。
+时，假 vfox 用它们回答 `list` 与 `current`，图里的开发容器与手机应用测量内存时对着的电脑就是这样；搜索与插件信息则始终由它回答。
 
 `vfxtool capture` 也最后才添加 vfox-python，所用的是 `VFOX_PYTHON_PLUGIN` 指定的插件 zip：采集时注册表列的是
 0.6.3，而配置档案跟随的是 0.6.4，zip 正是它。`search-python` 在 Linux x64 上列出 999 个版本，其中 GraalPy 构建带有
@@ -124,7 +124,7 @@ tab 与换行外的控制字符写成 `\x` 加两位小写十六进制（回车�
 3.15.2 与 3.14.4，其中 3.15.2 正在用。设置了 `VFOX_PLUS_FAKE_INVENTORY=python` 时，假 vfox 为 `list` 与 `current`
 返回它们。`cases.json` 列出了解析器必须从它们读出的内容。
 
-`vfxtool capture -plugins` 为 profile 里尚无捕获的八个插件补上捕获：etcd、Erlang/OTP、Deno、Groovy、Scala、Zig、clang 与 Elixir。每个插件捕获 `search-<插件>` 与 `info-<插件>`；另捕获它们那台机器的 `list-plugins` 与 `current-plugins`：Erlang/OTP 29.1.2 正在用，clang 23.1.6 与 etcd 3.7.4 也已安装。每个插件都从 `VFOX_PLUGIN_ZIPS` 指定的 zip（`<目录>/vfox-<插件>.zip`）添加，即 profile 所跟随的发行版。该模式把这些捕获加到已有的夹具里，其余保持不变。设置了 `VFOX_PLUS_FAKE_INVENTORY=plugins` 时，假 vfox 为 `list` 与 `current` 返回那台机器的输出；端到端场景 `plugins` 需要它。`cases.json` 记录它们的期望值。
+`vfxtool capture -plugins` 为 profile 里尚无捕获的八个插件补上捕获：etcd、Erlang/OTP、Deno、Groovy、Scala、Zig、clang 与 Elixir。每个插件捕获 `search-<插件>` 与 `info-<插件>`；另捕获它们那台机器的 `list-plugins` 与 `current-plugins`：Erlang/OTP 29.1.2 正在用，clang 23.1.6 与 etcd 3.7.4 也已安装。每个插件都从 `VFOX_PLUGIN_ZIPS` 指定的 zip（`<目录>/vfox-<插件>.zip`）添加，即 profile 所跟随的发行版。该模式把这些捕获加到已有的夹具里，其余保持不变。设置了 `VFOX_PLUS_FAKE_INVENTORY=plugins` 时，假 vfox 为 `list` 与 `current` 返回那台机器的输出；端到端场景 `plugins` 需要它。`cases.json` 记录它们的期望值。其他官方插件的捕获属于[装满官方插件的机器](#一台装满官方插件的机器)。
 
 ## 一台有自带 SDK 的机器
 
@@ -139,12 +139,22 @@ vfox 打印的原样，转义方式相同。
 
 名为 `*-official` 的文件是一个把 vfox 官方插件全部用上的人的机器：clang、CMake、Dart、Deno、.NET、Elixir、
 Erlang/OTP、etcd、Flutter、Go、Gradle、Groovy、Java、Kotlin、Maven、Node.js、PHP、Python、Scala 与 Zig，
-共 64 个版本，其中有链接的和带别名的：`list-official`、`current-official`（Zig 没有正在用的版本）以及
-`doctor-json-official[-not-activated]`（涉及多个插件的错误、警告与提示；vfox 按插件与版本排列，靠后插件的错误排在靠前插件的提示之后）。
-它们不是 vfox 打印的，而是按 vfox 1.1.0 的输出格式写成，让每个界面都经受插件与版本很多的机器检验。应用测试
-用它们作答（`testsupport.OfficialRunner`），假 vfox 也一样；两者对 java、flutter、golang、nodejs 与 maven 的
-`link --detect` 回放上一节那台机器的捕获，说 CMake 与 etcd 不能查找，并在项目里用项目要求且已安装的版本回答
-`vfox current`。
+共 64 个版本，其中有链接的和带别名的：`list-official`、`current-official`（Zig 没有正在用的版本）、
+`alias-list-official`（`java@lts`、`nodejs@lts`，以及版本未安装的 `nodejs@old`）、
+`doctor-json-official[-not-activated]`（涉及多个插件的错误、警告与提示；vfox 按插件与版本排列，靠后插件的错误排在靠前插件的提示之后），
+以及 java、golang 与 nodejs 的 `detect-official-<插件>`（查找结果略过 vfox 已有的版本）。它们不是 vfox 打印的，
+而是按 vfox 1.1.0 的输出格式写成，让每个界面都经受插件与版本很多的机器检验。
+
+这些插件的搜索与插件信息是 vfox 1.1.0 的捕获，唯有 `search-gradle` 例外：gradle.org 的发行页改版之后，
+vfox-gradle 0.1.3 找不到任何版本，所以它是按那一页、照 vfox 的打印格式写的。`vfxtool capture -official`
+补上别的模式不生成的捕获：CMake、Dart、.NET、Go、Gradle、Kotlin 与 PHP 的 `search-<插件>` 与 `info-<插件>`，
+以及 `info-maven`（Maven 的搜索是 `search-maven-installed`）。每个插件从 `VFOX_PLUGIN_ZIPS` 指定的 zip 添加，
+否则从注册表添加；其他捕获保持不变。
+
+应用测试用这些文件作答（`testsupport.OfficialRunner`），假 vfox 也一样。每个官方插件都能查找本机的 SDK：两者对
+flutter 与 maven 的 `link --detect` 回放上一节那台机器的捕获，对 java、golang 与 nodejs 回放它们自己的捕获，
+对其他插件回答没有发现新的安装。两者都回答 `alias list`（全部插件或单个插件）、
+`vfox info <插件>@<版本>`（已安装版本的目录），并在项目里用项目要求且已安装的版本回答 `vfox current`。
 
 ## 跟进 vfox 新版
 

@@ -25,19 +25,19 @@
 // no state: installing a
 // version does not add it to the output of `vfox list`.
 //
-// It also replays the searches and the plugin information of java, flutter and
-// python, the plugins that vfox-plus knows more about. Their searches (`search java`,
-// `search java tem`, `search java all`, `search flutter`, `search python`) are real
-// lists, and VFOX_PLUS_FAKE_INVENTORY=profiles makes `list` and `current` answer for a
-// machine that has Java and Flutter installed next to Node.js, which the screenshots of
-// their pages need. VFOX_PLUS_FAKE_INVENTORY=python answers for that machine with Python
-// installed as well, which the screens of Python need. VFOX_PLUS_FAKE_INVENTORY=system
-// answers for a machine that has SDKs of its own: `link --detect` finds some of them and
-// leaves others out, mvn2 cannot look, and `doctor --json` finds a Flutter that upgraded
-// itself, a linked one that changed, a version without a receipt and a link to a folder
-// that is gone. VFOX_PLUS_FAKE_INVENTORY=official answers for the machine of every
-// official plugin with several versions (see official.go). Without it, `link
-// --detect` finds nothing.
+// It also replays the searches and the plugin information of the plugins that vfox-plus
+// knows more about, every official one. Those of java (`search java`, `search java tem`,
+// `search java all`) have an argument. VFOX_PLUS_FAKE_INVENTORY=profiles makes `list`
+// and `current` answer for a machine that has Java and Flutter installed next to
+// Node.js, as the development container of the pictures and the computer that the
+// memory of the phone app is measured against have. VFOX_PLUS_FAKE_INVENTORY=python
+// answers for that machine with Python installed as well, which the screens of Python
+// need. VFOX_PLUS_FAKE_INVENTORY=system answers for a machine that has SDKs of its own:
+// `link --detect` finds some of them and leaves others out, mvn2 cannot look, and
+// `doctor --json` finds a Flutter that upgraded itself, a linked one that changed, a
+// version without a receipt and a link to a folder that is gone.
+// VFOX_PLUS_FAKE_INVENTORY=official answers for the machine of every official plugin
+// with several versions (see official.go). Without it, `link --detect` finds nothing.
 //
 // VFOX_PLUS_FIXTURES is the fixture directory, by default the vfox-1.1.0
 // directory next to the running executable.
@@ -187,6 +187,8 @@ func runCommand(args []string, out, errOut io.Writer) int {
 		return reply("info-flutter")
 	case strings.HasPrefix(joined, "info python --format "):
 		return reply("info-python")
+	case strings.HasPrefix(joined, "info maven --format "):
+		return reply("info-maven")
 	case strings.HasPrefix(joined, "info --json "):
 		return reply("info-json")
 	case len(args) == 4 && args[0] == "info" && args[2] == "--format" && profileFixtures[args[1]]:
@@ -296,10 +298,12 @@ func isSystemDetection(sdk string) bool {
 }
 
 // profileFixtures are the plugins of the profiles whose searches and plugin information vfxtool capture
-// -plugins captures, so that the fake replays those captures for them.
+// captures with -plugins and -official, so that the fake replays those captures for them.
 var profileFixtures = map[string]bool{
 	"etcd": true, "erlang": true, "deno": true, "groovy": true,
 	"scala": true, "zig": true, "clang": true, "elixir": true,
+	"cmake": true, "dart": true, "dotnet": true, "golang": true,
+	"gradle": true, "kotlin": true, "php": true,
 }
 
 // isInfoFormat reports whether joined matches the shell pattern

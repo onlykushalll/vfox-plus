@@ -91,7 +91,7 @@
       "severity": "warn",
       "sdk": "nodejs",
       "version": "18.20.8",
-      "message": "The alias old of nodejs names 18.20.8, which is not installed.",
+      "message": "The alias old names nodejs@18.20.8, which is not installed.",
       "fix": [
         "vfox alias unset nodejs old"
       ]

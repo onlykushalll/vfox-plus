@@ -69,6 +69,7 @@ func Run(args []string) error {
 	vfoxPath := fs.String("vfox", "", "path to the vfox binary")
 	mavenVersion := fs.String("maven-version", "", "Maven version to install")
 	plugins := fs.Bool("plugins", false, "capture only the searches and the plugin information of the profile plugins that the fixtures do not have yet; VFOX_PLUGIN_ZIPS names their zips")
+	official := fs.Bool("official", false, "capture only the searches and the plugin information of the official plugins that the other captures do not hold; VFOX_PLUGIN_ZIPS names their zips")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -84,8 +85,27 @@ func Run(args []string) error {
 	if maven == "" {
 		maven = envOr("MAVEN_VERSION", "3.9.16")
 	}
-	return run(vfox, maven, os.Stdout, os.Stderr, *plugins)
+	only := captureEverything
+	switch {
+	case *plugins && *official:
+		return errors.New("choose -plugins or -official, not both")
+	case *plugins:
+		only = capturePluginsOnly
+	case *official:
+		only = captureOfficialOnly
+	}
+	return run(vfox, maven, os.Stdout, os.Stderr, only)
 }
+
+// captureSet is what a run captures: everything, or only the captures that one of the flags names, which
+// are added to the fixtures that are there.
+type captureSet int
+
+const (
+	captureEverything captureSet = iota
+	capturePluginsOnly
+	captureOfficialOnly
+)
 
 // EscapeControls rewrites data the way capture.sh escape_controls does, so
 // every capture stays plain text: a backslash becomes two backslashes, and a
@@ -290,7 +310,7 @@ func existsDir(path string) bool {
 	return err == nil && st.IsDir()
 }
 
-func run(vfox, mavenVersion string, print, errOut io.Writer, onlyPlugins bool) error {
+func run(vfox, mavenVersion string, print, errOut io.Writer, only captureSet) error {
 	if strings.ContainsRune(vfox, filepath.Separator) {
 		st, err := os.Stat(vfox)
 		if err != nil || st.IsDir() || st.Mode().Perm()&0o111 == 0 {
@@ -338,10 +358,14 @@ func run(vfox, mavenVersion string, print, errOut io.Writer, onlyPlugins bool) e
 		return filepath.Join(home, ".vfox", "cache", sdk, "v-"+version)
 	}
 
-	// -plugins adds the captures of the profile plugins to the fixtures that are there, and leaves
-	// every other capture as it is: running the whole capture again would change them too.
-	if onlyPlugins {
-		if err := r.capturePlugins(); err != nil {
+	// -plugins and -official add the captures of their plugins to the fixtures that are there, and
+	// leave every other capture as it is: running the whole capture again would change them too.
+	if only != captureEverything {
+		add := r.capturePlugins
+		if only == captureOfficialOnly {
+			add = r.captureOfficial
+		}
+		if err := add(); err != nil {
 			return err
 		}
 		fmt.Fprintf(print, "Plugin fixtures written to %s\n", out)
@@ -653,6 +677,9 @@ func run(vfox, mavenVersion string, print, errOut io.Writer, onlyPlugins bool) e
 	if err := r.capturePlugins(); err != nil {
 		return err
 	}
+	if err := r.captureOfficial(); err != nil {
+		return err
+	}
 
 	fmt.Fprintf(print, "Fixtures written to %s\n", out)
 	return nil
@@ -667,13 +694,8 @@ var profilePlugins = []string{"etcd", "erlang", "deno", "groovy", "scala", "zig"
 // release that the profile follows. Without the variable it is added from the registry, which may list
 // an older release.
 func (r *runner) capturePlugins() error {
-	dir := os.Getenv("VFOX_PLUGIN_ZIPS")
 	for _, name := range profilePlugins {
-		add := []string{"add", name}
-		if dir != "" {
-			add = []string{"add", "--source", filepath.Join(dir, "vfox-"+name+".zip"), name}
-		}
-		if err := r.retry(add...); err != nil {
+		if err := r.addPlugin(name); err != nil {
 			return err
 		}
 		if err := r.capture("search-"+name, nil, "search", name); err != nil {
@@ -710,4 +732,40 @@ func (r *runner) capturePlugins() error {
 		}
 	}
 	return nil
+}
+
+// officialPlugins are the official plugins whose searches and plugin information no capture above holds. The
+// machine of every official plugin (VFOX_PLUS_FAKE_INVENTORY=official, and testsupport.OfficialRunner of the
+// application) answers with them. Maven is among them for what it says of itself: its search is search-maven.
+var officialPlugins = []string{"cmake", "dart", "dotnet", "golang", "gradle", "kotlin", "maven", "php"}
+
+// captureOfficial adds each of officialPlugins and captures its search and its plugin information, but for the
+// search of Maven. A plugin is added as capturePlugins adds one; Maven is there already in a whole run.
+func (r *runner) captureOfficial() error {
+	for _, name := range officialPlugins {
+		if !existsDir(filepath.Join(r.home, ".vfox", "plugin", name)) {
+			if err := r.addPlugin(name); err != nil {
+				return err
+			}
+		}
+		if name != "maven" {
+			if err := r.capture("search-"+name, nil, "search", name); err != nil {
+				return err
+			}
+		}
+		if err := r.capture("info-"+name, nil, "info", name, "--format", infoFormat); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// addPlugin adds a plugin from the zip that VFOX_PLUGIN_ZIPS names for it, <dir>/vfox-<name>.zip, or without the
+// variable from the registry, which may list an older release.
+func (r *runner) addPlugin(name string) error {
+	add := []string{"add", name}
+	if dir := os.Getenv("VFOX_PLUGIN_ZIPS"); dir != "" {
+		add = []string{"add", "--source", filepath.Join(dir, "vfox-"+name+".zip"), name}
+	}
+	return r.retry(add...)
 }

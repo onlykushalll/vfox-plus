@@ -475,15 +475,33 @@ var OfficialPlugins = []string{
 	"gradle", "groovy", "java", "kotlin", "maven", "nodejs", "php", "python", "scala", "zig",
 }
 
+// officialDetections are the plugins of the machine of OfficialRunner that find something with `link --detect`, each with the
+// capture of what they find and the exit code of vfox.
+var officialDetections = map[string]struct {
+	capture string
+	exit    int
+}{
+	"flutter": {"detect-system-flutter", 1},
+	"golang":  {"detect-official-golang", 1},
+	"java":    {"detect-official-java", 1},
+	"maven":   {"detect-system-maven", 0},
+	"nodejs":  {"detect-official-nodejs", 1},
+}
+
 // OfficialRunner is FixtureRunner for the machine of the files named `*-official`, which are written in the format of
 // vfox 1.1.0 (see docs/en/dev/fixtures.md#a-machine-with-every-official-plugin): every plugin of OfficialPlugins with
-// several versions, linked and aliased ones among them, findings of `vfox doctor`, SDKs that some plugins find, and
-// `vfox current` in a project that says the versions that the project asks for and that are installed.
+// several versions, linked and aliased ones among them, the searches and the information of each, findings of `vfox
+// doctor`, SDKs that some plugins find, and `vfox current` in a project that says the versions that the project asks for
+// and that are installed. The fake vfox answers the same commands with the same files
+// (VFOX_PLUS_FAKE_INVENTORY=official).
 func OfficialRunner() *FakeProcessRunner {
-	installed := vfox.ParseInstalledTree(FixtureOutput("list-official", 0).Stdout)
+	list := FixtureOutput("list-official", 0)
+	installed := vfox.ParseInstalledTree(list.Stdout)
 	current := FixtureOutput("current-official", 0)
+	aliases := FixtureOutput("alias-list-official", 0)
 	runner := FixtureRunner().
-		On("list", FixtureOutput("list-official", 0)).
+		On("list", list).
+		On("alias list", aliases).
 		On("doctor --json", FixtureOutput("doctor-json-official-not-activated", 1)).
 		OnDirectory("current", func(directory string) core.ProcessOutput {
 			content, err := os.ReadFile(filepath.Join(directory, vfox.ProjectFile)) //nolint:gosec // A folder of a test.
@@ -496,39 +514,46 @@ func OfficialRunner() *FakeProcessRunner {
 			}
 			return core.ProcessOutput{Stdout: ProjectCurrent(current.Stdout, installed, requirements)}
 		})
-	detections := map[string]int{"flutter": 1, "golang": 1, "java": 1, "maven": 0, "nodejs": 1}
 	for _, plugin := range OfficialPlugins {
-		exitCode, found := detections[plugin]
-		switch {
-		case found:
-			runner.On("link --detect "+plugin, FixtureOutput("detect-system-"+plugin, exitCode))
-		case plugin == "cmake" || plugin == "etcd":
-			runner.On("link --detect "+plugin, core.ProcessOutput{ExitCode: 1, Stderr: plugin + ": the plugin cannot detect SDKs installed elsewhere\n"})
-		default:
+		if detection, found := officialDetections[plugin]; found {
+			runner.On("link --detect "+plugin, FixtureOutput(detection.capture, detection.exit))
+		} else {
 			runner.On("link --detect "+plugin, core.ProcessOutput{Stdout: "No new " + plugin + " installations found.\n"})
 		}
-		aliases := FixtureOutput("alias-list", 0)
-		if plugin == "java" || plugin == "nodejs" {
-			version := map[string]string{"java": "21.0.12.1+1-tem", "nodejs": "24.11.1"}[plugin]
-			aliases = core.ProcessOutput{Stdout: plugin + "@lts -> " + plugin + "@" + version + "\n"}
+		runner.On("alias list "+plugin, officialAliases(aliases, plugin))
+		// Maven 3.9.16 is installed, which its search says; Node.js is the plugin that `info` was captured of.
+		search, info := "search-"+plugin, "info-"+plugin
+		switch plugin {
+		case "maven":
+			search = "search-maven-installed"
+		case "nodejs":
+			info = "info"
 		}
-		runner.On("alias list "+plugin, aliases)
-		if _, err := os.Stat(fixturePath("search-" + plugin + ".stdout")); err == nil {
-			runner.On("search "+plugin, FixtureOutput("search-"+plugin, 0))
-		} else {
-			runner.On("search "+plugin, core.ProcessOutput{Stdout: "Available versions:\n - 3.0.0 (latest)\n - 2.1.0 (LTS)\n - 2.0.0\n"})
-		}
-		info := "info " + plugin + " --format " + vfox.PluginInfoTemplate
-		if _, err := os.Stat(fixturePath("info-" + plugin + ".stdout")); err == nil {
-			runner.On(info, FixtureOutput("info-"+plugin, 0))
-		} else {
-			runner.On(info, core.ProcessOutput{Stdout: strings.Join([]string{
-				plugin, "0.1.0", "https://github.com/version-fox/vfox-" + plugin, "/home/u/.vfox/plugin/" + plugin,
-				plugin + " runtime environment.",
-			}, "\x1f")})
+		runner.On("search "+plugin, FixtureOutput(search, 0))
+		runner.On("info "+plugin+" --format "+vfox.PluginInfoTemplate, FixtureOutput(info, 0))
+	}
+	for _, sdk := range installed {
+		for _, version := range sdk.Versions {
+			path := "/tmp/vfox-sb/home/.vfox/cache/" + sdk.Name + "/v-" + version
+			runner.On("info "+sdk.Name+"@"+version, core.ProcessOutput{Stdout: path + "\n"})
 		}
 	}
 	return runner
+}
+
+// officialAliases is what `vfox alias list <plugin>` prints of the aliases of all the plugins, which all holds: those of
+// the plugin, or that there are none.
+func officialAliases(all core.ProcessOutput, plugin string) core.ProcessOutput {
+	var out strings.Builder
+	for _, line := range strings.Split(all.Stdout, "\n") {
+		if strings.HasPrefix(line, plugin+"@") {
+			out.WriteString(line + "\n")
+		}
+	}
+	if out.Len() == 0 {
+		return FixtureOutput("alias-list", 0)
+	}
+	return core.ProcessOutput{Stdout: out.String()}
 }
 
 // ProjectCurrent is what `vfox current` prints in a project that asks for requirements, on a machine whose global
