@@ -140,8 +140,8 @@ Settings stay reachable in every case. This is the computer's vfox; the others s
     missing versions (`golang 1.27.0, nodejs 22`; of more than four, the first three and how
     many more, `+17`) and, when installing puts some of them right, `overviewInstall`.
     Tapping it opens the project;
-  - when the plugins find [SDKs of the system](#sdks-of-the-system) that vfox does not
-    manage yet, `systemOverview` with their number and `systemView`, which opens their page;
+  - when there are [SDKs of the system](#sdks-of-the-system) that vfox could link,
+    `systemOverview` with their number and `systemView`, which opens their page;
   - the health of vfox and of the installed SDKs, from `vfox doctor --json` (see
     [the CLI contract](vfox-cli-contract.md#health-aliases-and-linked-versions)). vfox is
     asked by itself the first time, again when a task finishes, by the button of the header
@@ -234,32 +234,46 @@ application can do stands beside `actionClose`.
 
 ## SDKs of the system
 
-The SDKs that the environment has besides those that vfox installed: what every added
-plugin finds (`vfox link --detect`, which links nothing; see
-[the CLI contract](vfox-cli-contract.md#sdks-on-the-machine)), and the plugins that could be
-added, because commands that their [profiles](profiles.md) name are on the PATH. The page
-`systemTitle` / `systemSubtitle`, which `systemView` on the overview and the icon `detect`
-of the toolchain open, has a back button to the toolchain, a refresh button (a loading
-indicator while plugins look) and, when SDKs are selected, `systemLinkSelected`. A few
-plugins look at once; the page says which do (`systemScanning…`), and fills as they end.
+The SDKs that the environment has besides those that vfox installed, by SDK: what every added
+plugin finds (`vfox link --detect`, which links nothing), what other tools installed where the
+[profiles](profiles.md#installs) say they do, and the commands of the plugins that are not added
+(see [the CLI contract](vfox-cli-contract.md#sdks-on-the-machine)). The page `systemTitle` /
+`systemSubtitle`, which `systemView` on the overview and the icon `detect` of the toolchain open,
+has a back button to the toolchain and a refresh button (a loading indicator while anything looks).
+A few plugins look at once; the page says which do (`systemScanning…`), and fills as they end.
 
-- `systemFound`: each SDK that vfox can link, with its plugin and version, its folder and
-  the plugin's note, and `detectLink`, which queues `vfox link`. A press selects it (its
-  avatar turns into a check mark), `systemSelectAll` / `systemSelectNone` select all or
-  none, and `systemLinkSelected` asks (`systemLinkTitle`, with the list) and links them one
-  at a time. A name that vfox cannot take (an installed version, a linked one, an alias)
-  opens the [link dialog](#choices-and-names) with the reason (`linkProblem…`), the folder
-  and the name `<version>-system`.
-- `systemNone` when the plugins find nothing, and `systemNoPlugins` with `navAddPlugin`
-  when there is no plugin.
-- `systemSuggestions`: each plugin that could be added, with the commands that were found
-  (`systemSuggestion`) and `systemAddPlugin`.
-- `systemFailed`: the plugins whose look failed, with the reason
-  (`detectBrokenOnWindows` for what vfox 1.1.0 cannot run on Windows), a retry and
-  `systemLinkFolder`; `systemUnsupported`: the plugins that cannot look, with
-  `systemLinkFolder`.
-- `systemSkipped`: what vfox leaves out, with why (`systemSkippedInstalled`,
-  `systemSkippedLinked`, `systemSkippedAlias` or vfox's sentence).
+- Where the installs have two or more sources, filter chips narrow them to one:
+  `systemAllSources`, then each source with its count, the most first; a source is called by its
+  name (`nvm`, `SDKMAN!`, `apt`, …), and `sourceSystem`, `sourceManual`, `sourceInstaller` and
+  `sourcePlugin` (what only the plugin found) in the language. With more than six sources, the first
+  five show (and the chosen one), and `systemMoreSources` / `systemFewerSources` unfolds the rest.
+- `systemFound`, with `systemSelectAll` / `systemSelectNone` over what is shown; where an install in
+  a shared folder shows, `systemSharedNote` says once why such folders are not linked.
+- One group for each SDK with installs, headed by the plugin, with `systemNotAdded` where it is not
+  added, and, as far as it applies, `systemAddAndLinkAll` (not added, two or more to link),
+  `systemAddPlugin` (not added, none to link) or `systemLinkAll` (added, two or more to link). On a
+  narrow page the header's button goes below its title.
+- Each install: its plugin and version (`systemUnknownVersion` where nothing says it), its folder,
+  sources and the plugin's note. One that can be linked has `detectLink` (added), which queues
+  `vfox link`, or `systemAddAndLink` (not added), which adds the plugin and then links (the snack bar
+  says `systemAdding`); a press selects it (its avatar turns into a check mark). One in a folder that
+  holds other programs, marked `systemSharedFolder`, is not linked: where the plugin is added,
+  `systemInstallWithVfox` opens the plugin's versions to download, searching that version.
+- While installs are selected, a floating toolbar at the foot of the page has `systemSelectNone` and
+  `systemLinkSelected`, which asks (`systemLinkTitle`, with the list, and `systemAddsPlugins` for the
+  plugins it adds first) and links them. A name that vfox cannot take (an installed version, a linked
+  one, an alias) opens the [link dialog](#choices-and-names) for a single link with the reason
+  (`linkProblem…`), the folder and another name, `<version>-<source>`; several take the next such
+  name by themselves.
+- `systemNothing` with `systemWhere` when there is nothing besides what vfox installed, with
+  `navAddPlugin` when there is no plugin.
+- `systemSuggestions`: each plugin that is not added whose commands are on the PATH and of which no
+  install was found, with the commands (`systemSuggestion`) and `systemAddPlugin`.
+- `systemFailed`: the plugins whose look failed, with the reason (`detectBrokenOnWindows` for what
+  vfox 1.1.0 cannot run on Windows), `systemLinkFolder` and a retry; `systemUnsupported`: the
+  plugins that cannot look, with `systemLinkFolder`.
+- `systemSkipped`: what vfox leaves out, with why (`systemSkippedInstalled`, `systemSkippedLinked`,
+  `systemSkippedAlias` or vfox's sentence).
 
 A vfox that is read only is not asked.
 
@@ -424,6 +438,9 @@ each install with its version, path and note and `detectLink`, which queues
 
 - On the page of a plugin with no installed version, under `detectTitle`, with a refresh
   button and, when nothing is found, `detectChooseFolder`.
+- Under `systemByOtherTools`, the installs of the plugin that other tools made and it does not
+  find itself (see [the SDKs of the system](#sdks-of-the-system)), also for a plugin that cannot
+  look; they link, or install their version with vfox, as there.
 - In the dialog `linkExistingTitle` of `toolchainLinkExisting`, which ends with
   `detectChooseFolder`.
 

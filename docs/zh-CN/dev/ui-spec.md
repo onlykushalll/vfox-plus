@@ -88,7 +88,7 @@ vfox 运行在电脑上和它的[运行环境](environments.md)中。页面一�
 - `overviewAttention`（待处理）：
   - 每个缺版本的[项目](#项目)一项：`overviewMissing`、缺少的版本（`golang 1.27.0, nodejs 22`；超过四个时写前三个与余数
     `+17`），安装能补上其中一些时带 `overviewInstall`（补齐）。点击打开该项目；
-  - 插件找到 vfox 尚未管理的[系统里的 SDK](#系统里的-sdk) 时：带数量的 `systemOverview` 与打开其页面的 `systemView`；
+  - 有 vfox 可以链接的[系统里的 SDK](#系统里的-sdk) 时：带数量的 `systemOverview` 与打开其页面的 `systemView`；
   - vfox 与已安装 SDK 的健康状况，来自 `vfox doctor --json`（见 [CLI 契约](vfox-cli-contract.md#健康别名与链接版本)）。
     第一次自动询问，任务结束时、点击页眉按钮时，以及桌面端窗口重新获得焦点且报告超过一分钟时再问。vfox 未被要求忽略的结果里最严重的五条各一项
     （先错误、再警告、再提示，同级按 vfox 的插件与版本顺序）：
@@ -145,20 +145,34 @@ Web 界面与手机端应用用同样的文字列出同样的终端，但没有 
 
 ## 系统里的 SDK
 
-环境里 vfox 安装的版本之外的 SDK：每个已添加插件找到的安装（`vfox link --detect`，不链接任何东西；见
-[CLI 契约](vfox-cli-contract.md#机器上的-sdk)），以及因为[档案](profiles.md)列出的命令在 PATH 上而可以添加的插件。页面
-`systemTitle` / `systemSubtitle` 由总览的 `systemView` 与工具链页眉的 `detect` 图标打开，带返回工具链的按钮、刷新按钮
-（插件查找时是加载指示器），选中 SDK 时有 `systemLinkSelected`。同时只有少数插件在查找；页面说明哪些在查
+环境里 vfox 安装的版本之外的 SDK，按 SDK 汇总：每个已添加插件找到的安装（`vfox link --detect`，不链接任何东西）、其他
+工具装在[档案](profiles.md#安装位置)所列位置的安装，以及未添加插件的命令（见
+[CLI 契约](vfox-cli-contract.md#机器上的-sdk)）。页面 `systemTitle` / `systemSubtitle` 由总览的 `systemView` 与工具链页眉的
+`detect` 图标打开，带返回工具链的按钮和刷新按钮（查找时是加载指示器）。同时只有少数插件在查找；页面说明哪些在查
 （`systemScanning…`），查完一个显示一个。
 
-- `systemFound`：vfox 能链接的每个 SDK：插件与版本、目录与插件说明，以及排队 `vfox link` 的 `detectLink`。点击选中（头像
-  变成勾号），`systemSelectAll` / `systemSelectNone` 全选或清除，`systemLinkSelected` 询问（`systemLinkTitle`，列出清单）后
-  逐个链接。vfox 用不了的名称（已安装版本、已链接版本、别名）会打开[链接对话框](#选择与名称)，带原因（`linkProblem…`）、
-  目录与名称 `<版本>-system`。
-- 插件什么也没找到时 `systemNone`，没有插件时 `systemNoPlugins` 配 `navAddPlugin`。
-- `systemSuggestions`：每个可添加的插件、找到的命令（`systemSuggestion`）与 `systemAddPlugin`。
-- `systemFailed`：查找失败的插件及原因（vfox 1.1.0 在 Windows 上无法运行时为 `detectBrokenOnWindows`）、重试与
-  `systemLinkFolder`；`systemUnsupported`：不能查找的插件与 `systemLinkFolder`。
+- 安装有两个及以上来源时，用筛选标签只看一个来源：`systemAllSources`，然后按数量从多到少列出每个来源及其数量；来源
+  以自己的名称显示（`nvm`、`SDKMAN!`、`apt` 等），`sourceSystem`、`sourceManual`、`sourceInstaller` 与 `sourcePlugin`
+  （只有插件发现的）按界面语言显示。超过六个来源时显示前五个（和选中的那个），`systemMoreSources` /
+  `systemFewerSources` 展开或收起其余。
+- `systemFound`，带对所显示内容的 `systemSelectAll` / `systemSelectNone`；显示了共用目录里的安装时，
+  `systemSharedNote` 说明一次为什么这类目录不链接。
+- 每个有安装的 SDK 一组，标题是插件名，未添加时带 `systemNotAdded`，并按情况带 `systemAddAndLinkAll`（未添加且有两个
+  及以上可链接）、`systemAddPlugin`（未添加且没有可链接的）或 `systemLinkAll`（已添加且有两个及以上可链接）。窄页面上
+  标题的按钮换到标题下方。
+- 每个安装：插件与版本（读不出版本时为 `systemUnknownVersion`）、目录、来源与插件说明。可链接的带 `detectLink`
+  （已添加，排队 `vfox link`）或 `systemAddAndLink`（未添加，先添加插件再链接，提示条显示 `systemAdding`）；点击选中
+  （头像变成勾号）。所在目录还装着其他程序的标有 `systemSharedFolder`，不链接：插件已添加时，`systemInstallWithVfox`
+  打开该插件可下载的版本并搜索这个版本。
+- 选中安装时，页面底部的浮动工具栏提供 `systemSelectNone` 与 `systemLinkSelected`；后者询问（`systemLinkTitle`，列出
+  清单，需要先添加的插件用 `systemAddsPlugins` 说明）后链接。vfox 用不了的名称（已安装版本、已链接版本、别名）：单个
+  链接时打开[链接对话框](#选择与名称)，带原因（`linkProblem…`）、目录和另一个名称 `<版本>-<来源>`；批量时自动改用下一个
+  这样的名称。
+- vfox 安装的版本之外什么也没有时 `systemNothing` 配 `systemWhere`，没有插件时带 `navAddPlugin`。
+- `systemSuggestions`：命令在 PATH 上、又没有发现任何安装的未添加插件，带命令（`systemSuggestion`）与
+  `systemAddPlugin`。
+- `systemFailed`：查找失败的插件及原因（vfox 1.1.0 在 Windows 上无法运行时为 `detectBrokenOnWindows`）、
+  `systemLinkFolder` 与重试；`systemUnsupported`：不能查找的插件与 `systemLinkFolder`。
 - `systemSkipped`：vfox 略过的安装及原因（`systemSkippedInstalled`、`systemSkippedLinked`、`systemSkippedAlias` 或
   vfox 的原话）。
 
@@ -266,6 +280,8 @@ fade through。完全没有插件时列表（此时是 `sdksEmptyTitle` 与它�
 排队 `vfox link <插件>@<版本> <路径>`；没有时 `detectNone`，插件说自己不能查找时 `detectUnsupported`。
 
 - 没有任何已安装版本的插件页面上，在 `detectTitle` 下，带刷新按钮，找不到时带 `detectChooseFolder`。
+- `systemByOtherTools` 下列出其他工具安装、插件自己没有发现的安装（见[系统里的 SDK](#系统里的-sdk)），不能查找的插件
+  也有；链接或用 vfox 安装该版本的方式同上。
 - `toolchainLinkExisting` 打开的对话框 `linkExistingTitle` 里，末尾是 `detectChooseFolder`。
 
 `detectChooseFolder`，以及不能查找安装的插件的 `toolchainLinkExisting`，打开[链接对话框](#选择与名称)。

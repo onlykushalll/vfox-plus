@@ -277,6 +277,32 @@ func (c *SystemController) Ensure() <-chan struct{} { return c.ensure(false) }
 // until the new looks end.
 func (c *SystemController) Rescan() <-chan struct{} { return c.ensure(true) }
 
+// EnsureInstalls looks, in the background, in the places that the profiles name
+// for what is not known yet, without running a plugin; RescanInstalls looks there
+// again. The results close once no look runs.
+func (c *SystemController) EnsureInstalls() <-chan struct{} { return c.ensureInstalls(false) }
+
+// RescanInstalls is EnsureInstalls for what was looked for already, too.
+func (c *SystemController) RescanInstalls() <-chan struct{} { return c.ensureInstalls(true) }
+
+func (c *SystemController) ensureInstalls(anew bool) <-chan struct{} {
+	if !c.ready() || c.IsDisposed() {
+		return closed()
+	}
+	c.mu.Lock()
+	if anew {
+		c.installs.wanted++
+		c.installs.again = c.installs.busy
+	}
+	changed := c.lookInstallsLocked()
+	idle := c.idleLocked()
+	c.mu.Unlock()
+	if changed {
+		c.NotifyListeners()
+	}
+	return idle
+}
+
 func (c *SystemController) ensure(anew bool) <-chan struct{} {
 	if !c.ready() || c.IsDisposed() {
 		return closed()

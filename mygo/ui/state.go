@@ -50,6 +50,11 @@ type pageStates struct {
 
 	// systemSelected are the SDKs of the system that are selected, by their key.
 	systemSelected map[string]bool
+	// systemSource is the source whose installs the page of the SDKs of the system
+	// shows, empty for all, and systemAllSources whether its filter shows every
+	// source.
+	systemSource     string
+	systemAllSources bool
 
 	configRequested  bool
 	configFields     map[string]*configField
@@ -96,7 +101,7 @@ func (a *App) resetEnvironmentPages() {
 	p.sdksQuery, p.sdksList = "", mui.ListState{}
 	a.shell.selectedProject = ""
 	p.pluginsRequested, p.pluginsQuery, p.pluginsFilter, p.pluginsList = false, "", "", mui.ListState{}
-	p.openShell, p.systemSelected = "", nil
+	p.openShell, p.systemSelected, p.systemSource, p.systemAllSources = "", nil, "", false
 	p.configRequested, p.configFields = false, nil
 	p.environmentReady, p.environmentText, p.environmentError = false, "", ""
 }

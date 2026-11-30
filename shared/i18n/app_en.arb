@@ -2500,7 +2500,7 @@
   "@systemTitle": {
     "description": "Title of the page of the SDKs that vfox does not manage yet."
   },
-  "systemSubtitle": "What the plugins find that vfox does not manage yet",
+  "systemSubtitle": "SDKs that other tools installed, which vfox can use where they are",
   "@systemSubtitle": {
     "description": "Subtitle of that page."
   },
@@ -2521,13 +2521,104 @@
   "@systemFound": {
     "description": "Header of the SDKs found."
   },
-  "systemNone": "The plugins find nothing that vfox does not manage.",
-  "@systemNone": {
-    "description": "Nothing was found."
+  "systemNothing": "No other SDKs found",
+  "@systemNothing": {
+    "description": "Nothing was found besides what vfox installed."
   },
-  "systemNoPlugins": "Add plugins to find the SDKs of this computer.",
-  "@systemNoPlugins": {
-    "description": "No plugin is added."
+  "systemWhere": "vfox+ looks where tools such as nvm, SDKMAN!, pyenv, Homebrew, apt and Scoop install SDKs, and asks the plugins.",
+  "@systemWhere": {
+    "description": "Where vfox+ looks for SDKs, when it found none."
+  },
+  "systemSourceFilter": "Filter by source",
+  "@systemSourceFilter": {
+    "description": "Names the chips that narrow the SDKs found to those of one source."
+  },
+  "systemAllSources": "All",
+  "@systemAllSources": {
+    "description": "The chip that shows the SDKs of every source."
+  },
+  "systemMoreSources": "{count} more",
+  "@systemMoreSources": {
+    "description": "Shows the sources that the filter folds away.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "systemFewerSources": "Fewer",
+  "@systemFewerSources": {
+    "description": "Folds the sources of the filter away again."
+  },
+  "systemNotAdded": "Plugin not added",
+  "@systemNotAdded": {
+    "description": "Next to the name of a plugin that is not added, above its SDKs."
+  },
+  "systemAddAndLink": "Add and link",
+  "@systemAddAndLink": {
+    "description": "Adds the plugin, then links the SDK."
+  },
+  "systemAddAndLinkAll": "Add and link all",
+  "@systemAddAndLinkAll": {
+    "description": "Adds the plugin, then links every SDK of it that is shown."
+  },
+  "systemLinkAll": "Link all",
+  "@systemLinkAll": {
+    "description": "Links every SDK of a plugin that is shown."
+  },
+  "systemUnknownVersion": "Unknown version",
+  "@systemUnknownVersion": {
+    "description": "An SDK whose version cannot be read."
+  },
+  "systemSharedFolder": "Shared folder",
+  "@systemSharedFolder": {
+    "description": "Marks an SDK in a folder such as /usr, which holds other programs."
+  },
+  "systemSharedNote": "Shared folders hold other programs too: install their versions with vfox instead of linking them.",
+  "@systemSharedNote": {
+    "description": "Why SDKs in shared folders are not linked."
+  },
+  "systemInstallWithVfox": "Install with vfox",
+  "@systemInstallWithVfox": {
+    "description": "Shows the versions that vfox can install of an SDK that it cannot link."
+  },
+  "systemAddsPlugins": "vfox+ adds these plugins first: {names}.",
+  "@systemAddsPlugins": {
+    "description": "In the question before linking, the plugins that are not added yet.",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "systemAdding": "Adding {name}, then linking it",
+  "@systemAdding": {
+    "description": "After asking to add a plugin and link its SDKs.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "systemByOtherTools": "Installed by other tools",
+  "@systemByOtherTools": {
+    "description": "On the page of a plugin, header of the SDKs that other tools installed."
+  },
+  "sourceSystem": "System",
+  "@sourceSystem": {
+    "description": "A source of SDKs: what the operating system installs."
+  },
+  "sourceManual": "Installed by hand",
+  "@sourceManual": {
+    "description": "A source of SDKs: folders that a person unpacked them in."
+  },
+  "sourceInstaller": "Installer",
+  "@sourceInstaller": {
+    "description": "A source of SDKs: the installers that their makers ship."
+  },
+  "sourcePlugin": "Plugin",
+  "@sourcePlugin": {
+    "description": "A source of SDKs: only the plugin of the SDK found it."
   },
   "systemSelect": "Select {name}",
   "@systemSelect": {

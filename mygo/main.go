@@ -78,6 +78,7 @@ func main() {
 		Catalog:       onlineProfiles(),
 		Discover:      discoverEnvironments(environment),
 		FindCommands:  findCommands(environment),
+		FindInstalls:  findInstalls(environment),
 		Shells:        findShells(environment),
 	})
 	// Other devices may connect once the user allows them in the settings, and the

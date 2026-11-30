@@ -32,6 +32,7 @@ import (
 	mui "github.com/egoist/mygo/ui"
 
 	"github.com/version-fox/vfox-plus/mygo/core/env"
+	"github.com/version-fox/vfox-plus/mygo/core/installs"
 	"github.com/version-fox/vfox-plus/mygo/core/profile"
 	"github.com/version-fox/vfox-plus/mygo/core/profile/profiletest"
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
@@ -193,6 +194,28 @@ type testApp struct {
 	// commands are the commands that are on the PATH of the machine of the application, for the plugins that could be
 	// added; none until a test sets them.
 	commands *atomic.Pointer[[]vfox.CommandPath]
+	// installs finds the SDKs of the machine of the application besides those of vfox; none until a test gives it a
+	// machine (useMachine).
+	installs *atomic.Pointer[findInstalls]
+}
+
+// findInstalls is state.WorkspaceOptions.FindInstalls.
+type findInstalls = func(string, map[string][]profile.InstallRule) (installs.Machine, []installs.Install, error)
+
+// useMachine gives the machine of the application the SDKs besides those of vfox of the fake machine of goos, which the
+// application finds from now on.
+func (ta *testApp) useMachine(goos string) {
+	ta.t.Helper()
+	root := ta.t.TempDir()
+	if err := fakemachine.Write(root, goos); err != nil {
+		ta.t.Fatal(err)
+	}
+	find := fakemachine.Finder(root, goos, env.LocalID)
+	ta.installs.Store(&find)
+	// The places that the profiles name are those of its operating system.
+	ta.app.model().Profiles.SetPlatform(profile.Platform{OS: goos, Arch: "amd64"})
+	// The application may have looked already.
+	ta.app.model().System.RescanInstalls()
 }
 
 // setAddresses says which addresses this computer has on the networks it is on. Two addresses of the ranges that are kept
@@ -220,6 +243,7 @@ func newTestAppAt(t *testing.T, home, goos string, runner *testsupport.FakeProce
 	environment := map[string]string{"HOME": home, "LANG": "en_US.UTF-8"}
 	shellsOf := testShells(goos)
 	var commands atomic.Pointer[[]vfox.CommandPath]
+	var found atomic.Pointer[findInstalls]
 	workspace := state.NewWorkspace(state.WorkspaceOptions{
 		Runner: runner, SettingsStore: store, Environment: environment, OS: goos, Profiles: profiletest.Registry(t, profile.CurrentPlatform()),
 		Locator:  vfox.NewVfoxLocator(map[string]string{}, func(path string) bool { return path == "/usr/bin/vfox" }),
@@ -237,7 +261,12 @@ func newTestAppAt(t *testing.T, home, goos string, runner *testsupport.FakeProce
 			}
 			return found, nil
 		},
-		FindInstalls: fakemachine.None,
+		FindInstalls: func(id string, rules map[string][]profile.InstallRule) (installs.Machine, []installs.Install, error) {
+			if find := found.Load(); find != nil {
+				return (*find)(id, rules)
+			}
+			return fakemachine.None(id, rules)
+		},
 	})
 	settingsDir := t.TempDir()
 	var addresses atomic.Pointer[[]string]
@@ -284,7 +313,7 @@ func newTestAppAt(t *testing.T, home, goos string, runner *testsupport.FakeProce
 	tester.SetPreferences(mui.Preferences{ReduceMotion: true, TextScale: 1})
 	return &testApp{
 		t: t, app: a, runner: runner, desktop: recording, tester: tester, web: web, settingsDir: settingsDir, addresses: &addresses,
-		shells: shellsOf, commands: &commands,
+		shells: shellsOf, commands: &commands, installs: &found,
 	}
 }
 

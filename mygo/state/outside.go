@@ -58,8 +58,9 @@ type OutsideInstall struct {
 	// installs.SourceName), and installs.SourcePlugin where only the plugin
 	// found it.
 	Sources []string
-	// Note is what the plugin says of it.
-	Note string
+	// Detected reports that the plugin finds it, and Note what it says of it.
+	Detected bool
+	Note     string
 	// Shared reports a folder that holds other programs besides the SDK, such as
 	// `/usr`, which is not to be linked.
 	Shared bool
@@ -151,14 +152,14 @@ func outsideSDKs(
 			})
 			if at < 0 {
 				sdk.Installs = append(sdk.Installs, OutsideInstall{
-					Version: install.Version, Name: install.Version, Path: install.Path, Sources: []string{installs.SourcePlugin}, Note: install.Note,
-					Shared: machine.Shared(install.Path),
+					Version: install.Version, Name: install.Version, Path: install.Path, Sources: []string{installs.SourcePlugin},
+					Detected: true, Note: install.Note, Shared: machine.Shared(install.Path),
 				})
 				continue
 			}
 			// The plugin knows the install: its name for it comes first.
 			one := &sdk.Installs[at]
-			one.Name, one.Note = install.Version, install.Note
+			one.Detected, one.Name, one.Note = true, install.Version, install.Note
 			if one.Version == "" {
 				one.Version = install.Version
 			}

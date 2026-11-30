@@ -141,3 +141,134 @@ func TestTheFindingsOfTheDoctorSayWhatCanBeDone(t *testing.T) {
 	ta.mustText("Reinstall flutter@3.47.7-x64?")
 	ta.mustText("vfox removes the copy that is there first: if the download fails, no version is left.")
 }
+
+// containing is how many texts on screen hold text.
+func (ta *testApp) containing(text string) int {
+	count := 0
+	for _, shown := range ta.texts() {
+		if strings.Contains(shown, text) {
+			count++
+		}
+	}
+	return count
+}
+
+func (ta *testApp) mustContain(text string) {
+	ta.t.Helper()
+	if ta.containing(text) == 0 {
+		ta.t.Fatalf("no text holding %q on screen; there is %q", text, ta.texts())
+	}
+}
+
+// openFound opens the SDKs of the system once the plugins have looked and the
+// places that other tools install them have been looked in.
+func (ta *testApp) openFound() {
+	ta.t.Helper()
+	ta.app.showSystem()
+	ta.until("what is found", func() bool {
+		snapshot := ta.app.model().System.Snapshot()
+		return ta.text("Ready to link") && !snapshot.Scanning && len(snapshot.Outside) > 0
+	})
+	ta.settle()
+}
+
+// machineApp is the application against a vfox whose plugins find SDKs of the
+// system, on a machine that other tools installed SDKs on.
+func machineApp(t *testing.T, runner *testsupport.FakeProcessRunner) *testApp {
+	t.Helper()
+	ta := newTestApp(t, runner, windowWidth, 900, settings.NewMemorySettingsStore(settings.DefaultSettings()))
+	ta.useMachine("linux")
+	ta.start()
+	return ta
+}
+
+// The SDKs that other tools installed are listed by SDK with their sources, which
+// narrow them: one of a plugin that is not added adds it and is linked, and one
+// in a folder of other programs offers to install its version with vfox.
+func TestTheSDKsOfOtherToolsAreListedBySDKAndLinked(t *testing.T) {
+	const gradle = "/home/u/.sdkman/candidates/gradle/8.11.1"
+	runner := testsupport.SystemRunner()
+	runner.On("add gradle", core.ProcessOutput{Stdout: "Added.\n"})
+	runner.On("link gradle@8.11.1 "+gradle, core.ProcessOutput{Stdout: "Linked.\n"})
+	runner.On("alias list gradle", core.ProcessOutput{})
+	ta := machineApp(t, runner)
+	ta.openFound()
+	for _, text := range []string{
+		"clang · Plugin not added", "/home/u/.sdkman/candidates/gradle/8.11.1 · SDKMAN!", "Gradle Wrapper", "nvm", "System",
+		"Shared folders hold other programs", "/usr · apt · Shared folder",
+	} {
+		ta.mustContain(text)
+	}
+	ta.snapshot("system-machine")
+	// The chip of a source narrows the SDKs to its; those of few are folded away.
+	if _, shown := ta.find(kit.RoleButton, "Gradle Wrapper 1"); shown {
+		t.Error("every source shows")
+	}
+	ta.reveal(kit.RoleButton, "SDKMAN! 7")
+	ta.button("SDKMAN! 7")
+	if ta.containing("nodejs 22.12.0") != 0 || ta.containing("gradle 8.11.1") == 0 {
+		t.Errorf("narrowed to SDKMAN!: %q", ta.texts())
+	}
+	ta.button("15 more")
+	ta.button("Gradle Wrapper 1")
+	if ta.containing("gradle 8.11.1") != 0 || ta.containing("gradle 8.10.2") == 0 {
+		t.Errorf("narrowed to the wrapper of Gradle: %q", ta.texts())
+	}
+	ta.button("Fewer")
+	// The chip chosen stays among those shown.
+	ta.button("Gradle Wrapper 1")
+	// An SDK of a plugin that is not added adds it first.
+	ta.app.pages.systemSelected = nil
+	name := "Select gradle 8.11.1, " + gradle + " · SDKMAN!"
+	ta.reveal(kit.RoleListItem, name)
+	ta.item(name)
+	// The toolbar at the foot of the page links what is selected, however far the
+	// list is scrolled.
+	ta.button("Link 1 selected")
+	ta.mustContain("vfox+ adds these plugins first: gradle.")
+	ta.mustContain("gradle@8.11.1 ← " + gradle)
+	ta.button("Link")
+	ta.until("the plugin and the link", func() bool { return ta.ran("add gradle") && ta.ran("link gradle@8.11.1 "+gradle) })
+	ta.settle()
+	// The version of an SDK in a folder of other programs is installed with vfox.
+	ta.reveal(kit.RoleButton, "Install with vfox")
+	ta.button("Install with vfox")
+	d := ta.app.pages.detail
+	if d == nil || d.name != "nodejs" || !d.browsing || d.controller.Query() != "18.19.1" {
+		t.Errorf("shows %+v", d)
+	}
+}
+
+// The page of a plugin lists the SDKs of other tools that the plugin does not
+// find itself.
+func TestThePageOfAPluginListsTheSDKsOfOtherTools(t *testing.T) {
+	const jdk = "/home/u/.sdkman/candidates/java/21.0.5-tem"
+	runner := testsupport.SystemRunner()
+	runner.On("link java@21.0.5-tem "+jdk, core.ProcessOutput{Stdout: "Linked.\n"})
+	runner.On("alias list java", core.ProcessOutput{})
+	ta := machineApp(t, runner)
+	ta.openPlugin("java")
+	ta.addMore("Link one on this computer…")
+	ta.until("the SDKs of other tools", func() bool { return ta.text("Installed by other tools") })
+	ta.settle()
+	ta.mustContain("java 21.0.5-tem")
+	ta.mustContain(jdk + " · SDKMAN!")
+	// What the plugin finds is not listed twice.
+	if count := ta.containing("/opt/jdk-21"); count != 1 {
+		t.Errorf("/opt/jdk-21 shows %d times", count)
+	}
+	ta.snapshot("detected-others")
+	ta.reveal(kit.RoleButton, "Link")
+}
+
+// A machine without SDKs besides those of vfox says where it looks.
+func TestAMachineWithoutOtherSDKsSaysWhereItLooks(t *testing.T) {
+	runner := testsupport.NewFakeProcessRunner().
+		On("--version", testsupport.FixtureOutput("version", 0)).On("list", core.ProcessOutput{Stdout: "All installed sdk versions\n"}).
+		On("current", core.ProcessOutput{})
+	ta := systemApp(t, runner)
+	ta.app.showSystem()
+	ta.until("what is found", func() bool { return !ta.app.model().System.Snapshot().Scanning && ta.text("No other SDKs found") })
+	ta.mustContain("nvm, SDKMAN!, pyenv, Homebrew, apt and Scoop")
+	ta.mustText("Add plugin")
+}

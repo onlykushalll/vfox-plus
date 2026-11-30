@@ -168,6 +168,9 @@ type censusScene struct {
 	// official gives the machine every official plugin with several versions, and its projects (testsupport.OfficialRunner,
 	// officialProjects).
 	official bool
+	// machine gives the machine the SDKs that other tools installed on the fake machine of its operating system
+	// (fakemachine).
+	machine bool
 	// tall says that the page is taller than the windows of the census are, as the settings are in the narrowest, and the lists of
 	// the plugins and of the distributions of Java: it is drawn in a window as tall as it is (censusWindow.heightFor), so that what
 	// it has below the fold is drawn and counted, too.
@@ -260,6 +263,38 @@ var censusScenes = []censusScene{
 		ta.reveal(kit.RoleButton, "Link 2 selected")
 		ta.button("Link 2 selected")
 	}},
+	// The SDKs that other tools installed, of plugins that are added and of those that are not, narrowed to one of their
+	// sources, linked together, and on the page of one plugin.
+	{name: "system-machine", system: true, machine: true, endless: true, toEnd: true, reach: func(ta *testApp) { ta.openFound() }},
+	{name: "system-machine-windows", goos: "windows", system: true, machine: true, endless: true, toEnd: true, reach: func(ta *testApp) { ta.openFound() }},
+	{name: "system-machine-source", system: true, machine: true, tall: true, reach: func(ta *testApp) {
+		ta.openFound()
+		ta.reveal(kit.RoleButton, "15 more")
+		ta.button("15 more")
+		ta.reveal(kit.RoleButton, "SDKMAN! 7")
+		ta.button("SDKMAN! 7")
+	}},
+	{name: "system-machine-selected", system: true, machine: true, modal: true, reach: func(ta *testApp) {
+		ta.openFound()
+		ta.reveal(kit.RoleButton, "Select all")
+		ta.button("Select all")
+		ta.reveal(kit.RoleButton, "Link 34 selected")
+		ta.button("Link 34 selected")
+	}},
+	{name: "system-nothing", reach: func(ta *testApp) {
+		for _, plugin := range []string{"maven", "mvn2", "nodejs"} {
+			ta.runner.On("link --detect "+plugin, core.ProcessOutput{Stdout: "No new " + plugin + " installations found.\n"})
+		}
+		ta.app.showSystem()
+		ta.until("what the plugins find", func() bool { return !ta.app.model().System.Snapshot().Scanning })
+		ta.settle()
+	}},
+	{name: "detected-others", system: true, machine: true, modal: true, reach: func(ta *testApp) {
+		ta.openPlugin("java")
+		ta.addMore("Link one on this computer…")
+		ta.until("the SDKs of other tools", func() bool { return ta.text("Installed by other tools") })
+		ta.settle()
+	}},
 	{name: "finding-drift", system: true, modal: true, reach: func(ta *testApp) {
 		ta.until("the report", func() bool { return ta.app.model().Doctor.HasValue() })
 		ta.settle()
@@ -298,7 +333,7 @@ var censusScenes = []censusScene{
 		})
 		ta.settle()
 	}},
-	{name: "official-system", official: true, tall: true, reach: func(ta *testApp) {
+	{name: "official-system", official: true, machine: true, endless: true, toEnd: true, reach: func(ta *testApp) {
 		ta.officialReady()
 		ta.app.showSystem()
 		ta.until("what the plugins find", func() bool { return !ta.app.model().System.Snapshot().Scanning })
@@ -614,6 +649,9 @@ func censusApp(t *testing.T, scene censusScene, window censusWindow) *testApp {
 	ta := newTestAppOn(t, goos, runner, window.width, window.height, settings.NewMemorySettingsStore(preferences), places...)
 	ta.endless = scene.endless
 	ta.setAddresses(censusAddresses...)
+	if scene.machine {
+		ta.useMachine(goos)
+	}
 	if scene.system {
 		ta.commands.Store(&[]vfox.CommandPath{{Name: "clang", Path: "/usr/bin/clang"}, {Name: "cmake", Path: "/usr/bin/cmake"}})
 	}

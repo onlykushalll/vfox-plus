@@ -21,6 +21,7 @@ import (
 
 	mui "github.com/egoist/mygo/ui"
 
+	"github.com/version-fox/vfox-plus/mygo/core/installs"
 	"github.com/version-fox/vfox-plus/mygo/core/profile"
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
 	"github.com/version-fox/vfox-plus/mygo/state"
@@ -68,33 +69,79 @@ func (a *App) availableActions(k kit.Ctx, d *detailState) {
 	})
 }
 
-// detectedSection lists the SDKs on the machine that the plugin finds and vfox
-// can link, for a plugin that can look.
+// detectedSection lists the SDKs on the machine that vfox can link: those that
+// the plugin finds, where it can look, and those that the profiles find where
+// other tools install them.
 func (a *App) detectedSection(k kit.Ctx, d *detailState) {
 	controller := d.controller
 	// What the plugin can do is known once its files are.
-	if _, known := controller.Files.Value(); !known || !controller.CanDetect() || d.model.Vfox.Availability() != state.VfoxReady {
+	if _, known := controller.Files.Value(); !known || d.model.Vfox.Availability() != state.VfoxReady {
+		return
+	}
+	d.model.System.EnsureInstalls()
+	others := a.otherInstalls(d)
+	canDetect := controller.CanDetect()
+	if !canDetect && len(others) == 0 {
 		return
 	}
 	detected := controller.Detected
-	if !detected.HasValue() && detected.Error() == nil && !detected.IsLoading() {
+	if canDetect && !detected.HasValue() && detected.Error() == nil && !detected.IsLoading() {
 		detected.EnsureLoaded()
 	}
 	mui.Column(k.Context).Padding(0, gapXL, 0, gapXL).Children(func() {
 		kit.GroupHeader(k, a.T("detectTitle"), func() {
 			kit.IconButton(k, kit.IconButtonSpec{
-				ID: "detect-again", Icon: "refresh", Tooltip: a.T("actionRefresh"), Disabled: detected.IsLoading(),
-				OnClick: func() { detected.Load() },
+				ID: "detect-again", Icon: "refresh", Tooltip: a.T("actionRefresh"), Disabled: canDetect && detected.IsLoading(),
+				OnClick: func() {
+					if canDetect {
+						detected.Load()
+					}
+					d.model.System.RescanInstalls()
+				},
 			})
 		})
-		a.detectedList(k, d, nil)
+		if canDetect {
+			a.detectedList(k, d, nil, len(others) > 0)
+		}
+		a.otherList(k, d, others, nil)
 		a.skippedList(k, d)
 	})
 }
 
+// otherInstalls are the installs besides those of vfox of the plugin that it does
+// not find itself.
+func (a *App) otherInstalls(d *detailState) []foundSDK {
+	var others []foundSDK
+	for _, sdk := range d.model.System.Snapshot().Outside {
+		if sdk.Plugin != d.name || !sdk.Added {
+			continue
+		}
+		for _, install := range sdk.Installs {
+			if !install.Detected {
+				others = append(others, foundSDK{plugin: sdk.Plugin, added: true, install: install})
+			}
+		}
+	}
+	return others
+}
+
+// otherList lists installs that the plugin does not find itself, each with what
+// links it; chosen runs after one was.
+func (a *App) otherList(k kit.Ctx, d *detailState, others []foundSDK, chosen func()) {
+	if len(others) == 0 {
+		return
+	}
+	kit.GroupHeader(k, a.T("systemByOtherTools"), nil)
+	items := make([]kit.ListItemSpec, len(others))
+	for i, f := range others {
+		items[i] = a.installItem(k, d.model, f, false, false, chosen)
+	}
+	kit.ListGroup(k, items...)
+}
+
 // detectedList is what the plugin found: each can be linked; chosen runs after
-// one was.
-func (a *App) detectedList(k kit.Ctx, d *detailState, chosen func()) {
+// one was. Where others were found besides, it says nothing of finding nothing.
+func (a *App) detectedList(k kit.Ctx, d *detailState, chosen func(), others bool) {
 	cs := k.Colors()
 	detected := d.controller.Detected
 	found, known := detected.Value()
@@ -106,6 +153,7 @@ func (a *App) detectedList(k kit.Ctx, d *detailState, chosen func()) {
 		})
 	case !known:
 		kit.Label(k, a.vfoxDetectError(detected.Error()), kit.Type(kit.BodyMedium), cs.Error, kit.Breakable()).Padding(gapS, gapL)
+	case len(found) == 0 && others:
 	case len(found) == 0:
 		mui.Row(k.Context).Wrap().Gap(gapM).GapY(gapS).AlignItems(mui.Center).Padding(gapS, gapL).Children(func() {
 			kit.Label(k, a.T("detectNone"), kit.Type(kit.BodyMedium), cs.OnSurfaceVariant)
@@ -134,7 +182,7 @@ func (a *App) detectedList(k kit.Ctx, d *detailState, chosen func()) {
 								if chosen != nil {
 									chosen()
 								}
-								a.linkOne(d.model, foundSDK{plugin: d.name, version: install.Version, path: install.Path, note: install.Note})
+								a.linkOne(d.model, detectedSDK(d.name, install))
 							},
 						})
 					},
@@ -142,6 +190,14 @@ func (a *App) detectedList(k kit.Ctx, d *detailState, chosen func()) {
 			}
 		})
 	}
+}
+
+// detectedSDK is what the plugin that is added as name found.
+func detectedSDK(name string, install vfox.DetectedInstall) foundSDK {
+	return foundSDK{plugin: name, added: true, install: state.OutsideInstall{
+		Version: install.Version, Name: install.Version, Path: install.Path, Sources: []string{installs.SourcePlugin},
+		Detected: true, Note: install.Note,
+	}}
 }
 
 // skippedList lists what the plugin finds and vfox leaves out, with why.
@@ -162,16 +218,22 @@ func (a *App) skippedList(k kit.Ctx, d *detailState) {
 // plugin finds, or the folder that the person chooses, which is all that there is
 // for a plugin that cannot look.
 func (a *App) askLinkExisting(d *detailState) {
-	if !d.controller.CanDetect() || d.model.Vfox.Availability() != state.VfoxReady {
+	if d.model.Vfox.Availability() != state.VfoxReady || !d.controller.CanDetect() && len(a.otherInstalls(d)) == 0 {
 		a.askLinkPath(d.name)
 		return
 	}
-	d.controller.Detected.Load()
+	if d.controller.CanDetect() {
+		d.controller.Detected.Load()
+	}
 	a.env.ShowDialog("link-existing", func(k kit.Ctx, closeDialog func()) kit.DialogSpec {
 		return kit.DialogSpec{
 			Icon: "link", Title: a.T("linkExistingTitle", "name", d.name), MaxWidth: 560,
 			Content: func() {
-				a.detectedList(k, d, closeDialog)
+				others := a.otherInstalls(d)
+				if d.controller.CanDetect() {
+					a.detectedList(k, d, closeDialog, len(others) > 0)
+				}
+				a.otherList(k, d, others, closeDialog)
 				a.skippedList(k, d)
 				// The folder of an install that the plugin did not find is the last of
 				// the choices, where a window that is short scrolls to it.
