@@ -17,16 +17,19 @@
 # job starts the end-to-end build of the desktop application, pairs the emulator with it through
 # the address 10.0.2.2 (the one at which the emulator reaches this runner), and drives the paired
 # session the way a person does: the pairing link comes in through the deep link, the tabs are
-# visited with screenshots, and the app's log is checked for errors. It measures the memory of the
-# app cold (the median of five starts) and paired, for memory.yml (vfxtool measure-apk), and it presses
-# the key back with the dialog of the pairing open, which must close the dialog and leave the app in
-# front (--check-back-key: nothing but an emulator sees an app leave), and reads what the field of the
+# visited with screenshots, and the app's log is checked for errors. It does this twice, each time
+# with the app installed anew and against a computer of its own: the desktop application against the
+# fake vfox, which shared/scripts/phone-desktop.sh starts. The first run measures the memory of the
+# app cold (the median of five starts) and paired, for memory.yml (vfxtool measure-apk), against a
+# machine that has Node.js, Java and Flutter installed, and plugins to offer, and it presses the key
+# back with the dialog of the pairing open, which must close the dialog and leave the app in front
+# (--check-back-key: nothing but an emulator sees an app leave), and reads what the field of the
 # pairing link asks of the keyboard, which must be the keyboard of addresses with no capitalization and
-# no corrections (--check-input-type: nothing but an emulator sees what a keyboard is told). The desktop
-# application it pairs with runs against the fake vfox (a machine that has Node.js, Java and Flutter
-# installed, and plugins to offer), so the tabs show what a person has, and the same run takes the
-# pictures of the user guide (the phone-pictures artifact: raw/ as they came, framed/ without the
-# status bar of the emulator; docs/en/dev/contributing.md#screenshots). The signing job rehearses what
+# no corrections (--check-input-type: nothing but an emulator sees what a keyboard is told). The second
+# one takes the pictures of the user guide (the phone-pictures artifact: raw/ as they came, framed/
+# without the status bar of the emulator; docs/en/dev/contributing.md#screenshots) against a machine
+# that has every official plugin installed in several versions, with projects that use them, so that
+# the tabs show what a person has. The signing job rehearses what
 # release.yml does to the APK after the approval, on a Windows runner as the release does and with
 # the same script (shared/scripts/sign-apk.ps1), with a key that is made for the run and is no one's:
 # the release is started by hand from main, the release key is in an environment that only main and
@@ -157,27 +160,12 @@ jobs:
         run: '"$RUNNER_TEMP/vfxtool" prepare --root mygo'
       - name: Build the end-to-end desktop application
         run: '"$RUNNER_TEMP/vfxtool" build --e2e --root mygo "$RUNNER_TEMP/vfox-plus-e2e"'
-      - name: Start the desktop application in a virtual display
-        # The end-to-end build writes its loopback link to the file when it starts, and lists
-        # 10.0.2.2 as an address of this computer (VFOX_PLUS_E2E_ADDRESSES), so that the link of
-        # the phone names the address at which the emulator reaches this runner. It runs against the
-        # fake vfox, as the pictures of the documentation are taken (docs/en/dev/contributing.md): a
-        # copy of vfxtool named vfox is first on the PATH, and acts as vfox with the fixtures, as a
-        # machine that has Node.js, Java and Flutter installed (VFOX_PLUS_FAKE_INVENTORY=profiles),
-        # with its two projects (vfxtool demo-projects). Its home is a
-        # directory of its own. It runs until the last step of the job stops it.
-        run: |
-          set -eu
-          home="$RUNNER_TEMP/phone-e2e/home"
-          mkdir -p "$home/bin" "$home/run" "$home/.config/vfox-plus"
-          chmod 700 "$home/run"
-          cp "$RUNNER_TEMP/vfxtool" "$home/bin/vfox"
-          "$RUNNER_TEMP/vfxtool" demo-projects --machine profiles /tmp/vfox-plus-demo "$home/.config/vfox-plus/settings.json"
-          HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_RUNTIME_DIR="$home/run" PATH="$home/bin:$PATH" NO_COLOR=1 \
-            VFOX_PLUS_FIXTURES="$PWD/shared/fixtures/vfox-1.1.0" VFOX_PLUS_FAKE_INVENTORY=profiles \
-            VFOX_PLUS_E2E_ADDRESSES=10.0.2.2 VFOX_PLUS_E2E_LINK="$RUNNER_TEMP/phone-e2e/loopback-link.txt" \
-            setsid xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- "$RUNNER_TEMP/vfox-plus-e2e" \
-            > "$RUNNER_TEMP/phone-e2e/desktop.log" 2>&1 < /dev/null &
+      - name: Start the computer of the memory run
+        # The desktop application against the fake vfox, as a machine that has Node.js, Java and
+        # Flutter installed, with two projects: the computer that the memory of the app is measured
+        # against, which stays the same whatever the pictures show. The emulator step stops it to
+        # start the computer of the pictures.
+        run: shared/scripts/phone-desktop.sh profiles
       - name: Download the APK
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -210,15 +198,24 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          # One line: the runner executes the script line by line, each in its own shell. The link is
-          # asked for at the last moment, because a pairing link lasts five minutes, and the emulator
-          # takes minutes to boot. The memory of the first screen goes to memory-android (the one line
-          # memory.txt the report reads: the median of five cold starts, because one start of an
-          # emulator reads anything from 29 to 49 MB of PSS, and the five readings and the whole report
-          # of each are beside it), the paired one to memory-paired.txt beside memory.txt (the evidence
-          # step copies it into phone-e2e-android), the screenshots of the tabs to shots, and the pictures
-          # of the user guide to phone-pictures/raw. The link goes to a file of its own: a secret, never printed.
-          script: ${{ runner.temp }}/vfxtool phone-link --loopback-link-file ${{ runner.temp }}/phone-e2e/loopback-link.txt --host 10.0.2.2 --output ${{ runner.temp }}/phone-e2e/pairing-link.txt --wait 180 && ${{ runner.temp }}/vfxtool measure-apk --apk ${{ env.APK }} --output ${{ runner.temp }}/memory-android --cold-runs 5 --screenshot ${{ runner.temp }}/screenshot-android.png --pair-link-file ${{ runner.temp }}/phone-e2e/pairing-link.txt --shots ${{ runner.temp }}/phone-e2e/shots --check-back-key --check-input-type --pictures ${{ runner.temp }}/phone-pictures/raw
+          # The runner executes the script line by line, each in its own shell, and stops at the first
+          # line that fails. A run asks for its link at the last moment, because a pairing link lasts
+          # five minutes, and the emulator takes minutes to boot; the link goes to a file of its own:
+          # a secret, never printed.
+          # The first line is the memory run, against the computer that the job started. The memory of
+          # the first screen goes to memory-android (the one line memory.txt the report reads: the
+          # median of five cold starts, because one start of an emulator reads anything from 29 to 49
+          # MB of PSS, and the five readings and the whole report of each are beside it), the paired
+          # one to memory-paired.txt beside memory.txt (the evidence step copies it into
+          # phone-e2e-android), and the screenshots of the tabs to shots.
+          # Then the app is uninstalled, so that the second run pairs it anew, the computer of the
+          # pictures takes the place of the first one, and the last line takes the pictures of the
+          # user guide into phone-pictures/raw. Its memory is not read by anything.
+          script: |
+            ${{ runner.temp }}/vfxtool phone-link --loopback-link-file ${{ runner.temp }}/phone-e2e/profiles/loopback-link.txt --host 10.0.2.2 --output ${{ runner.temp }}/phone-e2e/profiles/pairing-link.txt --wait 180 && ${{ runner.temp }}/vfxtool measure-apk --apk ${{ env.APK }} --output ${{ runner.temp }}/memory-android --cold-runs 5 --screenshot ${{ runner.temp }}/screenshot-android.png --pair-link-file ${{ runner.temp }}/phone-e2e/profiles/pairing-link.txt --shots ${{ runner.temp }}/phone-e2e/shots --check-back-key --check-input-type
+            adb uninstall dev.vfox.vfoxplus
+            shared/scripts/phone-desktop.sh official
+            ${{ runner.temp }}/vfxtool phone-link --loopback-link-file ${{ runner.temp }}/phone-e2e/official/loopback-link.txt --host 10.0.2.2 --output ${{ runner.temp }}/phone-e2e/official/pairing-link.txt --wait 180 && ${{ runner.temp }}/vfxtool measure-apk --apk ${{ env.APK }} --output ${{ runner.temp }}/phone-e2e/official/memory --pair-link-file ${{ runner.temp }}/phone-e2e/official/pairing-link.txt --shots ${{ runner.temp }}/phone-e2e/official/shots --pictures ${{ runner.temp }}/phone-pictures/raw
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: memory-android
@@ -233,20 +230,22 @@ jobs:
           overwrite: true
       - name: Look at the server of the desktop application
         # What the emulator reaches at 10.0.2.2 is the loopback interface of this computer, at the port
-        # of the pairing link. The step says whether the application listens at that port and completes
-        # a TLS handshake there, and it prints the port only: the link is a secret, so a link without a
-        # port is not printed either.
+        # of the pairing link of the last computer that was paired with, which is the one that still
+        # runs. The step says whether it listens at that port and completes a TLS handshake there, and
+        # it prints the port only: the link is a secret, so a link without a port is not printed either.
         if: always()
         run: |
           mkdir -p "$RUNNER_TEMP/phone-e2e"
           {
-            link="$RUNNER_TEMP/phone-e2e/pairing-link.txt"
+            computer=official
+            [ -s "$RUNNER_TEMP/phone-e2e/$computer/pairing-link.txt" ] || computer=profiles
+            link="$RUNNER_TEMP/phone-e2e/$computer/pairing-link.txt"
             if [ -s "$link" ]; then
               port="$(sed -E 's#^https://[^:/]+:([0-9]+)/.*#\1#' "$link")"
               case "$port" in
-                ''|*[!0-9]*) echo "the pairing link names no port" ;;
+                ''|*[!0-9]*) echo "the pairing link of the $computer computer names no port" ;;
                 *)
-                  echo "the pairing link names port $port"
+                  echo "the pairing link of the $computer computer names port $port"
                   ss -ltn | grep ":$port " || echo "nothing listens at port $port"
                   openssl s_client -connect "127.0.0.1:$port" -brief </dev/null 2>&1 | head -n 12 || true
                   ;;
@@ -260,7 +259,11 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/evidence"
           cp -r "$RUNNER_TEMP/phone-e2e/shots" "$RUNNER_TEMP/evidence/" 2>/dev/null || true
-          cp "$RUNNER_TEMP/phone-e2e/desktop.log" "$RUNNER_TEMP/phone-e2e/desktop-listening.txt" "$RUNNER_TEMP/evidence/" 2>/dev/null || true
+          cp -r "$RUNNER_TEMP/phone-e2e/official/shots" "$RUNNER_TEMP/evidence/shots-of-the-pictures" 2>/dev/null || true
+          for computer in profiles official; do
+            cp "$RUNNER_TEMP/phone-e2e/$computer/desktop.log" "$RUNNER_TEMP/evidence/desktop-$computer.log" 2>/dev/null || true
+          done
+          cp "$RUNNER_TEMP/phone-e2e/desktop-listening.txt" "$RUNNER_TEMP/evidence/" 2>/dev/null || true
           cp "$RUNNER_TEMP/memory-android/memory-paired.txt" "$RUNNER_TEMP/evidence/" 2>/dev/null || true
           # The five readings of the cold starts and the whole report of `dumpsys meminfo` of each, which say
           # what moved when two runs differ (the category of memory), where the line says only that it did.
@@ -269,7 +272,8 @@ jobs:
         if: always()
         with:
           # The screens of the tabs, their dumps of the accessibility tree, the log of the app, the
-          # log of the desktop application, and the readings of the memory. The pairing link is not among them.
+          # logs of the desktop application, and the readings of the memory, of both runs (the
+          # screens and dumps of the pictures too). The pairing links are not among them.
           name: phone-e2e-android
           path: ${{ runner.temp }}/evidence/*
           if-no-files-found: warn

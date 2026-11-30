@@ -31,7 +31,8 @@
 // With --pictures it takes the pictures of the user guide on the way, in the same session (see
 // pictures.go): the pairing page in both themes, the dialog of the trust, the four tabs, the page of an
 // SDK, the dialog that adds a plugin, the overview in the dark theme and the list of tasks, in a
-// directory of their own.
+// directory of their own. CI takes them in a run of their own, against a computer of their own, so that the
+// computer that the memory is measured against stays the same whatever the pictures show.
 //
 // With --check-back-key it presses the key back with the dialog of the pairing open, before the pairing, and fails when
 // the dialog stays open or the app is taken out of the front (see backKeepsTheApp). With --check-input-type it reads what the
@@ -444,8 +445,11 @@ func (s *session) paired(c config, pkg string) (err error) {
 			return err
 		}
 		s.keepDump(c.shots, "tab-"+t.name, shot)
-		if err := s.picture(c, "android-"+t.name); err != nil {
-			return err
+		// The picture of the overview, which is scrolled to what is in use, comes with the others after the measurement.
+		if name := "android-" + t.name; name != overviewPicture {
+			if err := s.picture(c, name); err != nil {
+				return err
+			}
 		}
 	}
 	pss, rss, report, err := s.readMeminfo(pkg, "the paired session")

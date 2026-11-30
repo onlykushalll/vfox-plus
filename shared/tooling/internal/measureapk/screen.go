@@ -139,6 +139,24 @@ func aboveBar(elements []element, pattern, bar *regexp.Regexp) (element, bool) {
 	return lowestClickable(shown, pattern)
 }
 
+// highest returns the element whose label matches pattern and whose middle is highest on the screen, clickable or not, and
+// whether there is one. An element that is scrolled out above the screen is the highest of all; one without a size is none.
+func highest(elements []element, pattern *regexp.Regexp) (element, bool) {
+	var best element
+	found := false
+	for _, e := range elements {
+		if e.right <= e.left || e.bottom <= e.top || !pattern.MatchString(strings.TrimSpace(e.label)) {
+			continue
+		}
+		if _, y := e.center(); !found {
+			best, found = e, true
+		} else if _, by := best.center(); y < by {
+			best = e
+		}
+	}
+	return best, found
+}
+
 // lowestLabelled returns the element whose label matches pattern and which is lowest on the screen, clickable or not, and whether
 // there is one. The label of a text field is such an element: the field is not clickable by the tree, and a tap on its label is a tap
 // on the field.

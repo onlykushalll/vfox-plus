@@ -17,17 +17,18 @@ package measureapk
 // The pictures of the user guide of the phone app (docs/en/user/android.md), taken in the paired
 // session of the emulator job by the steps of a person, so that the guide shows what the app is and
 // not what a drawing of it was: the pairing page in the light theme and in the dark one, the dialog
-// that asks to trust the computer, the four tabs, the page of an SDK, the dialog that adds a plugin,
-// the overview in the dark theme and the list of tasks.
+// that asks to trust the computer, the four tabs (the overview scrolled to the map of what is in use),
+// the page of an SDK, the dialog that adds a plugin, the overview in the dark theme and the list of tasks.
 //
-// The computer is the end-to-end build of the desktop application against the fake vfox, which has
-// SDKs installed and plugins to offer, so the pictures show what a person who uses the app has. The app
-// is in English, which both guides use, and the pictures are of the screen as it comes, 1080 by 2400, with
-// the status bar of the emulator: the real time, and what the system draws there, which is not the same
-// from one run to the next (the demo mode of Android, which would fix it, throws a NullPointerException in
-// System UI at every `enter` and `exit` of the image of CI, and leaves some of what listens to it out of
-// the demo mode, at random). `vfxtool frame-phone --top` cuts the status bar off when it gives the pictures
-// the shape of a phone display, so that what the guide shows is the app.
+// The computer is the end-to-end build of the desktop application against the fake vfox, as a machine that
+// has every official plugin installed in several versions and projects that use them, so the pictures show
+// what a person who uses the app has. The app is in English, which both guides use, and the pictures are of
+// the screen as it comes, 1080 by 2400, with the status bar of the emulator: the real time, and what the
+// system draws there, which is not the same from one run to the next (the demo mode of Android, which would
+// fix it, throws a NullPointerException in System UI at every `enter` and `exit` of the image of CI, and
+// leaves some of what listens to it out of the demo mode, at random). `vfxtool frame-phone --top` cuts the
+// status bar off when it gives the pictures the shape of a phone display, so that what the guide shows is the
+// app.
 
 import (
 	"bytes"
@@ -39,12 +40,14 @@ import (
 	"time"
 )
 
-// The names of the pictures that are not of a tab (those are "android-" and the name of the tab). The
-// guides link them: docs/en/dev/contributing.md lists them all.
+// The names of the pictures that are not of a tab (those are "android-" and the name of the tab; the one of
+// the overview is taken apart, after the others). The guides link them: docs/en/dev/contributing.md lists
+// them all.
 const (
 	pairingPicture      = "android-pairing"
 	darkPairingPicture  = "android-dark-pairing"
 	trustPicture        = "android-trust"
+	overviewPicture     = "android-overview"
 	sdkPicture          = "android-sdk"
 	addPluginPicture    = "android-add-plugin"
 	darkOverviewPicture = "android-dark-overview"
@@ -62,12 +65,19 @@ var (
 	registryLabel  = regexp.MustCompile(`^(Add plugin|添加插件)$`)
 	addPluginLabel = regexp.MustCompile(`^(Add from source|从来源添加)$`)
 	cancelLabel    = regexp.MustCompile(`^(Cancel|取消)$`)
+	// inUseLabel is the title of the part of the overview that shows what is in use, over its map.
+	inUseLabel = regexp.MustCompile(`^(In use|在用版本)$`)
+	// installLabel is the button of the overview that installs what a project misses, and installTaskLabel and
+	// updateTaskLabel the tasks that it and the page of the SDK make, as the lists of tasks name them.
+	installLabel     = regexp.MustCompile(`^(Install|补齐)$`)
+	installTaskLabel = regexp.MustCompile(`^(Install|安装) \S+@`)
+	updateTaskLabel  = regexp.MustCompile(`^(Update|更新) nodejs\b`)
 	// allTasksLabel is the button of the overview that opens the list of tasks.
 	allTasksLabel = regexp.MustCompile(`^(All tasks|全部任务)$`)
 )
 
-// control is what the pictures tap, or wait for as what a tap opens: what its label matches, what it is, which an error
-// says, and the name that a screen without it is kept under, as name-not-found.
+// control is what the pictures tap, scroll to, or wait for as what a tap does: what its label matches, what it is, which
+// an error says, and the name that a screen without it is kept under, as name-not-found.
 type control struct {
 	label      *regexp.Regexp
 	what, name string
@@ -79,6 +89,24 @@ var (
 	registryButton  = control{registryLabel, "button that opens the registry", "registry"}
 	addPluginButton = control{addPluginLabel, "button that adds a plugin", "add-plugin"}
 	addPluginDialog = control{cancelLabel, "dialog that adds a plugin", "add-plugin-dialog"}
+	inUse           = control{inUseLabel, "title of what is in use", "in-use"}
+	installButton   = control{installLabel, "button that installs what a project misses", "install"}
+	installTask     = control{installTaskLabel, "task that installs a version", "install-task"}
+	updateTask      = control{updateTaskLabel, "task that updates the plugin", "update-task"}
+)
+
+// rows are rows of a screen of the pictures, 1080 by 2400, that an element is scrolled into: its middle is from top
+// to bottom.
+type rows struct{ top, bottom int }
+
+var (
+	// inUseRows put the title of what is in use at the head of the overview, under the title of the page, so that the
+	// map under it is whole above the bar of the tabs.
+	inUseRows = rows{450, 650}
+	// installRows are those that the overview scrolls, between the title of the page and the bar of the tabs.
+	installRows = rows{450, 1900}
+	// sdkRows are those that the toolchain scrolls, under its search field and above the bar of the tabs.
+	sdkRows = rows{850, 1900}
 )
 
 // keyBack is the key of Android that goes back.
@@ -98,8 +126,8 @@ const (
 	// dialogAttempts how many times the tool tries to close a dialog.
 	pictureAttempts = 3
 	dialogAttempts  = 3
-	// openAgain is how long after a tap the screen may still show what was tapped before it is tapped again, and
-	// openAttempts how many times a tap that opens a page or a dialog is made.
+	// openAgain is how long after a tap what it does may take to show before the tap is made again, and openAttempts how
+	// many times a tap that opens a page or a dialog, or that installs, is made.
 	openAgain    = 10 * time.Second
 	openAttempts = 3
 	// messageStays is how long the tool waits for the message of a task that ended to leave the screen: the app
@@ -107,6 +135,16 @@ const (
 	messageStays = 10 * time.Second
 	// swipeUp swipes the page of the app up, which shows what is under it, on the 1080 by 2400 of the pictures.
 	swipeUp = "input swipe 540 1800 540 800 300"
+	// A swipe that brings an element into its rows starts in swipeFromBelow when it moves up and in swipeFromAbove
+	// when it moves down, both in what scrolls, and goes over longestSwipe rows at most (unseenSwipe when the screen
+	// does not hold the element). It takes swipeMillisPerRow milliseconds a row, slow enough that the page goes little
+	// further than the finger. scrollSwipes is how many swipes the element is given to come into its rows.
+	swipeFromBelow    = 1800
+	swipeFromAbove    = 900
+	longestSwipe      = 1200
+	unseenSwipe       = 800
+	swipeMillisPerRow = 7
+	scrollSwipes      = 8
 )
 
 // theme sets the theme of the system, which the app follows: dark or light. It returns when the screen has followed.
@@ -273,9 +311,23 @@ func (s *session) openTab(c config, name string) error {
 	return fmt.Errorf("no tab is named %q", name)
 }
 
-// morePictures takes the pictures that the tabs do not give, after the four tabs: the page of an SDK, the
-// dialog that adds a plugin, the overview in the dark theme and the list of tasks.
+// morePictures takes the pictures that the tabs do not give, after the memory of the paired session is read: the
+// overview in the dark theme and scrolled to what is in use, the page of an SDK, the dialog that adds a plugin and the
+// list of tasks.
 func (s *session) morePictures(c config) error {
+	// The overview in the dark theme, from its top, which says what needs the person.
+	if err := s.darkPicture(c, darkOverviewPicture, func() error { return s.openTab(c, "overview") }); err != nil {
+		return err
+	}
+	// The overview scrolled to what is in use: the map of the projects, their versions and the plugins. Its picture
+	// comes before any task, which would head the overview.
+	if _, err := s.scrollTo(c, inUse, inUseRows); err != nil {
+		return err
+	}
+	if err := s.picture(c, overviewPicture); err != nil {
+		return err
+	}
+
 	// The page of an SDK, whose picture is taken before its plugin is updated.
 	if err := s.updatePlugin(c, func() error { return s.picture(c, sdkPicture) }); err != nil {
 		return err
@@ -301,28 +353,34 @@ func (s *session) morePictures(c config) error {
 		return err
 	}
 
-	// The overview in the dark theme.
-	if err := s.darkPicture(c, darkOverviewPicture, func() error { return s.openTab(c, "overview") }); err != nil {
+	// The versions that a project misses are installed, which gives the list of tasks more than the update.
+	if err := s.installMissing(c); err != nil {
 		return err
 	}
 
-	// The list of tasks, which the button of the overview opens: it is at the head of the last tasks, under what the
-	// overview shows first.
-	shot, err := s.openTasks(c)
-	if err != nil {
-		// The overview lists no task where the tap that updates the plugin was lost, as one on a slow emulator of CI
-		// was: the plugin is updated once more.
-		fmt.Fprintf(s.log, "%v: updating the plugin once more\n", err)
+	// The list of tasks, which the button of the overview opens: it is at the head of the tasks that run, or of the
+	// last ones, which the overview shows last.
+	if err := s.showTasks(c); err != nil {
+		return err
+	}
+	// Where the tap that updates the plugin was lost, as one on a slow emulator of CI was, the list has no task that
+	// updates it: the plugin is updated once more.
+	if listed, err := s.dump(); err == nil && !hasLabel(listed.elements, updateTask.label) {
+		fmt.Fprintf(s.log, "no %s in the list of tasks: updating the plugin once more\n", updateTask.what)
+		if err := s.goBack(); err != nil {
+			return err
+		}
 		if err := s.updatePlugin(c, nil); err != nil {
 			return err
 		}
-		shot, err = s.openTasks(c)
+		if err := s.showTasks(c); err != nil {
+			return err
+		}
+		if listed, err := s.dump(); err == nil && !hasLabel(listed.elements, updateTask.label) {
+			s.keepDump(c.shots, updateTask.name+"-not-found", listed)
+			return fmt.Errorf("no %s in the list of tasks: the screen has %s", updateTask.what, labelsOf(listed.elements))
+		}
 	}
-	if err != nil {
-		s.keepDump(c.shots, "all-tasks-not-found", shot)
-		return err
-	}
-	s.sleep(tabSettle)
 	return s.picture(c, tasksPicture)
 }
 
@@ -331,6 +389,10 @@ func (s *session) morePictures(c config) error {
 // not nil, runs on the page before the update.
 func (s *session) updatePlugin(c config, show func() error) error {
 	if err := s.openTab(c, "toolchain"); err != nil {
+		return err
+	}
+	// The row of the SDK is far down the list of the plugins.
+	if _, err := s.scrollTo(c, sdkRow, sdkRows); err != nil {
 		return err
 	}
 	if err := s.open(c, sdkRow, updateButton); err != nil {
@@ -349,13 +411,127 @@ func (s *session) updatePlugin(c config, show func() error) error {
 	return s.goBack()
 }
 
-// openTasks opens the list of tasks with the button of the overview, and returns the last screen that it saw where it
-// fails.
-func (s *session) openTasks(c config) (screen, error) {
+// installMissing installs the versions that a project misses, with its button on the overview, and waits until the
+// overview lists a task that installs one. The button is that of the first project, above those of the findings that
+// install what was interrupted. A tap that is lost, as one on a slow emulator can be, is made again.
+func (s *session) installMissing(c config) error {
 	if err := s.openTab(c, "overview"); err != nil {
-		return screen{}, err
+		return err
 	}
-	return s.tapBelow(allTasksLabel, tabs[0].label, tabTimeout, "button that lists all tasks")
+	for attempt := 1; ; attempt++ {
+		button, err := s.scrollTo(c, installButton, installRows)
+		if err != nil {
+			return err
+		}
+		x, y := button.center()
+		if _, err := s.adb("shell", fmt.Sprintf("input tap %d %d", x, y)); err != nil {
+			return err
+		}
+		s.sleep(tabSettle)
+		shot, found := s.awaitLabel(installTask.label, openAgain)
+		if found {
+			break
+		}
+		if attempt == openAttempts {
+			s.keepDump(c.shots, installTask.name+"-not-found", shot)
+			return fmt.Errorf("no %s after %d taps on the %s: the screen has %s", installTask.what, attempt, installButton.what,
+				labelsOf(shot.elements))
+		}
+		fmt.Fprintf(s.log, "no %s after the tap on the %s (attempt %d of %d): tapping it again\n", installTask.what,
+			installButton.what, attempt, openAttempts)
+	}
+	// The messages that the tasks ended are not in the pictures that follow.
+	s.sleep(messageStays)
+	return nil
+}
+
+// awaitLabel waits until the screen has an element whose label matches pattern, for timeout at most, and returns the
+// last screen that it saw and whether it has the element.
+func (s *session) awaitLabel(pattern *regexp.Regexp, timeout time.Duration) (screen, bool) {
+	deadline := s.now().Add(timeout)
+	var last screen
+	for {
+		if shot, err := s.dump(); err == nil {
+			last = shot
+			if hasLabel(shot.elements, pattern) {
+				return shot, true
+			}
+		}
+		if !s.now().Before(deadline) {
+			return last, false
+		}
+		s.sleep(pollInterval)
+	}
+}
+
+// showTasks opens the list of tasks with the button of the overview, and waits for its page. Where the button does not
+// come, the last screen that it saw is kept.
+func (s *session) showTasks(c config) error {
+	if err := s.openTab(c, "overview"); err != nil {
+		return err
+	}
+	shot, err := s.tapBelow(allTasksLabel, tabs[0].label, tabTimeout, "button that lists all tasks")
+	if err != nil {
+		s.keepDump(c.shots, "all-tasks-not-found", shot)
+		return err
+	}
+	s.sleep(tabSettle)
+	return nil
+}
+
+// scrollTo swipes the page until the middle of the highest element of the screen that has the label of target is within
+// the rows into, and returns the element. A swipe that goes too far is made back. A screen with the strip that says that
+// the computer did not answer is waited on (see tapOnPage). The screen that does not bring the element there in
+// scrollSwipes swipes is kept as name-not-found.
+func (s *session) scrollTo(c config, target control, into rows) (element, error) {
+	var last screen
+	deadline := s.now().Add(tabTimeout)
+	for swipes := 0; ; {
+		shot, err := s.dump()
+		if err == nil {
+			last = shot
+		}
+		if err != nil || hasStrip(shot) {
+			if !s.now().Before(deadline) {
+				break
+			}
+			s.sleep(pollInterval)
+			continue
+		}
+		found, ok := highest(shot.elements, target.label)
+		_, y := found.center()
+		if ok && y >= into.top && y <= into.bottom {
+			return found, nil
+		}
+		if swipes == scrollSwipes {
+			break
+		}
+		distance := unseenSwipe
+		if ok {
+			distance = max(min(y-(into.top+into.bottom)/2, longestSwipe), -longestSwipe)
+		}
+		if err := s.swipeBy(distance); err != nil {
+			return element{}, err
+		}
+		swipes++
+		s.sleep(tabSettle)
+		deadline = s.now().Add(tabTimeout)
+	}
+	s.keepDump(c.shots, target.name+"-not-found", last)
+	return element{}, fmt.Errorf("no %s in the rows %d to %d of the screen after %d swipes at most: the screen has %s",
+		target.what, into.top, into.bottom, scrollSwipes, labelsOf(last.elements))
+}
+
+// swipeBy swipes the page by distance rows: up when it is positive, which shows what is under the screen, and down when
+// it is negative.
+func (s *session) swipeBy(distance int) error {
+	from := swipeFromBelow
+	if distance < 0 {
+		from = swipeFromAbove
+	}
+	_, err := s.adb("shell", fmt.Sprintf("input swipe 540 %d 540 %d %d", from, from-distance,
+		max(distance, -distance)*swipeMillisPerRow))
+	return err
 }
 
 // tapAndSettle taps the control and waits for what the tap does. A screen that does not show it is kept as

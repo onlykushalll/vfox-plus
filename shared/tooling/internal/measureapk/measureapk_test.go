@@ -427,8 +427,13 @@ const notRespondingScreen = `<?xml version='1.0' encoding='UTF-8' standalone='ye
 // waitTap is where a tap on Wait of the dialog goes.
 const waitTap = "540 1363"
 
-// swipe is what the screen machine calls a swipe up, among the taps that lead from a screen.
-const swipe = "swipe"
+// swipe is what the screen machine calls a swipe up, among the taps that lead from a screen, and scroll and scrollDown
+// the swipes that bring an element into its rows, up and down.
+const (
+	swipe      = "swipe"
+	scroll     = "scroll"
+	scrollDown = "scroll-down"
+)
 
 // stripNode is the strip of the app that says that the computer did not answer, as the accessibility tree has it.
 const stripNode = `  <node index="99" text="The computer did not answer. Check the network, and that vfox+ runs on the computer." class="android.view.View" clickable="false" bounds="[0,206][1080,340]" />
@@ -554,6 +559,19 @@ func (d *fakeDevice) adb(args ...string) ([]byte, error) {
 	case command == "shell "+swipeUp:
 		if d.machine != nil && !d.machine.ime {
 			d.machine.move(d.machine.next[d.machine.now], swipe)
+		}
+		return nil, nil
+	case strings.HasPrefix(command, "shell input swipe "):
+		var x1, y1, x2, y2, millis int
+		if _, err := fmt.Sscanf(strings.TrimPrefix(command, "shell input swipe "), "%d %d %d %d %d", &x1, &y1, &x2, &y2, &millis); err != nil {
+			return nil, fmt.Errorf("the swipe %q is not x1 y1 x2 y2 and a duration: %w", command, err)
+		}
+		if d.machine != nil && !d.machine.ime {
+			key := scroll
+			if y2 > y1 {
+				key = scrollDown
+			}
+			d.machine.move(d.machine.next[d.machine.now], key)
 		}
 		return nil, nil
 	case strings.HasPrefix(command, "shell input tap "):
@@ -1057,10 +1075,11 @@ func coverScreen(title, extra string) string {
 }
 
 // guideMachine is the app as the pictures of the guide go through it: the pairing page, the dialog of the trust that
-// the deep link opens, the four tabs, the page of an SDK that the row of the toolchain opens (and that the key of
-// Android closes), whose button updates the plugin, the plugin registry that the toolchain opens, the dialog of a plugin
-// that its button opens (and that Cancel closes), and the list of tasks that the button of the overview opens, once the
-// overview is swiped up to it.
+// the deep link opens, the four tabs, the overview that scrolls to what is in use, whose button installs what a project
+// misses, the page of an SDK that the row of the toolchain, once scrolled to, opens (and that the key of Android closes),
+// whose button updates the plugin, the plugin registry that the toolchain opens, the dialog of a plugin that its button
+// opens (and that Cancel closes), and the list of tasks that the button of the overview opens, once the overview is
+// swiped up to it.
 func guideMachine() *screenMachine {
 	tabTaps := map[string]string{"135 2300": "overview", "405 2300": "projects", "675 2300": "toolchain", "945 2300": "settings"}
 	with := func(extra map[string]string) map[string]string {
@@ -1076,6 +1095,18 @@ func guideMachine() *screenMachine {
 	allTasks := func(top, bottom int) string {
 		return fmt.Sprintf(`  <node index="9" text="All tasks" class="android.view.View" clickable="true" bounds="[800,%d][1040,%d]" />`, top, bottom)
 	}
+	// The overview has the button of a project that misses versions at its top, the title of what is in use under it, and
+	// at its end the button of the tasks.
+	install := func(top, bottom int) string {
+		return fmt.Sprintf(`  <node index="6" text="Install" class="android.view.View" clickable="true" bounds="[800,%d][1040,%d]" />`, top, bottom)
+	}
+	inUse := func(top, bottom int) string {
+		return fmt.Sprintf(`  <node index="7" text="In use" class="android.view.View" clickable="false" bounds="[40,%d][400,%d]" />`, top, bottom)
+	}
+	row := func(label string, top, bottom int) string {
+		return fmt.Sprintf(`  <node index="8" text="%s" class="android.view.View" clickable="true" bounds="[40,%d][1040,%d]" />`, label, top, bottom)
+	}
+	addPlugin := `  <node index="10" text="Add plugin" class="android.view.View" clickable="true" bounds="[600,200][1000,300]" />`
 	return &screenMachine{
 		lag:           3,
 		keyboard:      true,
@@ -1084,30 +1115,40 @@ func guideMachine() *screenMachine {
 		screens: map[string]string{
 			"pairing": coverScreen("Pair with the computer", ""),
 			"confirm": confirmScreen,
-			// The button of the overview is under the bar of the tabs, where a tap would be on a tab.
-			"overview": pageScreen("Overview", allTasks(2250, 2350)),
+			// The title of what is in use is under the screen, and the button of the tasks under the bar of the tabs, where
+			// a tap would be on a tab.
+			"overview": pageScreen("Overview", install(650, 750)+"\n"+inUse(2700, 2760)+"\n"+allTasks(2250, 2350)),
+			// Scrolled to what is in use, the button of the project is above the screen.
+			"overview-map": pageScreen("Overview", install(-1500, -1400)+"\n"+inUse(520, 580)),
+			// The tap on the button of the project makes the task that installs, which the overview lists.
+			"overview-installing": pageScreen("Overview", install(650, 750)+"\n"+row("Install erlang@29.1.3, Succeeded", 2500, 2650)),
 			// Swiped up, the head of the overview is above the screen, and the button of the tasks is on it.
-			"overview-end": pageScreen("In use", `  <node index="8" text="Overview" class="android.view.View" clickable="false" bounds="[40,-300][1040,-200]" />`+"\n"+allTasks(1850, 1950)),
+			"overview-end": pageScreen("Recent tasks", `  <node index="5" text="Overview" class="android.view.View" clickable="false" bounds="[40,-300][1040,-200]" />`+"\n"+allTasks(1850, 1950)),
 			"projects":     pageScreen("Projects", ""),
-			"toolchain": pageScreen("Toolchain", `  <node index="9" text="nodejs" class="android.view.View" clickable="true" bounds="[40,500][1040,700]" />
-  <node index="10" text="Add plugin" class="android.view.View" clickable="true" bounds="[600,200][1000,300]" />`),
-			"sdk":       coverScreen("nodejs", `  <node index="9" text="Update" class="android.view.View" clickable="true" bounds="[800,300][900,400]" />`),
-			"registry":  coverScreen("Plugins", `  <node index="9" text="Add from source" class="android.view.View" clickable="true" bounds="[500,200][1000,300]" />`),
-			"addplugin": coverScreen("Add a plugin", `  <node index="9" text="Cancel" class="android.widget.Button" clickable="true" bounds="[100,1300][300,1400]" />`),
-			"tasks":     coverScreen("Tasks", ""),
-			"settings":  pageScreen("Settings", ""),
+			// The row of the SDK is under the screen until the page is scrolled to it.
+			"toolchain":     pageScreen("Toolchain", row("nodejs", 2900, 3100)+"\n"+addPlugin),
+			"toolchain-end": pageScreen("Toolchain", row("nodejs", 1000, 1200)+"\n"+addPlugin),
+			"sdk":           coverScreen("nodejs", `  <node index="9" text="Update" class="android.view.View" clickable="true" bounds="[800,300][900,400]" />`),
+			"registry":      coverScreen("Plugins", `  <node index="9" text="Add from source" class="android.view.View" clickable="true" bounds="[500,200][1000,300]" />`),
+			"addplugin":     coverScreen("Add a plugin", `  <node index="9" text="Cancel" class="android.widget.Button" clickable="true" bounds="[100,1300][300,1400]" />`),
+			"tasks": coverScreen("Tasks", row("Install erlang@29.1.3, Succeeded", 300, 450)+"\n"+
+				row("Update nodejs, Succeeded", 460, 610)),
+			"settings": pageScreen("Settings", ""),
 		},
 		next: map[string]map[string]string{
-			"confirm":      {"540 1880": "overview"},
-			"overview":     with(map[string]string{swipe: "overview-end"}),
-			"overview-end": with(map[string]string{"920 1900": "tasks"}),
-			"projects":     with(nil),
-			"toolchain":    with(map[string]string{"540 600": "sdk", "800 250": "registry"}),
-			"registry":     {"750 250": "addplugin"},
-			"settings":     with(nil),
-			"addplugin":    {"200 1350": "registry"},
+			"confirm":             {"540 1880": "overview"},
+			"overview":            with(map[string]string{swipe: "overview-end", scroll: "overview-map", "920 700": "overview-installing"}),
+			"overview-map":        with(map[string]string{scrollDown: "overview"}),
+			"overview-installing": with(map[string]string{swipe: "overview-end"}),
+			"overview-end":        with(map[string]string{"920 1900": "tasks"}),
+			"projects":            with(nil),
+			"toolchain":           with(map[string]string{scroll: "toolchain-end", "800 250": "registry"}),
+			"toolchain-end":       with(map[string]string{"540 1100": "sdk", "800 250": "registry"}),
+			"registry":            {"750 250": "addplugin"},
+			"settings":            with(nil),
+			"addplugin":           {"200 1350": "registry"},
 		},
-		back: map[string]string{"confirm": "pairing", "sdk": "toolchain", "registry": "toolchain", "addplugin": "registry", "tasks": "overview-end"},
+		back: map[string]string{"confirm": "pairing", "sdk": "toolchain-end", "registry": "toolchain-end", "addplugin": "registry", "tasks": "overview-end"},
 	}
 }
 
@@ -1132,7 +1173,7 @@ func TestMeasurePairingTakesThePicturesOfTheGuide(t *testing.T) {
 		"android-pairing":       "screen=pairing night=false",
 		"android-dark-pairing":  "screen=pairing night=true",
 		"android-trust":         "screen=confirm night=false",
-		"android-overview":      "screen=overview night=false",
+		"android-overview":      "screen=overview-map night=false",
 		"android-projects":      "screen=projects night=false",
 		"android-toolchain":     "screen=toolchain night=false",
 		"android-settings":      "screen=settings night=false",
@@ -1180,17 +1221,28 @@ func TestMeasurePairingTakesThePicturesOfTheGuide(t *testing.T) {
 		t.Errorf("the themes were %v, want %v", themes, want)
 	}
 	// The pages and the dialog were opened by their elements and closed, in this order: the row, the button that
-	// updates the plugin, the one that opens the registry, the one that adds a plugin, Cancel, and the button of the
-	// tasks of the overview, which is tapped once it is swiped above the bar of the tabs.
+	// updates the plugin, the one that opens the registry, the one that adds a plugin, Cancel, the button that installs
+	// what a project misses, and the button of the tasks of the overview, which is tapped once it is swiped above the bar
+	// of the tabs.
 	var steps []string
 	for _, tap := range d.taps {
 		switch tap {
-		case "540 600", "850 350", "800 250", "750 250", "200 1350", "920 1900", "920 2300":
+		case "540 1100", "850 350", "800 250", "750 250", "200 1350", "920 700", "920 1900", "920 2300":
 			steps = append(steps, tap)
 		}
 	}
-	if want := []string{"540 600", "850 350", "800 250", "750 250", "200 1350", "920 1900"}; !slices.Equal(steps, want) {
+	if want := []string{"540 1100", "850 350", "800 250", "750 250", "200 1350", "920 700", "920 1900"}; !slices.Equal(steps, want) {
 		t.Errorf("the taps of the pictures were %v, want %v", steps, want)
+	}
+	// The memory of the paired session is read before the pictures scroll a page.
+	read := 0
+	for i, command := range d.commands {
+		if strings.HasPrefix(command, "shell dumpsys meminfo") {
+			read = i
+		}
+	}
+	if scrolled := slices.IndexFunc(d.commands, func(command string) bool { return strings.HasPrefix(command, "shell input swipe") }); scrolled < read {
+		t.Errorf("a page was swiped at command %d, before the memory of the paired session was read at command %d", scrolled, read)
 	}
 	if want := []string{"sdk", "registry"}; !slices.Equal(m.backs, want) {
 		t.Errorf("the key of Android went back from %v, want %v", m.backs, want)
@@ -1549,13 +1601,17 @@ func TestTheDialogOfAProcessThatDoesNotAnswerIsWaitedOn(t *testing.T) {
 // element of the pictures that is not there, says which one, and keeps the screen for the diagnosis.
 func TestAPictureWhoseElementIsMissingFailsAndKeepsTheScreen(t *testing.T) {
 	for _, missing := range []struct{ screen, label, what, dump string }{
-		{"toolchain", "nodejs", "row of the SDK", "sdk-row-not-found"},
+		{"overview-map", "In use", "title of what is in use", "in-use-not-found"},
+		{"toolchain-end", "nodejs", "row of the SDK", "sdk-row-not-found"},
 		{"sdk", "Update", "button that updates the plugin", "sdk-update-not-found"},
-		{"toolchain", "Add plugin", "button that opens the registry", "registry-not-found"},
+		{"toolchain-end", "Add plugin", "button that opens the registry", "registry-not-found"},
 		{"registry", "Add from source", "button that adds a plugin", "add-plugin-not-found"},
 		{"addplugin", "Cancel", "dialog that adds a plugin", "add-plugin-dialog-not-found"},
+		{"overview", "Install", "button that installs what a project misses", "install-not-found"},
+		{"overview-installing", "Install erlang@29.1.3, Succeeded", "task that installs a version", "install-task-not-found"},
 		{"overview-end", "All tasks", "button that lists all tasks", "all-tasks-not-found"},
-		{"overview", "Toolchain", "toolchain tab", "tab-toolchain-not-found"},
+		{"tasks", "Update nodejs, Succeeded", "task that updates the plugin", "update-task-not-found"},
+		{"overview-map", "Toolchain", "toolchain tab", "tab-toolchain-not-found"},
 	} {
 		t.Run(missing.what, func(t *testing.T) {
 			m := guideMachine()
@@ -1648,19 +1704,18 @@ func TestATapThatOpensNothingIsMadeAgain(t *testing.T) {
 }
 
 // TestAnUpdateThatWasLostIsMadeAgain is a tap on the button that updates the plugin that does nothing, as one on a
-// slow emulator of CI did: the overview lists no task, and the tool updates the plugin once more.
+// slow emulator of CI did: the list of tasks has no update, and the tool updates the plugin once more.
 func TestAnUpdateThatWasLostIsMadeAgain(t *testing.T) {
 	const update = "850 350"
 	m := guideMachine()
 	m.now = "overview"
-	listed := m.screens["overview-end"]
-	m.screens["overview-end"] = strings.ReplaceAll(listed, `text="All tasks"`, `text="Nothing"`)
-	m.screens["overview"] = strings.ReplaceAll(m.screens["overview"], `text="All tasks"`, `text="Nothing"`)
+	listed := m.screens["tasks"]
+	m.screens["tasks"] = strings.ReplaceAll(listed, `text="Update nodejs, Succeeded"`, `text="Nothing"`)
 	m.lost = map[string]int{update: 1}
 	// The task that the update makes is listed once the tap arrives.
 	m.tapped = func(tap string) {
 		if tap == update {
-			m.screens["overview-end"] = listed
+			m.screens["tasks"] = listed
 		}
 	}
 	d := &fakeDevice{machine: m}
@@ -1709,6 +1764,125 @@ func TestAButtonThatNeverComesAboveTheBarIsAnError(t *testing.T) {
 	// Without the bar, nothing says where the screen ends.
 	if _, ok := aboveBar(nil, allTasksLabel, tabs[0].label); ok {
 		t.Error("an element was found on a screen without the bar of the tabs")
+	}
+}
+
+// scrollMachine is a device whose toolchain shows the row of the SDK under the screen, then above it, as after a swipe
+// that goes too far, and then in its rows, as the swipes lead from each screen to the next.
+func scrollMachine() *screenMachine {
+	row := func(top, bottom int) string {
+		return pageScreen("Toolchain", fmt.Sprintf(`  <node index="9" text="nodejs" class="android.view.View" clickable="true" bounds="[40,%d][1040,%d]" />`, top, bottom))
+	}
+	return &screenMachine{
+		now: "under",
+		screens: map[string]string{
+			"under": row(2900, 3100),
+			"above": row(-200, 0),
+			"there": row(1000, 1200),
+		},
+		next: map[string]map[string]string{"under": {scroll: "above"}, "above": {scrollDown: "there"}},
+	}
+}
+
+// TestScrollToBringsAnElementIntoItsRows swipes up for an element under the screen, by no more than longestSwipe, and
+// back down for one that went above it.
+func TestScrollToBringsAnElementIntoItsRows(t *testing.T) {
+	d := &fakeDevice{machine: scrollMachine()}
+	found, err := d.session().scrollTo(config{shots: t.TempDir()}, sdkRow, sdkRows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if x, y := found.center(); x != 540 || y != 1100 {
+		t.Errorf("the element is at %d %d, want 540 1100", x, y)
+	}
+	var swipes []string
+	for _, command := range d.commands {
+		if strings.HasPrefix(command, "shell input swipe ") {
+			swipes = append(swipes, strings.TrimPrefix(command, "shell input swipe "))
+		}
+	}
+	// The middle of the rows is 1375: the first swipe is the longest, the second the 1475 rows that the element is above.
+	if want := []string{"540 1800 540 600 8400", "540 900 540 2100 8400"}; !slices.Equal(swipes, want) {
+		t.Errorf("the swipes were %v, want %v", swipes, want)
+	}
+}
+
+// TestScrollToGivesUpAfterItsSwipes is an element that stays out of its rows, and one that the screen never holds: the
+// screen is swiped scrollSwipes times, by unseenSwipe rows for what is not there, and the screen is kept.
+func TestScrollToGivesUpAfterItsSwipes(t *testing.T) {
+	for _, test := range []struct {
+		target control
+		swipe  string
+	}{
+		{sdkRow, "540 1800 540 600 8400"},
+		{inUse, "540 1800 540 1000 5600"},
+	} {
+		t.Run(test.target.what, func(t *testing.T) {
+			m := scrollMachine()
+			m.next = nil
+			d := &fakeDevice{machine: m}
+			shots := t.TempDir()
+			_, err := d.session().scrollTo(config{shots: shots}, test.target, sdkRows)
+			if err == nil || !strings.Contains(err.Error(), "no "+test.target.what) {
+				t.Fatalf("scrollTo = %v, want no %s", err, test.target.what)
+			}
+			swipes := 0
+			for _, command := range d.commands {
+				if strings.HasPrefix(command, "shell input swipe ") {
+					swipes++
+					if command != "shell input swipe "+test.swipe {
+						t.Errorf("the swipe was %q, want %q", command, test.swipe)
+					}
+				}
+			}
+			if swipes != scrollSwipes {
+				t.Errorf("the screen was swiped %d times, want %d", swipes, scrollSwipes)
+			}
+			if _, err := os.Stat(filepath.Join(shots, test.target.name+"-not-found.xml")); err != nil {
+				t.Errorf("the screen was not kept: %v", err)
+			}
+		})
+	}
+}
+
+// TestScrollToWaitsForTheStripToGo is the strip over a page: nothing is swiped while it is there, and one that stays is
+// an error.
+func TestScrollToWaitsForTheStripToGo(t *testing.T) {
+	for _, test := range []struct {
+		strips, swipes int
+		err            string
+	}{
+		{2, 2, ""},
+		{1000, 0, "did not answer"},
+	} {
+		t.Run(fmt.Sprintf("%d strips", test.strips), func(t *testing.T) {
+			m := scrollMachine()
+			m.strips = test.strips
+			d := &fakeDevice{machine: m}
+			_, err := d.session().scrollTo(config{shots: t.TempDir()}, sdkRow, sdkRows)
+			if test.err == "" && err != nil || test.err != "" && (err == nil || !strings.Contains(err.Error(), test.err)) {
+				t.Fatalf("scrollTo = %v, want %q", err, test.err)
+			}
+			if got := strings.Count(strings.Join(d.commands, "\n"), "shell input swipe "); got != test.swipes {
+				t.Errorf("the screen was swiped %d times, want %d", got, test.swipes)
+			}
+		})
+	}
+}
+
+// TestHighestFindsTheElementAtTheTop is the button of a project above that of a finding, and elements that are scrolled
+// out above the screen, or that have no size.
+func TestHighestFindsTheElementAtTheTop(t *testing.T) {
+	button := func(top, bottom int) element {
+		return element{label: "Install", left: 800, top: top, right: 1040, bottom: bottom}
+	}
+	got, ok := highest([]element{button(900, 1000), {label: "Install", left: 800, top: -50, right: 800, bottom: -50},
+		button(400, 500), button(-300, -200)}, installLabel)
+	if want := button(-300, -200); !ok || got != want {
+		t.Errorf("highest = %+v, %t, want %+v", got, ok, want)
+	}
+	if _, ok := highest([]element{{label: "Installed", left: 0, top: 0, right: 1, bottom: 1}}, installLabel); ok {
+		t.Error("an element with another label was found")
 	}
 }
 
