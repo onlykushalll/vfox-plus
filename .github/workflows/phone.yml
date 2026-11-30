@@ -32,35 +32,23 @@
 # the release is started by hand from main, the release key is in an environment that only main and
 # the tags can use, so no other run can try the signing with the real one. The versions are in
 # mygo/phone/versions.env, and the version of mygo in mygo/go.mod must be the same one.
+#
+# It runs on every change of mygo/ and shared/: the app compiles the pictures, the kit and the
+# translations of the module, and the emulator drives the desktop application built from the rest.
+# Android is built and tested here, so no one needs a local Android SDK or emulator to check a change.
 name: phone
 
 on:
   push:
     branches: [main]
     paths:
-      - mygo/phone/**
-      - mygo/pair/**
-      - mygo/ui/kit/**
-      - mygo/VERSION
-      - mygo/go.mod
-      - mygo/go.sum
-      - mygo/versions.env
-      - shared/tooling/**
-      - shared/icons.json
-      - shared/scripts/sign-apk.ps1
+      - mygo/**
+      - shared/**
       - .github/workflows/phone.yml
   pull_request:
     paths:
-      - mygo/phone/**
-      - mygo/pair/**
-      - mygo/ui/kit/**
-      - mygo/VERSION
-      - mygo/go.mod
-      - mygo/go.sum
-      - mygo/versions.env
-      - shared/tooling/**
-      - shared/icons.json
-      - shared/scripts/sign-apk.ps1
+      - mygo/**
+      - shared/**
       - .github/workflows/phone.yml
   workflow_dispatch:
 
