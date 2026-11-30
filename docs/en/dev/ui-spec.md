@@ -118,6 +118,12 @@ does not report a version it shows `vfoxBrokenTitle` / `vfoxBrokenBody` with the
 actions. Settings stay reachable in every case. This is the computer's vfox; the others
 say [their own state](#environments), and an older vfox than 1.1.0 is read only.
 
+The web interface, which can neither choose a file of the computer nor have it look for vfox
+again, shows this in place of its pages but Settings and the list of the tasks, with `installVfox`,
+`vfoxLocate`, which opens the settings at the path of vfox, and the installation guide; a broken
+vfox shows `vfoxBrokenTitle` and the error. It shows nothing new for a computer with an older
+vfox+, which installs no vfox.
+
 ### Installing vfox
 
 `installVfox`, or `installVfoxUpdate` where vfox is too old, opens a dialog
@@ -134,6 +140,13 @@ say [their own state](#environments), and an older vfox than 1.1.0 is read only.
 - at the end `installVfoxDone` and, on the computer, `installVfoxActivate` and
   `installVfoxTerminals`, which opens the overview's [terminals](#terminals);
 - a failure in the colour of errors, with the commands and `actionRetry`.
+
+The web interface offers the installer once the computer says that it installs vfox
+(`HEAD /api/vfox/installer`, which an older vfox+ answers with 404), for another environment than
+the computer where it runs and was reached. Its `installVfoxActivate` names the terminals of the
+computer, where it is not run, and it has no `installVfoxInsteadOf`, as it is told of no chosen
+executable. Its dialog, a sheet at the bottom of a narrow window, keeps its actions in view while
+the commands scroll.
 
 ## Overview
 

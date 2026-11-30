@@ -374,6 +374,8 @@ rm -rf $demo /tmp/shot-home /tmp/shot-gateway /tmp/shot.txt /tmp/demo-settings.j
 Testing 156 把 `--window 412,915` 拍成了 500×715 的图，同版本的
 `chrome-headless-shell` 恰好是 412×915，尺寸不对时用 `--chrome` 传它。
 
+场景 `install-vfox` 用于没有 vfox 的电脑（设置中的 `vfoxExecutable` 并不存在）：它打开安装 vfox 的对话框。
+
 **网关。** `vfxtool gateway-shots` 拍它各页的图：它做 `vfxtool gateway-check` 做的事（见[实现指南](implementation-mygo.md)），
 只是用无头 Chrome 代替人，并把 Chrome 每一步显示的画面留下来。它写出 `gateway-intro`（还没有配对的浏览器）、
 `gateway-home`（浏览器已与网关配对，网关还没有配对任何东西）、`gateway-link`（粘贴了应用的链接）、

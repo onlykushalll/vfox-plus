@@ -136,6 +136,9 @@ func init() {
 	})
 	scenes["connections"] = concat(connections, []step{scrollTo("#webCard")})
 	scenes["connections-pair"] = concat(connections, []step{pick("#webPair"), exists("#pairBox .qr"), scrollTo("#pairBox")})
+	// A computer without vfox (settings that name a vfox that is not there): its page says so, and the dialog that
+	// installs vfox says what it would do, or why it cannot look for the release.
+	scenes["install-vfox"] = []step{pick("#envBlock [data-install]"), exists("#sheetBody #installConfirm, #sheetBody #installRetry")}
 	// The first project of the application, with the versions that it asks for.
 	scenes["project"] = []step{
 		pick(`[data-tab="projects"]`), exists("#projectList [data-project] .rowopen"), pick("#projectList [data-project] .rowopen"),

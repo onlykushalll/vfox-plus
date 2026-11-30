@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import type { DoctorReport, Environments, Inventory, Pairing, Projects, Shells, SystemSDKs, Task, TaskStatus, WebState } from "./api";
+import type { DoctorReport, Environments, Installer, Inventory, Pairing, Projects, Shells, SystemSDKs, Task, TaskStatus, WebState } from "./api";
 import type { Route } from "./route";
 import type { Pipeline, Scene } from "./scene";
 import { LOCAL } from "./scope";
@@ -76,6 +76,10 @@ export const state = {
   /** The shells of the environment, and the SDKs of its system that vfox does not manage yet. */
   shells: emptyRead<Shells>(),
   system: emptyRead<SystemSDKs>(),
+  /** Installing vfox in the environment, which the dialog of the installer reads. */
+  installer: emptyRead<Installer>(),
+  /** Whether the computer installs vfox, which an older vfox+ does not; null until it says. */
+  installable: null as boolean | null,
   /** The plugin whose details the toolchain shows. */
   detail: null as DetailState | null,
   web: null as WebState | null,
@@ -96,6 +100,7 @@ export function forgetEnvironmentData(): void {
   state.doctor = emptyDoctor();
   state.shells = emptyRead();
   state.system = emptyRead();
+  state.installer = emptyRead();
   state.detail = null;
 }
 

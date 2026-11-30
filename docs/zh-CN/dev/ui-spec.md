@@ -77,6 +77,10 @@ vfox 运行在电脑上和它的[运行环境](environments.md)中。页面一�
 可执行文件报不出版本显示 `vfoxBrokenTitle` / `vfoxBrokenBody`，动作相同。
 设置页始终可达。以上是电脑本身的 vfox；其他环境显示[各自的状态](#运行环境)，低于 1.1.0 的 vfox 只读。
 
+网页界面既不能选择电脑上的文件，也不能让电脑重新查找 vfox，因此用它代替除设置与任务列表之外的页面，带
+`installVfox`、打开设置中 vfox 路径一项的 `vfoxLocate` 和安装指南；vfox 无法运行时显示 `vfoxBrokenTitle`
+和错误。电脑上的 vfox+ 较旧、不能安装 vfox 时，网页界面没有任何变化。
+
 ### 安装 vfox
 
 `installVfox`（vfox 过旧时为 `installVfoxUpdate`）打开关于[安装最新版本](vfox-cli-contract.md#安装-vfox)的对话框
@@ -89,6 +93,10 @@ vfox 运行在电脑上和它的[运行环境](environments.md)中。页面一�
 - `installVfoxDownloading` 配波浪进度条与百分比，然后 `installVfoxWriting` 配不确定进度条；`actionClose` 后继续进行；
 - 完成时 `installVfoxDone`，在本机上还有 `installVfoxActivate` 与 `installVfoxTerminals`（打开总览的[终端](#终端)）；
 - 失败以错误色显示原因，带命令与 `actionRetry`。
+
+网页界面在电脑表明能安装 vfox 后才提供安装器（`HEAD /api/vfox/installer`，旧版本 vfox+ 回答 404）；电脑之外的
+环境须在运行且进入过。它的 `installVfoxActivate` 说的是电脑上的终端（网页并不运行在电脑上）；它不知道所选的可执行
+文件，因此没有 `installVfoxInsteadOf`。对话框在窄窗口中是底部面板，命令滚动时操作按钮保持可见。
 
 ## 总览
 

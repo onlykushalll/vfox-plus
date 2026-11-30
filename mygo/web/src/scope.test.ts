@@ -46,6 +46,11 @@ describe("scopedPath", () => {
     expect(scopedPath("/api/system?refresh=true", "GET", box)).toBe(under + "/system?refresh=true");
     expect(scopedPath("/api/shells", "GET", LOCAL)).toBe("/api/shells");
   });
+  it("installs vfox in the environment that is shown", () => {
+    expect(scopedPath("/api/vfox/installer", "GET", LOCAL)).toBe("/api/vfox/installer");
+    expect(scopedPath("/api/vfox/installer?refresh=true", "GET", box)).toBe(under + "/vfox/installer?refresh=true");
+    expect(scopedPath("/api/vfox/installer", "POST", box)).toBe(under + "/vfox/installer");
+  });
   it("asks the scene of the environment that is shown, and the colours of the computer", () => {
     expect(scopedPath("/api/scene", "GET", LOCAL)).toBe("/api/scene");
     expect(scopedPath("/api/scene", "GET", box)).toBe(under + "/scene");

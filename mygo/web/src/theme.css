@@ -872,8 +872,6 @@ body:has(.dockwrap.open) .toolbar{margin-bottom:8px}
 .envbanner>.ic{color:var(--m3-error)}
 .envbanner .grow{flex:1 1 16rem}
 .envbanner .btn.text{color:var(--m3-on-secondary-container)}
-.envblock .btn{background:var(--m3-primary);color:var(--m3-on-primary)}
-.envblock .btn:hover{background:color-mix(in srgb,var(--m3-on-primary) 8%,var(--m3-primary))}
 /* the tasks are those of every environment, and the settings stay where another executable can be named */
 body[data-page=tasks] .envbanner,body[data-page=tasks] .envstrip,body[data-page=tasks] .envblock,body[data-page=settings] .envblock{display:none}
 body.env-blocked #pages>.page.active:not(#page-tasks):not(#page-settings){display:none}
@@ -889,3 +887,21 @@ body.env-blocked .toolbarwrap{display:none}
 .envlist .chosen .envabout,.envlist .chosen .envstate{color:var(--m3-on-secondary-container)}
 .envlist .envitem>.ic{flex:none;margin-right:4px}
 .envdiscovering{flex-wrap:nowrap;margin-bottom:12px}
+/* ---------- installing vfox ---------- */
+/* each step of the dialog fades through into the next; a command of a package manager breaks where it must, and the
+   actions stay where they can be pressed while what is over them scrolls */
+.installer p{overflow-wrap:anywhere}
+.installphase{animation:fadeThrough var(--sp-slow-effects-t) var(--sp-slow-effects)}
+.installbusy{display:flex;align-items:center;gap:12px}
+.installbusy p{margin:0}
+.installer .wavy{margin:4px 0}
+.installer h3{margin:16px 0 4px}
+.installer [data-manager]+[data-manager]{margin-top:12px}
+.installer [data-manager] p{margin:0}
+.installer .cmdbox code{white-space:pre-wrap}
+/* with room around the buttons for their focus ring, which the scrolling body of the sheet would cut off */
+.installer .actions{position:sticky;bottom:-2px;flex-wrap:wrap;margin-top:12px;padding:8px 2px 4px 0;background:var(--m3-surface-container-high)}
+/* what a button of another page brings into view stays clear of the top bar of a phone, and a heading that takes the focus
+   for it draws no ring */
+#h-shells,#setVfox{scroll-margin-block:72px}
+#h-shells:focus{outline:none}

@@ -20,8 +20,9 @@ import { initChrome, renderChrome } from "./chrome";
 import { loadInventory, loadProjects, loadTasks, loadTheme, onInventory, onTasks, outdate, refreshAll, sceneChanged } from "./data";
 import { renderDock, seenFailures } from "./dock";
 import { el } from "./dom";
-import { initEnvironments, loadEnvironments, renderEnvironments, restoreEnvironment } from "./environments";
+import { chosenEnvironment, chosenVfox, initEnvironments, loadEnvironments, renderEnvironments, restoreEnvironment } from "./environments";
 import { setLang, systemLang, type Lang } from "./i18n";
+import { installerChanged, reconcileInstaller, reconnectInstaller } from "./installer";
 import { TWO_PANES, twoPanes } from "./layout";
 import { closeMenu, closeSheet, renderSheet } from "./overlay";
 import { overviewPage, reconcileOverview } from "./overview";
@@ -52,6 +53,7 @@ const PAGES: Record<Page, () => unknown> = {
 
 // Asks what the page that is shown needs and does not have yet.
 function reconcile(): void {
+  reconcileInstaller(chosenVfox(), chosenEnvironment());
   switch (state.route.page) {
     case "overview":
       reconcileOverview();
@@ -192,6 +194,9 @@ function connectEvents(): void {
   es.addEventListener("shells", (event) => {
     if (shown(event)) outdate("shells");
   });
+  es.addEventListener("installer", (event) => {
+    if (shown(event)) installerChanged();
+  });
   es.addEventListener("projects", (event) => {
     if (!shown(event)) return;
     sceneChanged();
@@ -218,6 +223,7 @@ function connectEvents(): void {
     void loadTheme();
   });
   es.addEventListener("hello", () => {
+    reconnectInstaller();
     void loadTheme();
     void loadEnvironments().then(() => refreshAll());
   });

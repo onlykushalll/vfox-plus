@@ -81,10 +81,15 @@ func TestTheInterfaceNeedsAPairedBrowserAndAPairedGateway(t *testing.T) {
 	if status != http.StatusOK {
 		t.Fatalf("the interface answers %d", status)
 	}
-	for _, want := range []string{"vfox-plus", "/api/events", "/api/projects", "dockContent", "sdkList"} {
+	for _, want := range []string{"vfox-plus", "/api/events", "/api/projects", "/api/vfox/installer", "dockContent", "sdkList"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the page must contain %q", want)
 		}
+	}
+	// The page asks whether the instance installs vfox with HEAD, which starts nothing: an instance that does answers it
+	// 405, and one with an older vfox+ 404, as for any route that it has not.
+	if response := b.send(http.MethodHead, "/api/vfox/installer", nil, nil); response.StatusCode != http.StatusMethodNotAllowed {
+		t.Errorf("HEAD of the installer through the gateway answers %d, want the 405 of the instance", response.StatusCode)
 	}
 }
 

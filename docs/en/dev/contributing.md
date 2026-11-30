@@ -496,6 +496,9 @@ Chrome keeps a window that small. Chrome for Testing 156 answered
 the same version gives exactly 412 by 915, so pass that one with `--chrome` when
 the size is wrong.
 
+The scene `install-vfox` is of a computer without vfox, whose settings name a `vfoxExecutable` that is
+not there: it opens the dialog that installs vfox.
+
 **The gateway.** `vfxtool gateway-shots` takes the pictures of its pages: it does what
 `vfxtool gateway-check` does (see [the implementation guide](implementation-mygo.md)), with a headless
 Chrome in the place of the person, and keeps what the Chrome shows at each step. It writes

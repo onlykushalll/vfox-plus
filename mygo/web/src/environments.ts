@@ -24,6 +24,7 @@ import { api, dismissConfirm, messageOf, showError, snack, type Environment, typ
 import { el } from "./dom";
 import { environmentAbout, environmentHealth, environmentIcon, environmentName, environmentState, findEnvironment, type Health } from "./environment-text";
 import { t, tf } from "./i18n";
+import { computerBlock, installButton, installOffered } from "./installer";
 import { closeMenu, closeSheet, openSheet } from "./overlay";
 import { update } from "./render";
 import { LOCAL } from "./scope";
@@ -43,7 +44,7 @@ export function chosenEnvironment(): Environment {
 }
 
 /** The vfox of the chosen environment: that of its inventory, or what the list says of it. */
-function chosenVfox(): VfoxStatus | undefined {
+export function chosenVfox(): VfoxStatus | undefined {
   return state.inventory?.vfox || chosenEnvironment().vfox;
 }
 
@@ -112,9 +113,10 @@ function switcherContent(e: Environment, line: string, health: Health) {
     ${icon("unfold-more", "sm envmore")}`;
 }
 
-function bannerContent(vfox: VfoxStatus) {
+function bannerContent(e: Environment, vfox: VfoxStatus) {
   return html`${icon("warning")}
     <span class="grow"><b>${tf("envReadOnlyTitle", { version: vfox.version })}</b><br>${t("envReadOnly")}</span>
+    ${installOffered(vfox, e) ? installButton(vfox) : nothing}
     <a class="btn text" target="_blank" rel="noopener noreferrer" href="https://vfox.dev/guides/quick-start.html">${icon("open-in-new", "sm")}${t("envUpgrade")}</a>`;
 }
 
@@ -134,12 +136,16 @@ function blockContent(e: Environment, vfox: VfoxStatus | undefined, availability
   }
   if (availability === "checking") return html`${spinner()}<p class="muted centered">${t("envChecking")}</p>`;
   const missing = availability === "notFound";
+  const retry = () => void discover();
   return stateBlock({
     error: !missing,
     icon: missing ? "search-off" : "error",
     title: tf(missing ? "envNoVfoxTitle" : "envBrokenTitle", { name }),
     body: missing ? t("envNoVfoxBody") : vfox?.error || "",
-    actions: action(t("retry"), () => void discover()),
+    // Where vfox can be installed there, that comes first.
+    actions: installOffered(vfox, e)
+      ? html`${installButton(vfox!)}<button type="button" class="btn tonal" data-act @click=${retry}>${t("retry")}</button>`
+      : action(t("retry"), retry),
   });
 }
 
@@ -169,14 +175,16 @@ export function renderEnvironments(): void {
   const outdated = vfox?.availability === "outdated" && (e.running || e.id === LOCAL);
   banner.hidden = !outdated;
   document.body.classList.toggle("env-readonly", outdated);
-  render(outdated ? bannerContent(vfox!) : nothing, banner);
+  render(outdated ? bannerContent(e, vfox!) : nothing, banner);
 
   const block = el("envBlock");
   const availability = vfox?.availability || (e.running ? "" : "stopped");
   const blocked = e.id !== LOCAL && ["stopped", "notFound", "broken", "checking"].includes(availability);
-  document.body.classList.toggle("env-blocked", blocked);
-  block.hidden = !blocked;
-  render(blocked ? blockContent(e, vfox, availability) : nothing, block);
+  // The computer says that it lacks vfox, or has one that does not work, in place of its pages, where it installs it.
+  const computer = e.id === LOCAL && availability !== "outdated" && installOffered(vfox, e);
+  document.body.classList.toggle("env-blocked", blocked || computer);
+  block.hidden = !blocked && !computer;
+  render(blocked ? blockContent(e, vfox, availability) : computer ? computerBlock(vfox!) : nothing, block);
 }
 
 /** Has the computer look for the environments again, which checks vfox again where it did not work. */

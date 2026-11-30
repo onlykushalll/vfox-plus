@@ -288,6 +288,39 @@ export interface Environments {
   discovering: boolean;
 }
 
+/** Where installing vfox in an environment stands: idle, planning, planned, downloading, writing, done or failed. */
+export type InstallPhase = "idle" | "planning" | "planned" | "downloading" | "writing" | "done" | "failed";
+
+/** A command that installs vfox with a package manager, in a terminal; unsigned where the repository that it adds signs nothing. */
+export interface PackageCommand {
+  manager: string;
+  script: string;
+  unsigned?: boolean;
+}
+
+/** The release of vfox that an install would put into an environment. */
+export interface InstallPlan {
+  version: string;
+  /** Its page on GitHub. */
+  page: string;
+  /** Where vfox goes, and whether a file is there already. */
+  path: string;
+  replaces?: boolean;
+  commands: PackageCommand[];
+}
+
+/** Installing vfox in an environment: GET /api/vfox/installer. */
+export interface Installer {
+  vfox: VfoxStatus;
+  phase: InstallPhase;
+  /** What would be installed, once known. */
+  plan?: InstallPlan;
+  /** The part of the release downloaded, from 0 to 1, left out where it is not known. */
+  progress?: number;
+  /** Why looking for the release or installing it failed, in English. */
+  error?: string;
+}
+
 export interface Inventory {
   vfox: VfoxStatus;
   installed: Section<InstalledSdk>;
