@@ -181,6 +181,11 @@ jobs:
         # Linux set their text in installed.
         working-directory: mygo
         run: go test ./ui -run TestTheScreensAreWithinTheBudgets -count=1
+      - name: Take the census of the screens of the phone
+        # The windows of the census of the phone app that the race run, which takes only the narrowest with the largest
+        # text, leaves out.
+        working-directory: mygo
+        run: go test ./phone/screens -run Census -count=1
       - name: Measure what the pictures hold on a phone
         # What the heap holds with the pictures as a phone draws them, which the job that checks and tests the code leaves
         # out: the race detector draws it many times slower.
