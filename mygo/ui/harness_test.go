@@ -16,6 +16,7 @@ package ui
 
 import (
 	"bytes"
+	"cmp"
 	"image"
 	"image/png"
 	"os"
@@ -34,7 +35,9 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/core/profile"
 	"github.com/version-fox/vfox-plus/mygo/core/profile/profiletest"
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
+	"github.com/version-fox/vfox-plus/mygo/core/shells"
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
+	"github.com/version-fox/vfox-plus/mygo/internal/fakeshells"
 	"github.com/version-fox/vfox-plus/mygo/internal/testsupport"
 	"github.com/version-fox/vfox-plus/mygo/pair"
 	"github.com/version-fox/vfox-plus/mygo/state"
@@ -122,6 +125,14 @@ type fakeWindow struct {
 	mu                        sync.Mutex
 	title                     string
 	invalidated, shown, focus atomic.Int32
+	focused                   func()
+}
+
+func (w *fakeWindow) OnFocus(listener func()) func() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.focused = listener
+	return func() {}
 }
 
 func (w *fakeWindow) Invalidate() { w.invalidated.Add(1) }
@@ -140,6 +151,27 @@ func (w *fakeWindow) windowTitle() string {
 	return w.title
 }
 
+// testShells play the shells of each environment of the tests: those of goos on
+// the machine of the application, and those of Linux in the others.
+func testShells(goos string) func(string) shells.Finder {
+	var mu sync.Mutex
+	finders := map[string]*fakeshells.Finder{}
+	return func(id string) shells.Finder {
+		mu.Lock()
+		defer mu.Unlock()
+		finder, ok := finders[id]
+		if !ok {
+			system := "linux"
+			if id == env.LocalID {
+				system = cmp.Or(goos, "linux")
+			}
+			finder = fakeshells.New(fakeshells.Of(system)...)
+			finders[id] = finder
+		}
+		return finder
+	}
+}
+
 // testApp is the application against the captured output of vfox, drawn without
 // a window.
 type testApp struct {
@@ -155,6 +187,11 @@ type testApp struct {
 	addresses *atomic.Pointer[[]string]
 	// endless says that the page has a list with more rows than any window shows (censusScene.endless).
 	endless bool
+	// shells are those that the environments of the tests play.
+	shells func(string) shells.Finder
+	// commands are the commands that are on the PATH of the machine of the application, for the plugins that could be
+	// added; none until a test sets them.
+	commands *atomic.Pointer[[]vfox.CommandPath]
 }
 
 // setAddresses says which addresses this computer has on the networks it is on. Two addresses of the ranges that are kept
@@ -172,11 +209,33 @@ func newTestApp(t *testing.T, runner *testsupport.FakeProcessRunner, width, heig
 // environments are those that the discovery lists besides the machine.
 func newTestAppOn(t *testing.T, goos string, runner *testsupport.FakeProcessRunner, width, height int, store settings.SettingsStore, environments ...env.Environment) *testApp {
 	t.Helper()
-	environment := map[string]string{"HOME": t.TempDir(), "LANG": "en_US.UTF-8"}
+	return newTestAppAt(t, t.TempDir(), goos, runner, width, height, store, environments...)
+}
+
+// newTestAppAt is newTestAppOn with the home directory home, for the files that a test puts there before the application
+// starts to look at them, which it may at its first frame.
+func newTestAppAt(t *testing.T, home, goos string, runner *testsupport.FakeProcessRunner, width, height int, store settings.SettingsStore, environments ...env.Environment) *testApp {
+	t.Helper()
+	environment := map[string]string{"HOME": home, "LANG": "en_US.UTF-8"}
+	shellsOf := testShells(goos)
+	var commands atomic.Pointer[[]vfox.CommandPath]
 	workspace := state.NewWorkspace(state.WorkspaceOptions{
 		Runner: runner, SettingsStore: store, Environment: environment, OS: goos, Profiles: profiletest.Registry(t, profile.CurrentPlatform()),
 		Locator:  vfox.NewVfoxLocator(map[string]string{}, func(path string) bool { return path == "/usr/bin/vfox" }),
 		Discover: testsupport.Discover(environments...),
+		Shells:   shellsOf,
+		// What the plugins that could be added are suggested for does not depend on the machine that runs the tests.
+		FindCommands: func(id string, names []string) ([]vfox.CommandPath, error) {
+			var found []vfox.CommandPath
+			if list := commands.Load(); list != nil && id == env.LocalID {
+				for _, command := range *list {
+					if slices.Contains(names, command.Name) {
+						found = append(found, command)
+					}
+				}
+			}
+			return found, nil
+		},
 	})
 	settingsDir := t.TempDir()
 	var addresses atomic.Pointer[[]string]
@@ -221,7 +280,10 @@ func newTestAppOn(t *testing.T, goos string, runner *testsupport.FakeProcessRunn
 	// Springs that jump to their targets keep the tests short: a dialog that
 	// scales in is drawn on the slow path of the renderer for a second.
 	tester.SetPreferences(mui.Preferences{ReduceMotion: true, TextScale: 1})
-	return &testApp{t: t, app: a, runner: runner, desktop: recording, tester: tester, web: web, settingsDir: settingsDir, addresses: &addresses}
+	return &testApp{
+		t: t, app: a, runner: runner, desktop: recording, tester: tester, web: web, settingsDir: settingsDir, addresses: &addresses,
+		shells: shellsOf, commands: &commands,
+	}
 }
 
 func defaultApp(t *testing.T) *testApp {

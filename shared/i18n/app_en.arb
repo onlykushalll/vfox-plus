@@ -2261,5 +2261,593 @@
   "environmentShortBroken": "Not working",
   "@environmentShortBroken": {
     "description": "State under the name of an environment in the navigation rail: its vfox fails or it cannot be reached."
+  },
+  "shellCommandPrompt": "Command Prompt",
+  "@shellCommandPrompt": {
+    "description": "The shell cmd.exe of Windows."
+  },
+  "shellActivatedIn": "Activated in {file}",
+  "@shellActivatedIn": {
+    "description": "Where a shell activates vfox.",
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "shellsTitle": "Terminals",
+  "@shellsTitle": {
+    "description": "Title of the shells of the machine, on the overview."
+  },
+  "shellsLoading": "Looking for the shells…",
+  "@shellsLoading": {
+    "description": "While the shells are looked for."
+  },
+  "shellsError": "Cannot look for the shells",
+  "@shellsError": {
+    "description": "The shells could not be looked for."
+  },
+  "shellsNone": "No shells were found.",
+  "@shellsNone": {
+    "description": "No shell was found."
+  },
+  "shellStateActive": "Activated",
+  "@shellStateActive": {
+    "description": "State of a shell."
+  },
+  "shellStateInactive": "Not activated",
+  "@shellStateInactive": {
+    "description": "State of a shell."
+  },
+  "shellStateNotNeeded": "Global versions only",
+  "@shellStateNotNeeded": {
+    "description": "State of a shell, such as cmd without Clink."
+  },
+  "shellStateUnknown": "Activation unknown",
+  "@shellStateUnknown": {
+    "description": "State of a shell."
+  },
+  "shellStateNotRunning": "Not running",
+  "@shellStateNotRunning": {
+    "description": "State of a distribution of WSL that is stopped."
+  },
+  "shellStateWsl": "WSL distribution",
+  "@shellStateWsl": {
+    "description": "A distribution of WSL among the shells of Windows."
+  },
+  "shellDefault": "Default",
+  "@shellDefault": {
+    "description": "Marks the shell to offer first."
+  },
+  "shellOpenEnvironment": "Open",
+  "@shellOpenEnvironment": {
+    "description": "Opens the environment of a distribution of WSL."
+  },
+  "shellActivate": "Activate",
+  "@shellActivate": {
+    "description": "Activates vfox in a shell."
+  },
+  "shellActivateTitle": "Activate vfox in {shell}?",
+  "@shellActivateTitle": {
+    "description": "Title of the question before activating.",
+    "placeholders": {
+      "shell": {
+        "type": "String"
+      }
+    }
+  },
+  "shellActivateFile": "vfox+ adds this line to the end of {file}. Nothing else in it changes.",
+  "@shellActivateFile": {
+    "description": "What activating does.",
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "shellActivateOnce": "vfox+ runs this once in {shell}, which changes its startup file.",
+  "@shellActivateOnce": {
+    "description": "What activating does for Nushell.",
+    "placeholders": {
+      "shell": {
+        "type": "String"
+      }
+    }
+  },
+  "shellActivated": "Activated: new windows of {shell} use the versions chosen here.",
+  "@shellActivated": {
+    "description": "After activating.",
+    "placeholders": {
+      "shell": {
+        "type": "String"
+      }
+    }
+  },
+  "shellActivatedBlocked": "Added, but {shell} does not read it yet: see the steps under it.",
+  "@shellActivatedBlocked": {
+    "description": "After activating a shell that something blocks.",
+    "placeholders": {
+      "shell": {
+        "type": "String"
+      }
+    }
+  },
+  "shellActivateFailed": "Cannot activate vfox in {shell}: {error}",
+  "@shellActivateFailed": {
+    "description": "Activating failed.",
+    "placeholders": {
+      "shell": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "shellDetails": "How to activate {shell}",
+  "@shellDetails": {
+    "description": "Names the button that shows how a shell is activated.",
+    "placeholders": {
+      "shell": {
+        "type": "String"
+      }
+    }
+  },
+  "shellNoteExecutionPolicy": "The execution policy {value} keeps PowerShell from running its profile. Allow it with:",
+  "@shellNoteExecutionPolicy": {
+    "description": "A note about a shell.",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "shellNoteLoginFile": "Login shells do not read ~/.bashrc. Add this line to {file}:",
+  "@shellNoteLoginFile": {
+    "description": "A note about a shell.",
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "shellNoteMintty": "In the window of Git Bash, vfox {value} asks nothing: name the version, as in vfox use nodejs@24.11.1.",
+  "@shellNoteMintty": {
+    "description": "A note about Git Bash.",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "shellNoteGlobalOnly": "Only global versions reach cmd; project and session versions need Clink.",
+  "@shellNoteGlobalOnly": {
+    "description": "A note about cmd."
+  },
+  "shellNoteClinkNotStarted": "New cmd windows do not start Clink. Start it in them with:",
+  "@shellNoteClinkNotStarted": {
+    "description": "A note about cmd."
+  },
+  "shellNoteScriptMissing": "config.nu reads {file}, which is missing: activate again to write it.",
+  "@shellNoteScriptMissing": {
+    "description": "A note about Nushell.",
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "shellNoteUnreadable": "{file} cannot be read: {value}",
+  "@shellNoteUnreadable": {
+    "description": "A note about a startup file.",
+    "placeholders": {
+      "file": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "shellNoteZdotdir": "{file} moves the startup files of Zsh in a way that cannot be followed.",
+  "@shellNoteZdotdir": {
+    "description": "A note about Zsh.",
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "systemTitle": "SDKs on this computer",
+  "@systemTitle": {
+    "description": "Title of the page of the SDKs that vfox does not manage yet."
+  },
+  "systemSubtitle": "What the plugins find that vfox does not manage yet",
+  "@systemSubtitle": {
+    "description": "Subtitle of that page."
+  },
+  "systemScanning": "Looking with the plugins…",
+  "@systemScanning": {
+    "description": "While the plugins look."
+  },
+  "systemScanningPlugins": "Looking with {names}…",
+  "@systemScanningPlugins": {
+    "description": "While the plugins named look.",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "systemFound": "Ready to link",
+  "@systemFound": {
+    "description": "Header of the SDKs found."
+  },
+  "systemNone": "The plugins find nothing that vfox does not manage.",
+  "@systemNone": {
+    "description": "Nothing was found."
+  },
+  "systemNoPlugins": "Add plugins to find the SDKs of this computer.",
+  "@systemNoPlugins": {
+    "description": "No plugin is added."
+  },
+  "systemSelect": "Select {name}",
+  "@systemSelect": {
+    "description": "Names the checkbox of an SDK found.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "systemSelectAll": "Select all",
+  "@systemSelectAll": {
+    "description": "Selects every SDK found."
+  },
+  "systemSelectNone": "Clear",
+  "@systemSelectNone": {
+    "description": "Clears the selection."
+  },
+  "systemLinkSelected": "{count, plural, =1{Link 1 selected} other{Link # selected}}",
+  "@systemLinkSelected": {
+    "description": "Links the selected SDKs.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "systemLinkTitle": "Link {count} SDKs?",
+  "@systemLinkTitle": {
+    "description": "Title of the question before linking several.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "systemLinkBody": "vfox links each as a version of its plugin; their files stay where they are.",
+  "@systemLinkBody": {
+    "description": "What linking does."
+  },
+  "systemLinked": "{count, plural, =1{1 link queued} other{# links queued}}",
+  "@systemLinked": {
+    "description": "After linking.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "systemUnsupported": "Plugins that cannot look",
+  "@systemUnsupported": {
+    "description": "Header of the plugins that cannot look."
+  },
+  "systemLinkFolder": "Link a folder",
+  "@systemLinkFolder": {
+    "description": "Links a folder as a version."
+  },
+  "systemFailed": "Looking failed",
+  "@systemFailed": {
+    "description": "Header of the plugins whose look failed."
+  },
+  "systemSkipped": "Left out",
+  "@systemSkipped": {
+    "description": "Header of what the plugins find that vfox leaves out."
+  },
+  "systemSkippedInstalled": "{version} is installed already",
+  "@systemSkippedInstalled": {
+    "description": "Why an SDK is left out.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "systemSkippedLinked": "Linked as {version} already",
+  "@systemSkippedLinked": {
+    "description": "Why an SDK is left out.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "systemSkippedAlias": "{version} is an alias",
+  "@systemSkippedAlias": {
+    "description": "Why an SDK is left out.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "systemSuggestions": "Plugins to add",
+  "@systemSuggestions": {
+    "description": "Header of the plugins that could be added."
+  },
+  "systemSuggestion": "Found {commands}",
+  "@systemSuggestion": {
+    "description": "The commands found that a plugin manages.",
+    "placeholders": {
+      "commands": {
+        "type": "String"
+      }
+    }
+  },
+  "systemAddPlugin": "Add plugin",
+  "@systemAddPlugin": {
+    "description": "Adds a plugin."
+  },
+  "systemOverview": "{count, plural, =1{1 SDK not managed by vfox} other{# SDKs not managed by vfox}}",
+  "@systemOverview": {
+    "description": "On the overview.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "systemView": "View",
+  "@systemView": {
+    "description": "Shows the SDKs of this computer."
+  },
+  "detectBrokenOnWindows": "vfox 1.1.0 cannot look with this plugin on Windows: link its folder.",
+  "@detectBrokenOnWindows": {
+    "description": "A look that fails on Windows."
+  },
+  "linkProblemInstalled": "{name} is installed already: uninstall it, or choose another name.",
+  "@linkProblemInstalled": {
+    "description": "A name that cannot be linked.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "linkProblemLinked": "{name} links to {target}: replace it, or choose another name.",
+  "@linkProblemLinked": {
+    "description": "A name that cannot be linked.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "linkProblemAlias": "{name} is an alias of {target}: remove the alias, or choose another name.",
+  "@linkProblemAlias": {
+    "description": "A name that cannot be linked.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "driftTag": "Changed",
+  "@driftTag": {
+    "description": "Marks a version that changed since vfox installed or linked it."
+  },
+  "findingDetails": "Details",
+  "@findingDetails": {
+    "description": "Shows what a finding is about."
+  },
+  "findingChanges": "What changed",
+  "@findingChanges": {
+    "description": "Header of the facts that changed."
+  },
+  "findingChange": "{fact}: {was} → {now}",
+  "@findingChange": {
+    "description": "A fact that changed.",
+    "placeholders": {
+      "fact": {
+        "type": "String"
+      },
+      "was": {
+        "type": "String"
+      },
+      "now": {
+        "type": "String"
+      }
+    }
+  },
+  "findingHints": "What to do",
+  "@findingHints": {
+    "description": "Header of the hints of a finding."
+  },
+  "findingReinstallTitle": "Reinstall {name}?",
+  "@findingReinstallTitle": {
+    "description": "Question before reinstalling.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "findingReinstallBody": "vfox removes the copy that is there first: if the download fails, no version is left.",
+  "@findingReinstallBody": {
+    "description": "What reinstalling does."
+  },
+  "findingUnlink": "Unlink",
+  "@findingUnlink": {
+    "description": "Removes a version that links to a folder that is gone."
+  },
+  "findingUnlinkTitle": "Unlink {name}?",
+  "@findingUnlinkTitle": {
+    "description": "Question before unlinking.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "findingUnlinkBody": "The folder that it links to is gone: only the link is removed.",
+  "@findingUnlinkBody": {
+    "description": "What unlinking does."
+  },
+  "findingUnsetAlias": "Remove alias",
+  "@findingUnsetAlias": {
+    "description": "Removes an alias that names a version that is gone."
+  },
+  "findingUnsetAliasTitle": "Remove the alias {name}?",
+  "@findingUnsetAliasTitle": {
+    "description": "Question before removing an alias.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "findingUnsetAliasBody": "The version that it names is gone.",
+  "@findingUnsetAliasBody": {
+    "description": "Why the alias is removed."
+  },
+  "configListReadOnly": "Set in config.yaml.",
+  "@configListReadOnly": {
+    "description": "A setting of vfox that holds a list."
+  },
+  "shellNeedsStep": "Needs a step",
+  "@shellNeedsStep": {
+    "description": "A tag of a terminal that something keeps from reading its activation."
+  },
+  "findingTitleDrift": "{name} changed",
+  "@findingTitleDrift": {
+    "description": "A finding: an SDK differs from what vfox recorded.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "findingTitleNoReceipt": "{name} has no install record",
+  "@findingTitleNoReceipt": {
+    "description": "A finding.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "findingTitleFingerprint": "{name} cannot be checked",
+  "@findingTitleFingerprint": {
+    "description": "A finding.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "findingTitleDangling": "{name} lost its folder",
+  "@findingTitleDangling": {
+    "description": "A finding: the directory of a linked version is gone.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "findingTitleEmpty": "{name} has no commands",
+  "@findingTitleEmpty": {
+    "description": "A finding.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "findingTitleEnvKeys": "{name} cannot be set up",
+  "@findingTitleEnvKeys": {
+    "description": "A finding.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "findingTitleInterrupted": "{name} is half installed",
+  "@findingTitleInterrupted": {
+    "description": "A finding.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "findingTitlePluginMissing": "{name} has no plugin",
+  "@findingTitlePluginMissing": {
+    "description": "A finding.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "findingTitleIncompatible": "{name} needs a newer vfox",
+  "@findingTitleIncompatible": {
+    "description": "A finding.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "findingTitleAlias": "{name} has a broken alias",
+  "@findingTitleAlias": {
+    "description": "A finding.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "findingTitleShadowed": "{name} is shadowed on PATH",
+  "@findingTitleShadowed": {
+    "description": "A finding.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "findingTitleUnusable": "A vfox folder cannot be used",
+  "@findingTitleUnusable": {
+    "description": "A finding."
+  },
+  "findingSeverityError": "Error",
+  "@findingSeverityError": {
+    "description": "How bad a finding is."
+  },
+  "findingSeverityWarning": "Warning",
+  "@findingSeverityWarning": {
+    "description": "How bad a finding is."
+  },
+  "findingSeverityNotice": "Notice",
+  "@findingSeverityNotice": {
+    "description": "How bad a finding is."
   }
 }

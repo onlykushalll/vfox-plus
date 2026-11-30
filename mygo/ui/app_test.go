@@ -15,6 +15,7 @@
 package ui
 
 import (
+	"errors"
 	"os"
 	"reflect"
 	"strings"
@@ -24,9 +25,11 @@ import (
 	mui "github.com/egoist/mygo/ui"
 
 	core "github.com/version-fox/vfox-plus/mygo/core"
+	"github.com/version-fox/vfox-plus/mygo/core/env"
 	"github.com/version-fox/vfox-plus/mygo/core/i18n"
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
 	"github.com/version-fox/vfox-plus/mygo/core/vfox"
+	"github.com/version-fox/vfox-plus/mygo/internal/fakeshells"
 	"github.com/version-fox/vfox-plus/mygo/internal/testsupport"
 	"github.com/version-fox/vfox-plus/mygo/state"
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
@@ -81,12 +84,11 @@ func (ta *testApp) fill(n *kit.Node, text string, submit bool) {
 	ta.settle()
 }
 
-func TestTheOverviewShowsWhatIsInUseAndTheLineForATerminal(t *testing.T) {
+func TestTheOverviewShowsWhatIsInUseAndItsShells(t *testing.T) {
 	ta := defaultApp(t)
 	ta.button("List")
-	for _, text := range []string{
-		"Overview", "In use", "maven", "nodejs", "Use the versions in a terminal", `eval "$(vfox activate bash)"`,
-	} {
+	ta.until("the shells", func() bool { return ta.text("Terminals") && ta.text("Bash 5.2.37") })
+	for _, text := range []string{"Overview", "In use", "maven", "nodejs"} {
 		ta.mustText(text)
 	}
 	if !ta.text("vfox 1.1.0 · /usr/bin/vfox") {
@@ -98,45 +100,79 @@ func TestTheOverviewShowsWhatIsInUseAndTheLineForATerminal(t *testing.T) {
 			t.Errorf("the overview says %q", text)
 		}
 	}
+	// A shell shows how it is activated once it is opened.
+	if ta.text(`eval "$(vfox activate bash)"`) {
+		t.Error("a shell that is not open shows its activation")
+	}
+	ta.button("How to activate Bash")
+	ta.mustText("Add this line to /home/u/.bashrc so that new shells use the versions chosen here.")
+	ta.mustText(`eval "$(vfox activate bash)"`)
 	ta.button("Copy")
 	if len(ta.desktop.copied) != 1 || ta.desktop.copied[0] != `eval "$(vfox activate bash)"` {
 		t.Errorf("the activation command is copied, got %q", ta.desktop.copied)
 	}
 	ta.mustText("Copied to the clipboard")
 	ta.snapshot("overview")
+	// The other shells say where they are activated, and close the one open.
+	ta.button("How to activate Zsh")
+	ta.mustText("Activated in /home/u/.zshrc")
+	if ta.text(`eval "$(vfox activate bash)"`) {
+		t.Error("two shells are open")
+	}
 	ta.button("Refresh")
 	ta.until("the SDKs to be listed again", func() bool { return len(ta.runner.Calls("list")) >= 2 })
 }
 
-func TestTheOverviewSaysHowToActivateTheShellThatIsChosen(t *testing.T) {
+// Activating a shell asks first, saying which file changes, writes it, and the
+// shell then says that vfox is activated.
+func TestTheOverviewActivatesAShellOnceAsked(t *testing.T) {
 	ta := defaultApp(t)
-	ta.mustText("Add this line to ~/.bashrc so that new shells use the versions chosen here.")
-	ta.click(kit.RoleButton, "Bash")
-	ta.click(kit.RoleMenuItem, "Nushell")
-	ta.mustText("Run this once in Nushell so that new shells use the versions chosen here.")
-	ta.mustText("vfox activate nushell $nu.default-config-dir | save --append $nu.config-path")
-	ta.button("Copy")
-	if want := []string{"vfox activate nushell $nu.default-config-dir | save --append $nu.config-path"}; !reflect.DeepEqual(ta.desktop.copied, want) {
-		t.Errorf("the command that is shown is copied, got %q", ta.desktop.copied)
+	ta.until("the shells", func() bool { return ta.text("Bash 5.2.37") })
+	ta.button("Activate")
+	ta.mustText("Activate vfox in Bash?")
+	ta.mustText("vfox+ adds this line to the end of /home/u/.bashrc. Nothing else in it changes.")
+	ta.mustText(`eval "$(vfox activate bash)"`)
+	ta.snapshot("shell-activate")
+	finder, ok := ta.shells(env.LocalID).(*fakeshells.Finder)
+	if !ok || len(finder.Activated()) != 0 {
+		t.Fatalf("the shell was activated before the question was answered: %v", finder)
 	}
-	if ta.text(`eval "$(vfox activate bash)"`) {
-		t.Error("the page shows the activation of one shell only")
+	ta.button("Activate")
+	ta.until("the activation", func() bool { return ta.text("Activated: new windows of Bash use the versions chosen here.") })
+	if got := finder.Activated(); !reflect.DeepEqual(got, []string{"bash:/usr/bin/bash"}) {
+		t.Errorf("activated %q", got)
 	}
+	ta.until("the shells after it", func() bool { _, again := ta.find(kit.RoleListItem, "Bash 5.2.37, Activated"); return again })
+	// A failure says why.
+	finder.Fail(errors.New("the file is read only"))
+	ta.button("Activate")
+	ta.button("Activate")
+	ta.until("the failure", func() bool {
+		return ta.text("Cannot activate vfox in Nushell 0.109.1: the file is read only") || ta.text("Cannot activate vfox in Nushell: the file is read only")
+	})
 }
 
-func TestTheOverviewOnWindowsActivatesPowerShellAndSaysWhatClinkNeeds(t *testing.T) {
+func TestTheOverviewOfWindowsListsItsShells(t *testing.T) {
 	ta := newTestAppOn(t, "windows", testsupport.FixtureRunner(), windowWidth, windowHeight, settings.NewMemorySettingsStore(settings.DefaultSettings()))
 	ta.start()
-	ta.mustText(`Invoke-Expression "$(vfox activate pwsh)"`)
-	ta.mustText("Add this line to $PROFILE so that new shells use the versions chosen here.")
-	ta.click(kit.RoleButton, "PowerShell")
-	ta.click(kit.RoleMenuItem, "Clink")
+	ta.until("the shells", func() bool { return ta.text("Ubuntu (WSL)") })
+	for _, text := range []string{"PowerShell 7 7.5.4", "Windows PowerShell 5.1", "Command Prompt", "Git Bash 2.51.0"} {
+		ta.mustText(text)
+	}
+	ta.snapshot("overview-windows-shells")
+	// cmd needs no activation for the global versions, and says how Clink activates it.
+	ta.button("How to activate Command Prompt")
+	ta.mustText("Only global versions reach cmd; project and session versions need Clink.")
 	ta.mustText("Run this to find the scripts folder, put clink_vfox.lua into it and restart Clink.")
 	ta.mustText("clink info | findstr scripts")
 	ta.button("Get clink_vfox.lua")
 	if want := []string{"https://github.com/version-fox/vfox/blob/main/internal/shell/clink_vfox.lua"}; !reflect.DeepEqual(ta.desktop.opened, want) {
 		t.Errorf("the script of vfox for Clink is opened, got %q", ta.desktop.opened)
 	}
+	// Git Bash says what login shells and its window need.
+	ta.button("How to activate Git Bash")
+	ta.mustText(`Login shells do not read ~/.bashrc. Add this line to C:\Users\u\.bash_profile:`)
+	ta.mustText(`test -f ~/.bashrc && . ~/.bashrc`)
 }
 
 // The tester draws in memory, as a window does where no GPU works, and the transitions
@@ -931,6 +967,12 @@ func TestInstalledVersionsOfferReinstallAndAlias(t *testing.T) {
 	ta.settle()
 	ta.click(kit.RoleButton, "More actions for 22.21.0")
 	ta.click(kit.RoleMenuItem, "Reinstall")
+	// vfox removes the copy first, which is asked about.
+	ta.mustText("Reinstall nodejs@22.21.0?")
+	if calls := ta.runner.Calls("install --yes --reinstall"); len(calls) != 0 {
+		t.Fatalf("reinstalled before the person agreed: %v", calls)
+	}
+	ta.button("Reinstall")
 	ta.until("the reinstall", func() bool { return len(ta.runner.Calls("install --yes --reinstall nodejs@22.21.0")) == 1 })
 	// While a task runs for a version its actions are a loading indicator: wait until it is over.
 	ta.until("the reinstall to end", func() bool { return ta.app.model().Tasks.ActiveTask("", "nodejs", "22.21.0") == nil })

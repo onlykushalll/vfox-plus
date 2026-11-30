@@ -523,6 +523,7 @@ func (a *App) installedVersionRow(k kit.Ctx, d *detailState, sdk core.InstalledS
 	for _, alias := range aliases {
 		tags = append(tags, kit.TagSpec{Label: "@" + alias})
 	}
+	tags = append(tags, a.findingTags(d.model, sdk.Name, version)...)
 	trailing := func() {
 		if task != nil {
 			kit.LoadingIndicator(k, kit.LoadingSpec{ID: "busy", Size: 40})
@@ -535,16 +536,19 @@ func (a *App) installedVersionRow(k kit.Ctx, d *detailState, sdk core.InstalledS
 				kit.MenuItem{Label: a.T("versionUnuse"), Icon: "cancel", OnClick: func() { a.run(a.model().Cli.Unuse(sdk.Name, core.UseScopeGlobal, "")) }},
 			)
 		}
+		menu = append(menu, a.findingMenu(d.model, sdk.Name, version)...)
 		menu = append(menu, kit.MenuItem{Label: a.T("versionCopyPath"), Icon: "copy", OnClick: func() { a.copyInstallPath(sdk.Name, version) }})
 		// vfox replaces no linked version: what it points to is not vfox's.
 		if marks.LinkedTo == "" {
 			menu = append(menu, kit.MenuItem{Label: a.T("versionReinstall"), Icon: "refresh", OnClick: func() {
-				command, err := a.model().Cli.InstallWithOptions(sdk.Name, version, vfox.InstallOptions{Reinstall: true})
-				if err != nil {
-					a.notify(describeError(err))
-					return
-				}
-				a.run(command, nil)
+				a.confirm("reinstall", confirmation{
+					Icon: "refresh", Title: a.T("findingReinstallTitle", "name", sdk.Name+"@"+version), Body: a.T("findingReinstallBody"),
+					ConfirmLabel: a.T("versionReinstall"), Destructive: true,
+					OnConfirm: func() {
+						command, err := a.model().Cli.InstallWithOptions(sdk.Name, version, vfox.InstallOptions{Reinstall: true})
+						a.run(command, err)
+					},
+				})
 			}})
 		}
 		menu = append(menu,

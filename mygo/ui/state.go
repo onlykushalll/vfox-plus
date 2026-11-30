@@ -42,9 +42,11 @@ type pageStates struct {
 	// it closes.
 	dock *dockNews
 
-	// terminalShell is the shell whose activation the overview shows, as the person
-	// chose it; empty is the shell of the person.
-	terminalShell string
+	// openShell is the shell whose activation the overview shows, if one is open.
+	openShell string
+
+	// systemSelected are the SDKs of the system that are selected, by their key.
+	systemSelected map[string]bool
 
 	configRequested  bool
 	configFields     map[string]*configField
@@ -91,7 +93,7 @@ func (a *App) resetEnvironmentPages() {
 	p.sdksQuery, p.sdksList = "", mui.ListState{}
 	a.shell.selectedProject = ""
 	p.pluginsRequested, p.pluginsQuery, p.pluginsFilter, p.pluginsList = false, "", "", mui.ListState{}
-	p.terminalShell = ""
+	p.openShell, p.systemSelected = "", nil
 	p.configRequested, p.configFields = false, nil
 	p.environmentReady, p.environmentText, p.environmentError = false, "", ""
 }

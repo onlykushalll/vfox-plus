@@ -37,14 +37,14 @@ func TestAPluginThatDescribesItself(t *testing.T) {
 		On("info ruby --format "+vfox.PluginInfoTemplate, core.ProcessOutput{Stdout: "ruby\x1f0.1.0\x1fhttps://example.com/ruby\x1f/home/u/.vfox/cache/ruby\x1fRuby"}).
 		On("alias list ruby", testsupport.FixtureOutput("alias-list", 0)).
 		On("search ruby", core.ProcessOutput{Stdout: "Available versions:\n - 3.4.1\n - 3.3.7\n"})
-	ta := newTestApp(t, runner, windowWidth, windowHeight, settings.NewMemorySettingsStore(settings.DefaultSettings()))
+	home := t.TempDir()
 	for name, content := range map[string]string{
 		"hooks/available.lua": ``,
 		"lib/vfox-plus.json": `{"variables": [
 			{"key": "VFOX_RUBY_QUIET", "label": "Quiet builds", "help": "Say little.", "kind": "toggle"},
 			{"key": "VFOX_RUBY_CONFIGURE", "label": "Build options", "help": "Given to configure.", "kind": "text"}]}`,
 	} {
-		file := filepath.Join(ta.app.home(), ".vfox", "plugin", "ruby", filepath.FromSlash(name))
+		file := filepath.Join(home, ".vfox", "plugin", "ruby", filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
 			t.Fatal(err)
 		}
@@ -52,6 +52,7 @@ func TestAPluginThatDescribesItself(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	ta := newTestAppAt(t, home, "linux", runner, windowWidth, windowHeight, settings.NewMemorySettingsStore(settings.DefaultSettings()))
 	ta.start()
 	ta.openPlugin("ruby")
 	ta.until("the files of the plugin", func() bool { return ta.app.detailFor("ruby").controller.Files.HasValue() })

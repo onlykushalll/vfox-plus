@@ -88,6 +88,7 @@ func (a *App) detectedSection(k kit.Ctx, d *detailState) {
 			})
 		})
 		a.detectedList(k, d, nil)
+		a.skippedList(k, d)
 	})
 }
 
@@ -130,11 +131,10 @@ func (a *App) detectedList(k kit.Ctx, d *detailState, chosen func()) {
 						kit.Button(k, kit.ButtonSpec{
 							ID: "link:" + install.Version, Kind: kit.TonalButton, Icon: "link", Label: a.T("detectLink"),
 							OnClick: func() {
-								command, err := d.model.Cli.Link(d.name, install.Version, install.Path, false)
-								a.runIn(d.model, command, err)
 								if chosen != nil {
 									chosen()
 								}
+								a.linkOne(d.model, foundSDK{plugin: d.name, version: install.Version, path: install.Path, note: install.Note})
 							},
 						})
 					},
@@ -142,6 +142,20 @@ func (a *App) detectedList(k kit.Ctx, d *detailState, chosen func()) {
 			}
 		})
 	}
+}
+
+// skippedList lists what the plugin finds and vfox leaves out, with why.
+func (a *App) skippedList(k kit.Ctx, d *detailState) {
+	skipped := d.controller.Skipped()
+	if len(skipped) == 0 {
+		return
+	}
+	kit.GroupHeader(k, a.T("systemSkipped"), nil)
+	items := make([]kit.ListItemSpec, len(skipped))
+	for i, s := range skipped {
+		items[i] = a.skippedItem(k, d.name, s)
+	}
+	kit.ListGroup(k, items...)
 }
 
 // askLinkExisting links an SDK that is on the machine already: one that the
@@ -158,6 +172,7 @@ func (a *App) askLinkExisting(d *detailState) {
 			Icon: "link", Title: a.T("linkExistingTitle", "name", d.name), MaxWidth: 560,
 			Content: func() {
 				a.detectedList(k, d, closeDialog)
+				a.skippedList(k, d)
 				// The folder of an install that the plugin did not find is the last of
 				// the choices, where a window that is short scrolls to it.
 				mui.Row(k.Context).Margin(gapM, 0, 0, 0).Children(func() {
@@ -376,12 +391,21 @@ func (a *App) switchRow(k kit.Ctx, id, label string, on bool, change func(bool))
 
 // askLinkPath links the SDK already on the machine at a directory the user
 // names, as the version they name.
-func (a *App) askLinkPath(name string) {
-	model := a.model()
-	version, path, force := "", "", false
-	versionProblem, pathProblem := "", ""
+func (a *App) askLinkPath(name string) { a.askLink(a.model(), name, "", "", "") }
+
+// askLink is askLinkPath in the environment of model, starting with a version and
+// a directory, and with what keeps them from being linked.
+func (a *App) askLink(model *state.EnvModel, name, version, path, problem string) {
+	force := false
+	versionProblem, pathProblem := problem, ""
+	// checking says that vfox is asked about the name, and closed that the dialog
+	// is gone, so that what it answers comes too late.
+	checking, closed := false, false
 	a.env.ShowDialog("link-manual", func(k kit.Ctx, closeDialog func()) kit.DialogSpec {
 		submit := func() {
+			if checking {
+				return
+			}
 			versionProblem, pathProblem = "", ""
 			trimmedVersion, trimmedPath := strings.TrimSpace(version), strings.TrimSpace(path)
 			if trimmedVersion == "" || strings.HasPrefix(trimmedVersion, "-") || strings.ContainsAny(trimmedVersion, " \t\r\n@") {
@@ -393,17 +417,36 @@ func (a *App) askLinkPath(name string) {
 			if versionProblem != "" || pathProblem != "" {
 				return
 			}
-			command, err := model.Cli.Link(name, trimmedVersion, trimmedPath, force)
-			if err != nil {
-				versionProblem = a.T("installNameInvalid")
+			if model.Vfox.Availability() == state.VfoxOutdated {
+				a.notify(a.T("environmentReadOnly"))
 				return
 			}
-			closeDialog()
-			a.runIn(model, command, nil)
-			a.navigate(destTasks)
+			// vfox is asked whether the name can be linked, in the background.
+			checking = true
+			replace := force
+			go func() {
+				_, err := model.Link(name, trimmedVersion, trimmedPath, replace)
+				a.post(func() {
+					checking = false
+					if closed {
+						return
+					}
+					var linkProblem *state.LinkNameError
+					switch {
+					case errors.As(err, &linkProblem):
+						versionProblem = a.linkProblem(linkProblem)
+					case err != nil:
+						versionProblem = describeError(err)
+					default:
+						closeDialog()
+						a.navigate(destTasks)
+					}
+				})
+			}()
 		}
 		return kit.DialogSpec{
-			Icon: "link", Title: a.T("linkPathTitle", "name", name), MaxWidth: 560,
+			OnClose: func() { closed = true },
+			Icon:    "link", Title: a.T("linkPathTitle", "name", name), MaxWidth: 560,
 			Content: func() {
 				kit.TextField(k, kit.TextFieldSpec{
 					ID: "version", Label: a.T("linkVersionField"), Hint: a.T("linkVersionHint"), Error: versionProblem,
@@ -436,6 +479,10 @@ func (a *App) askLinkPath(name string) {
 					kit.Button(k, kit.ButtonSpec{ID: "cancel", Kind: kit.TextButton, Label: a.T("actionCancel"), OnClick: closeDialog})
 				},
 				func() {
+					if checking {
+						kit.LoadingIndicator(k, kit.LoadingSpec{ID: "linking", Size: 40})
+						return
+					}
 					kit.Button(k, kit.ButtonSpec{ID: "confirm", Kind: kit.FilledButton, Icon: "link", Label: a.T("linkConfirm"), OnClick: submit})
 				},
 			},

@@ -20,7 +20,6 @@ import (
 	mui "github.com/egoist/mygo/ui"
 
 	"github.com/version-fox/vfox-plus/mygo/core"
-	"github.com/version-fox/vfox-plus/mygo/core/vfox"
 	"github.com/version-fox/vfox-plus/mygo/state"
 	layout "github.com/version-fox/vfox-plus/mygo/state/scene"
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
@@ -40,7 +39,7 @@ const overviewTasks = 3
 const doctorShown = 5
 
 // overviewPage is what the environment does and uses, drawn and in words, what
-// needs attention, and the line that a terminal needs.
+// needs attention, and its shells with what activates vfox in them.
 func (a *App) overviewPage(k kit.Ctx) {
 	kit.Pane(k, func() {
 		model := a.model()
@@ -58,6 +57,8 @@ func (a *App) overviewPage(k kit.Ctx) {
 			kit.PageHeader(k, a.T("navOverview"), subtitle, nil, func() {
 				a.refreshButton(k, "refresh", model.Installed.IsLoading(), func() {
 					model.Installed.Load()
+					model.RefreshDoctor()
+					model.RefreshShells()
 					for _, view := range projects {
 						model.Projects.Status(view.ref.Path).Load()
 					}
@@ -76,7 +77,7 @@ func (a *App) overviewPage(k kit.Ctx) {
 					a.activitySection(k, active)
 					a.attentionSection(k, model, projects)
 					a.inUseSection(k, model, sdks, projects)
-					a.shellCard(k).Margin(gapXL, 0, 0, 0)
+					a.terminalsSection(k, model)
 					if len(active) == 0 {
 						a.taskSection(k, "recent", a.T("overviewRecent"), finished)
 					}
@@ -226,6 +227,19 @@ func (a *App) attentionSection(k kit.Ctx, model *state.EnvModel, projects []proj
 		}
 		items = append(items, item)
 	}
+	// The SDKs of the system that vfox does not manage yet are worth a look.
+	if model.Vfox.Availability() == state.VfoxReady {
+		model.System.Ensure()
+		if n := model.System.Snapshot().Found(); n > 0 {
+			items = append(items, kit.ListItemSpec{
+				ID: "system-found", Title: a.T("systemOverview", "count", n), Wrap: a.pageWidth(k) < a.wrapItemWidth(),
+				Leading: icon(k, "detect"), OnClick: a.showSystem,
+				Trailing: func() {
+					kit.Button(k, kit.ButtonSpec{ID: "system-view", Kind: kit.TonalButton, Label: a.T("systemView"), OnClick: a.showSystem})
+				},
+			})
+		}
+	}
 	// A vfox that is too old has no `doctor --json`.
 	if model.Vfox.Availability() != state.VfoxReady {
 		if len(items) > 0 {
@@ -280,115 +294,4 @@ func (a *App) attentionSection(k kit.Ctx, model *state.EnvModel, projects []proj
 	if findings > 0 {
 		kit.Label(k, a.T("doctorProblems", "count", findings), kit.Type(kit.BodySmall), k.Colors().OnSurfaceVariant).Margin(gapS, 0, 0, gapL)
 	}
-}
-
-// findingItem is something that vfox finds wrong, with what puts it right.
-func (a *App) findingItem(k kit.Ctx, model *state.EnvModel, finding vfox.DoctorFinding) kit.ListItemSpec {
-	title := finding.Message
-	if title == "" {
-		title = finding.ID
-	}
-	subtitle := finding.ID
-	if finding.Sdk != "" {
-		subtitle = finding.Sdk
-		if finding.Version != "" {
-			subtitle += "@" + finding.Version
-		}
-		subtitle += " · " + finding.Severity
-	}
-	item := kit.ListItemSpec{
-		ID:    "doctor:" + finding.ID + ":" + finding.Sdk + "@" + finding.Version,
-		Title: title, Subtitle: subtitle, Wrap: a.pageWidth(k) < a.wrapItemWidth(),
-		Leading: icon(k, "health"),
-	}
-	switch finding.ID {
-	case "sdk.no-receipt":
-		item.Trailing = func() {
-			kit.Button(k, kit.ButtonSpec{
-				ID: "adopt:" + finding.Sdk + "@" + finding.Version, Kind: kit.TonalButton, Label: a.T("doctorAdopt"),
-				OnClick: func() {
-					command, err := model.Cli.DoctorAdopt(finding.Sdk, finding.Version)
-					a.runIn(model, command, err)
-				},
-			})
-		}
-	case "sdk.drift":
-		item.Trailing = func() {
-			kit.Button(k, kit.ButtonSpec{
-				ID: "reinstall:" + finding.Sdk + "@" + finding.Version, Kind: kit.TonalButton, Label: a.T("versionReinstall"),
-				OnClick: func() {
-					command, err := model.Cli.InstallWithOptions(finding.Sdk, finding.Version, vfox.InstallOptions{Reinstall: true})
-					a.runIn(model, command, err)
-				},
-			})
-		}
-	}
-	return item
-}
-
-// shellCard says how a terminal comes to use the versions that vfox+ chooses: in the
-// shell of the person, or in another one that they choose.
-func (a *App) shellCard(k kit.Ctx) mui.Element {
-	cs := k.Colors()
-	activations := a.model().Activations()
-	if len(activations) == 0 {
-		// Another environment says its shells once it was connected to.
-		return mui.Column(k.Context)
-	}
-	chosen := activations[0]
-	shells := make([]kit.Choice, len(activations))
-	for i, activation := range activations {
-		shells[i] = kit.Choice{Value: activation.Shell, Label: activation.Name}
-		if activation.Shell == a.pages.terminalShell {
-			chosen = activation
-		}
-	}
-	var instruction string
-	switch chosen.Kind {
-	case vfox.ActivationOnce:
-		instruction = a.T("homeShellOnce", "shell", chosen.Name)
-	case vfox.ActivationScript:
-		instruction = a.T("homeShellScript")
-	default:
-		instruction = a.T("homeShellBody", "file", chosen.File)
-	}
-	return kit.Card(k, kit.CardSpec{
-		ID: "shell", Color: cs.SurfaceContainerHighest, Radius: kit.CornerLarge,
-		Children: func() {
-			mui.Column(k.Context).Padding(gapXL).Children(func() {
-				mui.Row(k.Context).Gap(gapM).Children(func() {
-					kit.Icon(k, "terminal", 24, cs.Primary, 0)
-					kit.Label(k, a.T("homeShellTitle"), kit.Emph(kit.TitleMedium), cs.OnSurface, kit.Heading()).Grow(1).Shrink(1)
-				})
-				mui.Row(k.Context).Margin(gapM, 0, 0, 0).Children(func() {
-					kit.Dropdown(k, kit.DropdownSpec{
-						ID: "activation-shell", Value: chosen.Shell, Choices: shells, Color: cs.SurfaceContainerLowest,
-						OnSelect: func(shell string) { a.pages.terminalShell = shell },
-					}).Shrink(1)
-				})
-				kit.Label(k, instruction, kit.Type(kit.BodyMedium), cs.OnSurfaceVariant, kit.Breakable()).Margin(gapM, 0, 0, 0)
-				kit.Card(k, kit.CardSpec{
-					ID: "command", Color: cs.SurfaceContainerLowest, Radius: kit.CornerMedium,
-					Children: func() {
-						mui.Row(k.Context).Padding(0, gapXS, 0, gapL).Children(func() {
-							kit.Label(k, chosen.Command, kit.Type(kit.BodyMedium), cs.OnSurface, kit.Selectable(), kit.Monospace(), kit.Breakable()).
-								Grow(1).Shrink(1)
-							kit.IconButton(k, kit.IconButtonSpec{ID: "copy-activation", Icon: "copy", Tooltip: a.T("actionCopy"), OnClick: func() {
-								a.copy(chosen.Command)
-								a.notify(a.T("actionCopied"))
-							}})
-						})
-					},
-				}).Margin(gapM, 0, 0, 0)
-				if chosen.Kind == vfox.ActivationScript {
-					mui.Row(k.Context).Margin(gapS, 0, 0, 0).Children(func() {
-						kit.Button(k, kit.ButtonSpec{
-							ID: "activation-script", Kind: kit.TextButton, Label: a.T("homeShellGetScript"), Icon: "openInNew",
-							OnClick: func() { a.openURL(chosen.URL) },
-						})
-					})
-				}
-			})
-		},
-	})
 }

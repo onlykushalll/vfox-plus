@@ -62,8 +62,8 @@ type shellState struct {
 	// selectedSdk is the plugin whose versions the toolchain shows.
 	selectedSdk string
 	// registry shows the plugin registry in place of the installed plugins of the
-	// toolchain.
-	registry bool
+	// toolchain, and system the SDKs of the system.
+	registry, system bool
 	// selectedProject is the folder of the project that the projects page shows.
 	selectedProject string
 	// back is where the list of the tasks was opened from.
@@ -80,9 +80,9 @@ func (a *App) navigate(d destination) {
 		a.showTasks()
 		return
 	}
-	if a.shell.destination != d || a.shell.registry && d == destToolchain {
+	if a.shell.destination != d || (a.shell.registry || a.shell.system) && d == destToolchain {
 		a.shell.destination = d
-		a.shell.registry = false
+		a.shell.registry, a.shell.system = false, false
 		a.invalidate()
 	}
 }
@@ -90,7 +90,7 @@ func (a *App) navigate(d destination) {
 // showSdk opens the toolchain with the plugin selected, or without any.
 func (a *App) showSdk(name string) {
 	a.shell.destination = destToolchain
-	a.shell.selectedSdk, a.shell.registry = name, false
+	a.shell.selectedSdk, a.shell.registry, a.shell.system = name, false, false
 	// Choosing a plugin shows its versions, also when the ones to download were open.
 	if d := a.pages.detail; d != nil && d.name == name {
 		d.browsing = false
@@ -101,7 +101,14 @@ func (a *App) showSdk(name string) {
 // showRegistry opens the registry of the plugins in the toolchain.
 func (a *App) showRegistry() {
 	a.shell.destination = destToolchain
-	a.shell.registry = true
+	a.shell.registry, a.shell.system = true, false
+	a.invalidate()
+}
+
+// showSystem opens the SDKs of the system in the toolchain.
+func (a *App) showSystem() {
+	a.shell.destination = destToolchain
+	a.shell.registry, a.shell.system = false, true
 	a.invalidate()
 }
 
@@ -129,8 +136,9 @@ type pageKey struct {
 	unavailable bool
 	// environment is that of the pages that are of one.
 	environment string
-	// registry shows the registry of the plugins in the toolchain.
-	registry bool
+	// registry shows the registry of the plugins in the toolchain, and system the
+	// SDKs of the system.
+	registry, system bool
 }
 
 // railWidth is the width in dp of the navigation rail once it has settled.
@@ -173,7 +181,7 @@ func (a *App) layoutShell(k kit.Ctx) {
 		key.environment = model.ID()
 	}
 	if current == destToolchain {
-		key.registry = a.shell.registry
+		key.registry, key.system = a.shell.registry, a.shell.system
 	}
 	body := func() {
 		if unavailable {
@@ -186,8 +194,12 @@ func (a *App) layoutShell(k kit.Ctx) {
 		case destProjects:
 			a.projectsPage(k)
 		case destToolchain:
-			if a.shell.registry {
+			switch {
+			case a.shell.registry:
 				a.pluginsPage(k)
+				return
+			case a.shell.system:
+				a.systemPage(k)
 				return
 			}
 			a.toolchainPage(k)

@@ -591,8 +591,11 @@ func (a *App) projectsUsing(model *state.EnvModel, sdk, version string) []string
 
 // vfoxDetectError is the message of a detection that failed.
 func (a *App) vfoxDetectError(err error) string {
-	if errors.Is(err, vfox.ErrDetectUnsupported) {
+	switch {
+	case errors.Is(err, vfox.ErrDetectUnsupported):
 		return a.T("detectUnsupported")
+	case errors.Is(err, vfox.ErrDetectBrokenOnWindows):
+		return a.T("detectBrokenOnWindows")
 	}
 	return describeError(err)
 }

@@ -66,6 +66,8 @@ type surface interface {
 	// Show makes the window visible, and Focus gives it the keyboard.
 	Show()
 	Focus()
+	// OnFocus calls listener whenever the window gets the focus.
+	OnFocus(listener func()) (off func())
 }
 
 // desktop is what the application asks of the desktop, which tests replace.
@@ -274,9 +276,25 @@ func (a *App) openWindow() {
 		Title: a.T("appTitle"), Width: width, Height: height, MinWidth: 360, MinHeight: 480,
 		Content: mui.View(a.view),
 	})
+	win.OnFocus(a.windowFocused)
 	a.win.Store(&win)
 	a.cancelTrim()
 	a.hideTray()
+}
+
+// staleAfter is how old what the application learnt of an environment has to be
+// before a window that gets the focus again asks for it anew: the person may have
+// changed it meanwhile, in a terminal or an editor.
+const staleAfter = time.Minute
+
+// windowFocused looks again at what the person may have changed while the window
+// did not have the focus.
+func (a *App) windowFocused() {
+	a.post(func() {
+		model := a.model()
+		model.RefreshDoctorOlderThan(staleAfter)
+		model.RefreshShellsOlderThan(staleAfter)
+	})
 }
 
 // showWindow brings the window of the application to the front, and opens it
@@ -392,6 +410,8 @@ func (a *App) listenModel(model *state.EnvModel) {
 	model.VfoxConfig.AddListener(a.invalidate)
 	model.Doctor.AddListener(a.invalidate)
 	model.Projects.AddListener(a.invalidate)
+	model.System.AddListener(a.invalidate)
+	model.Shells.AddListener(a.invalidate)
 }
 
 // restDelay is how long the window has to build no frame before the application frees what

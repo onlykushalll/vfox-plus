@@ -566,6 +566,9 @@ func (a *App) configFor(key string) *configField {
 func (a *App) configText(k kit.Ctx, key, title, iconName, help, hint string, pickDirectory bool) kit.ListItemSpec {
 	model := a.model()
 	config := model.VfoxConfig
+	if config.IsList(key) {
+		return a.configList(k, key, title, iconName)
+	}
 	memory := a.configFor(key)
 	stored, _ := config.ValueFor(key)
 	if !memory.known || stored != memory.stored {
@@ -618,6 +621,36 @@ func (a *App) configText(k kit.Ctx, key, title, iconName, help, hint string, pic
 			}).Width(min(scaled(k, 300), a.settingsContentWidth(k)))
 		},
 	}
+}
+
+// configList is a value of the vfox configuration that holds a list, which `vfox
+// config` cannot set: it is shown as it is, and can be reset.
+func (a *App) configList(k kit.Ctx, key, title, iconName string) kit.ListItemSpec {
+	config := a.model().VfoxConfig
+	value, _ := config.ValueFor(key)
+	subtitle := a.T("configListReadOnly")
+	if value != "" && value != "[]" {
+		subtitle = value + "\n" + subtitle
+	}
+	item := kit.ListItemSpec{
+		ID: key, Title: title, Subtitle: subtitle, SubtitleLines: 4, Wrap: a.wideSettingsWrap(k),
+		Leading: func(foreground mui.Color) {
+			if iconName == "" {
+				kit.Gap(k, 24, 0)
+				return
+			}
+			kit.Icon(k, iconName, 24, foreground, 0)
+		},
+	}
+	if value != "" && value != "[]" {
+		item.Trailing = func() {
+			kit.Button(k, kit.ButtonSpec{
+				ID: key + ".reset", Kind: kit.TextButton, Label: a.T("actionReset"), Disabled: config.IsSaving(key),
+				OnClick: func() { a.saveConfig(func() error { return config.Reset(key) }) },
+			})
+		}
+	}
+	return item
 }
 
 func (a *App) aboutSection(k kit.Ctx) {

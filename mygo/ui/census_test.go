@@ -31,6 +31,7 @@ import (
 	core "github.com/version-fox/vfox-plus/mygo/core"
 	"github.com/version-fox/vfox-plus/mygo/core/env"
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
+	"github.com/version-fox/vfox-plus/mygo/core/vfox"
 	"github.com/version-fox/vfox-plus/mygo/internal/testsupport"
 	"github.com/version-fox/vfox-plus/mygo/pair"
 	"github.com/version-fox/vfox-plus/mygo/state"
@@ -161,6 +162,9 @@ type censusScene struct {
 	environments bool
 	// projects gives the machine a vfox whose project misses versions, which the screens of the projects need.
 	projects bool
+	// system gives the machine SDKs of its own, plugins that find them, commands of plugins that are not added and
+	// findings of the doctor, which the screens of the SDKs of the system need.
+	system bool
 	// tall says that the page is taller than the windows of the census are, as the settings are in the narrowest, and the lists of
 	// the plugins and of the distributions of Java: it is drawn in a window as tall as it is (censusWindow.heightFor), so that what
 	// it has below the fold is drawn and counted, too.
@@ -229,9 +233,41 @@ var censusScenes = []censusScene{
 	}},
 	// Clink on Windows has the longest instruction of the overview, and a button.
 	{name: "overview-clink", goos: "windows", tall: true, reach: func(ta *testApp) {
-		ta.reveal(kit.RoleButton, "PowerShell")
-		ta.click(kit.RoleButton, "PowerShell")
-		ta.click(kit.RoleMenuItem, "Clink")
+		ta.reveal(kit.RoleButton, "How to activate Command Prompt")
+		ta.button("How to activate Command Prompt")
+	}},
+	// The shells of Windows, which have the most to say, and the question before vfox+ writes an activation.
+	{name: "terminal-activate", goos: "windows", modal: true, reach: func(ta *testApp) {
+		ta.reveal(kit.RoleButton, "Activate")
+		ta.button("Activate")
+	}},
+	// A machine with SDKs of its own: the overview says so, their page lists them with what can be added for them, and
+	// the doctor's findings say what can be done about them.
+	{name: "overview-system", system: true, tall: true, reach: func(ta *testApp) {
+		ta.until("what the plugins find", func() bool { return ta.text("5 SDKs not managed by vfox") })
+		ta.settle()
+	}},
+	{name: "system", system: true, tall: true, reach: func(ta *testApp) { ta.openSystem() }},
+	{name: "system-link-selected", system: true, modal: true, reach: func(ta *testApp) {
+		ta.openSystem()
+		ta.reveal(kit.RoleListItem, "Select golang 1.26.4")
+		ta.item("Select golang 1.26.4")
+		ta.reveal(kit.RoleListItem, "Select java 21.0.4-ms")
+		ta.item("Select java 21.0.4-ms")
+		ta.reveal(kit.RoleButton, "Link 2 selected")
+		ta.button("Link 2 selected")
+	}},
+	{name: "finding-drift", system: true, modal: true, reach: func(ta *testApp) {
+		ta.until("the report", func() bool { return ta.app.model().Doctor.HasValue() })
+		ta.settle()
+		ta.reveal(kit.RoleListItem, "flutter@system changed")
+		ta.item("flutter@system changed")
+	}},
+	{name: "finding-unlink", system: true, modal: true, reach: func(ta *testApp) {
+		ta.until("the report", func() bool { return ta.app.model().Doctor.HasValue() })
+		ta.settle()
+		ta.reveal(kit.RoleButton, "Unlink")
+		ta.button("Unlink")
 	}},
 	{name: "toolchain", reach: func(ta *testApp) { ta.button("Toolchain") }},
 	{name: "installed", reach: func(ta *testApp) { ta.button("Toolchain"); ta.item("nodejs") }},
@@ -502,6 +538,9 @@ func censusApp(t *testing.T, scene censusScene, window censusWindow) *testApp {
 	if scene.projects {
 		runner = projectRunner()
 	}
+	if scene.system {
+		runner = testsupport.SystemRunner()
+	}
 	for prefix, delay := range censusSlowDowns {
 		runner.SlowDown(prefix, delay)
 	}
@@ -527,6 +566,9 @@ func censusApp(t *testing.T, scene censusScene, window censusWindow) *testApp {
 	ta := newTestAppOn(t, goos, runner, window.width, window.height, settings.NewMemorySettingsStore(preferences), places...)
 	ta.endless = scene.endless
 	ta.setAddresses(censusAddresses...)
+	if scene.system {
+		ta.commands.Store(&[]vfox.CommandPath{{Name: "clang", Path: "/usr/bin/clang"}, {Name: "cmake", Path: "/usr/bin/cmake"}})
+	}
 	if window.scale > 0 {
 		ta.tester.SetPreferences(mui.Preferences{ReduceMotion: true, TextScale: window.scale})
 	}

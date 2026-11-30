@@ -132,6 +132,9 @@ func (a *App) sdkList(k kit.Ctx, sdks []core.InstalledSdk, selected string, chev
 			},
 			func() { a.updateAllButton(k) },
 			func() {
+				kit.IconButton(k, kit.IconButtonSpec{ID: "system", Icon: "detect", Tooltip: a.T("systemTitle"), OnClick: a.showSystem})
+			},
+			func() {
 				kit.Button(k, kit.ButtonSpec{
 					ID: "add-plugin", Kind: kit.TonalButton, Icon: "add", Label: a.T("navAddPlugin"), OnClick: a.showRegistry,
 				})
