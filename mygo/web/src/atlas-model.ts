@@ -19,7 +19,7 @@
 // are used pools on the way, and the projects and the global versions islands at the front, joined by rivers that run
 // from a plugin through a version of it to those who use that.
 
-import { arrange, CROWD_RISE, CROWD_SIZE, toolVersion, walk, type Arrangement } from "./atlas-crowd";
+import { arrange, CROWD_RISE, CROWD_SIZE, CROWD_WHOLE, toolVersion, walk, type Arrangement } from "./atlas-crowd";
 import { Bounds, Camera, NARROW, type Point, type Size } from "./camera";
 import { shorten, stableHash } from "./dom";
 import type { Channel, Ground } from "./river";
@@ -99,7 +99,11 @@ export function layOut(map: SceneMap, width: number, text: number): { map: Scene
   const narrow = width < NARROW;
   if (!crowded(map, narrow)) return { map, crowd: null };
   const shown = merged(map);
-  const measures = { half: narrow ? LAND_NARROW_W : LAND_HALF_W, pitch: PITCH + (narrow ? NARROW_PITCH : 0), margin: MARGIN };
+  const runes = shown.nodes
+    .filter((node) => node.kind === "plugin")
+    .map((node) => Math.min(Array.from(toolVersion(node, LABEL_RUNES, shorten)).length, CROWD_WHOLE));
+  const versions = Math.max(0, ...runes) * RUNE_WIDTH + PILL_PADDING + NAME_GAP;
+  const measures = { half: narrow ? LAND_NARROW_W : LAND_HALF_W, pitch: PITCH + (narrow ? NARROW_PITCH : 0), margin: MARGIN, versions };
   return { map: shown, crowd: arrange(shown, width, narrow, text, measures) };
 }
 
@@ -130,7 +134,10 @@ export function atlasCamera(size: Size, yaw: number, pitch: number, crowd: Arran
     };
     const depth = crowd?.halfD ?? LAND_HALF_D;
     for (const x of [-half, half]) {
-      for (const z of [-depth, depth]) take(x * 0.96, 0, z * 0.96);
+      // The sides of the land of a crowded map, which is deep, are straight and would be cut where they passed the
+      // picture, unlike its corners.
+      const side = crowd ? 1 : 0.96;
+      for (const z of [-depth, depth]) take(x * side, 0, z * 0.96);
       // The springs stand over the back of the land.
       if (crowd) take(x * NODE_SPREAD, 0.55, crowd.back + 0.2);
       else take(x * NODE_SPREAD, 0.85, BAND_Z[2] + BAND_ROWS);

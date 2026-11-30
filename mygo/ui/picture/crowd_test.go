@@ -194,6 +194,19 @@ func TestTheNodesOfACrowdedAtlasDoNotMeet(t *testing.T) {
 	}
 }
 
+// The pills of a crowded map say the versions whole, as 10.0.100 with the count of
+// the others, also on a narrow phone, where it has fewer columns.
+func TestTheVersionsOfACrowdedAtlasShowWhole(t *testing.T) {
+	for _, window := range []struct {
+		window, picture float32
+	}{{360, 328}, {411, 379}, {480, 448}, {700, 668}, {1100, 1068}} {
+		spec := picture.AtlasSpec{Map: officialMap(), Global: "Global"}
+		if cut := picture.CutVersions(spec, window.window < 560, window.picture); len(cut) > 0 {
+			t.Errorf("%v dp: %s", window.window, strings.Join(cut, "; "))
+		}
+	}
+}
+
 func TestACrowdedAtlasOpensItsPluginsAndProjects(t *testing.T) {
 	h := drawCrowd(t, 1100, false, false)
 	x, y := h.find("plugin:java")

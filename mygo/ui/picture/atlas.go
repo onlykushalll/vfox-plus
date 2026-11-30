@@ -401,9 +401,15 @@ func (a *atlas) view(r ui.Rect) camera {
 			minV, maxV = math.Min(minV, v), math.Max(maxV, v)
 		}
 		depth := a.halfDepth()
+		// The sides of the land of a crowded map, which is deep, are straight and
+		// would be cut where they passed the picture, unlike its corners.
+		side := 0.96
+		if a.crowd != nil {
+			side = 1
+		}
 		for _, x := range []float64{-half, half} {
 			for _, z := range []float64{-depth, depth} {
-				take(x*0.96, 0, z*0.96)
+				take(x*side, 0, z*0.96)
 			}
 			// The springs stand over the back of the land.
 			if a.crowd != nil {

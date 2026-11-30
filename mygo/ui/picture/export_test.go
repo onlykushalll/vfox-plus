@@ -17,6 +17,7 @@ package picture
 import (
 	"fmt"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui"
 
@@ -69,6 +70,24 @@ func ToolText(p *ui.Painter, cs *kit.Palette, scale float32) (name, top, bottom,
 	_, h := p.MeasureText(0, ui.Span{Text: "gjpqy", Font: kit.UIFamilies, Size: atlasCaption * scale, Weight: 600})
 	box := a.pill(p, cs, scene.StateReady, "1.2.3", a.pillAt(at), atlasCaption*scale, func(c ui.Color) ui.Color { return c })
 	return a.nameAt(at).y + h/2 - at.y, box.Y - at.y, box.Y + box.H - at.y, crowdRow*scale - crowdSize/2
+}
+
+// CutVersions lists the plugins of the crowded map of s whose pills, as it is
+// first shown in an element w dp wide of a narrow window or not, cut the versions
+// that they say short, although they are as short as those that its columns leave
+// room for.
+func CutVersions(s AtlasSpec, narrow bool, w float32) []string {
+	crowd := s.crowd(narrow, w, 1)
+	a := &atlas{spec: s, pitch: atlasPitch, narrow: narrow, text: 1, crowd: crowd}
+	runes := a.labelRunes(a.view(ui.Rect{W: w, H: crowd.height}))
+	var cut []string
+	for _, n := range a.spec.Map.Nodes {
+		whole := toolVersion(n, atlasLabelRunes)
+		if said := toolVersion(n, runes[n.ID]); n.Kind == scene.KindPlugin && utf8.RuneCountInString(whole) <= crowdWhole && said != whole {
+			cut = append(cut, n.ID+": "+said+", not "+whole)
+		}
+	}
+	return cut
 }
 
 // Collisions lists the shapes, names and pills of the nodes of the crowded map of

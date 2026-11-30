@@ -176,6 +176,17 @@ describe("a crowded map", () => {
     expect(met).toEqual([]);
   });
 
+  it("says the versions whole in its pills, also narrow, where it has fewer columns", () => {
+    const map = tools(20, 5);
+    for (const n of map.nodes) if (n.kind === "version") n.label = "10.0.100";
+    for (const width of [328, 379, 448, 668, 1068]) {
+      const { map: shown, crowd } = layOut(map, width, 1);
+      const runes = labelRunes(shown, atlasCamera({ w: width, h: Math.round(crowd!.height) }, 0, PITCH, crowd), 1, "Global");
+      const cut = shown.nodes.filter((n) => n.kind === "plugin" && toolVersion(n, runes.get(n.id)!, shorten) !== toolVersion(n, 16, shorten));
+      expect(cut.map((n) => n.id), `${width} px`).toEqual([]);
+    }
+  });
+
   it("moves its water once it appeared only while a node is lit, as its rivers that rest have no current", () => {
     const { map, crowd } = layOut(tools(20, 2), 1072, 1);
     const state = { ...newAtlasState(), selected: "global" };

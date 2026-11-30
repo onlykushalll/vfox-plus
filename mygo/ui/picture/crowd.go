@@ -52,8 +52,11 @@ const (
 	// or a pill.
 	crowdEdge = 48
 	// crowdStep is how far apart in dp the middles of two plugins beside one
-	// another stand at the least, for the pill of one not to meet the other's.
-	crowdStep = 64
+	// another stand at the least, for the pill of one not to meet the other's,
+	// and crowdWhole how many characters of the versions that their pills say
+	// the columns leave room for, such as those of 10.0.100 +2.
+	crowdStep  = 64
+	crowdWhole = 11
 	// crowdTallest is the height in dp that a crowded map grows to at the most,
 	// beyond which its rows come closer.
 	crowdTallest = 1200
@@ -89,11 +92,19 @@ func arrange(m scene.Map, width float32, narrow bool, text float32) *arrangement
 	// picture (see atlas.view), and unit the units of the ground that a height of
 	// dp on the screen takes. across is how far to each side the middles of the
 	// nodes stand, so that the pills and names of those at the ends are whole.
-	scale := max(float64(width-16)/(1.92*half), 1)
+	scale := max(float64(width-16)/(2*half), 1)
 	across := max(min(half*0.84, (float64(width)/2-float64(crowdEdge*text))/scale), 0.5)
 	// Fewer plugins stand in a row where the pills of those beside one another
-	// would meet, as on a narrow phone with large text.
-	for columns > 3 && 2*across*scale/(float64(columns)-0.5) < float64(crowdStep*text) {
+	// would meet, as on a narrow phone with large text, or would cut the versions
+	// that they say short.
+	step := float32(crowdStep)
+	for _, n := range m.Nodes {
+		if n.Layer == scene.LayerPlugins {
+			runes := min(utf8.RuneCountInString(toolVersion(n, atlasLabelRunes)), crowdWhole)
+			step = max(step, float32(runes)*atlasRuneWidth+pillPadding+nameGap)
+		}
+	}
+	for columns > 3 && 2*across*scale/(float64(columns)-0.5) < float64(step*text) {
 		columns--
 	}
 	sine, cosine := math.Sin(pitch), math.Cos(pitch)
