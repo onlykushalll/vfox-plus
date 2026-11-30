@@ -329,7 +329,9 @@ told environments that are not there, too: `VFOX_PLUS_E2E_ENVIRONMENTS`, a JSON 
 this computer. So that no picture depends on the programs of the machine, it finds no command on the PATH
 for the plugins that could be added, but those that `VFOX_PLUS_E2E_COMMANDS` lists, such as
 `python3=/usr/bin/python3,go=/usr/local/go/bin/go`
-([`mygo/commands_e2e.go`](../../../mygo/commands_e2e.go)); and
+([`mygo/commands_e2e.go`](../../../mygo/commands_e2e.go)); it plays the shells of the system that
+`VFOX_PLUS_E2E_SHELLS` names (`linux`, `windows` or `darwin`; that of the machine without it) rather than those that
+the machine has ([`mygo/commands_shells_e2e.go`](../../../mygo/commands_shells_e2e.go)); and
 `VFOX_PLUS_FAKE_INVENTORY=system` plays a machine with SDKs of its own, which the plugins find and
 `vfox doctor` has findings about (see [the fake vfox](fixtures.md#the-fake-vfox)). The fake vfox and the folders of the projects of the pictures are in `vfox-plus-demo` in the
 temporary directory, so that the pictures show the same paths at every run; the command refuses to start
@@ -363,9 +365,10 @@ display, and headless Chrome, in a language pinned for the picture. `vfxtool web
 that `--tab` opens (`overview`, `projects`, `toolchain`, `registry`, `tasks`, `settings`) or of a scene
 that `--scene` plays: `home`, `project`, `connections`, `connections-pair`, `flutter-chips`, `java-available`,
 `java-choose`, `java-temurin`, `java-install-name`, `options`, `options-mirror`, `options-aliases`,
-`options-legacy`, `settings-languages`, `alias-set`, `link-manual`, `python-options` and `python-available` (see
-`shared/tooling/internal/webheap/scenes.go`, whose test checks the elements that the
-scenes click against `mygo/gateway/webapp.html`). A scene ends by waiting for the page to fit its
+`options-legacy`, `settings-languages`, `alias-set`, `link-manual`, `python-options`, `python-available`, and,
+on the machine of `INVENTORY=system`, `system` (the SDKs of the computer), `finding` (what a version that changed
+says) and `terminals` (the first shell, opened) (see `shared/tooling/internal/webheap/scenes.go`, whose test checks
+the elements that the scenes click against `mygo/gateway/webapp.html`). A scene ends by waiting for the page to fit its
 window, so a layout that overflows fails the shot instead of making a picture. Every picture gets
 an application and a home of its own, because choosing a distribution is kept in the settings of
 the application, and a scene that chooses one would change every picture after it. The application

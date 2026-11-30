@@ -238,7 +238,8 @@ Ubuntu 默认壁纸而非裸 X 的黑色。它对着假 vfox 把端到端构建�
 是一个 JSON 数组（见 [`mygo/environments_e2e.go`](../../../mygo/environments_e2e.go)），其中每个环境都在这台电脑上
 运行假 vfox。为了让图片不依赖机器上的程序，它在 PATH 上不查找任何用于推荐插件的命令，只认 `VFOX_PLUS_E2E_COMMANDS`
 列出的命令，如 `python3=/usr/bin/python3,go=/usr/local/go/bin/go`
-（[`mygo/commands_e2e.go`](../../../mygo/commands_e2e.go)）；`VFOX_PLUS_FAKE_INVENTORY=system` 扮演一台有自带 SDK 的
+（[`mygo/commands_e2e.go`](../../../mygo/commands_e2e.go)）；它扮演 `VFOX_PLUS_E2E_SHELLS` 指定系统（`linux`、`windows` 或
+`darwin`，不设时为本机系统）的 Shell，而不是机器上实际有的（[`mygo/commands_shells_e2e.go`](../../../mygo/commands_shells_e2e.go)）；`VFOX_PLUS_FAKE_INVENTORY=system` 扮演一台有自带 SDK 的
 机器，插件能找到它们，`vfox doctor` 对它们有检查项（见[假 vfox](fixtures.md#假-vfox)）。图里的假 vfox 与项目文件夹放在临时目录下的 `vfox-plus-demo` 里，所以每次运行图里显示的路径都一样；
 这个文件夹已经存在时，命令拒绝启动。
 
@@ -263,7 +264,8 @@ README 与[用户指南](../user/index.md)引用 `overview`（简体中文是 `z
 可以拍 `--tab` 打开的页面（`overview`、`projects`、`toolchain`、`registry`、`tasks`、`settings`），或 `--scene` 演出的场景：
 `home`、`project`、`connections`、`connections-pair`、`flutter-chips`、`java-available`、`java-choose`、`java-temurin`、
 `java-install-name`、`options`、`options-mirror`、`options-aliases`、`options-legacy`、`settings-languages`、
-`alias-set`、`link-manual`、`python-options` 与 `python-available`（见 `shared/tooling/internal/webheap/scenes.go`，它的测试会对照
+`alias-set`、`link-manual`、`python-options`、`python-available`，以及在 `INVENTORY=system` 的机器上的 `system`（本机 SDK）、
+`finding`（有改动版本的详情）与 `terminals`（展开第一个终端）（见 `shared/tooling/internal/webheap/scenes.go`，它的测试会对照
 `mygo/gateway/webapp.html` 检查场景点击的元素）。场景的最后一步会等页面不比窗口宽，所以溢出的布局会让截图失败，而不是
 拍出一张图。每张图都用自己的应用与 HOME，因为所选发行版保存在应用的
 设置里，选了发行版的场景会改变它之后的每一张图。应用允许其他设备（连接卡片与给
