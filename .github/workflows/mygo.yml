@@ -466,6 +466,8 @@ jobs:
     # Nushell on Windows. Clink takes a script that a person puts into it, which the test leaves out. The health
     # check of the application runs with the same vfox, as the application runs it, outside an activated shell. On
     # Windows the tests write to the environment of the user and to the PowerShell profile, which a runner may.
+    # Then the application finds the shells of the runner, which have to be those that it has, and activates vfox in
+    # those whose startup files are in a home of the test (see mygo/core/shells/integration_test.go).
     # Forks do not run CI.
     if: github.repository == 'version-fox/vfox-plus'
     strategy:
@@ -478,18 +480,21 @@ jobs:
             nushell: x86_64-unknown-linux-gnu.tar.gz
             nushell-checksum: NUSHELL_LINUX_SHA256
             shells: bash,zsh,fish,nushell,pwsh
+            found: bash,zsh,fish,nushell,pwsh
           - os: macos-latest
             vfox: macos_aarch64.tar.gz
             vfox-checksum: VFOX_MACOS_SHA256
             nushell: aarch64-apple-darwin.tar.gz
             nushell-checksum: NUSHELL_MACOS_SHA256
             shells: bash,zsh,fish,nushell,pwsh
+            found: bash,zsh,fish,nushell,pwsh
           - os: windows-2025-vs2026
             vfox: windows_x86_64.zip
             vfox-checksum: VFOX_WINDOWS_SHA256
             nushell: x86_64-pc-windows-msvc.zip
             nushell-checksum: NUSHELL_WINDOWS_SHA256
             shells: bash,nushell,pwsh,powershell
+            found: windowsPowerShell,pwsh,cmd,gitBash,nushell
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -549,6 +554,12 @@ jobs:
         env:
           VFOX_PLUS_TEST_ACTIVATION_SHELLS: ${{ matrix.shells }}
         run: go test -run 'TestTheActivationsInTheShells|TestTheHealthCheckWithTheRealVfox' -count=1 -v ./core/vfox/
+      - name: Find the shells of the runner, and activate vfox in them
+        working-directory: mygo
+        shell: bash
+        env:
+          VFOX_PLUS_TEST_SHELLS: ${{ matrix.found }}
+        run: go test -tags integration -run 'TestTheShellsOfTheMachine|TestActivatingTheShellsOfTheMachine' -count=1 -v ./core/shells/
 
   measure-remote:
     name: Measure the lightweight mode
