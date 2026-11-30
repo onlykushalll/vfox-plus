@@ -344,19 +344,22 @@ dialog does not claim it: [egoist/mygo#2088](https://github.com/egoist/mygo/issu
 service, what the app asked the keyboard for: the keyboard of addresses, with no capitalization and
 suggestions off, which the fields of the web interface have (a plain field of mygo gets the capitalization
 of sentences and the corrections of the keyboard on Android). It needs no debuggable build and no `run-as`: the link reaches the app the way
-a link opened on the phone does. The desktop application of CI runs against the fake vfox, so the tabs
-that the paired line is measured on hold SDKs and plugins, as a person's do
-([Screenshots](contributing.md#screenshots)). To run it yourself, start the end-to-end build of the
-desktop application with `VFOX_PLUS_E2E_ADDRESSES=10.0.2.2`, write its pairing link for the emulator with
-`vfxtool phone-link` (see [the packaging page](packaging-android.md#continuous-integration)), and run:
+a link opened on the phone does. The desktop application that CI measures against runs against the fake
+vfox as a machine that has Node.js, Java and Flutter installed (`VFOX_PLUS_FAKE_INVENTORY=profiles`, with
+two projects), so the tabs that the paired line is measured on hold SDKs and plugins, as a person's do. It is
+the same computer whatever the pictures of the guide show: those are taken in a run of their own, against a
+machine with every official plugin ([Screenshots](contributing.md#screenshots)). To run it yourself, start the
+end-to-end build of the desktop application with `VFOX_PLUS_E2E_ADDRESSES=10.0.2.2`, write its pairing link for
+the emulator with `vfxtool phone-link` (see [the packaging page](packaging-android.md#continuous-integration)),
+and run:
 
 ```sh
 vfxtool measure-apk --apk APK --output DIR --screenshot DIR/first.png \
   --pair-link-file LINK --shots DIR/shots
 ```
 
-With `--pictures DIR` the same run takes the pictures of the guide to the phone app, in the paired
-session ([Screenshots](contributing.md#screenshots)).
+With `--pictures DIR` a run takes the pictures of the guide to the phone app too, in the paired session,
+the ones that open pages after the paired line is read ([Screenshots](contributing.md#screenshots)).
 
 The paired line is for diagnosis. Its numbers do not compare with the desktop table either: they
 come from `dumpsys meminfo` on an emulator, where the desktop table reads `smaps_rollup` on a

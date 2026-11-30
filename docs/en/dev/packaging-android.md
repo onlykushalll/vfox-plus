@@ -193,20 +193,24 @@ tooling and to the pinned versions:
 - The `emulator` job starts the end-to-end build of the desktop application with
   `VFOX_PLUS_E2E_ADDRESSES=10.0.2.2`, the address at which the emulator reaches the runner,
   in a virtual display, against the fake vfox: the tabs hold what a person's do, SDKs that are
-  installed, projects (`vfxtool demo-projects`) and plugins to offer. It starts an emulator (API 36, `google_apis`, x86_64, with a software
-  GPU), then runs `vfxtool phone-link`, which pairs with the desktop application and writes
-  a pairing link for `10.0.2.2`, and `vfxtool measure-apk`. The tool installs the APK, starts
-  it cold five times and measures it after each start (the line is the median, see
+  installed, projects (`vfxtool demo-projects`) and plugins to offer
+  ([`shared/scripts/phone-desktop.sh`](../../../shared/scripts/phone-desktop.sh)). It starts an emulator (API 36, `google_apis`, x86_64, with a software
+  GPU), and drives the app twice, each time installed anew: it runs `vfxtool phone-link`, which pairs with
+  the desktop application and writes a pairing link for `10.0.2.2`, and `vfxtool measure-apk`.
+- The first run is against a machine that has Node.js, Java and Flutter installed. The tool installs the APK,
+  starts it cold five times and measures it after each start (the line is the median, see
   [the phone app](memory.md#the-phone-app)), presses the key back with the dialog of the pairing open (it
   must close the dialog and leave the app in front, `--check-back-key`), reads what the field of the pairing link asks of the
   keyboard (addresses, no capitalization, no corrections, `--check-input-type`), then pairs it through the deep link, visits the four tabs with a
-  screenshot of each, takes the pictures of the [guide to the phone app](../user/android.md) on the way
-  (`--pictures`, see [Screenshots](contributing.md#screenshots)), and fails when the log of the app has an
-  error. When the dialog of the
+  screenshot of each, measures the paired session, and fails when the log of the app has an error. The second
+  run, against a machine with every official plugin, pairs the app in the same way and takes the pictures of
+  the [guide to the phone app](../user/android.md) on the way
+  (`--pictures`, see [Screenshots](contributing.md#screenshots)).
+- When the dialog of the
   pairing says that the computer did not answer, which an emulator whose network is not up yet
   can cause, the tool closes it and opens the link again, three attempts in all, and says so in its
   output. A run that fails keeps the screen, the log of the app and what the device says of its
-  network. The cold measurement is the artifact `memory-android`. The screenshots, the log of
+  network. The cold measurement of the first run is the artifact `memory-android`. The screenshots, the log of
   the app, the evidence of a failure, the measurement of the paired session and the five readings
   of the cold starts, with the whole `dumpsys meminfo` report of each, are the artifact
   `phone-e2e-android`, and the pictures of the guide are the artifact `phone-pictures`.
@@ -226,8 +230,12 @@ reports the memory of a pull request when `mygo` or `phone` ends
   the label of the button that closes it, the label of the field of the pairing link
   (`--check-input-type`), the labels of the four tabs, and the line that the
   pairing logs (see `shared/tooling/internal/measureapk/measureapk.go`). The run that takes the
-  pictures looks for the row of the SDK that it opens (`nodejs`) and for the buttons of the dialog
-  that adds a plugin, *Add from source* and *Cancel* (`pictures.go`, beside it). Change them in the
+  pictures looks for the title of what is in use on the overview (*In use*), for the row of the SDK that
+  it opens (`nodejs`) and the button of its page that updates the plugin (*Update*), for the buttons of the
+  toolchain, of the registry and of the dialog that adds a plugin (*Add plugin*, *Add from source* and
+  *Cancel*), for the button of the overview that installs what a project misses (*Install*) and the one
+  that opens the list of tasks (*All tasks*), and for the names of the tasks that update the plugin and
+  install a version (`pictures.go`, beside it). Change them in the
   app and in those files in one commit, or the measurement fails.
 - `mygo/phone/versions.env` and `mygo/go.mod` pin the same mygo version. `JAVA_VERSION` follows
   the Gradle that mygo runs for the project: raise it only together with a mygo that runs a
