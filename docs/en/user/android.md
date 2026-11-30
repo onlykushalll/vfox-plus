@@ -80,8 +80,8 @@ run with the stage that vfox is at (resolve, download, verify, unpack), pictured
 chooses (**Conveyor** 传送带, **Orbit** 轨道仪表, **Loom** 织机, **Locks** 船闸 or **Rhythm** 节拍), with the
 tasks that wait or run; **Needs attention** (待处理), the projects that miss versions, with **Install** (补齐),
 the SDKs of the computer that vfox does not manage yet, with **View** (查看), which opens their page to link
-one or all of them and add plugins, and the first five findings of the health check, each with what can be
-done about it, such as **Reinstall** (重装), **Adopt** (纳入) or **Unlink** (取消链接), and its details,
+one or all of them and add plugins, and the findings of the health check, the worst first (the rest after
+**Show all**), each with what can be done about it, such as **Reinstall** (重装), **Adopt** (纳入) or **Unlink** (取消链接), and its details,
 which say what changed; and **In use** (在用版本), a map of your projects, the versions that they use and the
 plugins drawn as rivers, or the same as a **List** (列表): the global version of each SDK and the versions
 that each project uses. Drag the map or the conveyor sideways to turn it, and tap a node of the map to open

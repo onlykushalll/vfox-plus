@@ -45,6 +45,14 @@ func init() {
 			"Install",
 			"补齐",
 		},
+		"findingsShowAll": {
+			"Show all {n} findings",
+			"显示全部 {n} 个检查结果",
+		},
+		"findingsShowFewer": {
+			"Show fewer",
+			"收起",
+		},
 		"doctorCheck": {
 			"Check health",
 			"检查健康",

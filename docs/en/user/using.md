@@ -45,7 +45,8 @@ settings and tasks.
   `flutter@3.47.7-x64` changed, which `flutter upgrade` does to a version that vfox installed, and offers
   what can be done about it: **Reinstall**, **Adopt**, **Unlink**, **Install**, **Add plugin** or
   **Remove alias**, asking before anything is removed (vfox removes the old copy before it reinstalls). Press
-  one for what changed and what vfox suggests. **Check health** asks vfox again.
+  one for what changed and what vfox suggests. The five worst findings are listed, errors first, and
+  **Show all** lists the rest. **Check health** asks vfox again.
 - **In use**: a map of what is in use drawn as a watershed, with your plugins as springs, the versions that
   are used as pools and your projects and the global versions as islands, joined by rivers, which a drag
   turns; or, from **List**, the plugins that have a version in use and your projects with the version of

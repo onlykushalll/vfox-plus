@@ -253,6 +253,8 @@ export const en = {
   fetching: "Fetching the available versions…",
   noMatch: "No version matches.",
   showMore: "Show {n} more",
+  findingsShowAll: "Show all {n} findings",
+  findingsShowFewer: "Show fewer",
   chooseHint: "Search by name or short name",
   chooseEmpty: "Nothing matches.",
   default: "Default",

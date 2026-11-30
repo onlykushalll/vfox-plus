@@ -143,13 +143,16 @@ Settings stay reachable in every case. This is the computer's vfox; the others s
     [the CLI contract](vfox-cli-contract.md#health-aliases-and-linked-versions)). vfox is
     asked by itself the first time, again when a task finishes, by the button of the header
     and, on the desktop, when the window gets the focus again and the report is older than a
-    minute. There is an item for each of the first five findings: the avatar of its plugin (the
+    minute. There is an item for each of the five worst findings that vfox is not told to ignore
+    (errors, then warnings, then notices, each in the order of vfox, which is by plugin and
+    version): the avatar of its plugin (the
     icon `health` for one about no plugin), what it is in a few words in the language of the
     application (`findingTitle…`, with `<plugin>@<version>`; the message of vfox for a check
     that the application does not know), its severity (`findingSeverityError`,
     `findingSeverityWarning`, `findingSeverityNotice`) and, at its end, what the application
     can do about it, when it can (see [findings](#findings)). A press shows its details.
-    `doctorProblems` counts them all. What vfox finds about the process that asked, that
+    With more than five, the button `findingsShowAll` under them lists them all, and
+    `findingsShowFewer` the first five again; with five or fewer, `doctorProblems` counts them. What vfox finds about the process that asked, that
     its shell is not activated, is not among them (the [terminals](#terminals) below show where
     vfox is activated). A failure to ask shows its message with `doctorCheck`;
   - with nothing else to report, one item, `doctorNoProblems`, with `doctorCheck`.

@@ -32,12 +32,14 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
 )
 
-// findingsShown is how many findings of the health check the overview lists.
+// findingsShown is how many findings of the health check the overview lists before
+// it is asked for all of them.
 const findingsShown = 5
 
 // overviewAttention lists what needs the person: each project that misses versions,
-// the SDKs of the system that vfox does not manage yet, and the first findings of
-// the health check, with the action of those that have one.
+// the SDKs of the system that vfox does not manage yet, and the worst findings of
+// the health check, with the action of those that have one, and the way to all of
+// them.
 // When there is nothing, it says so, with the button that checks the health again. An
 // outdated vfox has no health check, so its group is there only for the projects.
 func (r *Root) overviewAttention(k kit.Ctx, view environmentView) {
@@ -58,16 +60,22 @@ func (r *Root) overviewAttention(k kit.Ctx, view environmentView) {
 			items = append(items, item)
 		}
 	}
+	findings := 0
 	if known && !view.outdated() {
 		report := r.service.Doctor("", "")
 		value, loaded := report.Value()
+		attention := value.Attention()
 		switch {
 		case report.Err() != nil:
 			items = append(items, r.healthFailed(k, report.Err()))
 		case !loaded:
 			checking = true
-		case len(value.Findings) > 0:
-			for i, finding := range value.Findings[:min(len(value.Findings), findingsShown)] {
+		case len(attention) > 0:
+			findings = len(attention)
+			if findings > findingsShown && !r.allFindings {
+				attention = attention[:findingsShown]
+			}
+			for i, finding := range attention {
 				items = append(items, r.findingItem(k, i, finding))
 			}
 		case len(items) == 0:
@@ -87,9 +95,27 @@ func (r *Root) overviewAttention(k kit.Ctx, view environmentView) {
 		if len(items) > 0 {
 			kit.ListGroup(k, items...)
 		}
+		if findings > findingsShown {
+			r.findingsToggle(k, findings)
+		}
 		if checking {
 			kit.Label(k, i18n.Text("loading"), kit.Type(kit.BodyMedium), cs.OnSurfaceVariant).Margin(0, 16)
 		}
+	})
+}
+
+// findingsToggle is the button under the findings of the overview that lists all
+// of them, or the first ones only.
+func (r *Root) findingsToggle(k kit.Ctx, findings int) {
+	label, icon := message("findingsShowAll", "n", findings), "expandMore"
+	if r.allFindings {
+		label, icon = i18n.Text("findingsShowFewer"), "expandLess"
+	}
+	ui.Row(k.Context).Children(func() {
+		kit.Button(k, kit.ButtonSpec{
+			ID: "findings-all", Kind: kit.TextButton, Icon: icon, Label: label,
+			OnClick: func() { r.allFindings = !r.allFindings },
+		})
 	})
 }
 

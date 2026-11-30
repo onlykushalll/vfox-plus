@@ -63,6 +63,9 @@ type Root struct {
 	// overview are the choices of how the overview shows, nil until they are read
 	// (see overviewChoices).
 	overview *overviewView
+	// allFindings is whether the overview lists every finding of the health check,
+	// not only the first ones.
+	allFindings bool
 
 	// mu guards redraw, done and starting, which the goroutines of the calls reach
 	// (see Attach and Do).

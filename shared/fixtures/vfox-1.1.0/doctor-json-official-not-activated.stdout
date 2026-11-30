@@ -11,29 +11,13 @@
       ]
     },
     {
-      "id": "sdk.link-dangling",
-      "severity": "error",
-      "sdk": "java",
-      "version": "17-system",
-      "message": "java@17-system is linked to /opt/jdk-17, which no longer exists.",
-      "detail": {
-        "target": "/opt/jdk-17"
-      },
+      "id": "sdk.no-receipt",
+      "severity": "info",
+      "sdk": "flutter",
+      "version": "3.44.9-x64",
+      "message": "flutter@3.44.9-x64 was installed before vfox kept receipts, so changes made to it cannot be detected.",
       "fix": [
-        "vfox uninstall java@17-system"
-      ]
-    },
-    {
-      "id": "sdk.payload-empty",
-      "severity": "error",
-      "sdk": "php",
-      "version": "8.3.28",
-      "message": "php@8.3.28 has no command: its folders are missing.",
-      "detail": {
-        "directories": "/home/u/.vfox/sdks/php/v8.3.28"
-      },
-      "fix": [
-        "vfox install --reinstall php@8.3.28"
+        "vfox doctor --adopt flutter@3.44.9-x64"
       ]
     },
     {
@@ -55,6 +39,19 @@
     },
     {
       "id": "sdk.drift",
+      "severity": "info",
+      "sdk": "flutter",
+      "version": "system",
+      "message": "flutter@system has changed since it was linked (head: 3b62efc2a3da… -> a1b2c3d4e5f6…).",
+      "detail": {
+        "head": "3b62efc2a3da49882f43c9aa3b1d2d3f4a1c0f9e -> a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+      },
+      "hints": [
+        "vfox does not own a linked SDK; this is the owner's change."
+      ]
+    },
+    {
+      "id": "sdk.drift",
       "severity": "warn",
       "sdk": "gradle",
       "version": "8.14.3",
@@ -70,55 +67,16 @@
       ]
     },
     {
-      "id": "sdk.install-interrupted",
-      "severity": "warn",
-      "sdk": "python",
-      "version": "3.16.0a2",
-      "message": "The installation of python@3.16.0a2 did not finish.",
-      "fix": [
-        "vfox install python@3.16.0a2"
-      ]
-    },
-    {
-      "id": "alias.dangling",
-      "severity": "warn",
-      "sdk": "nodejs",
-      "version": "18.20.8",
-      "message": "The alias old of nodejs names 18.20.8, which is not installed.",
-      "fix": [
-        "vfox alias unset nodejs old"
-      ]
-    },
-    {
-      "id": "sdk.plugin-missing",
-      "severity": "warn",
-      "sdk": "rust",
-      "message": "Versions of rust are installed, but its plugin is not added.",
-      "fix": [
-        "vfox add rust"
-      ]
-    },
-    {
-      "id": "sdk.no-receipt",
-      "severity": "info",
-      "sdk": "flutter",
-      "version": "3.44.9-x64",
-      "message": "flutter@3.44.9-x64 was installed before vfox kept receipts, so changes made to it cannot be detected.",
-      "fix": [
-        "vfox doctor --adopt flutter@3.44.9-x64"
-      ]
-    },
-    {
-      "id": "sdk.drift",
-      "severity": "info",
-      "sdk": "flutter",
-      "version": "system",
-      "message": "flutter@system has changed since it was linked (head: 3b62efc2a3da… -> a1b2c3d4e5f6…).",
+      "id": "sdk.link-dangling",
+      "severity": "error",
+      "sdk": "java",
+      "version": "17-system",
+      "message": "java@17-system is linked to /opt/jdk-17, which no longer exists.",
       "detail": {
-        "head": "3b62efc2a3da49882f43c9aa3b1d2d3f4a1c0f9e -> a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+        "target": "/opt/jdk-17"
       },
-      "hints": [
-        "vfox does not own a linked SDK; this is the owner's change."
+      "fix": [
+        "vfox uninstall java@17-system"
       ]
     },
     {
@@ -135,6 +93,48 @@
       },
       "hints": [
         "Put the folders of vfox in front on the PATH, for example with `vfox config path.mode aggressive`."
+      ]
+    },
+    {
+      "id": "alias.dangling",
+      "severity": "warn",
+      "sdk": "nodejs",
+      "version": "18.20.8",
+      "message": "The alias old of nodejs names 18.20.8, which is not installed.",
+      "fix": [
+        "vfox alias unset nodejs old"
+      ]
+    },
+    {
+      "id": "sdk.payload-empty",
+      "severity": "error",
+      "sdk": "php",
+      "version": "8.3.28",
+      "message": "php@8.3.28 has no command: its folders are missing.",
+      "detail": {
+        "directories": "/home/u/.vfox/sdks/php/v8.3.28"
+      },
+      "fix": [
+        "vfox install --reinstall php@8.3.28"
+      ]
+    },
+    {
+      "id": "sdk.install-interrupted",
+      "severity": "warn",
+      "sdk": "python",
+      "version": "3.16.0a2",
+      "message": "The installation of python@3.16.0a2 did not finish.",
+      "fix": [
+        "vfox install python@3.16.0a2"
+      ]
+    },
+    {
+      "id": "sdk.plugin-missing",
+      "severity": "warn",
+      "sdk": "rust",
+      "message": "Versions of rust are installed, but its plugin is not added.",
+      "fix": [
+        "vfox add rust"
       ]
     }
   ]

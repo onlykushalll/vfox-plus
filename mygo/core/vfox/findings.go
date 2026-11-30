@@ -18,6 +18,7 @@
 package vfox
 
 import (
+	"cmp"
 	"errors"
 	"maps"
 	"slices"
@@ -195,6 +196,30 @@ func (c *Client) FixCommand(finding DoctorFinding) (VfoxCommand, error) {
 		return c.AliasUnset(finding.Sdk, finding.AliasName())
 	}
 	return VfoxCommand{}, ErrNoFix
+}
+
+// SeverityRank ranks a severity of vfox, the worst first: an error, a warning, a
+// notice, and then any other.
+func SeverityRank(severity string) int {
+	switch severity {
+	case "error":
+		return 0
+	case "warn":
+		return 1
+	case "info":
+		return 2
+	}
+	return 3
+}
+
+// Attention returns the findings that ask for attention: those that are not
+// ignored, the worst first, and those of one severity in the order of vfox, which
+// is by plugin and version (so that with many plugins an error of the last one
+// comes before the warnings of the first).
+func (r DoctorReport) Attention() []DoctorFinding {
+	found := slices.DeleteFunc(slices.Clone(r.Findings), func(f DoctorFinding) bool { return f.Ignored })
+	slices.SortStableFunc(found, func(x, y DoctorFinding) int { return cmp.Compare(SeverityRank(x.Severity), SeverityRank(y.Severity)) })
+	return found
 }
 
 // Of returns the findings about the plugin sdk, those about version of it when

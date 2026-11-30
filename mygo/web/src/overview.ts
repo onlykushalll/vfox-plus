@@ -21,8 +21,8 @@ import { html, nothing } from "lit-html";
 import { repeat } from "lit-html/directives/repeat.js";
 import type { InstalledSdk, Project } from "./api";
 import { loadDoctor, loadScene, loadShells, loadSystem, refreshAll } from "./data";
-import { findingRow } from "./findings";
-import { t, tn } from "./i18n";
+import { attentionFindings, findingRow } from "./findings";
+import { t, tf, tn } from "./i18n";
 import { activityCard, activityHeader, chosenView, mapCard, viewChoice } from "./pictures";
 import { installing, installMissing, openProject } from "./project-actions";
 import { installableTools, missingList, missingTitle, projectsWithFile, projectsWithMissing, toolInUse } from "./project-model";
@@ -37,9 +37,12 @@ import { terminalsSection } from "./terminals";
 import { growFrom } from "./transition";
 import { avatar, groupHeader, icon, pageHeader, projectTile, spinner } from "./ui";
 
-/** How many findings of the doctor the overview shows, and how many finished tasks. */
+/** How many findings of the doctor the overview shows before it is asked for all of them, and how many finished tasks. */
 const SHOWN_FINDINGS = 5;
 const RECENT = 3;
+
+// Whether the overview shows every finding of the doctor.
+let allFindings = false;
 
 // Whether the doctor can be asked: a vfox that is too old has no `doctor --json`,
 // and one of another environment that cannot run says why in place of the page.
@@ -105,8 +108,8 @@ function doctorRows(nothingElse: boolean) {
     ];
   }
   if (!doctor.report) return [html`<div class="item"><span class="grow muted">${t("loading")}</span>${spinner(t("loading"), true)}</div>`];
-  const findings = doctor.report.findings ?? [];
-  if (findings.length) return findings.slice(0, SHOWN_FINDINGS).map(findingRow);
+  const findings = attentionFindings(doctor.report.findings ?? []);
+  if (findings.length) return (allFindings ? findings : findings.slice(0, SHOWN_FINDINGS)).map(findingRow);
   if (!nothingElse) return [];
   return [
     html`<div class="item"><span class="lead">${icon("verified")}</span><span class="grow">${t("doctorNoProblems")}</span>${checkButton()}</div>`,
@@ -127,6 +130,19 @@ function systemRow() {
   </div>`;
 }
 
+// The button under the findings that shows all of them, or the first ones only; none where those are all there are.
+function findingsToggle() {
+  const count = doctorAvailable() && !state.doctor.error ? attentionFindings(state.doctor.report?.findings ?? []).length : 0;
+  if (count <= SHOWN_FINDINGS) return nothing;
+  const toggle = () => {
+    allFindings = !allFindings;
+    update();
+  };
+  return html`<button type="button" class="btn text" id="findingsAll" aria-expanded=${allFindings} aria-controls="attentionList" @click=${toggle}>
+    ${allFindings ? icon("keyboard-arrow-up", "sm") : icon("keyboard-arrow-down", "sm")}${allFindings ? t("findingsShowFewer") : tf("findingsShowAll", { n: count })}
+  </button>`;
+}
+
 function attention() {
   const projects = projectsWithMissing(state.projects);
   const system = systemRow();
@@ -135,6 +151,7 @@ function attention() {
   return html`<section class="group">
     ${groupHeader(t("needsAttention"), nothing, "h-attention")}
     <div class="list grouped" id="attentionList">${repeat(projects, (p) => p.path, (p) => missingRow(p))}${system ?? nothing}${rows}</div>
+    ${findingsToggle()}
   </section>`;
 }
 

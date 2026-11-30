@@ -2056,6 +2056,20 @@
   "@doctorNoProblems": {
     "description": "Shown when vfox doctor has nothing to report."
   },
+  "findingsShowAll": "Show all {count} findings",
+  "@findingsShowAll": {
+    "description": "Button under the first findings of vfox doctor that Overview lists, which lists them all.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "12"
+      }
+    }
+  },
+  "findingsShowFewer": "Show fewer",
+  "@findingsShowFewer": {
+    "description": "Button under all the findings of vfox doctor that Overview lists, which lists the first ones only."
+  },
   "doctorProblems": "{count, plural, =1{1 finding} other{# findings}}",
   "@doctorProblems": {
     "description": "Number of findings of vfox doctor, below the first ones that Home lists.",

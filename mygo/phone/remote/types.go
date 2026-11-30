@@ -15,6 +15,7 @@
 package remote
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -340,6 +341,16 @@ type VersionAlias struct {
 type DoctorReport struct {
 	OK       bool            `json:"ok"`
 	Findings []DoctorFinding `json:"findings"`
+}
+
+// Attention returns the findings that ask for attention, as
+// vfox.DoctorReport.Attention does: those that are not ignored, the worst first.
+func (r DoctorReport) Attention() []DoctorFinding {
+	found := slices.DeleteFunc(slices.Clone(r.Findings), func(f DoctorFinding) bool { return f.Ignored })
+	slices.SortStableFunc(found, func(x, y DoctorFinding) int {
+		return cmp.Compare(vfox.SeverityRank(x.Severity), vfox.SeverityRank(y.Severity))
+	})
+	return found
 }
 
 // DoctorFinding is one problem, warning or notice of a DoctorReport.

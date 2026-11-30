@@ -89,10 +89,12 @@ vfox 运行在电脑上和它的[运行环境](environments.md)中。页面一�
     `overviewInstall`（补齐）。点击打开该项目；
   - 插件找到 vfox 尚未管理的[系统里的 SDK](#系统里的-sdk) 时：带数量的 `systemOverview` 与打开其页面的 `systemView`；
   - vfox 与已安装 SDK 的健康状况，来自 `vfox doctor --json`（见 [CLI 契约](vfox-cli-contract.md#健康别名与链接版本)）。
-    第一次自动询问，任务结束时、点击页眉按钮时，以及桌面端窗口重新获得焦点且报告超过一分钟时再问。前五条结果各一项：
+    第一次自动询问，任务结束时、点击页眉按钮时，以及桌面端窗口重新获得焦点且报告超过一分钟时再问。vfox 未被要求忽略的结果里最严重的五条各一项
+    （先错误、再警告、再提示，同级按 vfox 的插件与版本顺序）：
     插件头像（与插件无关的用 `health` 图标）、用应用语言写的简短说明（`findingTitle…`，带 `<插件>@<版本>`；应用不认识的
     检查项显示 vfox 的消息）、严重程度（`findingSeverityError`、`findingSeverityWarning`、`findingSeverityNotice`），
-    项尾是应用能做的事（见[健康结果](#健康结果)）。点击显示详情。`doctorProblems` 给出总数。vfox 关于发问进程本身的结果
+    项尾是应用能做的事（见[健康结果](#健康结果)）。点击显示详情。超过五条时，下面的按钮 `findingsShowAll` 列出全部，`findingsShowFewer` 收回前五条；不超过五条时
+    `doctorProblems` 给出数量。vfox 关于发问进程本身的结果
     （它的 shell 未激活）不列在其中（下面的[终端](#终端)说明哪里激活了 vfox）。询问失败时显示其消息与 `doctorCheck`；
   - 没有其他可报告的内容时是一项 `doctorNoProblems` 加 `doctorCheck`。
 

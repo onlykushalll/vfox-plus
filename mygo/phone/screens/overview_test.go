@@ -15,6 +15,7 @@
 package screens
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -129,6 +130,42 @@ func TestTheHealthOfTheSDKsOffersItsActions(t *testing.T) {
 	// The overview has no dock, so it says that the task waits.
 	pairWaitFor(t, tt, "Queued")
 	pairSavePicture(t, tt, "overview-health")
+}
+
+// TestTheWorstFindingsComeFirstAndAllOnRequest checks that with many findings the
+// errors come first, whatever plugin they are about, those that vfox is told to
+// ignore not at all, and the rest on request.
+func TestTheWorstFindingsComeFirstAndAllOnRequest(t *testing.T) {
+	fd := newPairDesktop(t)
+	var findings []string
+	for _, one := range []struct{ sdk, severity, ignored string }{
+		{"clang", "info", "false"}, {"cmake", "info", "false"}, {"dart", "info", "false"}, {"deno", "warn", "false"},
+		{"dotnet", "info", "false"}, {"elixir", "info", "false"}, {"gradle", "error", "true"}, {"zig", "error", "false"},
+	} {
+		findings = append(findings, `{"id":"vfox.check","severity":"`+one.severity+`","sdk":"`+one.sdk+`","version":"1","message":"`+
+			one.sdk+` needs a look","ignored":`+one.ignored+`}`)
+	}
+	fd.doctor = `{"ok":false,"findings":[` + strings.Join(findings, ",") + `]}`
+	tt := overviewPaired(t, fd)
+	pairWaitFor(t, tt, "Show all 7 findings")
+	for _, text := range []string{"zig needs a look", "deno needs a look"} {
+		if !hasText(tt, text) {
+			t.Errorf("%q is not among the first findings; the frame shows %q", text, tt.Texts())
+		}
+	}
+	for _, text := range []string{"elixir needs a look", "gradle needs a look"} {
+		if hasText(tt, text) {
+			t.Errorf("%q is among the first findings", text)
+		}
+	}
+	envClick(t, tt, "Show all 7 findings")
+	pairWaitFor(t, tt, "elixir needs a look")
+	if hasText(tt, "gradle needs a look") {
+		t.Error("an ignored finding is listed")
+	}
+	pairSavePicture(t, tt, "overview-all-findings")
+	envClick(t, tt, "Show fewer")
+	pairWaitUntil(t, tt, "the first findings only", func() bool { return !hasText(tt, "elixir needs a look") })
 }
 
 // TestAHealthyVfoxSaysSo checks the report without findings, which its button asks

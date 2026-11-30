@@ -274,11 +274,12 @@ func (a *App) attentionSection(k kit.Ctx, model *state.EnvModel, projects []proj
 		})
 	default:
 		report, _ := doctor.Value()
-		findings = len(report.Findings)
-		for i, finding := range report.Findings {
-			if i == doctorShown {
-				break
-			}
+		attention := report.Attention()
+		findings = len(attention)
+		if findings > doctorShown && !a.pages.allFindings {
+			attention = attention[:doctorShown]
+		}
+		for _, finding := range attention {
 			items = append(items, a.findingItem(k, model, finding))
 		}
 		if len(items) == 0 {
@@ -291,7 +292,19 @@ func (a *App) attentionSection(k kit.Ctx, model *state.EnvModel, projects []proj
 		}
 	}
 	kit.ListGroup(k, items...)
-	if findings > 0 {
+	switch {
+	case findings > doctorShown:
+		label, icon := a.T("findingsShowAll", "count", findings), "expandMore"
+		if a.pages.allFindings {
+			label, icon = a.T("findingsShowFewer"), "expandLess"
+		}
+		mui.Row(k.Context).Margin(gapS, 0, 0, 0).Children(func() {
+			kit.Button(k, kit.ButtonSpec{
+				ID: "findings-all", Kind: kit.TextButton, Icon: icon, Label: label,
+				OnClick: func() { a.pages.allFindings = !a.pages.allFindings },
+			})
+		})
+	case findings > 0:
 		kit.Label(k, a.T("doctorProblems", "count", findings), kit.Type(kit.BodySmall), k.Colors().OnSurfaceVariant).Margin(gapS, 0, 0, gapL)
 	}
 }

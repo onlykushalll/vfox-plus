@@ -403,6 +403,8 @@
   "doctorCheck": "检查健康",
   "doctorAdopt": "纳入",
   "doctorNoProblems": "未发现问题。",
+  "findingsShowAll": "显示全部 {count} 个检查结果",
+  "findingsShowFewer": "收起",
   "doctorProblems": "{count} 个检查结果",
   "versionReinstall": "重装",
   "environmentLocal": "这台电脑",

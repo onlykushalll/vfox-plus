@@ -140,7 +140,7 @@ vfox 打印的原样，转义方式相同。
 名为 `*-official` 的文件是一个把 vfox 官方插件全部用上的人的机器：clang、CMake、Dart、Deno、.NET、Elixir、
 Erlang/OTP、etcd、Flutter、Go、Gradle、Groovy、Java、Kotlin、Maven、Node.js、PHP、Python、Scala 与 Zig，
 共 64 个版本，其中有链接的和带别名的：`list-official`、`current-official`（Zig 没有正在用的版本）以及
-`doctor-json-official[-not-activated]`（涉及多个插件的错误、警告与提示，按检查顺序而不是按严重程度列出）。
+`doctor-json-official[-not-activated]`（涉及多个插件的错误、警告与提示；vfox 按插件与版本排列，靠后插件的错误排在靠前插件的提示之后）。
 它们不是 vfox 打印的，而是按 vfox 1.1.0 的输出格式写成，让每个界面都经受插件与版本很多的机器检验。应用测试
 用它们作答（`testsupport.OfficialRunner`），假 vfox 也一样；两者对 java、flutter、golang、nodejs 与 maven 的
 `link --detect` 回放上一节那台机器的捕获，说 CMake 与 etcd 不能查找，并在项目里用项目要求且已安装的版本回答

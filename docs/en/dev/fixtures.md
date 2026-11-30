@@ -172,7 +172,8 @@ clang, CMake, Dart, Deno, .NET, Elixir, Erlang/OTP, etcd, Flutter, Go, Gradle, G
 Kotlin, Maven, Node.js, PHP, Python, Scala and Zig, 64 versions of them, with linked and aliased
 ones among them: `list-official`, `current-official` (Zig has no version in use) and
 `doctor-json-official[-not-activated]` (errors, warnings and notices about many of the plugins,
-listed in the order of the checks rather than by severity). vfox did not print them: they are
+which vfox lists by plugin and version, so that an error of one of the last comes after the notices of
+the first). vfox did not print them: they are
 written in the format that vfox 1.1.0 prints, so that every interface is held to a machine with many
 plugins and versions. The tests of the application answer with them (`testsupport.OfficialRunner`),
 and so does the fake vfox; both answer `link --detect` for java, flutter, golang, nodejs and

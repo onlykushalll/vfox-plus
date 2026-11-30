@@ -16,7 +16,7 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 import type { Finding } from "./api";
-import { changesOf, findingAction, findingRequest, findingSubject, findingTitle, severityText, versionFindings } from "./findings";
+import { attentionFindings, changesOf, findingAction, findingRequest, findingSubject, findingTitle, severityText, versionFindings } from "./findings";
 import { setLang } from "./i18n";
 import { emptyDoctor, state } from "./state";
 
@@ -72,6 +72,15 @@ describe("changesOf", () => {
       { fact: "launcher", was: "a", now: "b" },
     ]);
     expect(changesOf(finding({ id: "sdk.no-receipt", detail: { head: "a -> b" } }))).toEqual([]);
+  });
+});
+
+describe("attentionFindings", () => {
+  it("are those that vfox is not told to ignore, the worst first, and of one severity in the order of vfox", () => {
+    const of = (sdk: string, severity: string, ignored = false) => finding({ sdk, severity, ignored });
+    const report = [of("clang", "info"), of("clang", "warn"), of("dart", "error", true), of("java", "constructor"), of("php", "warn"), of("zig", "error")];
+    expect(attentionFindings(report).map((f) => f.sdk + " " + f.severity)).toEqual(["zig error", "clang warn", "php warn", "clang info", "java constructor"]);
+    expect(report[0].sdk).toBe("clang");
   });
 });
 

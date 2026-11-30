@@ -135,6 +135,18 @@ export function changesOf(finding: Finding): { fact: string; was: string; now: s
   return changes;
 }
 
+// A severity of vfox by how bad it is, the worst first (vfox.SeverityRank of the application).
+const RANKS = new Map([["error", 0], ["warn", 1], ["info", 2]]);
+const rank = (finding: Finding) => RANKS.get(finding.severity) ?? RANKS.size;
+
+/**
+ * The findings that ask for attention (vfox.DoctorReport.Attention): those that are not ignored, the worst first, and
+ * those of one severity in the order of vfox, which is by plugin and version.
+ */
+export function attentionFindings(findings: Finding[]): Finding[] {
+  return findings.filter((finding) => !finding.ignored).sort((a, b) => rank(a) - rank(b));
+}
+
 /** The findings that the report of the doctor, once it is read, has about a version. */
 export function versionFindings(sdk: string, version: string): Finding[] {
   return (state.doctor.report?.findings ?? []).filter((f) => f.sdk === sdk && f.version === version && !f.ignored);

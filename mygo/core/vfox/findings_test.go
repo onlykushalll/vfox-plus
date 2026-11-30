@@ -112,6 +112,26 @@ func TestTheReportOfAMachineWithSDKsOfItsOwn(t *testing.T) {
 	}
 }
 
+func TestTheWorstFindingsAskForAttentionFirst(t *testing.T) {
+	finding := func(sdk, severity string, ignored bool) vfox.DoctorFinding {
+		return vfox.DoctorFinding{Sdk: sdk, Severity: severity, Ignored: ignored}
+	}
+	report := vfox.DoctorReport{Findings: []vfox.DoctorFinding{
+		finding("clang", "info", false), finding("clang", "warn", false), finding("dart", "error", true),
+		finding("java", "odd", false), finding("php", "warn", false), finding("zig", "error", false),
+	}}
+	var got []string
+	for _, f := range report.Attention() {
+		got = append(got, f.Sdk+" "+f.Severity)
+	}
+	if want := "zig error,clang warn,php warn,clang info,java odd"; strings.Join(got, ",") != want {
+		t.Errorf("%v", got)
+	}
+	if report.Findings[0].Sdk != "clang" || len(report.Findings) != 6 {
+		t.Errorf("the report changed: %+v", report.Findings)
+	}
+}
+
 func TestChangesOfAFactThatCannotBeRead(t *testing.T) {
 	finding := vfox.DoctorFinding{ID: "sdk.drift", Detail: map[string]string{"launcher": "a.jar -> ", "head": "x -> y", "bad": "no arrow"}}
 	want := []vfox.FactChange{{Fact: "head", Was: "x", Now: "y"}, {Fact: "launcher", Was: "a.jar"}}

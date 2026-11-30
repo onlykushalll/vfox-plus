@@ -44,6 +44,9 @@ type pageStates struct {
 
 	// openShell is the shell whose activation the overview shows, if one is open.
 	openShell string
+	// allFindings is whether the overview shows every finding of vfox, not only
+	// the first ones.
+	allFindings bool
 
 	// systemSelected are the SDKs of the system that are selected, by their key.
 	systemSelected map[string]bool

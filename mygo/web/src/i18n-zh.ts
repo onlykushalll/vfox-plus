@@ -253,6 +253,8 @@ export const zh = {
   fetching: "正在获取可安装的版本…",
   noMatch: "没有匹配的版本。",
   showMore: "再显示 {n} 个",
+  findingsShowAll: "显示全部 {n} 个检查结果",
+  findingsShowFewer: "收起",
   chooseHint: "按名称或简称搜索",
   chooseEmpty: "没有匹配项。",
   default: "默认",
