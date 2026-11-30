@@ -396,7 +396,8 @@ func TestTheCensusFindsAControlThatIsDrawnBeyondThePaddingOfItsRow(t *testing.T)
 					ID: "item", Title: "Item", Wrap: true,
 					Leading: func(col ui.Color) { Icon(c, "check", 24, col, 0) },
 					Trailing: func() {
-						Button(c, ButtonSpec{ID: "wide", Label: "A button", Kind: TonalButton}).Width(width).Shrink(0)
+						// As a control that no width of what holds it limits.
+						Button(c, ButtonSpec{ID: "wide", Label: "A button", Kind: TonalButton}).Width(width).MaxWidthPercent(400).Shrink(0)
 					},
 				})
 			})

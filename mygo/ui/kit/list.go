@@ -199,7 +199,9 @@ func ListItem(c Ctx, it ListItemSpec) ui.Element {
 		if it.Wrap && it.Trailing != nil {
 			ui.Column(c.Context).Grow(1).Shrink(1).MinWidth(0).AlignItems(ui.Start).Gap(8).Children(func() {
 				text()
-				ui.Box(c.Context).Children(it.Trailing)
+				// As wide as the item at the most, so that a long label of a button
+				// goes on more lines.
+				ui.Box(c.Context).MaxWidthPercent(100).MinWidth(0).Children(it.Trailing)
 			})
 			return
 		}
