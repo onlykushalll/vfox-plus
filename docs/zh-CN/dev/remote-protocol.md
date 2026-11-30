@@ -313,8 +313,10 @@ vfox 进程运行时另持所在环境的跨进程文件锁（设置旁，电脑
 ## 安装 vfox
 
 `GET /api/vfox/installer`（会话）回答环境里[安装 vfox](vfox-cli-contract.md#安装-vfox) 进行到哪里；尚无计划时先在后台开始
-查找最新版本，`?refresh=true` 重新查找。`POST /api/vfox/installer`（会话、同源）带 `{"version": "1.1.0"}` 安装计划中的
-版本（版本号必须一致，否则 409），回答 202。两者都不等待：进展由[事件](#事件) `installer` 告知。
+查找最新版本，`?refresh=true` 重新查找；只有它会越过失败重新查找，其他 `GET` 一直回答该失败，让每收到事件就重新读取的
+客户端能得知它。`POST /api/vfox/installer`（会话、同源）带 `{"version": "1.1.0"}` 安装计划中的版本（版本号必须一致，否则
+409），回答 202。两者都不等待：进展由[事件](#事件) `installer` 告知。旧版本 vfox+ 的电脑回答 404；`HEAD`（支持时回答
+405）能在不启动任何操作的情况下得知这一点。
 
 ```json
 {"vfox": {"availability": "notFound", "activations": [], "error": "…"}, "phase": "planned",

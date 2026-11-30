@@ -125,11 +125,12 @@ func (i *VfoxInstaller) State() InstallState {
 
 // Plan looks for the latest release and what installing it would do, in the
 // background, unless that is known from a moment ago or work runs; again looks
-// anew. The result closes once the work ends.
+// anew, and alone looks past a failure: a client reads the state again after each
+// change, and would never be told of a failure that every read looked past, which
+// it would have looked for without end. The result closes once the work ends.
 func (i *VfoxInstaller) Plan(again bool) <-chan struct{} {
 	return i.start(func(current InstallState, planned time.Time) bool {
-		return again || current.Phase == InstallIdle || current.Phase == InstallFailed && current.Plan == nil ||
-			current.Phase == InstallPlanned && time.Since(planned) > planLife
+		return again || current.Phase == InstallIdle || current.Phase == InstallPlanned && time.Since(planned) > planLife
 	}, InstallState{Phase: InstallPlanning}, func(ctx context.Context) {
 		plan, err := i.plan(ctx)
 		if err != nil {

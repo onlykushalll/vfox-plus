@@ -80,8 +80,9 @@ func installerDTO(model *state.EnvModel) InstallerDTO {
 
 // serveInstaller answers where installing vfox stands (GET), after having started
 // to look for the latest release where nothing is planned, and again with
-// ?refresh=true; and installs the release that was planned (POST {version}).
-// Neither waits: the "installer" events tell what changes.
+// ?refresh=true, which alone looks past a failure; and installs the release that
+// was planned (POST {version}). Neither waits: the "installer" events tell what
+// changes.
 func (s *Server) serveInstaller(writer http.ResponseWriter, request *http.Request) {
 	if !s.requireSession(writer, request) {
 		return

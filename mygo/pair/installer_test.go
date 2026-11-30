@@ -16,7 +16,9 @@ package pair_test
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -79,5 +81,69 @@ func TestWebInstallerInstallsTheReleaseThatItPlanned(t *testing.T) {
 	}
 	if done, text := read("done"); done.Vfox.Availability != "ready" {
 		t.Errorf("%s", text)
+	}
+}
+
+// A release that cannot be looked for is answered until a client asks to look again: clients read where installing stands
+// after each "installer" event, which would otherwise have the computer look again, without end, and never tell of the
+// failure. HEAD, which the web interface asks whether the computer installs vfox with, looks for nothing.
+func TestWebInstallerKeepsAFailureUntilAskedToLookAgain(t *testing.T) {
+	releases := testsupport.VfoxReleases(t, "amd64", []byte("#!/bin/sh\n"), nil)
+	var looked atomic.Int32
+	var broken atomic.Bool
+	broken.Store(true)
+	source := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		looked.Add(1)
+		if broken.Load() {
+			http.Error(writer, "no releases today", http.StatusInternalServerError)
+			return
+		}
+		releases.Config.Handler.ServeHTTP(writer, request)
+	}))
+	t.Cleanup(source.Close)
+	workspace := state.NewWorkspace(state.WorkspaceOptions{
+		Runner: testsupport.FixtureRunner(), SettingsStore: settings.NewMemorySettingsStore(settings.DefaultSettings()),
+		Environment: map[string]string{"HOME": t.TempDir()}, OS: "linux", FindInstalls: fakemachine.None,
+		VfoxReleases: source.URL + "/latest", HTTPClient: source.Client(),
+	})
+	t.Cleanup(workspace.Dispose)
+	workspace.Start()
+	server := webServer(t, workspace.Local)
+	session := webSession(t, server)
+	url := server.BaseURL() + "/api/vfox/installer"
+	if status, _ := send(t, http.MethodHead, url, session, "", ""); status != http.StatusMethodNotAllowed || looked.Load() != 0 {
+		t.Errorf("HEAD: %d, looked %d times", status, looked.Load())
+	}
+	read := func(path, wanted string) pair.InstallerDTO {
+		t.Helper()
+		deadline := time.Now().Add(5 * time.Second)
+		for {
+			status, text := webGet(t, url+path, session)
+			var dto pair.InstallerDTO
+			if status == http.StatusOK {
+				decodeJSON(t, text, &dto)
+			}
+			if dto.Phase == wanted {
+				return dto
+			}
+			if status != http.StatusOK || time.Now().After(deadline) {
+				t.Fatalf("waiting for %s: %d %s", wanted, status, text)
+			}
+			path = ""
+			time.Sleep(5 * time.Millisecond)
+		}
+	}
+	if failed := read("", "failed"); failed.Plan != nil || !strings.Contains(failed.Error, "looking for the latest release") {
+		t.Errorf("%+v", failed)
+	}
+	broken.Store(false)
+	for range 3 {
+		read("", "failed")
+	}
+	if looked.Load() != 1 {
+		t.Errorf("looked %d times", looked.Load())
+	}
+	if planned := read("?refresh=true", "planned"); planned.Plan.Version != "1.1.0" || looked.Load() != 2 {
+		t.Errorf("%+v, looked %d times", planned, looked.Load())
 	}
 }
