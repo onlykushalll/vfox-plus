@@ -176,19 +176,20 @@ Web 界面与手机端应用用同样的文字列出同样的终端，但没有 
   以自己的名称显示（`nvm`、`SDKMAN!`、`apt` 等），`sourceSystem`、`sourceManual`、`sourceInstaller` 与 `sourcePlugin`
   （只有插件发现的）按界面语言显示。超过六个来源时显示前五个（和选中的那个），`systemMoreSources` /
   `systemFewerSources` 展开或收起其余。
-- `systemFound`，带对所显示内容的 `systemSelectAll` / `systemSelectNone`；显示了共用目录里的安装时，
-  `systemSharedNote` 说明一次为什么这类目录不链接。
+- `systemFound`，带对所显示内容的 `systemSelectAll` / `systemSelectNone`（被筛选隐藏的仍保持选中）；显示了共用目录里的
+  安装时，`systemSharedNote` 说明一次为什么这类目录不链接。
 - 每个有安装的 SDK 一组，标题是插件名，未添加时带 `systemNotAdded`，并按情况带 `systemAddAndLinkAll`（未添加且有两个
   及以上可链接）、`systemAddPlugin`（未添加且没有可链接的）或 `systemLinkAll`（已添加且有两个及以上可链接）。窄页面上
-  标题的按钮换到标题下方。
+  标题的按钮换到标题下方。`systemLinkAll` 与 `systemLinkSelected` 一样先询问；其他按钮直接执行。
 - 每个安装：插件与版本（读不出版本时为 `systemUnknownVersion`）、目录、来源与插件说明。可链接的带 `detectLink`
   （已添加，排队 `vfox link`）或 `systemAddAndLink`（未添加，先添加插件再链接，提示条显示 `systemAdding`）；点击选中
   （头像变成勾号）。所在目录还装着其他程序的标有 `systemSharedFolder`，不链接：插件已添加时，`systemInstallWithVfox`
   打开该插件可下载的版本并搜索这个版本。
-- 选中安装时，页面底部的浮动工具栏提供 `systemSelectNone` 与 `systemLinkSelected`；后者询问（`systemLinkTitle`，列出
-  清单，需要先添加的插件用 `systemAddsPlugins` 说明）后链接。vfox 用不了的名称（已安装版本、已链接版本、别名）：单个
-  链接时打开[链接对话框](#选择与名称)，带原因（`linkProblem…`）、目录和另一个名称 `<版本>-<来源>`；批量时自动改用下一个
-  这样的名称。
+- 选中安装时，页面底部、任务条上方的浮动工具栏提供 `systemSelectNone` 与 `systemLinkSelected`；后者询问
+  （`systemLinkTitle`，列出清单，需要先添加的插件用 `systemAddsPlugins` 说明）后链接。vfox 用不了的名称（已安装版本、
+  已链接版本、别名）：单个链接时打开[链接对话框](#选择与名称)，带原因（`linkProblem…`）、目录和另一个名称
+  `<版本>-<来源>`；批量时桌面端自动改用下一个这样的名称，网页端说明哪些被拒绝及原因，手机端逐个询问。
+- 手机端按组显示，满 50 个安装后用 `showMore` 展开；工具栏放不下文字时，`systemSelectNone` 改为 `close` 图标。
 - vfox 安装的版本之外什么也没有时 `systemNothing` 配 `systemWhere`，没有插件时带 `navAddPlugin`。
 - `systemSuggestions`：命令在 PATH 上、又没有发现任何安装的未添加插件，带命令（`systemSuggestion`）与
   `systemAddPlugin`。
@@ -197,7 +198,8 @@ Web 界面与手机端应用用同样的文字列出同样的终端，但没有 
 - `systemSkipped`：vfox 略过的安装及原因（`systemSkippedInstalled`、`systemSkippedLinked`、`systemSkippedAlias` 或
   vfox 的原话）。
 
-只读的 vfox 不会被询问。
+只读的 vfox 不会被询问。对运行旧版 vfox+、没有按 SDK 列出安装的电脑，网页端与手机端显示它的插件找到的内容和可添加的
+插件。
 
 ## 项目
 
@@ -399,7 +401,8 @@ fade through。完全没有插件时列表（此时是 `sdksEmptyTitle` 与它�
   （`taskDroppedLines`）。
 
 其它页时任务完成弹 snack bar（`taskSucceeded`），电脑有多个运行环境时带环境名（`taskInEnvironment`）。失败（`taskFailed` 加 vfox 消息）
-常驻至手动关闭，提供打开任务列表的 `taskView`；任务条正在显示该失败的页面除外。snack bar 位于任务条上方。
+常驻至手动关闭，提供打开任务列表的 `taskView`；任务条正在显示该失败的页面除外。snack bar 位于任务条上方；网页端中，
+与正在显示的消息相同的 snack bar 取代它，一个操作产生的多个任务不会叠出同样的消息。
 
 ## 设置
 

@@ -279,24 +279,29 @@ A few plugins look at once; the page says which do (`systemScanning…`), and fi
   name (`nvm`, `SDKMAN!`, `apt`, …), and `sourceSystem`, `sourceManual`, `sourceInstaller` and
   `sourcePlugin` (what only the plugin found) in the language. With more than six sources, the first
   five show (and the chosen one), and `systemMoreSources` / `systemFewerSources` unfolds the rest.
-- `systemFound`, with `systemSelectAll` / `systemSelectNone` over what is shown; where an install in
-  a shared folder shows, `systemSharedNote` says once why such folders are not linked.
+- `systemFound`, with `systemSelectAll` / `systemSelectNone` over what is shown (what a filter hides
+  stays selected); where an install in a shared folder shows, `systemSharedNote` says once why such
+  folders are not linked.
 - One group for each SDK with installs, headed by the plugin, with `systemNotAdded` where it is not
   added, and, as far as it applies, `systemAddAndLinkAll` (not added, two or more to link),
   `systemAddPlugin` (not added, none to link) or `systemLinkAll` (added, two or more to link). On a
-  narrow page the header's button goes below its title.
+  narrow page the header's button goes below its title. `systemLinkAll` asks first, as
+  `systemLinkSelected` does; the other buttons act at once.
 - Each install: its plugin and version (`systemUnknownVersion` where nothing says it), its folder,
   sources and the plugin's note. One that can be linked has `detectLink` (added), which queues
   `vfox link`, or `systemAddAndLink` (not added), which adds the plugin and then links (the snack bar
   says `systemAdding`); a press selects it (its avatar turns into a check mark). One in a folder that
   holds other programs, marked `systemSharedFolder`, is not linked: where the plugin is added,
   `systemInstallWithVfox` opens the plugin's versions to download, searching that version.
-- While installs are selected, a floating toolbar at the foot of the page has `systemSelectNone` and
-  `systemLinkSelected`, which asks (`systemLinkTitle`, with the list, and `systemAddsPlugins` for the
-  plugins it adds first) and links them. A name that vfox cannot take (an installed version, a linked
-  one, an alias) opens the [link dialog](#choices-and-names) for a single link with the reason
-  (`linkProblem…`), the folder and another name, `<version>-<source>`; several take the next such
-  name by themselves.
+- While installs are selected, a floating toolbar at the foot of the page, above the task dock, has
+  `systemSelectNone` and `systemLinkSelected`, which asks (`systemLinkTitle`, with the list, and
+  `systemAddsPlugins` for the plugins it adds first) and links them. A name that vfox cannot take
+  (an installed version, a linked one, an alias) opens the [link dialog](#choices-and-names) for a
+  single link, with the reason (`linkProblem…`), the folder and another name, `<version>-<source>`;
+  of several, the desktop takes the next such name by itself, the web interface says which were
+  refused and why, and the phone app asks about each in turn.
+- The phone app shows the groups up to 50 installs, then `showMore`, and the toolbar's
+  `systemSelectNone` is the icon `close` where its words do not fit.
 - `systemNothing` with `systemWhere` when there is nothing besides what vfox installed, with
   `navAddPlugin` when there is no plugin.
 - `systemSuggestions`: each plugin that is not added whose commands are on the PATH and of which no
@@ -307,7 +312,8 @@ A few plugins look at once; the page says which do (`systemScanning…`), and fi
 - `systemSkipped`: what vfox leaves out, with why (`systemSkippedInstalled`, `systemSkippedLinked`,
   `systemSkippedAlias` or vfox's sentence).
 
-A vfox that is read only is not asked.
+A vfox that is read only is not asked. For a computer with an older vfox+, which lists nothing by
+SDK, the web interface and the phone app show what its plugins find and the plugins to add.
 
 ## Projects
 
@@ -621,7 +627,8 @@ When a task finishes while another page is shown, a snack bar reports it
 (`taskSucceeded`), naming its environment on a computer with more than one
 (`taskInEnvironment`). Failures (`taskFailed` plus vfox's message) stay until
 dismissed and offer `taskView`, which opens the list, except on a page whose dock says
-them. Snack bars sit above the dock.
+them. Snack bars sit above the dock; in the web interface, one that says what the one shown says
+takes its place, so that many tasks of one action do not stack the same message.
 
 ## Settings
 

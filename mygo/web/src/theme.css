@@ -733,12 +733,10 @@ vfox-activity-choice[data-fit=menu] .modemenu{display:inline-flex}
 .dockclip,.toolbarclip{min-height:0;overflow:hidden}
 /* the floating toolbar of Material 3 Expressive, with what can be done with what is selected: it rises over the page */
 .toolbarclip{display:flex;justify-content:center}
-.toolbar{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;max-width:100%;margin:8px 8px calc(16px + var(--sai-bottom));padding:8px;border-radius:32px;background:var(--m3-primary-container);color:var(--m3-on-primary-container);box-shadow:0 4px 12px rgba(0,0,0,.25);transform:translateY(24px);transition:transform var(--sp-default-spatial-t) var(--sp-default-spatial)}
+.toolbar{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;max-width:100%;margin:8px 8px calc(16px + var(--sai-bottom));padding:8px;border-radius:32px;background:var(--m3-surface-container-high);box-shadow:0 4px 12px rgba(0,0,0,.25);transform:translateY(24px);transition:transform var(--sp-default-spatial-t) var(--sp-default-spatial)}
 .toolbarwrap.open .toolbar{transform:none}
 .toolbar .btn{min-height:48px;border-radius:24px}
 .toolbar .btn:active{border-radius:12px}
-.toolbar .btn.text{color:var(--m3-on-primary-container)}
-.toolbar .btn.text:hover{background:color-mix(in srgb,var(--m3-on-primary-container) 8%,transparent)}
 body:has(.dockwrap.open) .toolbar{margin-bottom:8px}
 .dock{--pad:8px;position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-bottom:calc(16px + var(--sai-bottom));padding:var(--pad) var(--pad) var(--pad) 16px;border-radius:20px;background:var(--m3-surface-container-high);box-shadow:0 2px 8px rgba(0,0,0,.2)}
 .dockopen{position:absolute;inset:var(--pad) var(--pad) var(--pad) 16px;border-radius:inherit}
