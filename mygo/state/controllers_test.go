@@ -412,6 +412,33 @@ func TestVfoxStaysUsableWhileItIsProbedAgain(t *testing.T) {
 	}
 }
 
+// A question that vfox cannot answer checks it again, and tells of it only where
+// the check finds something else, so that an interface that asks after each change
+// does not ask without end.
+func TestAQuestionOfAMissingVfoxTellsOfChangesOnly(t *testing.T) {
+	runner := testsupport.FixtureRunner()
+	runner.SetMissingExecutable(true)
+	controller, client := vfoxController(runner, "/usr/bin/vfox")
+	controller.EnsureChecked()
+	var changes atomic.Int32
+	controller.AddListener(func() { changes.Add(1) })
+	for range 3 {
+		if _, err := client.Aliases("maven"); err == nil {
+			t.Fatal("a missing vfox answered")
+		}
+	}
+	if got := changes.Load(); got != 0 || controller.Availability() != state.VfoxNotFound || controller.Checking() {
+		t.Errorf("%d changes, %v", got, controller.Availability())
+	}
+	runner.SetMissingExecutable(false)
+	if _, err := client.Aliases("maven"); err != nil {
+		t.Fatal(err)
+	}
+	if got := changes.Load(); got != 1 || controller.Availability() != state.VfoxReady {
+		t.Errorf("%d changes, %v", got, controller.Availability())
+	}
+}
+
 // What a probe that began before a reset found is not kept: it is of the
 // environment as it was.
 func TestVfoxForgetsAProbeThatAResetOvertakes(t *testing.T) {

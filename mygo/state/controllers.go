@@ -176,8 +176,40 @@ func (c *VfoxController) findVersion() {
 	c.probing.Lock()
 	c.probing.Unlock() //nolint:staticcheck // SA2001: waits for the probe that runs.
 	if _, found := c.Version(); !found {
-		c.Check()
+		c.recheck()
 	}
+}
+
+// recheck is Check, which tells of what it finds only where it differs from what
+// the check before found: a question that vfox cannot answer, such as that of the
+// doctor of a vfox that is missing, would else tell the interfaces to ask again,
+// which would check vfox again, without end.
+func (c *VfoxController) recheck() {
+	c.mu.Lock()
+	if !c.checked {
+		c.mu.Unlock()
+		c.Check()
+		return
+	}
+	c.checks++
+	before := c.foundLocked()
+	c.mu.Unlock()
+	c.probeAndKeep()
+	c.mu.Lock()
+	after := c.foundLocked()
+	c.mu.Unlock()
+	if after != before {
+		c.NotifyListeners()
+	}
+}
+
+// foundLocked is what the last check found. The caller holds c.mu.
+func (c *VfoxController) foundLocked() [3]string {
+	message := ""
+	if c.err != nil {
+		message = c.err.Error()
+	}
+	return [3]string{string(c.availability), c.version, message}
 }
 
 // connectedRunner runs processes on the machine that a controller is connected
@@ -196,7 +228,7 @@ func (r connectedRunner) runner() (core.ProcessRunner, error) {
 func (r connectedRunner) noticeStopped(err error) {
 	// A check that runs finds it out itself.
 	if errors.Is(err, env.ErrNotRunning) && !r.controller.Checking() {
-		go r.controller.Check()
+		go r.controller.recheck()
 	}
 }
 
