@@ -189,7 +189,10 @@ func TestACommandThatFindsItsEnvironmentStoppedChecksVfoxAgain(t *testing.T) {
 	}
 	container.Change(func(info *env.Info) { info.Running = false })
 	inside.SetFailure(env.ErrNotRunning)
-	if _, err := m.Cli.InstalledSdks(); !errors.Is(err, env.ErrNotRunning) {
+	// The versions and those in use are asked at once: where one finds the stop
+	// first, the other finds the environment disconnected.
+	var disconnected *env.UnreachableError
+	if _, err := m.Cli.InstalledSdks(); !errors.Is(err, env.ErrNotRunning) && !errors.As(err, &disconnected) {
 		t.Fatalf("got %v", err)
 	}
 	waitFor(t, "the stop to be seen", func() bool { return m.Vfox.Availability() == state.VfoxStopped })
