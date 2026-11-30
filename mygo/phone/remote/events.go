@@ -42,6 +42,8 @@ const (
 	// EventShells says that what is known of the shells changed (see
 	// Client.Shells).
 	EventShells = "shells"
+	// EventInstaller says that installing vfox went on (see Client.Installer).
+	EventInstaller = "installer"
 )
 
 // Events streams the server-sent events of the server (GET /api/events) and calls

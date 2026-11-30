@@ -40,6 +40,8 @@ package app
 //	                          even when the call fails
 //	AddProject, RemoveProject the projects are set to the answer
 //	InstallProject            the list of tasks (the new tasks are in it)
+//	InstallVfox               where installing vfox stands in its environment is
+//	                          set to the answer, and marked (see service_install.go)
 //	WebPairing, Quit          nothing: they change no resource the phone keeps
 //
 // The changes that the computer makes on its own, such as a task that finishes,

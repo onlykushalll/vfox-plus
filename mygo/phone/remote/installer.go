@@ -85,7 +85,9 @@ type installRequest struct {
 }
 
 // InstallVfox has the computer install the release of vfox that it planned, which
-// must be version (POST /api/vfox/installer).
+// must be version (POST /api/vfox/installer); it fails with ErrConflict where no
+// plan of that version waits for the install, such as after the computer planned
+// another release.
 func (c *Client) InstallVfox(ctx context.Context, version string) (Installer, error) {
 	return result[Installer](ctx, c, http.MethodPost, "/api/vfox/installer", nil, installRequest{Version: version})
 }

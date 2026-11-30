@@ -31,6 +31,10 @@ var (
 	ErrUnpaired = errors.New("the server does not accept this phone; pair it again")
 	// ErrNotFound reports that the server has no such item (HTTP 404).
 	ErrNotFound = errors.New("the server has no such item")
+	// ErrConflict reports that what the request is about is in another state than
+	// the one it asks for (HTTP 409), such as another release of vfox planned
+	// meanwhile; see Client.InstallVfox.
+	ErrConflict = errors.New("what the request is about changed meanwhile")
 	// ErrUnavailable reports that vfox failed or did not answer in time (HTTP 502
 	// or 504).
 	ErrUnavailable = errors.New("vfox failed or did not answer in time")
@@ -72,15 +76,18 @@ func (e *APIError) Error() string {
 }
 
 // Is reports whether target is one of the sentinel errors that the status of e
-// stands for: 401 is ErrUnpaired, 404 is ErrNotFound and 502 or 504 is
-// ErrUnavailable. A 403 is not ErrPairingRefused by itself, because the server
-// also refuses other requests with 403; the pairing call maps it instead.
+// stands for: 401 is ErrUnpaired, 404 is ErrNotFound, 409 is ErrConflict and
+// 502 or 504 is ErrUnavailable. A 403 is not ErrPairingRefused by itself,
+// because the server also refuses other requests with 403; the pairing call maps
+// it instead.
 func (e *APIError) Is(target error) bool {
 	switch target {
 	case ErrUnpaired:
 		return e.Status == http.StatusUnauthorized
 	case ErrNotFound:
 		return e.Status == http.StatusNotFound
+	case ErrConflict:
+		return e.Status == http.StatusConflict
 	case ErrUnavailable:
 		return e.Status == http.StatusBadGateway || e.Status == http.StatusGatewayTimeout
 	}

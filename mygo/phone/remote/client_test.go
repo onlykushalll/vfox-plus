@@ -121,12 +121,13 @@ func TestAPIErrorMatchesTheSentinelOfItsStatus(t *testing.T) {
 	cases := map[int][]error{
 		http.StatusUnauthorized:        {ErrUnpaired},
 		http.StatusNotFound:            {ErrNotFound},
+		http.StatusConflict:            {ErrConflict},
 		http.StatusBadGateway:          {ErrUnavailable},
 		http.StatusGatewayTimeout:      {ErrUnavailable},
 		http.StatusForbidden:           nil, // only the pairing call maps a 403 to ErrPairingRefused
 		http.StatusInternalServerError: nil,
 	}
-	all := []error{ErrUnpaired, ErrNotFound, ErrUnavailable, ErrPairingRefused}
+	all := []error{ErrUnpaired, ErrNotFound, ErrConflict, ErrUnavailable, ErrPairingRefused}
 	for status, want := range cases {
 		err := error(&APIError{Status: status, Message: "x"})
 		for _, sentinel := range all {

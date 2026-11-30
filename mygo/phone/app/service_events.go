@@ -33,6 +33,9 @@ import "github.com/version-fox/vfox-plus/mygo/phone/remote"
 //	projects      of the chosen environment: the projects and the pictures
 //	system        of the chosen environment: the SDKs of the system
 //	shells        of the chosen environment: the shells
+//	installer     of the environment that it names: where installing vfox stands,
+//	              and of the chosen one the settings, whose vfox executable an
+//	              install changes
 //	environments  the environments
 //	web           the web state
 //	hello         everything (the stream has just opened, after a break or a
@@ -75,6 +78,11 @@ func (s *Service) onEvent(client *remote.Client, kind, environment string) {
 	case remote.EventShells:
 		if chosen {
 			s.shells.dirty = true
+		}
+	case remote.EventInstaller:
+		s.installers.mark(func(key string) bool { return key == environment })
+		if chosen {
+			s.settings.dirty = true
 		}
 	case remote.EventVfox:
 		s.environments.dirty = true

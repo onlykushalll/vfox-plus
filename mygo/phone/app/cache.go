@@ -114,6 +114,12 @@ func (c *cache[K, T]) at(key K) *entry[T] {
 	return e
 }
 
+// drop forgets the entry of key, whose load, where one runs, then tells nobody
+// its answer. The caller holds s.mu.
+func (c *cache[K, T]) drop(key K) {
+	delete(c.entries, key)
+}
+
 // forget drops the entry that was read least recently and is not loading.
 func (c *cache[K, T]) forget() {
 	var (

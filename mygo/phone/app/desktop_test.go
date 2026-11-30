@@ -90,10 +90,15 @@ type desktop struct {
 	inventories  map[string]remote.VfoxStatus
 	// projects are the projects of the computer and of every environment.
 	projects remote.Projects
-	streams  int
-	opened   int
-	cut      chan struct{}
-	releases []func()
+	// installers are where installing vfox stands, by environment, none of which a
+	// computer with an older vfox+ answers; installs are the installs asked for, as
+	// "environment version".
+	installers map[string]remote.Installer
+	installs   []string
+	streams    int
+	opened     int
+	cut        chan struct{}
+	releases   []func()
 }
 
 // newDesktop starts a computer with one failed task, and a configuration of one key.
@@ -384,6 +389,8 @@ func (d *desktop) route(w http.ResponseWriter, r *http.Request) {
 	switch r.Method + " " + strings.Join(shape, "/") {
 	case "GET api/events":
 		d.events(w, r)
+	case "GET api/vfox/installer", "POST api/vfox/installer":
+		d.serveInstaller(w, r, remote.LocalEnvironment)
 	case "GET api/settings":
 		d.mu.Lock()
 		defer d.mu.Unlock()
@@ -482,6 +489,8 @@ func (d *desktop) environmentRoute(w http.ResponseWriter, r *http.Request, parts
 		listed.Environments = slices.Clone(d.environments)
 		d.mu.Unlock()
 		writeJSON(w, http.StatusOK, listed)
+	case len(parts) == 3 && parts[1] == "vfox" && parts[2] == "installer":
+		d.serveInstaller(w, r, parts[0])
 	case len(parts) == 2 && parts[1] == "inventory":
 		d.mu.Lock()
 		status, ok := d.inventories[parts[0]]

@@ -107,6 +107,9 @@ type Service struct {
 	shells                 *entry[remote.Shells]
 	system                 *entry[remote.System]
 	shellsAnew, systemAnew bool
+	// installers are where installing vfox stands, and offers whether the computer
+	// installs it at all, by environment (see Installer and CanInstallVfox).
+	installers, offers cache[string, remote.Installer]
 	// seen are the failed tasks that the person has seen (see Unseen).
 	seen map[taskIdentity]bool
 }
@@ -129,6 +132,8 @@ const (
 	aliasLimit    = 32
 	infoLimit     = 32
 	detectLimit   = 16
+	// installerLimit is how many environments' installations of vfox are kept.
+	installerLimit = 8
 )
 
 // doctorKey and versionsKey are the keys of the caches that depend on more than
@@ -533,6 +538,8 @@ func (s *Service) resetCachesLocked() {
 	s.tasks = &entry[[]remote.Task]{}
 	s.task = newCache[int, remote.Task](taskLimit)
 	s.logs = newCache[int, string](logLimit)
+	s.installers = newCache[string, remote.Installer](installerLimit)
+	s.offers = newCache[string, remote.Installer](installerLimit)
 	s.seen = map[taskIdentity]bool{}
 	s.resetEnvironmentLocked()
 }
@@ -573,4 +580,6 @@ func (s *Service) markAllLocked() {
 	s.detections.mark(nil)
 	s.shells.dirty = true
 	s.system.dirty = true
+	s.installers.mark(nil)
+	s.offers.mark(nil)
 }

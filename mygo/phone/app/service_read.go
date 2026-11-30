@@ -26,7 +26,8 @@ package app
 // Each cache keeps a few entries and forgets the least recently read. The
 // resources are those of the chosen environment (see SelectEnvironment), but for
 // the computer's own: the environments, the web, and the tasks, of every
-// environment.
+// environment; and where installing vfox stands, which is kept by environment
+// (see service_install.go).
 
 import (
 	"context"
