@@ -34,6 +34,11 @@ export function isActive(task: Pick<Task, "status">): boolean {
   return task.status === "queued" || task.status === "running";
 }
 
+/** Whether a task of the environment that is shown adds the plugin of this name, and waits or runs. */
+export function addingPlugin(name: string): boolean {
+  return state.tasks.some((task) => isActive(task) && (task.environment || "local") === state.environment && task.operation === "addPlugin" && task.sdk === name);
+}
+
 const STATUS: Record<Task["status"], { icon: string }> = {
   queued: { icon: "hourglass-empty" },
   running: { icon: "schedule" },

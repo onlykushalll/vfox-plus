@@ -14,25 +14,25 @@
  * limitations under the License.
  */
 
-// The dialogs of a plugin: the installation by name, the link of an SDK that is
-// on the computer already, detected or in a folder, the naming of an alias, the
-// choice of what a search lists, and a variable of the plugin.
+// The dialogs of a plugin: the installation by name, the link of a folder with an
+// SDK that is on the computer already (sdk-found.ts offers those that are found),
+// the naming of an alias, the choice of what a search lists, and a variable of the
+// plugin.
 
 import { html, nothing } from "lit-html";
 import { live } from "lit-html/directives/live.js";
 import { repeat } from "lit-html/directives/repeat.js";
-import { api, confirmDlg, messageOf, showError, snack, type Detected, type RunRequest, type Variable } from "./api";
+import { api, confirmDlg, messageOf, showError, snack, type RunRequest, type Variable } from "./api";
 import { txt } from "./dom";
 import { getLang, t, tf } from "./i18n";
 import { openSheet } from "./overlay";
 import { needsConfirmation } from "./plugin-profile";
 import { update } from "./render";
 import { navigate } from "./router";
-import { detect, installedSdk, readVersions, type DetailState } from "./sdk-data";
+import { installedSdk, readVersions, type DetailState } from "./sdk-data";
 import { state } from "./state";
 import { runTask } from "./tasks";
-import { chip, icon, spinner, stateBlock, tag } from "./ui";
-import { versionTask } from "./version-model";
+import { chip, icon, stateBlock, tag } from "./ui";
 
 /** A name that vfox takes as a version, or as the alias of one: no spaces and no @, and no dash in front. */
 export function validSpec(value: string): boolean {
@@ -179,61 +179,6 @@ export function openLinkManual(name: string, start: LinkStart = {}): void {
       </form>`;
     },
   });
-}
-
-function detectedRow(detail: DetailState, found: Detected, linked: () => void) {
-  const task = versionTask(state.tasks, state.environment, detail.name, found.version);
-  const link = () => {
-    void runTask({ operation: "link", sdk: detail.name, version: found.version, path: found.path });
-    linked();
-  };
-  return html`<div class="item detected">
-    <span class="grow">
-      <code>${found.version}</code>
-      <code class="path muted">${found.path}</code>
-      ${found.note ? html`<span class="muted t-label">${found.note}</span>` : nothing}
-    </span>
-    ${task
-      ? spinner(found.version, true)
-      : html`<button type="button" class="btn tonal" data-link=${found.version} @click=${link}>${t("link")}</button>`}
-  </div>`;
-}
-
-/** What detection found: the installs, each with the button that links it, that it looks, or that there are none. */
-export function detectedList(detail: DetailState, id: string, linked: () => void = () => {}) {
-  const detection = detail.detection;
-  if (detection.status === "idle" || (detection.status === "loading" && !detection.found.length)) {
-    return html`<div class="list"><div class="item detecting">${spinner(t("detecting"), true)}<span class="grow muted">${t("detecting")}</span></div></div>`;
-  }
-  if (detection.status === "error") return html`<p class="bad t-body">${detection.error}</p>`;
-  if (detection.status === "unsupported") return html`<div class="list"><div class="item"><span class="grow muted">${t("systemCannotLook")}</span></div></div>`;
-  if (!detection.found.length) return html`<div class="list"><div class="item"><span class="grow muted">${t("nothingFound")}</span></div></div>`;
-  return html`<div class="list" id=${id}>${repeat(
-    detection.found,
-    (found) => found.version + "\n" + found.path,
-    (found) => detectedRow(detail, found, linked),
-  )}</div>`;
-}
-
-/** The button that links a folder that is chosen, by its path. */
-export const chooseFolderButton = (detail: DetailState, id: string) =>
-  html`<button type="button" class="btn text" id=${id} @click=${() => openLinkManual(detail.name)}>${icon("folder", "sm")}<span>${t("chooseFolder")}</span></button>`;
-
-/** The dialog that links an install of the computer: what detection finds, or a folder that is chosen. */
-export function openLinkDetected(detail: DetailState): void {
-  detail.linking = true;
-  openSheet({
-    title: () => t("linkLocalTitle"),
-    icon: "travel-explore",
-    onClose: () => (detail.linking = false),
-    body: (close) => html`${detectedList(detail, "linkList", close)}
-      <div class="actions">
-        ${chooseFolderButton(detail, "linkChoose")}
-        <button type="button" class="btn text" data-autofocus @click=${close}>${t("close")}</button>
-      </div>`,
-  });
-  // It looks again each time that the dialog opens.
-  void detect(detail);
 }
 
 export function openAliasSet(detail: DetailState, initialVersion = ""): void {

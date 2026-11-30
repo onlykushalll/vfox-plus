@@ -119,10 +119,49 @@ export interface Skipped {
   message: string;
 }
 
+/** A command on the PATH, and where it is. */
+export interface Command {
+  name: string;
+  path: string;
+}
+
 /** A plugin that is not added although commands of its SDK are on the PATH. */
 export interface Suggestion {
   plugin: string;
-  commands: { name: string; path: string }[];
+  commands: Command[];
+}
+
+/**
+ * What installed an SDK, such as nvm. Its name is the same in every language; the page names those without one in its own
+ * words: system, manual, installer and vfox (found by the plugin alone).
+ */
+export interface InstallSource {
+  id: string;
+  name?: string;
+}
+
+/** An install of an SDK besides those of vfox. */
+export interface OutsideInstall {
+  /** Left out where nothing says it. */
+  version?: string;
+  /** The version name that linking it proposes, left out for a shared one. */
+  name?: string;
+  path: string;
+  sources: InstallSource[];
+  /** What the plugin says of it. */
+  note?: string;
+  /** Whether its folder holds other programs besides the SDK, such as /usr, so that it is not to be linked. */
+  shared?: boolean;
+}
+
+/** An SDK of which the computer has installs besides those of vfox, or commands on its PATH. */
+export interface OutsideSDK {
+  /** The name of the added plugin, or the one that the task addAndLink adds. */
+  plugin: string;
+  added: boolean;
+  installs: OutsideInstall[];
+  /** The commands of the SDK on the PATH, of a plugin that is not added. */
+  commands: Command[];
 }
 
 /** The SDKs of the system that vfox does not manage yet: GET /api/system. */
@@ -132,6 +171,8 @@ export interface SystemSDKs {
   error?: string;
   plugins: PluginDetection[];
   suggestions: Suggestion[];
+  /** By SDK, what the plugins and the places of the profiles find, and the commands; a computer with an older vfox+ leaves it out. */
+  outside?: OutsideSDK[];
 }
 
 /** Something about a shell that a person should know. */
@@ -371,7 +412,13 @@ export interface PluginInfo {
   InstallPath: string;
 }
 
-export type RunRequest = Record<string, string | boolean>;
+/** A folder to link as a version, which the computer names otherwise where vfox cannot take the name. */
+export interface LinkedInstall {
+  version: string;
+  path: string;
+}
+
+export type RunRequest = Record<string, string | boolean | LinkedInstall[]>;
 
 export type { VersionAlias };
 

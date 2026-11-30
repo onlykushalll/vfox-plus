@@ -33,7 +33,7 @@ import { navigate, startRouter } from "./router";
 import { eventEnvironment } from "./scope";
 import { updateDetail } from "./sdk-data";
 import { forgetSettings, loadWeb, reconcileSettings, settingsChanged, settingsPage } from "./settings";
-import { reconcileSystem, systemPage } from "./system";
+import { reconcileSystem, renderSelectionBar, systemPage } from "./system";
 import { setLive, state } from "./state";
 import { refreshOutputs, tasksPage, watchTasks } from "./tasks";
 import { followAppearance } from "./theme";
@@ -84,6 +84,7 @@ function renderAll(): void {
     section.classList.toggle("active", section.id === "page-" + page);
   }
   render(PAGES[page](), el("page-" + page));
+  renderSelectionBar();
   renderDock();
   renderSheet();
 }

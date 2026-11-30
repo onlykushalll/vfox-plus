@@ -29,6 +29,7 @@ import { navigate } from "./router";
 import { detect, ensureDetail, installedSdk, mayDetect, readDetail, readVersions } from "./sdk-data";
 import { detailView } from "./sdk-detail";
 import { state } from "./state";
+import { reconcileSystem } from "./system";
 import { runTask } from "./tasks";
 import { growFrom } from "./transition";
 import { avatar, icon, pageHeader, sectionStatus, stateBlock, tag } from "./ui";
@@ -69,7 +70,11 @@ export function reconcileToolchain(): void {
   const detail = ensureDetail(name);
   if (route.download) {
     if (detail.profileRead && detail.versions === null && !detail.versionsError && !detail.versionsLoading) void readVersions(detail);
-  } else if (detail.tab === "versions" && mayDetect(detail) && detail.detection.status === "idle") {
+    return;
+  }
+  // The installs of other tools, which the page and the dialog that links one offer besides what the plugin detects.
+  reconcileSystem();
+  if (detail.tab === "versions" && mayDetect(detail) && detail.detection.status === "idle") {
     // A plugin with no version of its own offers what it finds on the computer.
     const sdk = installedSdk(name);
     if (sdk && !sdk.Versions.length) void detect(detail);

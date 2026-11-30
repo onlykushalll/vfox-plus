@@ -27,8 +27,9 @@ import { openMenu } from "./overlay";
 import { update } from "./render";
 import { goUp, navigate } from "./router";
 import { installedSdk, mayDetect, type DetailState, type Tab } from "./sdk-data";
-import { chooseFolderButton, detectedList, openAliasSet, openInstallByName, openLinkDetected, openLinkManual } from "./sdk-dialogs";
+import { openAliasSet, openInstallByName, openLinkManual } from "./sdk-dialogs";
 import { downloadView } from "./sdk-download";
+import { chooseFolderButton, detectedList, openLinkDetected, othersOf } from "./sdk-found";
 import { optionsTab } from "./sdk-options";
 import { state } from "./state";
 import { runTask } from "./tasks";
@@ -44,9 +45,9 @@ function download(detail: DetailState): void {
   navigate({ page: "toolchain", sdk: detail.name, download: true });
 }
 
-/** Links an install of the computer: what detection finds, or a folder where the plugin cannot look. */
+/** Links an install of the computer: what detection or other tools find, or a folder where there is neither. */
 function linkLocal(detail: DetailState): void {
-  if (detail.profileRead && !mayDetect(detail)) openLinkManual(detail.name);
+  if (detail.profileRead && !mayDetect(detail) && !othersOf(detail).length) openLinkManual(detail.name);
   else openLinkDetected(detail);
 }
 
@@ -174,9 +175,10 @@ function versionRow(detail: DetailState, sdk: InstalledSdk, version: string) {
   </div>`;
 }
 
-// The installs of the computer that a plugin finds, which a plugin with no version offers to link.
+// The installs of the computer that a plugin finds, and those of other tools, which a plugin with no version offers to
+// link.
 function foundHere(detail: DetailState) {
-  const looking = detail.detection.status === "idle" || detail.detection.status === "loading";
+  const looking = mayDetect(detail) && (detail.detection.status === "idle" || detail.detection.status === "loading");
   return html`<section class="group" id="foundHere">
     ${groupHeader(t("foundHere"), nothing, "h-found")}
     ${detectedList(detail, "detectedList")}
@@ -189,7 +191,7 @@ function versionsTab(detail: DetailState, sdk: InstalledSdk | undefined) {
   const versions = sdk?.Versions ?? [];
   if (!versions.length) {
     if (!detail.profileRead) return spinner();
-    if (mayDetect(detail)) return foundHere(detail);
+    if (mayDetect(detail) || othersOf(detail).length) return foundHere(detail);
     return stateBlock({ icon: "download", title: t("noVersions") });
   }
   return html`<div class="list" id="versionList">${repeat(versions, (v) => v, (v) => versionRow(detail, sdk!, v))}</div>`;

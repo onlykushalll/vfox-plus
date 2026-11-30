@@ -100,6 +100,8 @@ export function sectionStatus<T>(section: Section<T> | undefined, retry: () => v
 
 export interface Chip {
   label: string;
+  /** How many the chip leaves, said after its label. */
+  count?: number;
   pressed: boolean;
   onClick: () => void;
   /** Values that the tools which drive the page find a chip by. */
@@ -111,7 +113,9 @@ export interface Chip {
 /** A filter chip. */
 export function chip(c: Chip) {
   return html`<button type="button" class="chip" aria-pressed=${c.pressed} data-v=${ifDefined(c.value)} data-name=${ifDefined(c.name)}
-    data-value=${ifDefined(c.data)} @click=${c.onClick}><span class="ck">${icon("check", "sm")}</span><span>${c.label}</span></button>`;
+    data-value=${ifDefined(c.data)} @click=${c.onClick}><span class="ck">${icon("check", "sm")}</span><span>${c.label}</span>${c.count === undefined
+      ? nothing
+      : html` <span class="chipcount">${c.count}</span>`}</button>`;
 }
 
 /** A small label that warns, such as of a version that changed since vfox installed it. */

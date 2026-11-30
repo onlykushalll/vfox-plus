@@ -29,7 +29,7 @@ import { goUp, navigate } from "./router";
 import { scopedPath } from "./scope";
 import { installedSdk } from "./sdk-data";
 import { state } from "./state";
-import { isActive, runTask } from "./tasks";
+import { addingPlugin, runTask } from "./tasks";
 import { avatar, icon, pageHeader, sectionStatus, spinner, stateBlock } from "./ui";
 
 type Filter = "all" | "official" | "community";
@@ -54,10 +54,6 @@ export function matchingPlugins(plugins: RegistryEntry[], search: string, which:
   });
 }
 
-// Whether a task adds the plugin of the environment that is shown.
-const adding = (name: string) =>
-  state.tasks.some((task) => isActive(task) && (task.environment || "local") === state.environment && task.operation === "addPlugin" && task.sdk === name);
-
 function card(plugin: RegistryEntry) {
   const source = shortSource(plugin.Homepage);
   return html`<div class="pcard" data-plugin=${plugin.Name}>
@@ -79,7 +75,7 @@ function card(plugin: RegistryEntry) {
       ${installedSdk(plugin.Name)
         ? html`<button type="button" class="btn tonal" data-open=${plugin.Name}
             @click=${() => navigate({ page: "toolchain", sdk: plugin.Name, download: false })}>${t("added")}</button>`
-        : adding(plugin.Name)
+        : addingPlugin(plugin.Name)
           ? spinner(plugin.Name, true)
           : html`<button type="button" class="btn tonal" data-addname=${plugin.Name} @click=${() => runTask({ operation: "add", source: plugin.Name })}>
               ${icon("add", "sm")}<span>${t("registryAdd")}</span></button>`}

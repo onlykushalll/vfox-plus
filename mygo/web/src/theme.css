@@ -320,9 +320,9 @@ a.btn{text-decoration:none}
 .menu button[aria-checked=true]:hover,.menu button[aria-checked=true]:focus-visible{background:color-mix(in srgb,var(--m3-on-secondary-container) 8%,var(--m3-secondary-container))}
 .menu button.danger{color:var(--m3-error)}
 /* snackbar */
-#snacks{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + var(--sai-bottom));z-index:50;display:flex;flex-direction:column;gap:8px;align-items:center;width:max-content;max-width:92vw}
-body:has(.dockwrap.open) #snacks{bottom:calc(136px + var(--sai-bottom))}
-body:has(.dockwrap.open) #error{bottom:calc(136px + var(--sai-bottom))}
+#snacks{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + var(--sai-bottom) + var(--dock-room,0px) + var(--toolbar-room,0px));z-index:50;display:flex;flex-direction:column;gap:8px;align-items:center;width:max-content;max-width:92vw}
+body:has(.dockwrap.open){--dock-room:112px}
+body:has(.toolbarwrap.open){--toolbar-room:80px}
 .snack{display:flex;align-items:center;gap:12px;background:var(--m3-inverse-surface);color:var(--m3-inverse-on-surface);border-radius:12px;padding:12px 16px;box-shadow:0 4px 16px rgba(0,0,0,.35);animation:riseIn var(--sp-default-spatial-t) var(--sp-default-spatial),fadeIn var(--sp-default-effects-t) var(--sp-default-effects)}
 @keyframes riseIn{from{transform:translateY(16px)}to{transform:none}}
 .snack button{color:var(--m3-inverse-primary);font-weight:500}
@@ -350,7 +350,7 @@ th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--m3-outline-
 pre.log{background:#111;color:#e8e8e8;border-radius:12px;padding:12px;max-height:320px;overflow:auto;white-space:pre-wrap;word-break:break-all}
 @media (prefers-color-scheme:dark){pre.log{background:#000}}
 .navbar{display:none}
-#error{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + var(--sai-bottom));background:var(--m3-error);color:var(--m3-on-error);padding:10px 18px;border-radius:12px;display:none;max-width:88vw;z-index:60}
+#error{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + var(--sai-bottom) + var(--dock-room,0px) + var(--toolbar-room,0px));background:var(--m3-error);color:var(--m3-on-error);padding:10px 18px;border-radius:12px;display:none;max-width:88vw;z-index:60}
 /* ---------- plugin profiles: tabs, chips, sheets ---------- */
 .btn.tonal{background:var(--m3-secondary-container);color:var(--m3-on-secondary-container)}
 /* a split button: the action, and the way to the others, 2 px apart; the corners that face each other are small */
@@ -417,10 +417,8 @@ input.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font
   .row>input:not([type=file]){flex:1 1 200px;min-width:0}
   .row>input[type=file],textarea{width:100%}
   /* terminal hint and cards: tonal containers where there is content to group */
-  #snacks{bottom:calc(104px + var(--sai-bottom))}
-  #error{bottom:calc(104px + var(--sai-bottom))}
-  body:has(.dockwrap.open) #snacks{bottom:calc(216px + var(--sai-bottom))}
-  body:has(.dockwrap.open) #error{bottom:calc(216px + var(--sai-bottom))}
+  #snacks{bottom:calc(104px + var(--sai-bottom) + var(--dock-room,0px) + var(--toolbar-room,0px))}
+  #error{bottom:calc(104px + var(--sai-bottom) + var(--dock-room,0px) + var(--toolbar-room,0px))}
   .scrim{align-items:flex-end;padding:0}
   .scrim .dialog{max-width:none;border-radius:28px 28px 0 0;padding:24px 24px calc(24px + var(--sai-bottom))}
 }
@@ -492,6 +490,26 @@ input.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font
 .selectmark{width:48px;height:48px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--m3-primary)}
 .selectmark .ic{width:40px;height:40px}
 .list .item .path.t-label{overflow-wrap:anywhere}
+/* the check mark of an SDK that becomes selected springs in */
+.selectmark .ic{animation:selectIn var(--sp-fast-spatial-t) var(--sp-fast-spatial),fadeIn var(--sp-fast-effects-t) var(--sp-fast-effects)}
+@keyframes selectIn{from{transform:scale(.4)}}
+/* the SDKs that other tools installed: the chips of what installed them, whose labels go on as many lines as they need */
+#sourceChips .chip{height:auto;min-height:32px;max-width:100%;padding-block:4px;text-align:left;overflow-wrap:anywhere}
+#sourceChips .chip>span:not(.ck){min-width:0}
+#sourceChips .chip>.ck{flex:none}
+.chip .chipcount{margin-left:8px;font-weight:400}
+/* and their groups by SDK, each under the name of its plugin, with what can be done with all of them */
+.sdkgroup{animation:fadeIn var(--sp-default-effects-t) var(--sp-default-effects)}
+.sdkgroup+.sdkgroup{margin-top:8px}
+.sdkgroup>.grouphead{flex-wrap:wrap}
+.sdkgroup>.grouphead>:not(.groupname){margin-left:auto}
+.groupname{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
+.groupname h3{margin:0;font-size:14px;line-height:1.4;font-weight:700;overflow-wrap:anywhere}
+.list .item.found .grow>b{overflow-wrap:anywhere}
+.note{margin:0 4px 8px;overflow-wrap:anywhere}
+/* a selected one takes the shape of a pressed item of a segmented list: its inner corners grow */
+.list .item.found.selected:not(:first-child){border-top-left-radius:12px;border-top-right-radius:12px}
+.list .item.found.selected:not(:last-child){border-bottom-left-radius:12px;border-bottom-right-radius:12px}
 .tag.warn{background:var(--m3-error-container);color:var(--m3-on-error-container)}
 .tag .ic.sm{width:14px;height:14px}
 .list .item:active{background:var(--m3-surface-container-high)}
@@ -544,6 +562,10 @@ input.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font
 .rowactions{display:flex;align-items:center;gap:4px;margin-left:auto}
 /* a button of a row keeps its size and its text in a line: a row without room for it puts it under the text */
 .list .item>.btn,.list .item>.split,.list .item>.rowactions,.list .item>.busy,.list .item .rowactions>.btn{flex:none;white-space:nowrap}
+/* but the buttons of the SDKs of other tools and of a look that failed, whose labels are long, go on as many lines as
+   they need where they must */
+.list .item.found>.btn,.list .item.other>.btn,.list .item.failed .rowactions>.btn{flex:0 1 auto;max-width:100%;padding-block:4px;white-space:normal}
+.list .item.failed>.rowactions{flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end;max-width:100%;white-space:normal}
 .busy{display:inline-flex;align-items:center;gap:8px;flex:none;margin-left:auto}
 .fine{display:inline-flex;flex:none;margin-left:auto;color:var(--m3-primary)}
 .chevron{flex:none}
@@ -570,6 +592,9 @@ code.key{font-size:12px;overflow-wrap:anywhere}
 .trail>.split>.btn:first-child{min-width:0;white-space:normal;overflow-wrap:anywhere}
 .list .item.linkrow.selected{background:var(--m3-secondary-container);color:var(--m3-on-secondary-container)}
 .list .item.linkrow.selected .muted{color:var(--m3-on-secondary-container)}
+/* a tonal button would vanish on the colour of a selected item, so it stands on the surface there */
+.list .item.linkrow.selected>.btn.tonal{background:var(--m3-surface);color:var(--m3-on-surface)}
+.list .item.linkrow.selected>.btn.tonal:hover{background:color-mix(in srgb,var(--m3-on-surface) 8%,var(--m3-surface))}
 .list .item.linkrow:has(.rowopen:hover){border-radius:12px}
 /* ---------- projects ---------- */
 /* the tile of a project: its initials on a square of one of the colour pairs of the avatars */
@@ -698,11 +723,23 @@ vfox-activity-choice[data-fit=menu] .modemenu{display:inline-flex}
 @media (max-width:379.98px){.viewseg .ic{display:none}}
 /* what only screen readers read */
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
-/* ---------- the task dock ---------- */
-/* it sticks to the bottom of the window, and collapses away when there is nothing to say */
-.dockwrap{position:sticky;bottom:0;z-index:8;display:grid;grid-template-rows:0fr;visibility:hidden;opacity:0;width:100%;max-width:1120px;margin:0 auto;padding:0 calc(20px + var(--sai-right)) 0 20px;transition:grid-template-rows var(--sp-default-spatial-t) var(--sp-default-spatial),visibility var(--sp-default-spatial-t) var(--sp-default-spatial),opacity var(--sp-default-effects-t) var(--sp-default-effects)}
-.dockwrap.open{grid-template-rows:1fr;visibility:visible;opacity:1}
-.dockclip{min-height:0;overflow:hidden}
+/* ---------- the foot of the page: the toolbar of a selection, and the task dock ---------- */
+/* it sticks to the bottom of the window, and each of the two collapses away when there is nothing to say; what is clear
+   around them, beside the toolbar, lets the pointer through to the page */
+.foot{position:sticky;bottom:0;z-index:8;pointer-events:none}
+.dock,.toolbar{pointer-events:auto}
+.dockwrap,.toolbarwrap{display:grid;grid-template-rows:0fr;visibility:hidden;opacity:0;width:100%;max-width:1120px;margin:0 auto;padding:0 calc(20px + var(--sai-right)) 0 20px;transition:grid-template-rows var(--sp-default-spatial-t) var(--sp-default-spatial),visibility var(--sp-default-spatial-t) var(--sp-default-spatial),opacity var(--sp-default-effects-t) var(--sp-default-effects)}
+.dockwrap.open,.toolbarwrap.open{grid-template-rows:1fr;visibility:visible;opacity:1}
+.dockclip,.toolbarclip{min-height:0;overflow:hidden}
+/* the floating toolbar of Material 3 Expressive, with what can be done with what is selected: it rises over the page */
+.toolbarclip{display:flex;justify-content:center}
+.toolbar{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;max-width:100%;margin:8px 8px calc(16px + var(--sai-bottom));padding:8px;border-radius:32px;background:var(--m3-primary-container);color:var(--m3-on-primary-container);box-shadow:0 4px 12px rgba(0,0,0,.25);transform:translateY(24px);transition:transform var(--sp-default-spatial-t) var(--sp-default-spatial)}
+.toolbarwrap.open .toolbar{transform:none}
+.toolbar .btn{min-height:48px;border-radius:24px}
+.toolbar .btn:active{border-radius:12px}
+.toolbar .btn.text{color:var(--m3-on-primary-container)}
+.toolbar .btn.text:hover{background:color-mix(in srgb,var(--m3-on-primary-container) 8%,transparent)}
+body:has(.dockwrap.open) .toolbar{margin-bottom:8px}
 .dock{--pad:8px;position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-bottom:calc(16px + var(--sai-bottom));padding:var(--pad) var(--pad) var(--pad) 16px;border-radius:20px;background:var(--m3-surface-container-high);box-shadow:0 2px 8px rgba(0,0,0,.2)}
 .dockopen{position:absolute;inset:var(--pad) var(--pad) var(--pad) 16px;border-radius:inherit}
 .dockopen::after{content:"";position:absolute;inset:calc(-1 * var(--pad)) calc(-1 * var(--pad)) calc(-1 * var(--pad)) -16px;border-radius:inherit}
@@ -719,8 +756,9 @@ vfox-activity-choice[data-fit=menu] .modemenu{display:inline-flex}
 .dock>.wavy{flex:1 0 100%;margin:0 8px 4px 0}
 @media (max-width:700px){
   /* above the navigation bar */
-  .dockwrap{bottom:calc(84px + var(--sai-bottom));padding:0 calc(8px + var(--sai-right)) 0 calc(8px + var(--sai-left))}
-  .dock{margin-bottom:8px}
+  .foot{bottom:calc(84px + var(--sai-bottom))}
+  .dockwrap,.toolbarwrap{padding:0 calc(8px + var(--sai-right)) 0 calc(8px + var(--sai-left))}
+  .dock,.toolbar{margin-bottom:8px}
 }
 /* ---------- transitions between pages: the View Transitions API ---------- */
 #pages{view-transition-name:page}
@@ -735,13 +773,14 @@ vfox-activity-choice[data-fit=menu] .modemenu{display:inline-flex}
 .rail{view-transition-name:rail}
 .topbar{view-transition-name:topbar}
 .dockwrap{view-transition-name:dock}
+.toolbarwrap{view-transition-name:toolbar}
 .navbar{view-transition-name:navbar}
 .offline{view-transition-name:offline}
 #snacks{view-transition-name:snacks}
 #error{view-transition-name:error}
-::view-transition-group(rail),::view-transition-group(topbar),::view-transition-group(dock),::view-transition-group(navbar),::view-transition-group(offline),::view-transition-group(snacks),::view-transition-group(error){z-index:1;animation:none}
-::view-transition-old(rail),::view-transition-old(topbar),::view-transition-old(dock),::view-transition-old(navbar),::view-transition-old(offline),::view-transition-old(snacks),::view-transition-old(error){display:none}
-::view-transition-new(rail),::view-transition-new(topbar),::view-transition-new(dock),::view-transition-new(navbar),::view-transition-new(offline),::view-transition-new(snacks),::view-transition-new(error){animation:none}
+::view-transition-group(rail),::view-transition-group(topbar),::view-transition-group(dock),::view-transition-group(toolbar),::view-transition-group(navbar),::view-transition-group(offline),::view-transition-group(snacks),::view-transition-group(error){z-index:1;animation:none}
+::view-transition-old(rail),::view-transition-old(topbar),::view-transition-old(dock),::view-transition-old(toolbar),::view-transition-old(navbar),::view-transition-old(offline),::view-transition-old(snacks),::view-transition-old(error){display:none}
+::view-transition-new(rail),::view-transition-new(topbar),::view-transition-new(dock),::view-transition-new(toolbar),::view-transition-new(navbar),::view-transition-new(offline),::view-transition-new(snacks),::view-transition-new(error){animation:none}
 ::view-transition-group(*){animation-duration:var(--sp-default-spatial-t);animation-timing-function:var(--sp-default-spatial)}
 ::view-transition-group(page),::view-transition-group(detail){animation:none}
 ::view-transition-old(page),::view-transition-old(detail){animation:vtFadeOut var(--sp-fast-effects-t) var(--sp-fast-effects) both}
@@ -839,6 +878,7 @@ vfox-activity-choice[data-fit=menu] .modemenu{display:inline-flex}
 /* the tasks are those of every environment, and the settings stay where another executable can be named */
 body[data-page=tasks] .envbanner,body[data-page=tasks] .envstrip,body[data-page=tasks] .envblock,body[data-page=settings] .envblock{display:none}
 body.env-blocked #pages>.page.active:not(#page-tasks):not(#page-settings){display:none}
+body.env-blocked .toolbarwrap{display:none}
 /* the sheet that chooses an environment */
 .envlist .envitem{display:flex;align-items:center;gap:8px;padding:0 12px 0 0}
 .envlist .envitem.chosen{background:var(--m3-secondary-container);color:var(--m3-on-secondary-container)}

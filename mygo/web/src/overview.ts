@@ -24,6 +24,7 @@ import { loadDoctor, loadScene, loadShells, loadSystem, refreshAll } from "./dat
 import { attentionFindings, findingRow } from "./findings";
 import { t, tf, tn } from "./i18n";
 import { activityCard, activityHeader, chosenView, mapCard, viewChoice } from "./pictures";
+import { unmanagedCount } from "./outside-model";
 import { installing, installMissing, openProject } from "./project-actions";
 import { installableTools, missingList, missingTitle, projectsWithFile, projectsWithMissing, summarize, toolInUse, toolsInOrder } from "./project-model";
 import { update } from "./render";
@@ -31,7 +32,7 @@ import { navigate } from "./router";
 import { isEmptyPipeline } from "./scene";
 import { LOCAL } from "./scope";
 import { state } from "./state";
-import { foundOf, pluginsLook } from "./system";
+import { pluginsLook } from "./system";
 import { atWork, isActive, taskList } from "./tasks";
 import { terminalsSection } from "./terminals";
 import { growFrom } from "./transition";
@@ -118,7 +119,7 @@ function doctorRows(nothingElse: boolean) {
 
 // How many SDKs of the system vfox does not manage yet, which opens their page; none without any.
 function systemRow() {
-  const found = pluginsLook() ? foundOf(state.system.value).length : 0;
+  const found = pluginsLook() ? unmanagedCount(state.system.value) : 0;
   if (!found) return null;
   const title = tn("systemOverviewOne", "systemOverview", found);
   const show = () => navigate({ page: "system" });
