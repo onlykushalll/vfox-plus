@@ -40,6 +40,13 @@ const uiautomatorFrame = "com.android.commands.uiautomator."
 // shaders, and nothing failed (docs/en/dev/memory.md, the first screen of the emulator).
 var emulatorGLNoise = regexp.MustCompile(`s_glBindAttribLocation: bind attrib`)
 
+// failedDump matches, as tag/message, what Android writes at the fatal level when it cannot take the stacks of one of
+// its own processes, as it does for the report of one that does not answer: SELinux does not let crash_dump attach to
+// keystore (Android's b/376065666), and keystore says that the helper failed. Nothing crashed: a process that crashes
+// writes its fatal signal.
+var failedDump = regexp.MustCompile(`^(crash_dump(32|64)?/.*failed to attach to thread \d+: Permission denied|` +
+	`libc/Unwind request: crash_dump helper failed to exec, or was killed)$`)
+
 // processStart is in the line that Android writes when it starts a process, with its number and its
 // name, and crashProcess starts the line of a crash of Java that names the process that crashed.
 var (
@@ -87,11 +94,11 @@ func parseLog(text string) []logEntry {
 }
 
 // appErrors returns the errors of the application of the package pkg that the log shows, one line
-// each: a fatal message of any tag, an error of the Android runtime (a crash) that is not
-// uiautomator's, and an error that the app writes to its standard error, which the system logs at the
-// error level under the tag mygo (the standard output is logged at the info level), of every process
-// but those that the log shows to be of other applications. An empty result means the app logged no
-// error.
+// each: a fatal message of any tag but those of a dump of stacks that failed (failedDump), an error of
+// the Android runtime (a crash) that is not uiautomator's, and an error that the app writes to its
+// standard error, which the system logs at the error level under the tag mygo (the standard output is
+// logged at the info level), of every process but those that the log shows to be of other
+// applications. An empty result means the app logged no error.
 func appErrors(text, pkg string) []string {
 	entries := parseLog(text)
 	other := otherProcesses(entries, pkg)
@@ -107,7 +114,7 @@ func appErrors(text, pkg string) []string {
 			continue
 		}
 		switch {
-		case e.level == "F",
+		case e.level == "F" && !failedDump.MatchString(e.tag+"/"+e.message),
 			e.tag == "AndroidRuntime" && e.level == "E" && !uiautomator[e.process],
 			e.tag == "mygo" && e.level == "E" && !emulatorGLNoise.MatchString(e.message):
 			problems = append(problems, fmt.Sprintf("%s/%s: %s", e.level, e.tag, e.message))

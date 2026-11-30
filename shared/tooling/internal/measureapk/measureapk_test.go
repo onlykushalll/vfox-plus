@@ -313,6 +313,17 @@ func TestAppErrors(t *testing.T) {
 	if got := appErrors(cleanLog+others, pkg); len(got) != 0 {
 		t.Errorf("errors of other applications counted as the app's: %v", got)
 	}
+	// What Android writes when it cannot take the stacks of a process of its own, for the report of one that does not
+	// answer, is not a crash; a native crash of the app next to it is.
+	dumps := "11-20 10:00:08.000  3811  3811 F crash_dump64: crash_dump.cpp:656] failed to attach to thread 234: Permission denied\n" +
+		"11-20 10:00:08.000   234   234 F libc    : Unwind request: crash_dump helper failed to exec, or was killed\n"
+	if got := appErrors(cleanLog+dumps, pkg); len(got) != 0 {
+		t.Errorf("a dump of stacks that failed counted as the app's: %v", got)
+	}
+	native := "11-20 10:00:08.000  2551  2551 F libc    : Fatal signal 11 (SIGSEGV), code 1, fault addr 0x0 in tid 2551 (v.vfox.vfoxplus)\n"
+	if got := appErrors(cleanLog+dumps+native, pkg); len(got) != 1 {
+		t.Errorf("a native crash of the app next to a dump that failed: %v", got)
+	}
 	// A crash of the app counts, whatever others did, in a process of its own too.
 	own := "11-20 10:00:09.000   624   684 I ActivityManager: Start proc 2551:dev.vfox.vfoxplus/u0a216 for next-top-activity {dev.vfox.vfoxplus/dev.mygo.MyGoActivity}\n" +
 		app + "11-20 10:00:09.000  3000  3000 E AndroidRuntime: Process: dev.vfox.vfoxplus:remote, PID: 3000\n"
