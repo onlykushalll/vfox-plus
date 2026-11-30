@@ -381,7 +381,7 @@
     ${R(A(`shellsTitle`),a,`h-shells`)}
     ${n.length?b`<div class="list grouped" id="shellList" aria-labelledby="h-shells">${T(n,e=>e.id,fd)}</div>`:i?b`<p class="bad t-body">${i}</p>`:t?.loaded?b`<p class="muted t-body">${A(`shellsNone`)}</p>`:b`<div class="list"><div class="item">${I(A(`shellsTitle`),!0)}</div></div>`}
     ${r.length?md(r):S}
-  </section>`}var gd=5,_d=3,vd=!1;function yd(){let e=N.inventory?.vfox.availability;return!!e&&e!==`outdated`&&(N.environment===`local`||e===`ready`)}function bd(){yd()&&N.doctor.stale&&!N.doctor.loading&&mn(),N.sceneStale&&(N.sceneStale=!1,bn()),uu()&&N.system.stale&&!N.system.loading&&_n(),N.inventory&&N.shells.stale&&!N.shells.loading&&gn()}function xd(){N.doctor.stale=!0,mn()}var Sd=()=>b`<button type="button" class="btn text" data-all-tasks @click=${()=>M({page:`tasks`})}>${A(`allTasks`)}</button>`;function Cd(){let{listed:e,more:t}=Qn(N.tasks),n=N.pipeline&&!vi(N.pipeline)?N.pipeline:null;return!n&&!e.length?S:b`<section class="group">
+  </section>`}var gd=5,_d=3,vd=!1;function yd(){return N.inventory?.vfox.availability===`ready`}function bd(){yd()&&N.doctor.stale&&!N.doctor.loading&&mn(),N.sceneStale&&(N.sceneStale=!1,bn()),uu()&&N.system.stale&&!N.system.loading&&_n(),N.inventory&&N.shells.stale&&!N.shells.loading&&gn()}function xd(){N.doctor.stale=!0,mn()}var Sd=()=>b`<button type="button" class="btn text" data-all-tasks @click=${()=>M({page:`tasks`})}>${A(`allTasks`)}</button>`;function Cd(){let{listed:e,more:t}=Qn(N.tasks),n=N.pipeline&&!vi(N.pipeline)?N.pipeline:null;return!n&&!e.length?S:b`<section class="group">
     ${n?Zc(Sd()):R(A(`activity`),Sd(),`h-activity`)}
     ${n?Qc(n):S}
     ${e.length?tr(e,`activityList`,t):S}

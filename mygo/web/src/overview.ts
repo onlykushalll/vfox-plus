@@ -30,7 +30,6 @@ import { installableTools, missingList, missingTitle, projectsWithFile, projects
 import { update } from "./render";
 import { navigate } from "./router";
 import { isEmptyPipeline } from "./scene";
-import { LOCAL } from "./scope";
 import { state } from "./state";
 import { pluginsLook } from "./system";
 import { atWork, isActive, taskList } from "./tasks";
@@ -45,11 +44,11 @@ const RECENT = 3;
 // Whether the overview shows every finding of the doctor.
 let allFindings = false;
 
-// Whether the doctor can be asked: a vfox that is too old has no `doctor --json`,
-// and one of another environment that cannot run says why in place of the page.
+// Whether the doctor can be asked: a vfox that is too old has no `doctor --json`. Nor
+// is one that cannot run asked: the computer looks for a vfox that it lacks again for
+// each question, and tells of it, which would have the page ask again without end.
 function doctorAvailable(): boolean {
-  const availability = state.inventory?.vfox.availability;
-  return !!availability && availability !== "outdated" && (state.environment === LOCAL || availability === "ready");
+  return state.inventory?.vfox.availability === "ready";
 }
 
 /** Asks what the overview shows and has not asked for yet. */
