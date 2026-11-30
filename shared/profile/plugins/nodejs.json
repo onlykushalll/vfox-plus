@@ -420,6 +420,18 @@
       "when": {
         "os": "linux"
       },
+      "source": "snap",
+      "path": "/snap/node/current",
+      "program": "bin/node",
+      "version": {
+        "file": "meta/snap.yaml",
+        "pattern": "(?m)^version: *[\"']?(?P<version>[0-9]+(\\.[0-9]+)+)"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
       "source": "apt",
       "path": "/usr",
       "program": "bin/node",
