@@ -77,9 +77,10 @@ vfox 运行在电脑上和它的[运行环境](environments.md)中。页面一�
 可执行文件报不出版本显示 `vfoxBrokenTitle` / `vfoxBrokenBody`，动作相同。
 设置页始终可达。以上是电脑本身的 vfox；其他环境显示[各自的状态](#运行环境)，低于 1.1.0 的 vfox 只读。
 
-网页界面既不能选择电脑上的文件，也不能让电脑重新查找 vfox，因此用它代替除设置与任务列表之外的页面，带
-`installVfox`、打开设置中 vfox 路径一项的 `vfoxLocate` 和安装指南；vfox 无法运行时显示 `vfoxBrokenTitle`
-和错误。电脑上的 vfox+ 较旧、不能安装 vfox 时，网页界面没有任何变化。
+网页界面不能选择电脑上的文件；它用此状态代替除设置与任务列表之外的页面，带同样的四个动作，其中
+`vfoxLocate` 打开设置中 vfox 路径一项；vfox 无法运行时显示 `vfoxBrokenTitle` 和错误。它的重试让电脑
+[重新查找运行环境](remote-protocol.md#运行环境)，从而重新检查 vfox。电脑上的 vfox+ 较旧、不能安装 vfox 时，
+页面保持原样，总览的刷新按钮让电脑重新检查 vfox。
 
 ### 安装 vfox
 

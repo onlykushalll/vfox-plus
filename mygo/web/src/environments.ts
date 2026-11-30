@@ -184,7 +184,7 @@ export function renderEnvironments(): void {
   const computer = e.id === LOCAL && availability !== "outdated" && installOffered(vfox, e);
   document.body.classList.toggle("env-blocked", blocked || computer);
   block.hidden = !blocked && !computer;
-  render(blocked ? blockContent(e, vfox, availability) : computer ? computerBlock(vfox!) : nothing, block);
+  render(blocked ? blockContent(e, vfox, availability) : computer ? computerBlock(vfox!, () => void discover()) : nothing, block);
 }
 
 /** Has the computer look for the environments again, which checks vfox again where it did not work. */

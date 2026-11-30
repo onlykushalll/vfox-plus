@@ -233,6 +233,10 @@ function refresh(): void {
     update();
   }, 650);
   void refreshAll(true);
+  // An older vfox+ looks again for a vfox that the computer lacks, or one that does not work, only when it is asked for
+  // its health, which a press does once.
+  const availability = state.inventory?.vfox.availability;
+  if (availability === "notFound" || availability === "broken") void loadDoctor();
 }
 
 export function overviewPage() {

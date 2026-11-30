@@ -239,8 +239,11 @@ export function installButton(vfox: VfoxStatus) {
   </button>`;
 }
 
-/** In place of the pages about vfox on the computer: that it has none, or one that does not work, and what to do. */
-export function computerBlock(vfox: VfoxStatus) {
+/**
+ * In place of the pages about vfox on the computer: that it has none, or one that does not work, and what to do, `retry`
+ * having the computer look again.
+ */
+export function computerBlock(vfox: VfoxStatus, retry: () => void) {
   const missing = vfox.availability === "notFound";
   return stateBlock({
     error: !missing,
@@ -249,6 +252,7 @@ export function computerBlock(vfox: VfoxStatus) {
     body: missing ? t("vfoxMissingBody") : vfox.error || "",
     actions: html`${installButton(vfox)}
       <button type="button" class="btn tonal" data-locate @click=${locate}>${icon("folder", "sm")}<span>${t("vfoxLocate")}</span></button>
+      <button type="button" class="btn outline" data-act @click=${retry}>${t("retry")}</button>
       <a class="btn text" data-guide href=${GUIDE} target="_blank" rel="noopener noreferrer">${icon("open-in-new", "sm")}<span>${t("vfoxInstallGuide")}</span></a>`,
   });
 }

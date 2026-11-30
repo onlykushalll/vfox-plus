@@ -569,14 +569,18 @@ describe("what the pages offer", () => {
     expect(sheets.current!.title()).toBe("Update vfox");
   });
 
-  it("is, on a computer without vfox, the installer, where vfox is and the guide", () => {
-    const block = drawn(computerBlock(vfox()));
+  it("is, on a computer without vfox, the installer, where vfox is, to look again and the guide", () => {
+    const retry = vi.fn();
+    handlerOf(computerBlock(vfox(), retry), "data-act")!();
+    expect(retry).toHaveBeenCalledOnce();
+    const block = drawn(computerBlock(vfox(), retry));
     expect(block).toContain("vfox is not installed");
     expect(block).toContain("show vfox+ where it is");
     expect(block).toContain("data-install");
     expect(block).toContain("data-locate");
+    expect(block).toContain(">Retry</button>");
     expect(block).toContain("href=https://vfox.dev/guides/quick-start.html");
-    const broken = drawn(computerBlock(vfox({ availability: "broken", error: "exit status 2" })));
+    const broken = drawn(computerBlock(vfox({ availability: "broken", error: "exit status 2" }), retry));
     expect(broken).toContain("vfox does not respond");
     expect(broken).toContain("exit status 2");
   });
@@ -590,7 +594,7 @@ describe("what the pages offer", () => {
     try {
       vi.stubGlobal("window", { setTimeout });
       vi.stubGlobal("document", { getElementById: (id: string) => (id === "setVfox" ? field : null) });
-      handlerOf(computerBlock(vfox()), "data-locate")!();
+      handlerOf(computerBlock(vfox(), () => {}), "data-locate")!();
       expect(navigate).toHaveBeenCalledWith({ page: "settings" });
       expect(focus).not.toHaveBeenCalled();
       drawnPage = true;
@@ -616,11 +620,8 @@ describe("what the pages offer", () => {
     });
     vi.mocked(render).mockReset();
     renderEnvironments();
-    const into = (id: string) => {
-      const call = vi.mocked(render).mock.calls.find((c) => (c[1] as unknown as { id: string }).id === id);
-      return drawn(call?.[0]);
-    };
-    return { classes, hidden: (id: string) => element(id).hidden, into };
+    const template = (id: string) => vi.mocked(render).mock.calls.find((c) => (c[1] as unknown as { id: string }).id === id)?.[0];
+    return { classes, hidden: (id: string) => element(id).hidden, template, into: (id: string) => drawn(template(id)) };
   }
 
   const inventoryOf = (status: VfoxStatus) => {
@@ -635,6 +636,9 @@ describe("what the pages offer", () => {
     expect(pages.hidden("envBlock")).toBe(false);
     expect(pages.classes.get("env-blocked")).toBe(true);
     expect(pages.into("envBlock")).toContain("vfox is not installed");
+    const asked = requests();
+    handlerOf(pages.template("envBlock"), "data-act")!();
+    expect(asked.map((r) => r.path)).toEqual(["/api/environments/refresh"]);
     // Its pages stay as they are for an older computer.
     state.installable = false;
     expect(drawPages().classes.get("env-blocked")).toBe(false);

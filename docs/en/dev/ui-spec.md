@@ -118,11 +118,12 @@ does not report a version it shows `vfoxBrokenTitle` / `vfoxBrokenBody` with the
 actions. Settings stay reachable in every case. This is the computer's vfox; the others
 say [their own state](#environments), and an older vfox than 1.1.0 is read only.
 
-The web interface, which can neither choose a file of the computer nor have it look for vfox
-again, shows this in place of its pages but Settings and the list of the tasks, with `installVfox`,
-`vfoxLocate`, which opens the settings at the path of vfox, and the installation guide; a broken
-vfox shows `vfoxBrokenTitle` and the error. It shows nothing new for a computer with an older
-vfox+, which installs no vfox.
+The web interface, which cannot choose a file of the computer, shows this in place of its pages
+but Settings and the list of the tasks, with the same four actions, `vfoxLocate` opening the
+settings at the path of vfox; a broken vfox shows `vfoxBrokenTitle` and the error. Its retry has
+the computer [look for the environments again](remote-protocol.md#environments), which checks
+vfox again. For a computer with an older vfox+, which installs no vfox, its pages stay as they
+are, and the refresh button of the overview has the computer check vfox again.
 
 ### Installing vfox
 
