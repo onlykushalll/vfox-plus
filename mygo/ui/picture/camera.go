@@ -397,17 +397,17 @@ func label(p *ui.Painter, text string, x, y, size float32, weight int, col ui.Co
 }
 
 // fitted is text cut so that, size high in weight, it is at most room wide, such
-// as a long version on a shelf.
+// as a long version on a shelf, or to its first characters where there is no room
+// at all.
 func fitted(p *ui.Painter, text string, size float32, weight int, room float32) string {
 	shown := text
-	for {
-		w, _ := p.MeasureText(0, ui.Span{Text: shown, Font: kit.UIFamilies, Size: size, Weight: weight})
-		if runes := len([]rune(shown)); w <= room-4 || runes <= 4 {
-			return shown
-		} else {
-			shown = shorten(text, runes-1)
+	for runes := len([]rune(text)); runes > 4; runes-- {
+		if w, _ := p.MeasureText(0, ui.Span{Text: shown, Font: kit.UIFamilies, Size: size, Weight: weight}); w <= room-4 {
+			break
 		}
+		shown = shorten(text, runes-1)
 	}
+	return shown
 }
 
 // chip draws a pill with a text centred at (x, y), held between left and right;

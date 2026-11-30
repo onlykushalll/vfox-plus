@@ -834,10 +834,10 @@ func (a *atlas) shore(p *ui.Painter, cam camera, cs *kit.Palette, land ui.Color,
 	case scene.KindPlugin:
 		h := riverHues(cs, land, n.Sdk)
 		water := mix(h.water, h.rim, 0.25)
-		switch {
-		case n.State == scene.StateMissing:
+		switch n.State {
+		case scene.StateMissing:
 			water = mix(land, cs.Error, 0.18)
-		case n.State == scene.StateInstalling:
+		case scene.StateInstalling:
 			water = mix(land, cs.Tertiary, 0.3)
 		}
 		if a.crowd != nil {
