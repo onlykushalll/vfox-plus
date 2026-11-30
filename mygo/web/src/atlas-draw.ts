@@ -22,12 +22,14 @@ import {
   appear,
   BAND_Z,
   CAPTION,
+  CROWD_PILL_ABOVE,
   farthestFirst,
   foot,
   labelRunes,
   nameAt,
   NODE_SIZE,
   nodeName,
+  PILL_ABOVE,
   PILL_PADDING,
   pillAt,
   place,
@@ -367,7 +369,8 @@ class AtlasScene {
     if (state === "installing") [background, foreground] = [cs.tertiaryContainer, cs.onTertiaryContainer];
     const size = CAPTION * this.f.text;
     const { w, h } = this.p.measure(text, size, 700);
-    const box = { x: at.x - (w + PILL_PADDING) / 2, y: at.y - h / 2 - 4, w: w + PILL_PADDING, h: h + 8 };
+    const above = this.f.camera.crowd ? CROWD_PILL_ABOVE : PILL_ABOVE;
+    const box = { x: at.x - (w + PILL_PADDING) / 2, y: at.y - h / 2 - above, w: w + PILL_PADDING, h: h + 2 * above };
     if (!this.f.camera.crowd) this.p.shadow(box, box.h / 2, 0, 1, 4, tint(alpha(BLACK, 0.14)));
     this.p.fill(box, tint(background), box.h / 2);
     if (state === "missing") {

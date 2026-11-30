@@ -17,7 +17,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { CROWD_SIZE, toolVersion } from "./atlas-crowd";
 import {
-  ARRIVAL, atlasCamera, atlasFrame, CAPTION, labelRunes, layOut, move, nameAt, NODE_SIZE, newAtlasState, nodeAt, PILL_PADDING,
+  ARRIVAL, atlasCamera, atlasFrame, CAPTION, CROWD_PILL_ABOVE, labelRunes, layOut, move, nameAt, NODE_SIZE, newAtlasState, nodeAt, PILL_PADDING,
   pillAt, PITCH, place, RUNE_WIDTH, streams,
 } from "./atlas-model";
 import { shorten } from "./dom";
@@ -130,6 +130,19 @@ describe("a crowded map", () => {
     }
   });
 
+  // A font with a tall line, as those of Chinese text, reaches further below its middle: the descenders of the names
+  // show above the pills.
+  it("starts the pill of a plugin below the line of its name, also in a font with a tall line", () => {
+    for (const text of [1, 1.3, 2]) {
+      for (const line of [1.17, 1.45].map((height) => height * CAPTION * text)) {
+        const at = { x: 100, y: 100 };
+        const name = nameAt(at, text).y + line / 2;
+        const pill = pillAt(at, text).y - line / 2 - CROWD_PILL_ABOVE;
+        expect(pill, `text ${text}, a line of ${line} px`).toBeGreaterThanOrEqual(name);
+      }
+    }
+  });
+
   // The shapes, names and pills as the map measures their text, a line of which is 1.17 times its size high.
   it("keeps the nodes of a map apart, also narrow, with large text and many projects", () => {
     const met: string[] = [];
@@ -148,7 +161,7 @@ describe("a crowded map", () => {
             const pill = Array.from(toolVersion(n, runes.get(n.id)!, shorten)).length * RUNE_WIDTH * text + PILL_PADDING;
             const under = nameAt(at, text);
             const lower = pillAt(at, text);
-            return [box(at.x, at.y, CROWD_SIZE, CROWD_SIZE), box(under.x, under.y, name, line), box(lower.x, lower.y, pill, line + 8)];
+            return [box(at.x, at.y, CROWD_SIZE, CROWD_SIZE), box(under.x, under.y, name, line), box(lower.x, lower.y, pill, line + 2 * CROWD_PILL_ABOVE)];
           });
           boxes.forEach((a, i) => {
             for (const b of boxes.slice(i + 1)) {

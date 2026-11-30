@@ -61,6 +61,10 @@ export const RUNE_WIDTH = 6.4;
 const LABEL_RUNES = 16;
 /** The room of a pill of a version beyond its text, and between two names. */
 export const PILL_PADDING = 18;
+/** How far a pill reaches above and below the line of its text: the pills of a crowded map, under the names of its
+ * plugins, are lower. */
+export const PILL_ABOVE = 4;
+export const CROWD_PILL_ABOVE = 2;
 const NAME_GAP = 2;
 
 /** How long the water takes to flow in once the map appears, and how long it flows on afterwards, in milliseconds. */
@@ -240,9 +244,10 @@ export function nodeAt(map: SceneMap, view: AtlasView, x: number, y: number): st
   return found;
 }
 
-/** Where the name of a plugin of a crowded map at a place is, and where the pill of its version is. */
+/** Where the name of a plugin of a crowded map at a place is, and where the pill of its version is, which starts where
+ * the line of the name ends, so that no letter of the name is hidden. */
 export const nameAt = (at: Point, text: number): Point => ({ x: at.x, y: at.y + CROWD_SIZE * 0.5 + 9 * text });
-export const pillAt = (at: Point, text: number): Point => ({ x: at.x, y: nameAt(at, text).y + 17 * text });
+export const pillAt = (at: Point, text: number): Point => ({ x: at.x, y: nameAt(at, text).y + 20 * text });
 
 /** The node with `id`, the nodes that it uses and those that use it. */
 export function lineageOf(map: SceneMap, id: string): Set<string> {
