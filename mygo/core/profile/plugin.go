@@ -73,7 +73,12 @@ const (
 	maxLuaFile  = 1 << 20
 )
 
-var detectHook = regexp.MustCompile(`PLUGIN\s*[:.]\s*Detect\b`)
+var (
+	detectHook = regexp.MustCompile(`PLUGIN\s*[:.]\s*Detect\b`)
+	// pluginNamePattern is the name that a plugin declares: `PLUGIN.name = "x"`,
+	// or the field of the table `PLUGIN = { name = "x", … }`.
+	pluginNamePattern = regexp.MustCompile(`(?m)^\s*PLUGIN\.name\s*=\s*["']([^"'\n]+)["']|PLUGIN\s*=\s*\{[^{}]*?\bname\s*=\s*["']([^"'\n]+)["']`)
+)
 
 // ReadPlugin reads the files of an installed plugin, from the root of its
 // directory. Files that are missing leave their part empty.
@@ -111,6 +116,40 @@ func ReadPlugin(files fs.FS) PluginFiles {
 		result.Problems = []Problem{{Message: err.Error()}}
 	}
 	return result
+}
+
+// Traits are what a look at a few files of an installed plugin tells of it.
+type Traits struct {
+	// Name is the name that the plugin declares, which differs from the one that
+	// vfox knows it by when it was added under an alias; empty when it is not
+	// found.
+	Name string
+	// Detect is whether the plugin finds installs that are already on the machine,
+	// for `vfox link --detect`.
+	Detect Capability
+}
+
+// TraitEntries are the files and directories of an installed plugin that
+// ReadTraits reads.
+var TraitEntries = []string{"metadata.lua", "main.lua", "hooks"}
+
+// ReadTraits reads the name and the capability of an installed plugin from the
+// root of its directory, without the rest of its files (see ReadPlugin).
+func ReadTraits(files fs.FS) Traits {
+	sources := make(map[string]string)
+	for _, name := range []string{"metadata.lua", "main.lua"} {
+		if content, err := readFSFile(files, name, maxLuaFile); err == nil {
+			sources[name] = string(content)
+		}
+	}
+	traits := Traits{Detect: detectCapability(files, sources)}
+	for _, name := range []string{"metadata.lua", "main.lua"} {
+		if match := pluginNamePattern.FindStringSubmatch(sources[name]); match != nil {
+			traits.Name = match[1] + match[2]
+			break
+		}
+	}
+	return traits
 }
 
 // detectCapability tells whether the plugin has the Detect hook: a file of its

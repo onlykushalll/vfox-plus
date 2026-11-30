@@ -79,5 +79,8 @@
         "zh": "https://github.com/version-fox/vfox-zig/blob/main/README_CN.md"
       }
     }
+  ],
+  "commands": [
+    "zig"
   ]
 }

@@ -104,5 +104,8 @@
         "zh": "https://github.com/version-fox/vfox-dart/blob/main/docs/zh-CN/platforms.md"
       }
     }
+  ],
+  "commands": [
+    "dart"
   ]
 }

@@ -64,5 +64,9 @@
         "zh": "https://github.com/version-fox/vfox-kotlin/blob/main/docs/zh-CN/troubleshooting.md"
       }
     }
+  ],
+  "commands": [
+    "kotlinc",
+    "kotlin"
   ]
 }

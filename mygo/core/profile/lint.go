@@ -72,6 +72,11 @@ func Lint(content []byte, options LintOptions) []Problem {
 	duplicates(d.facets, func(f Facet) string { return f.ID }, func(i int, id string) {
 		report(false, "facets", "%q is listed twice for one platform", id)
 	})
+	for i, name := range d.commands {
+		if slices.Index(d.commands, name) != i {
+			report(false, "commands", "%q is listed twice", name)
+		}
+	}
 	for i, variant := range d.search {
 		if !slices.ContainsFunc(lintPlatforms, func(platform Platform) bool {
 			first := slices.IndexFunc(d.search, func(v conditional[*Search]) bool { return v.when.matches(platform) })

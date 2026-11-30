@@ -18,6 +18,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -80,6 +81,33 @@ func (r *Registry) SetPlatform(platform Platform) {
 	if changed {
 		r.changed(r)
 	}
+}
+
+// Commands are the commands that the profiles name for the SDKs of the plugins
+// (see Profile.Commands), on the platform of the registry, by the name of the
+// plugin, of the plugins that name any.
+func (r *Registry) Commands() map[string][]string {
+	if r == nil {
+		return nil
+	}
+	r.mu.RLock()
+	plugins := map[string]bool{}
+	for _, documents := range []map[string]Document{r.builtin, r.catalog, r.user} {
+		for name := range documents {
+			plugins[name] = true
+		}
+	}
+	for name := range r.registered {
+		plugins[name] = true
+	}
+	r.mu.RUnlock()
+	commands := map[string][]string{}
+	for name := range plugins {
+		if resolution := r.Resolve(name, "", nil); len(resolution.Profile.Commands) > 0 {
+			commands[name] = slices.Clone(resolution.Profile.Commands)
+		}
+	}
+	return commands
 }
 
 // Resolution is what the registry knows about a plugin.

@@ -72,7 +72,7 @@ func ParseDocument(content []byte) (Document, []Problem, error) {
 	}
 	p := &parser{}
 	p.warnUnknown("", object, "$schema", "schema", "plugin", "search", "naming", "shorthands", "variables",
-		"legacyFiles", "legacyStrategy", "facets", "guide", "tips", "docs")
+		"legacyFiles", "legacyStrategy", "facets", "guide", "tips", "docs", "commands")
 	var d Document
 	if raw, ok := object["schema"]; ok {
 		var schema int
@@ -142,6 +142,14 @@ func ParseDocument(content []byte) (Document, []Problem, error) {
 	if raw, ok := object["docs"]; ok {
 		if parts, ok := list(p, "docs", raw, 50, p.link); ok {
 			d.docs, d.sections = parts, d.sections|SectionDocs
+		}
+	}
+	if raw, ok := object["commands"]; ok {
+		if parts, ok := list(p, "commands", raw, 20, p.command); ok {
+			for _, part := range parts {
+				d.commands = append(d.commands, part.value)
+			}
+			d.sections |= SectionCommands
 		}
 	}
 	return d, p.problems, nil
@@ -660,6 +668,19 @@ func (p *parser) fileName(path string, raw json.RawMessage) (conditional[string]
 	var name string
 	if err := json.Unmarshal(raw, &name); err != nil || name == "" || len(name) > 256 || strings.ContainsFunc(name, unicode.IsControl) {
 		p.errorf(path, "is not the name of a file")
+		return conditional[string]{}, false
+	}
+	return conditional[string]{value: name}, true
+}
+
+// commandPattern is the name of a command: the name of a file in a folder of the
+// PATH, which no option and no separator can hide in.
+var commandPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$`)
+
+func (p *parser) command(path string, raw json.RawMessage) (conditional[string], bool) {
+	var name string
+	if err := json.Unmarshal(raw, &name); err != nil || !commandPattern.MatchString(name) {
+		p.errorf(path, "is not the name of a command")
 		return conditional[string]{}, false
 	}
 	return conditional[string]{value: name}, true

@@ -40,5 +40,9 @@
         "zh": "https://github.com/version-fox/vfox-scala/blob/main/README_CN.md"
       }
     }
+  ],
+  "commands": [
+    "scala",
+    "scalac"
   ]
 }

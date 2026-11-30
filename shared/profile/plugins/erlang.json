@@ -115,5 +115,8 @@
         "zh": "https://github.com/version-fox/vfox-erlang/blob/main/README_CN.md"
       }
     }
+  ],
+  "commands": [
+    "erl"
   ]
 }

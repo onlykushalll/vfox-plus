@@ -100,5 +100,8 @@
         "zh": "https://github.com/version-fox/vfox-gradle/blob/main/docs/zh-CN/troubleshooting.md"
       }
     }
+  ],
+  "commands": [
+    "gradle"
   ]
 }

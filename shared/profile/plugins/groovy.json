@@ -125,5 +125,8 @@
         "zh": "https://github.com/version-fox/vfox-groovy/blob/main/README_CN.md"
       }
     }
+  ],
+  "commands": [
+    "groovy"
   ]
 }

@@ -116,5 +116,8 @@
         "zh": "https://github.com/version-fox/vfox-etcd/blob/main/README_CN.md"
       }
     }
+  ],
+  "commands": [
+    "etcd"
   ]
 }

@@ -58,5 +58,8 @@
         "zh": "https://github.com/version-fox/vfox-maven/blob/main/docs/zh-CN/link.md"
       }
     }
+  ],
+  "commands": [
+    "mvn"
   ]
 }

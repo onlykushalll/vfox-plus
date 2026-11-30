@@ -242,5 +242,8 @@
         "zh": "https://github.com/version-fox/vfox-php/blob/main/docs/zh-CN/troubleshooting.md"
       }
     }
+  ],
+  "commands": [
+    "php"
   ]
 }

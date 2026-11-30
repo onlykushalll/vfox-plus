@@ -106,6 +106,10 @@ type Profile struct {
 	// its docs folder, its README, or its documentation website, which comes first
 	// when the plugin publishes one.
 	Docs []Link
+	// Commands are the commands that the SDK of the plugin brings: where one of
+	// them is on the PATH of a machine without the plugin, the application suggests
+	// to add it.
+	Commands []string
 }
 
 // Link is a page of documentation, in each language that has one.

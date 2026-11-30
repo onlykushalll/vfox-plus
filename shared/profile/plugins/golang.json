@@ -108,5 +108,8 @@
         "zh": "https://github.com/version-fox/vfox-golang/blob/main/docs/zh-CN/troubleshooting.md"
       }
     }
+  ],
+  "commands": [
+    "go"
   ]
 }

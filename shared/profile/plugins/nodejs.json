@@ -219,5 +219,8 @@
         "zh": "https://github.com/version-fox/vfox-nodejs/blob/main/docs/zh-CN/troubleshooting.md"
       }
     }
+  ],
+  "commands": [
+    "node"
   ]
 }

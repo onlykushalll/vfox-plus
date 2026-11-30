@@ -104,6 +104,10 @@ type Connection struct {
 	// TargetPath is the path in the environment of a path of the machine of the
 	// application, when it is visible there; nil translates nothing.
 	TargetPath func(ctx context.Context, path string) (string, bool)
+	// Foreign reports whether a path of the environment is of another machine,
+	// such as one of a drive of Windows that a distribution of WSL mounts; nil
+	// stands for none.
+	Foreign func(path string) bool
 }
 
 // Keep marks an environment that the user started in the application, so that

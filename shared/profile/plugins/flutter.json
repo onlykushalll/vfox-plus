@@ -210,5 +210,8 @@
         "zh": "https://github.com/version-fox/vfox-flutter/blob/main/docs/zh-CN/troubleshooting.md"
       }
     }
+  ],
+  "commands": [
+    "flutter"
   ]
 }

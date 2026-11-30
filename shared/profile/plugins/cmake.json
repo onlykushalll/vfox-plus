@@ -82,5 +82,8 @@
         "zh": "https://github.com/version-fox/vfox-cmake/blob/main/docs/zh-CN/troubleshooting.md"
       }
     }
+  ],
+  "commands": [
+    "cmake"
   ]
 }

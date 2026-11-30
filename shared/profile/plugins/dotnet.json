@@ -75,5 +75,8 @@
         "zh": "https://github.com/version-fox/vfox-dotnet/blob/main/docs/zh-CN/detect.md"
       }
     }
+  ],
+  "commands": [
+    "dotnet"
   ]
 }

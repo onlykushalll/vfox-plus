@@ -277,5 +277,9 @@
         "zh": "https://github.com/version-fox/vfox-python/blob/main/docs/zh-CN/windows-launcher.md"
       }
     }
+  ],
+  "commands": [
+    "python3",
+    "python"
   ]
 }

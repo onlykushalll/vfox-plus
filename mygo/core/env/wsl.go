@@ -230,6 +230,7 @@ func (d *distribution) Connect(ctx context.Context) (*Connection, error) {
 		return nil, err
 	}
 	connection.TargetPath = d.targetPath(runner)
+	connection.Foreign = isWindowsMount
 	return connection, nil
 }
 

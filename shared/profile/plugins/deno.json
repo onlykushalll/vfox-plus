@@ -80,5 +80,8 @@
         "zh": "https://github.com/version-fox/vfox-deno/blob/main/README_CN.md"
       }
     }
+  ],
+  "commands": [
+    "deno"
   ]
 }
