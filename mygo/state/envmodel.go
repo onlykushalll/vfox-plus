@@ -74,11 +74,14 @@ type EnvModel struct {
 	workspace *Workspace
 	id        string
 
+	// linking orders AddAndLink with the end of the tasks that add plugins, and
+	// pending is what waits for each plugin to be added, by its name.
+	linking sync.Mutex
+	pending map[string][]pendingLinks
+
 	mu    sync.Mutex
 	info  env.Info
 	place env.Environment
-	// pending are the installs to link once a plugin is added, by its name.
-	pending map[string]pendingLinks
 	// starting reports that the environment is being started.
 	starting         bool
 	activations      []vfox.Activation

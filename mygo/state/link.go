@@ -126,17 +126,20 @@ type LinkRequest struct {
 	Path  string
 }
 
-// pendingLinks are what waits for a plugin to be added.
+// pendingLinks are what a call of AddAndLink waits to link once its plugin is
+// added.
 type pendingLinks struct {
 	links []LinkRequest
 	done  func(linked int, problems []error)
 }
 
 // AddAndLink queues adding the plugin that `vfox add` knows as plugin, and once
-// vfox has added it, links each install as a version of it (see LinkFirst). done,
-// if set, is then told how many it linked and why it did not link the others, on
-// a goroutine of its own; when vfox cannot add the plugin, which the task says,
-// nothing is linked and done is not told.
+// vfox has added it, links each install as a version of it (see LinkFirst).
+// Called again before the plugin is added, as for another of its installs, the
+// installs of both calls are linked. done, if set, is then told how many installs
+// of its call were linked and why the others were not, on a goroutine of its own;
+// when vfox cannot add the plugin, which the task says, nothing is linked and done
+// is not told.
 func (m *EnvModel) AddAndLink(plugin string, links []LinkRequest, done func(linked int, problems []error)) (*VfoxTask, error) {
 	if len(links) == 0 {
 		return nil, errors.New("there is nothing to link")
@@ -154,12 +157,14 @@ func (m *EnvModel) AddAndLink(plugin string, links []LinkRequest, done func(link
 	if err != nil {
 		return nil, err
 	}
-	m.mu.Lock()
+	// The task, which may end at once, cannot take what waits for it while linking
+	// is held.
+	m.linking.Lock()
+	defer m.linking.Unlock()
 	if m.pending == nil {
-		m.pending = map[string]pendingLinks{}
+		m.pending = map[string][]pendingLinks{}
 	}
-	m.pending[command.Sdk] = pendingLinks{links: links, done: done}
-	m.mu.Unlock()
+	m.pending[command.Sdk] = append(m.pending[command.Sdk], pendingLinks{links: links, done: done})
 	return m.Run(command), nil
 }
 
@@ -168,31 +173,47 @@ func (m *EnvModel) linkPending(task *VfoxTask) {
 	if task.Command.Operation != vfox.OperationAddPlugin {
 		return
 	}
-	m.mu.Lock()
-	pending, ok := m.pending[task.Command.Sdk]
-	delete(m.pending, task.Command.Sdk)
-	m.mu.Unlock()
-	if !ok || task.Status() != TaskSucceeded {
+	plugin, added := task.Command.Sdk, task.Status() == TaskSucceeded
+	m.linking.Lock()
+	// An add of the plugin that was queued after this one failed takes over what
+	// waits for it.
+	if !added && m.Tasks.ActiveTask(vfox.OperationAddPlugin, plugin, "") != nil {
+		m.linking.Unlock()
 		return
 	}
-	go func() {
+	waiting := m.pending[plugin]
+	delete(m.pending, plugin)
+	m.linking.Unlock()
+	if added && len(waiting) > 0 {
+		go m.linkAdded(plugin, waiting)
+	}
+}
+
+// linkAdded links what waited for plugin to be added: each directory once, under
+// a name that no other of them takes.
+func (m *EnvModel) linkAdded(plugin string, waiting []pendingLinks) {
+	taken, linkedPaths := map[string]bool{}, map[string]bool{}
+	for _, call := range waiting {
 		linked := 0
 		var problems []error
-		taken := map[string]bool{}
-		for _, link := range pending.links {
+		for _, link := range call.links {
+			if linkedPaths[link.Path] {
+				linked++
+				continue
+			}
 			link.Names = slices.DeleteFunc(slices.Clone(link.Names), func(name string) bool { return taken[name] })
-			queued, err := m.LinkFirst(task.Command.Sdk, link)
+			queued, err := m.LinkFirst(plugin, link)
 			if err != nil {
 				problems = append(problems, err)
 				continue
 			}
-			taken[queued.Command.Version] = true
+			taken[queued.Command.Version], linkedPaths[link.Path] = true, true
 			linked++
 		}
-		if pending.done != nil {
-			pending.done(linked, problems)
+		if call.done != nil {
+			call.done(linked, problems)
 		}
-	}()
+	}
 }
 
 // LinkFirst links the SDK of request as a version of sdk under the first of its

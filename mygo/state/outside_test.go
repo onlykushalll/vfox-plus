@@ -16,6 +16,7 @@ package state_test
 
 import (
 	"errors"
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -237,5 +238,57 @@ func TestAddingAPluginLinksItsInstalls(t *testing.T) {
 		if _, err := m.AddAndLink("golang", links, nil); err == nil {
 			t.Errorf("%+v is accepted", links)
 		}
+	}
+}
+
+func TestAddingAPluginAgainWhileItIsAddedLinksTheInstallsOfEveryCall(t *testing.T) {
+	var mu sync.Mutex
+	list := "All installed sdk versions\n└─┬maven\n  └──3.9.16\n"
+	adding := make(chan struct{})
+	runner := testsupport.FixtureRunner().OnDynamic("list", func() core.ProcessOutput {
+		mu.Lock()
+		defer mu.Unlock()
+		return core.ProcessOutput{Stdout: list}
+	}).On("current", core.ProcessOutput{}).
+		OnDynamic("add golang", func() core.ProcessOutput {
+			<-adding
+			mu.Lock()
+			defer mu.Unlock()
+			list = "All installed sdk versions\n├──golang\n└─┬maven\n  └──3.9.16\n"
+			return core.ProcessOutput{}
+		}).
+		On("link golang@1.23.4 /usr/local/go", core.ProcessOutput{Stdout: "Linked\n"}).
+		On("link golang@1.22.0 /opt/go", core.ProcessOutput{Stdout: "Linked\n"})
+	m := systemModel(t, runner, state.WorkspaceOptions{}, "/home/u")
+	told := make(chan string, 2)
+	tell := func(call string) func(int, []error) {
+		return func(linked int, problems []error) { told <- fmt.Sprintf("%s: %d %v", call, linked, problems) }
+	}
+	first, err := m.AddAndLink("golang", []state.LinkRequest{{Names: []string{"1.23.4"}, Path: "/usr/local/go"}}, tell("first"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Asked again, as for another install of the plugin, and for the same one.
+	second, err := m.AddAndLink("golang", []state.LinkRequest{
+		{Names: []string{"1.22.0"}, Path: "/opt/go"},
+		{Names: []string{"1.23.4", "1.23.4-golang-org"}, Path: "/usr/local/go"},
+	}, tell("second"))
+	if err != nil || second != first {
+		t.Fatalf("%v: a second task", err)
+	}
+	close(adding)
+	for _, want := range []string{"first: 1 []", "second: 2 []"} {
+		select {
+		case got := <-told:
+			if got != want {
+				t.Errorf("told %q, want %q", got, want)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("the links are not made")
+		}
+	}
+	waitFor(t, "the links", func() bool { return len(runner.Calls("link golang@")) == 2 })
+	if calls := runner.Calls("add golang"); len(calls) != 1 {
+		t.Errorf("added %d times", len(calls))
 	}
 }

@@ -272,7 +272,8 @@ plugin of the registry, or a remote URL, as `source`, + optional `alias`; local 
 `aliasUnset` (sdk + alias), `doctorAdopt` (optional sdk + version), `addAndLink` (the name of a plugin of the registry
 as `source`, and `links`, up to 100 of `{version, path}`: it adds the plugin and, once vfox has, links each folder as
 the version, or as the next of `<version>-system`, `<version>-system-2`, … that vfox can take; the answer is the task
-that adds, and the links are tasks of their own). Unknown operations and missing fields answer 400.
+that adds, and the links are tasks of their own. Asked again while the plugin is added, it answers the same task,
+and the folders of every request are linked). Unknown operations and missing fields answer 400.
 
 The application checks the name of a `link` first, which blocks while vfox answers: a name that vfox does not take
 (`latest`, or other characters than letters, digits, `.`, `_`, `+` and `-`), one that an alias of the plugin has
