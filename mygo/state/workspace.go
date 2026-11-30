@@ -20,6 +20,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"log"
+	"net/http"
 	"path/filepath"
 	"slices"
 	"sync"
@@ -79,6 +80,11 @@ type WorkspaceOptions struct {
 	// each plugin (see EnvModel.System): nil looks there. Tests and the end-to-end
 	// build set it too.
 	FindInstalls func(environment string, rules map[string][]profile.InstallRule) (installs.Machine, []installs.Install, error)
+	// VfoxReleases is the address of the latest release of vfox that installing
+	// it reads (see VfoxInstaller), vfoxinstall.LatestAPI when empty, and
+	// HTTPClient fetches it and its files, http.DefaultClient when nil.
+	VfoxReleases string
+	HTTPClient   *http.Client
 	// Shells, when set, stands for finding the shells of an environment, by its
 	// ID, and activating vfox in them (see EnvModel.Shells): nil asks the machine
 	// (package core/shells). Tests and the end-to-end build set it too.

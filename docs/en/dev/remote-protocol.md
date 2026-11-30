@@ -377,6 +377,29 @@ nothing is known, and answers what is known now; the [events](#events) say `shel
   `clinkNotStarted`, `scriptMissing`, `unreadable` or `zdotdir`; the client says it in its language. The kinds
   `executionPolicy`, `loginFile`, `clinkNotStarted` and `scriptMissing` keep an activation from taking effect.
 
+## Installing vfox
+
+`GET /api/vfox/installer` (session) answers where [installing vfox](vfox-cli-contract.md#installing-vfox) in the
+environment stands, after having started, in the background, to look for the latest release where nothing is planned;
+`?refresh=true` looks again. `POST /api/vfox/installer` (session, same origin) with `{"version": "1.1.0"}` installs the
+release that was planned, which must be that version (409 otherwise), and answers 202. Neither waits: the
+[events](#events) say `installer` as it goes.
+
+```json
+{"vfox": {"availability": "notFound", "activations": [], "error": "…"}, "phase": "planned",
+ "plan": {"version": "1.1.0", "page": "https://github.com/version-fox/vfox/releases/tag/v1.1.0",
+          "path": "/home/u/.local/bin/vfox",
+          "commands": [{"manager": "apt", "script": "echo … | sudo tee /etc/apt/sources.list.d/versionfox.list\n…",
+                        "unsigned": true}]}}
+```
+
+- `phase` is `idle`, `planning`, `planned`, `downloading` (with `progress`, from 0 to 1, where the size is known),
+  `writing`, `done` or `failed`; `error` says why it failed, in English. A `done` install made the environment use the
+  vfox at `plan.path`, as its settings say when needed.
+- `plan.replaces` is true where a file is at `plan.path` already; `plan.commands` install vfox with the package managers
+  that the environment has, `unsigned` where the repository that they add signs nothing.
+- An environment that is stopped is not started: planning there fails.
+
 ## Health
 
 `GET /api/doctor[?sdk=<name>[&version=<version>]]` (session) answers the health of vfox and of the installed SDKs,
@@ -501,13 +524,13 @@ changes. Methods other than `GET` answer `405`.
 ## Events
 
 `GET /api/events` (session) is a server-sent-events stream. Messages are
-`event: <kind>` with a JSON payload, `{}` but for `inventory`, `vfox`, `projects`, `system` and `shells` of another
-environment than the computer, which name it: `{"environment": "<id>"}`. The
+`event: <kind>` with a JSON payload, `{}` but for `inventory`, `vfox`, `projects`, `system`, `shells` and `installer`
+of another environment than the computer, which name it: `{"environment": "<id>"}`. The
 client refetches what changed. Kinds: `hello` (after connecting), `task`,
 `inventory`, `vfox`, `projects` (the projects of an environment, or what vfox says of one, changed),
 `system` (what is known of the [SDKs of the system](#sdks-of-the-system) changed, which happens as each plugin
 ends its look, and when something puts what was found out of date), `shells` (what is known of the
-[shells](#shells) changed), `environments` (the list of environments, or
+[shells](#shells) changed), `installer` ([installing vfox](#installing-vfox) went on), `environments` (the list of environments, or
 whether they are being looked for, changed) and `web` (the connections of other devices, or the seed of the
 [theme](#theme), changed). A
 `: ping` heartbeat comment every 25 seconds keeps proxies from closing idle

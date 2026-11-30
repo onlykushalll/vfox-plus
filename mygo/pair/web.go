@@ -39,6 +39,7 @@ import (
 //	/api/doctor               health of vfox and the installed SDKs
 //	/api/system               the SDKs that vfox did not install (GET)
 //	/api/shells               the shells and where vfox is activated (GET)
+//	/api/vfox/installer       install vfox: what would be installed (GET), install it (POST)
 //	/api/projects             the projects (GET), add a suggested one (POST), forget one (DELETE)
 //	/api/projects/install     install the missing versions of a project (POST)
 //	/api/scene                the conveyor of the installations and the map
@@ -55,7 +56,7 @@ import (
 //	/api/web/pairing          a pairing link and code for another device (POST)
 //	/api/quit                 end the application (POST)
 //	/api/events               server-sent events: task, inventory, vfox, projects, system,
-//	                          environments and web
+//	                          shells, installer, environments and web
 //	/api/environments         the environments that vfox runs in (GET)
 //	/api/environments/refresh        look for them again (POST)
 //	/api/environments/<id>/start     start one that does not run (POST)
@@ -217,6 +218,7 @@ func (s *Server) listen(changes *changes) {
 			model.Projects.AddListener(func() { changes.add(event{"projects", environment}) }),
 			model.System.AddListener(func() { changes.add(event{"system", environment}) }),
 			model.Shells.AddListener(func() { changes.add(event{"shells", environment}) }),
+			model.Installer.AddListener(func() { changes.add(event{"installer", environment}) }),
 		)
 	}
 	changes.stopWith(

@@ -421,7 +421,23 @@ WSL 发行版里 Windows 盘上的程序。
 | --- | --- |
 | `vfox activate`、`vfox env` | Shell 集成：打印 shell 代码或会话环境。GUI 只展示[激活 shell](#激活-shell) 的方法；只有 Nushell（它的一次性命令自己写脚本）会在用户要求时[运行 `vfox activate`](#按需激活)。 |
 | `vfox use --session`、`vfox exec`、`vfox cd` | 只在终端会话有意义。 |
-| `vfox upgrade` | 替换 vfox 可执行文件，归包管理器或安装器管；vfox 按安装方式升级。 |
+| `vfox upgrade` | 替换 vfox 可执行文件，归包管理器或安装器管；vfox 按安装方式升级，或在用户要求时把最新版[安装](#安装-vfox)到用户目录。 |
+
+### 安装 vfox
+
+环境里没有 vfox、vfox 无法运行或低于 1.1.0 时，应用在用户要求时安装最新版本（`mygo/core/vfoxinstall`、
+`mygo/state/installer.go`）：
+
+1. 读取 `https://api.github.com/repos/version-fox/vfox/releases/latest`，版本须不低于 1.1.0，并按环境选取压缩包：
+   `vfox_<版本>_linux_<架构>.tar.gz`（`x86_64`、`aarch64`、`armv7`、`i386`、`loong64`）、
+   `…_macos_<架构>.tar.gz`（`x86_64`、`aarch64`）或 `…_windows_<架构>.zip`（`x86_64`、`aarch64`、`i386`）。
+2. 说明将做什么：版本、放置 vfox 的用户程序目录（`~/.local/bin/vfox`、`%LOCALAPPDATA%\Programs\vfox\vfox.exe`，
+   两处都在查找 vfox 的范围内），以及环境里现有包管理器的安装命令（`winget`、Scoop、Homebrew、apt、dnf 或 yum——它们的
+   vfox 仓库不签名——和 AUR），供在终端里运行。
+3. 用户确认后下载压缩包（设置了更新镜像时经由镜像），仅当其 SHA-256 与 GitHub 公布的一致才保留。取出程序写入目录
+   （其他环境里经一段 shell 脚本的标准输入传送并核对大小），先写成新文件，能运行 `--version` 后才替换原有文件。不需要
+   管理员权限。
+4. 之后环境运行这个 vfox：清除设置里手选的可执行文件；若查找时会先找到别的 vfox，则在设置里选定它。
 
 ### 选择版本
 

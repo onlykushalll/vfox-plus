@@ -58,6 +58,8 @@ type EnvModel struct {
 	// System looks for the SDKs of the environment that vfox did not install, and
 	// for the plugins that could be added.
 	System *SystemController
+	// Installer installs vfox in the environment.
+	Installer *VfoxInstaller
 	// Shells are the shells of the environment and whether vfox is activated in
 	// them, looked for when they are shown (see ActivateShell).
 	Shells *AsyncResource[[]shells.Shell]
@@ -148,6 +150,7 @@ func (m *EnvModel) wire() {
 	m.Doctor = NewAsyncResource(func() (vfox.DoctorReport, error) { return m.Cli.DoctorReport("", "") })
 	m.Projects = newProjectsController(m)
 	m.System = newSystemController(m)
+	m.Installer = newVfoxInstaller(m)
 	m.Shells = NewAsyncResource(m.detectShells)
 	m.VfoxConfig.onSaved = m.onConfigSaved
 	m.stops = []Unsubscribe{
@@ -552,5 +555,6 @@ func (m *EnvModel) dispose() {
 	m.Shells.Dispose()
 	m.Projects.dispose()
 	m.System.dispose()
+	m.Installer.Dispose()
 	m.Vfox.Dispose()
 }

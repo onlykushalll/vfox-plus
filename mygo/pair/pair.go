@@ -177,6 +177,7 @@ func NewServer(options Options) (*Server, error) {
 	mux.HandleFunc("/api/scene", server.serveScene)
 	mux.HandleFunc("/api/system", server.serveSystem)
 	mux.HandleFunc("/api/shells", server.serveShells)
+	mux.HandleFunc("/api/vfox/installer", server.serveInstaller)
 	mux.HandleFunc("/api/theme", server.serveTheme)
 	mux.HandleFunc("/api/events", server.serveEvents)
 	server.routeEnvironments(mux)

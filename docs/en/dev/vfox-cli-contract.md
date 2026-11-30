@@ -548,7 +548,26 @@ shows in the list after the cache expires.
 | -------------------------------------------- | --- |
 | `vfox activate`, `vfox env`                  | Shell integration: they print shell code or a session environment. The GUI shows how to [activate a shell](#activating-a-shell) instead; only for Nushell, whose once command writes its own script, does it [run `vfox activate`](#activating-on-request), when a person asks for it. |
 | `vfox use --session`, `vfox exec`, `vfox cd` | Only meaningful inside a terminal session. |
-| `vfox upgrade`                               | Replaces the vfox executable, which a package manager or an installer usually owns; vfox is upgraded the way it was installed. |
+| `vfox upgrade`                               | Replaces the vfox executable, which a package manager or an installer usually owns; vfox is upgraded the way it was installed, or the latest release is [installed](#installing-vfox) into the folder of the user when a person asks for it. |
+
+### Installing vfox
+
+For an environment without vfox, with one that does not work or with one older than 1.1.0, the application installs
+the latest release when the person asks (`mygo/core/vfoxinstall`, `mygo/state/installer.go`):
+
+1. It reads `https://api.github.com/repos/version-fox/vfox/releases/latest`, whose version must be 1.1.0 or newer, and
+   takes the archive for the environment: `vfox_<version>_linux_<arch>.tar.gz` (`x86_64`, `aarch64`, `armv7`, `i386`,
+   `loong64`), `…_macos_<arch>.tar.gz` (`x86_64`, `aarch64`) or `…_windows_<arch>.zip` (`x86_64`, `aarch64`, `i386`).
+2. It shows what it would do: the version, the folder of the user's programs that vfox goes to (`~/.local/bin/vfox`,
+   `%LOCALAPPDATA%\Programs\vfox\vfox.exe`, both searched for vfox), and the commands of the package managers that the
+   environment has instead (`winget`, Scoop, Homebrew, apt, dnf or yum, whose repositories of vfox sign nothing, and
+   the AUR), for a terminal.
+3. Once asked, it downloads the archive, through the update mirror of the settings where set, and keeps it only when its
+   SHA-256 is the one that GitHub publishes for it. It takes the program out of it and writes it into the folder (in
+   another environment through the standard input of one shell script, which checks its size), first as a new file that
+   replaces the one there once it runs `--version`. It needs no administrator.
+4. The environment then runs that vfox: a chosen executable in its settings is cleared, and it is chosen where another
+   vfox would be found before it.
 
 ### Selecting a version
 

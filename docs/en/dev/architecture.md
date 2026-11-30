@@ -138,7 +138,11 @@ flowchart TB
   (values) instead of running them;
 - the *settings store*;
 - the *translation catalogues* with their ICU messages (`core/i18n`);
-- the *plugin profiles* (`core/profile`), see below.
+- the *plugin profiles* (`core/profile`), see below;
+- the SDKs that other tools installed (`core/installs`, which looks in the places
+  that the profiles name, as `core/env` does in another environment; see
+  [SDKs on the machine](vfox-cli-contract.md#sdks-on-the-machine));
+- [installing vfox](vfox-cli-contract.md#installing-vfox) (`core/vfoxinstall`).
 
 It is tested against `shared/fixtures`.
 

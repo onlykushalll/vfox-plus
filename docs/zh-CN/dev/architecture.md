@@ -130,7 +130,10 @@ flowchart TB
   *命令*（值）而不直接执行；
 - *设置存储*；
 - 带 ICU 消息的*翻译目录*（`core/i18n`）；
-- *插件配置档案*（`core/profile`），见下。
+- *插件配置档案*（`core/profile`），见下；
+- 其他工具安装的 SDK（`core/installs`，在档案列出的位置查找，其他环境里由 `core/env` 查找；见
+  [机器上的 SDK](vfox-cli-contract.md#机器上的-sdk)）；
+- [安装 vfox](vfox-cli-contract.md#安装-vfox)（`core/vfoxinstall`）。
 
 它用 `shared/fixtures` 测试。
 

@@ -298,6 +298,26 @@ vfox 进程运行时另持所在环境的跨进程文件锁（设置旁，电脑
   `clinkNotStarted`、`scriptMissing`、`unreadable` 或 `zdotdir`，由客户端用自己的语言说明。其中 `executionPolicy`、
   `loginFile`、`clinkNotStarted` 与 `scriptMissing` 让激活无法生效。
 
+## 安装 vfox
+
+`GET /api/vfox/installer`（会话）回答环境里[安装 vfox](vfox-cli-contract.md#安装-vfox) 进行到哪里；尚无计划时先在后台开始
+查找最新版本，`?refresh=true` 重新查找。`POST /api/vfox/installer`（会话、同源）带 `{"version": "1.1.0"}` 安装计划中的
+版本（版本号必须一致，否则 409），回答 202。两者都不等待：进展由[事件](#事件) `installer` 告知。
+
+```json
+{"vfox": {"availability": "notFound", "activations": [], "error": "…"}, "phase": "planned",
+ "plan": {"version": "1.1.0", "page": "https://github.com/version-fox/vfox/releases/tag/v1.1.0",
+          "path": "/home/u/.local/bin/vfox",
+          "commands": [{"manager": "apt", "script": "echo … | sudo tee /etc/apt/sources.list.d/versionfox.list\n…",
+                        "unsigned": true}]}}
+```
+
+- `phase` 为 `idle`、`planning`、`planned`、`downloading`（知道大小时带 0 到 1 的 `progress`）、`writing`、`done` 或
+  `failed`；`error` 用英文说明失败原因。`done` 之后环境使用 `plan.path` 处的 vfox，需要时写进其设置。
+- `plan.path` 已有文件时 `plan.replaces` 为 true；`plan.commands` 是用环境里现有包管理器安装 vfox 的命令，所添加的仓库
+  不签名时带 `unsigned`。
+- 停止的环境不会被启动：在那里制定计划会失败。
+
 ## 健康检查
 
 `GET /api/doctor[?sdk=<name>[&version=<version>]]`（会话）回答 vfox 与已安装 SDK 的健康状况，即 `vfox doctor --json`
@@ -409,10 +429,10 @@ vfox 得到上传内容的一份副本，放在该环境中 vfox 临时目录下
 ## 事件
 
 `GET /api/events`（会话）是 server-sent-events 流。消息为 `event: <kind>` 加 JSON 负载：除电脑之外运行环境的
-`inventory`、`vfox`、`projects`、`system` 与 `shells` 带 `{"environment": "<id>"}` 外，都是 `{}`。客户端按类型重拉变化的内容。类型：`hello`
+`inventory`、`vfox`、`projects`、`system`、`shells` 与 `installer` 带 `{"environment": "<id>"}` 外，都是 `{}`。客户端按类型重拉变化的内容。类型：`hello`
 （连接后）、`task`、`inventory`、`vfox`、`projects`（某运行环境的项目或 vfox 对其中一个的回答变了）、
 `system`（对[系统里的 SDK](#系统里的-sdk) 的了解变了：每个插件查完时，以及有变化使结果过期时）、
-`shells`（对[终端](#终端)的了解变了）、
+`shells`（对[终端](#终端)的了解变了）、`installer`（[安装 vfox](#安装-vfox) 有进展）、
 `environments`（运行环境列表或是否正在查找变了）、`web`（其他设备的连接或[配色](#配色)的种子色变了）。
 每 25 秒 `: ping` 心跳注释，防止代理掐掉空闲连接。
 
