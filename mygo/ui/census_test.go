@@ -526,11 +526,13 @@ var censusScenes = []censusScene{
 	// machine, and what a failure says.
 	{name: "install-vfox", missing: true, modal: true, reach: func(ta *testApp) {
 		ta.serveReleases(nil)
+		ta.withHome("/home/u")
 		ta.withPrograms("apt-get", "brew")
 		ta.openInstall()
 	}},
 	{name: "install-vfox-failed", missing: true, modal: true, reach: func(ta *testApp) {
 		ta.serveReleases(func([]byte) []byte { return []byte("other") })
+		ta.withHome("/home/u")
 		ta.openInstall()
 		ta.button("Install")
 		ta.until("the failure", func() bool { return ta.app.model().Installer.State().Phase == state.InstallFailed })

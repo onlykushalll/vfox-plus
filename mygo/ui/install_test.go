@@ -32,6 +32,10 @@ func (ta *testApp) serveReleases(digested func([]byte) []byte) {
 	ta.releases.Store(testsupport.VfoxReleases(ta.t, runtime.GOARCH, []byte("#!/bin/sh\n"), digested))
 }
 
+// withHome gives the machine of the application the home folder home, such as a path of Linux: the folder of a test on
+// a host of Windows is none, and no folder of the user is known to install vfox into.
+func (ta *testApp) withHome(home string) { ta.environment["HOME"] = home }
+
 // withPrograms puts programs of the names onto the PATH of the machine of the application, such as those of package
 // managers.
 func (ta *testApp) withPrograms(names ...string) {
@@ -96,6 +100,7 @@ func TestAMachineWithoutVfoxInstallsIt(t *testing.T) {
 
 func TestAnInstallThatDoesNotMatchSaysSoAndMayBeTriedAgain(t *testing.T) {
 	ta := missingApp(t, func([]byte) []byte { return []byte("other") })
+	ta.withHome("/home/u")
 	ta.openInstall()
 	ta.button("Install")
 	ta.until("the failure", func() bool { return ta.app.model().Installer.State().Phase == state.InstallFailed })
