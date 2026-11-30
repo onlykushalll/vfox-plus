@@ -127,9 +127,11 @@ const (
 	pictureAttempts = 3
 	dialogAttempts  = 3
 	// openAgain is how long after a tap what it does may take to show before the tap is made again, and openAttempts how
-	// many times a tap that opens a page or a dialog, or that installs, is made.
+	// many times a tap that opens a page or a dialog, or that installs, is made. staleLooks is how many dumps in a row,
+	// begun openAgain or later after a tap that opens, must still show its control before it is tapped again.
 	openAgain    = 10 * time.Second
 	openAttempts = 3
+	staleLooks   = 2
 	// messageStays is how long the tool waits for the message of a task that ended to leave the screen: the app
 	// shows it for 4 seconds.
 	messageStays = 10 * time.Second
@@ -555,33 +557,46 @@ func (s *session) tapAndSettle(c config, from control) error {
 
 // open taps from, and waits until the screen has to, which the tap opens. A tap can land elsewhere: when the emulator
 // drops its network for a moment between the dump and the tap, the app shows the strip above the page, which moves what
-// is under it. A screen that still shows from, without the strip, openAgain after the last tap is tapped again, up to
-// openAttempts times in all. A screen that does not show to is kept as name-not-found beside the screenshots.
+// is under it. The control is tapped again, up to openAttempts times in all, when staleLooks dumps in a row that began
+// openAgain or later after the last tap still show it, without the strip. A dump of a slow emulator can show the screen
+// of before the tap, and a tap made on its word lands on what the first one opened: on the page of an SDK, where the
+// row was, on the button that makes a version global. A screen that does not show to is kept as name-not-found beside
+// the screenshots.
 func (s *session) open(c config, from, to control) error {
 	if err := s.tapAndSettle(c, from); err != nil {
 		return err
 	}
-	tapped, taps := s.now(), 1
+	tapped, taps, stayed := s.now(), 1, 0
 	var last screen
 	for {
-		if shot, err := s.dump(); err == nil {
+		began := s.now()
+		shot, err := s.dump()
+		if err != nil {
+			stayed = 0
+		} else {
 			last = shot
 			if hasLabel(shot.elements, to.label) {
 				return nil
 			}
-			again := taps < openAttempts && s.now().Sub(tapped) >= openAgain && !hasStrip(shot)
-			if target, ok := lowestClickable(shot.elements, from.label); ok && again {
+			target, ok := lowestClickable(shot.elements, from.label)
+			if ok && !hasStrip(shot) && began.Sub(tapped) >= openAgain {
+				stayed++
+			} else {
+				stayed = 0
+			}
+			if stayed == staleLooks && taps < openAttempts {
 				fmt.Fprintf(s.log, "no %s after the tap on the %s (attempt %d of %d): tapping it again\n", to.what, from.what, taps, openAttempts)
 				x, y := target.center()
 				if _, err := s.adb("shell", fmt.Sprintf("input tap %d %d", x, y)); err != nil {
 					return err
 				}
-				tapped, taps = s.now(), taps+1
+				tapped, taps, stayed = s.now(), taps+1, 0
 				s.sleep(tabSettle)
 				continue
 			}
 		}
-		if s.now().Sub(tapped) >= tabTimeout {
+		// A control that is about to be tapped again gets the looks that it needs, however long the dumps take.
+		if s.now().Sub(tapped) >= tabTimeout && (stayed == 0 || taps == openAttempts) {
 			s.keepDump(c.shots, to.name+"-not-found", last)
 			return fmt.Errorf("no %s within %s: the screen has %s", to.what, tabTimeout, labelsOf(last.elements))
 		}

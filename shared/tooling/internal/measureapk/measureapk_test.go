@@ -403,6 +403,10 @@ type screenMachine struct {
 	anr, anrStays bool
 	// seen is the screens that were dumped, in order.
 	seen []string
+	// afterDump, when it is set, runs once a screen has been read, before the tool has the answer: a slow emulator takes
+	// long over a dump, and the app can go on meanwhile. dead says that the device answers no dump any more.
+	afterDump func()
+	dead      bool
 	// front is the activity that Android has in front, "" for the app's own. leavesOnBack are the screens where the key of
 	// Android takes the app out of the front, to the launcher (the dialog closing with it), as the app did with a dialog
 	// open, and backs are the screens that were shown when the key was pressed, in order.
@@ -534,6 +538,8 @@ func (d *fakeDevice) adb(args ...string) ([]byte, error) {
 		return []byte(text), nil
 	case strings.HasPrefix(command, "shell uiautomator dump "+screenFile):
 		return []byte("UI hierarchy dumped to: " + screenFile + "\n"), nil
+	case strings.HasPrefix(command, "shell cat "+screenFile) && d.machine != nil && d.machine.dead:
+		return nil, errors.New("adb shell: exit status 1: error: closed")
 	case strings.HasPrefix(command, "shell cat "+screenFile) && d.machine != nil && d.machine.anr:
 		return []byte(notRespondingScreen), nil
 	case strings.HasPrefix(command, "shell cat "+screenFile) && d.machine != nil:
@@ -553,6 +559,9 @@ func (d *fakeDevice) adb(args ...string) ([]byte, error) {
 		case d.machine.strips > 0:
 			d.machine.strips--
 			text = strings.Replace(text, "</hierarchy>", stripNode+"</hierarchy>", 1)
+		}
+		if d.machine.afterDump != nil {
+			d.machine.afterDump()
 		}
 		return []byte(text), nil
 	case strings.HasPrefix(command, "shell cat "+screenFile):
@@ -1701,6 +1710,63 @@ func TestATapThatOpensNothingIsMadeAgain(t *testing.T) {
 			}
 			if !strings.Contains(log.String(), "tapping it again") {
 				t.Errorf("the tap that was made again is not in the log: %q", log.String())
+			}
+		})
+	}
+}
+
+// TestADumpOfBeforeATapDoesNotMakeItAgain is a slow emulator, as one of CI was, whose dump after the tap that opens a
+// page still shows the list, and which is on the page by the time the tool has the answer. A tap made on the word of
+// that dump alone would land on the button of the page where the row of the list was, which makes a version global. A
+// device that answers no more after such a dump fails the run in time.
+func TestADumpOfBeforeATapDoesNotMakeItAgain(t *testing.T) {
+	const row = "540 1100"
+	// Dumps follow a tap every pollInterval, so the sixth one is the first that begins openAgain after it.
+	const lateEnough = int(openAgain/pollInterval) + 1
+	for _, test := range []struct {
+		name string
+		slow int
+		dies bool
+	}{
+		{name: "begun before openAgain", slow: 1},
+		{name: "begun after openAgain", slow: lateEnough},
+		{name: "the last one that the device answers", slow: lateEnough, dies: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			m := &screenMachine{
+				now: "list",
+				screens: map[string]string{
+					"list": pageScreen("Toolchain", `  <node index="9" text="nodejs" class="android.view.View" clickable="true" bounds="[40,1000][1040,1200]" />`),
+					"page": pageScreen("nodejs", `  <node index="8" text="Update" class="android.view.View" clickable="true" bounds="[800,300][1040,400]" />
+  <node index="9" text="Use globally" class="android.view.View" clickable="true" bounds="[400,1050][800,1150]" />`),
+				},
+				next: map[string]map[string]string{"page": {row: "used"}},
+				// The first tap has its effect only once the slow dump has been read.
+				lost: map[string]int{row: 1},
+			}
+			d := &fakeDevice{machine: m}
+			looks := 0
+			m.afterDump = func() {
+				if len(d.taps) != 1 || m.now != "list" {
+					return
+				}
+				if looks++; looks == test.slow {
+					d.clock = d.clock.Add(openAgain + pollInterval)
+					m.now, m.dead = "page", test.dies
+				}
+			}
+			s := d.session()
+			err := s.open(config{shots: t.TempDir()}, sdkRow, updateButton)
+			switch {
+			case test.dies:
+				if err == nil || !strings.Contains(err.Error(), "no button that updates the plugin") {
+					t.Fatalf("open = %v, want the page that cannot be read to be reported", err)
+				}
+			case err != nil:
+				t.Fatal(err)
+			}
+			if !slices.Equal(d.taps, []string{row}) || m.now != "page" {
+				t.Errorf("the taps were %v and the screen is %s, want one tap on the row and the page", d.taps, m.now)
 			}
 		})
 	}
