@@ -111,6 +111,12 @@ func TestTheComputerInstallsTheReleaseOfVfoxThatItPlanned(t *testing.T) {
 		strictly[Installer](t, rec)
 		return installer
 	}
+	if installs, err := client.InstallsVfox(ctx); !installs || err != nil {
+		t.Errorf("whether the computer installs vfox: %v, %v", installs, err)
+	}
+	if installs, err := client.In("container:none").InstallsVfox(ctx); installs || err != nil {
+		t.Errorf("an environment that is not listed: %v, %v", installs, err)
+	}
 	planned := read(client.Installer, InstallPlanned)
 	if planned.Plan == nil || planned.Plan.Version != "1.1.0" || planned.Plan.Path != home+"/.local/bin/vfox" || planned.Plan.Replaces {
 		t.Fatalf("the plan is %+v", planned.Plan)

@@ -33,6 +33,8 @@ func (d *desktop) serveInstaller(w http.ResponseWriter, r *http.Request, environ
 	switch {
 	case !ok:
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "no such route " + r.URL.Path})
+	case r.Method == http.MethodHead:
+		w.WriteHeader(http.StatusMethodNotAllowed)
 	case r.Method == http.MethodGet:
 		writeJSON(w, http.StatusOK, current)
 	default:
@@ -134,11 +136,11 @@ func TestTheInstallerIsReadByEnvironmentAndFollowsItsEvents(t *testing.T) {
 }
 
 // The phone asks once whether the computer installs vfox, which an older one does
-// not say until a refresh asks it again.
+// not say until a refresh asks it again, and has no release looked for to know.
 func TestWhetherTheComputerInstallsVfoxIsAskedOnce(t *testing.T) {
 	d := newDesktop(t)
 	svc := paired(t, d)
-	read := func() int { return d.count("/api/vfox/installer") }
+	read := func() int { return d.countOf("HEAD", "/api/vfox/installer") }
 	// answered waits until no load of whether the computer installs vfox runs.
 	answered := func() {
 		t.Helper()
@@ -169,6 +171,9 @@ func TestWhetherTheComputerInstallsVfoxIsAskedOnce(t *testing.T) {
 	svc.touch(func() { svc.offers.mark(nil) })
 	if !svc.CanInstallVfox(remote.LocalEnvironment) || read() != 2 {
 		t.Errorf("%d reads, want 2", read())
+	}
+	if got := d.count("/api/vfox/installer"); got != 0 {
+		t.Errorf("%d reads of the installer, which look for a release", got)
 	}
 }
 

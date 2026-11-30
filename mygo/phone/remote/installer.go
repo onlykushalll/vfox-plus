@@ -16,6 +16,7 @@ package remote
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 )
@@ -64,6 +65,21 @@ type PackageCommand struct {
 	Manager  string `json:"manager"`
 	Script   string `json:"script"`
 	Unsigned bool   `json:"unsigned,omitempty"`
+}
+
+// InstallsVfox reports whether the computer installs vfox in the environment. It
+// asks with HEAD /api/vfox/installer, which a computer that does answers with
+// 405, without looking for a release; one with an older vfox+ answers 404.
+func (c *Client) InstallsVfox(ctx context.Context) (bool, error) {
+	err := c.exchange(ctx, http.MethodHead, "/api/vfox/installer", nil, nil, nil)
+	var api *APIError
+	switch {
+	case errors.As(err, &api) && api.Status == http.StatusMethodNotAllowed:
+		return true, nil
+	case errors.Is(err, ErrNotFound):
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // Installer answers where installing vfox stands, after the computer has started

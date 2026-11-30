@@ -50,6 +50,18 @@ func (fd *pairDesktop) serveInstaller(w http.ResponseWriter, r *http.Request) {
 // fd.mu is held.
 func (fd *pairDesktop) serveInstallerLocked(w http.ResponseWriter, r *http.Request, environment string) {
 	current, ok := fd.installers[environment]
+	if r.Method == http.MethodHead {
+		fd.installerAsks = append(fd.installerAsks, environment)
+		switch {
+		case fd.installerStatus != 0:
+			w.WriteHeader(fd.installerStatus)
+		case !ok:
+			w.WriteHeader(http.StatusNotFound)
+		default:
+			w.WriteHeader(http.StatusMethodNotAllowed)
+		}
+		return
+	}
 	if r.Method == http.MethodGet {
 		fd.installerReads = append(fd.installerReads, environment+" "+r.URL.RawQuery)
 		switch {
@@ -120,6 +132,14 @@ func (fd *pairDesktop) readsOfInstaller() []string {
 	fd.mu.Lock()
 	defer fd.mu.Unlock()
 	return slices.Clone(fd.installerReads)
+}
+
+// asksOfInstaller are the environments that the phone asked whether vfox can be
+// installed there.
+func (fd *pairDesktop) asksOfInstaller() []string {
+	fd.mu.Lock()
+	defer fd.mu.Unlock()
+	return slices.Clone(fd.installerAsks)
 }
 
 // installPlanned is an installer of an environment of goos whose vfox is
@@ -202,7 +222,6 @@ func TestAComputerWithoutVfoxIsInstalledFromThePhone(t *testing.T) {
 		t.Errorf("the overview says twice that vfox is missing: %q", tt.Texts())
 	}
 	pairSavePicture(t, tt, "vfox-missing")
-
 	envClick(t, tt, "Install vfox")
 	plan := installSaying("installVfoxPlan")
 	pairWaitFor(t, tt, plan)
@@ -455,7 +474,7 @@ func TestAnOlderComputerOffersNoInstallOfVfox(t *testing.T) {
 	asked := func(environment string) {
 		t.Helper()
 		pairWaitUntil(t, tt, "the question about "+environment, func() bool {
-			return slices.Contains(fd.readsOfInstaller(), environment+" ")
+			return slices.Contains(fd.asksOfInstaller(), environment)
 		})
 		settle(tt)
 		for _, text := range []string{"Install vfox", "Update vfox", i18n.TextIn(i18n.English, "vfoxMissingTitle")} {

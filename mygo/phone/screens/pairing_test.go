@@ -114,11 +114,14 @@ type pairDesktop struct {
 	greets  bool
 	streams int
 	// installers is where installing vfox stands, by environment, which a computer
-	// with an older vfox+ does not answer; installerReads are the reads of it, as
-	// "environment query", which answer installerStatus when it is not 0, and those
+	// with an older vfox+ does not answer; installerAsks are the environments that
+	// the phone asked whether vfox can be installed there, installerReads the reads
+	// of it, as "environment query", which answer installerStatus when it is not 0,
+	// as asks do, and those
 	// that ask to look again lookStatus, and installs the installs asked for, as
 	// "environment version".
 	installers      map[string]remote.Installer
+	installerAsks   []string
 	installerReads  []string
 	installerStatus int
 	lookStatus      int

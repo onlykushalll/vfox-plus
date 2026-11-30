@@ -389,7 +389,7 @@ func (d *desktop) route(w http.ResponseWriter, r *http.Request) {
 	switch r.Method + " " + strings.Join(shape, "/") {
 	case "GET api/events":
 		d.events(w, r)
-	case "GET api/vfox/installer", "POST api/vfox/installer":
+	case "GET api/vfox/installer", "POST api/vfox/installer", "HEAD api/vfox/installer":
 		d.serveInstaller(w, r, remote.LocalEnvironment)
 	case "GET api/settings":
 		d.mu.Lock()

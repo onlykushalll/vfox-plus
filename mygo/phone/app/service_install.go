@@ -19,8 +19,8 @@ package app
 // installs the release, and the phone says what it would do and how far it is.
 // What the computer says is kept by environment, so that a dialog follows the
 // installation of its own whatever the phone shows. Whether the computer installs
-// vfox at all is asked apart, once: the computer looks for the latest release as
-// it answers, and a page that only offers the dialog need not ask it again.
+// vfox at all is asked apart, without having it look for the latest release, which
+// only the dialog needs.
 
 import (
 	"context"
@@ -29,22 +29,21 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/phone/remote"
 )
 
-// CanInstallVfox reports whether the computer can install vfox in the
-// environment with id, as GET /api/environments names it, and is false until the
-// computer has answered. The phone asks it once, and the computer then starts to
-// look for the latest release where nothing is planned. A computer with an older
-// vfox+ cannot; the phone asks it again after Refresh, or when it connects anew.
+// CanInstallVfox reports whether the computer installs vfox in the environment
+// with id, as GET /api/environments names it, and is false until the computer has
+// answered. Once it does, nothing asks again; a computer with an older vfox+, which
+// does not, is asked again after Refresh, or when the phone connects anew.
 func (s *Service) CanInstallVfox(environment string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	e := s.offers.at(environment)
 	if c := s.client; c != nil {
-		if _, answered := e.res.Value(); !answered {
-			load(s, c, e, c.In(environment).Installer)
+		if can, _ := e.res.Value(); !can {
+			load(s, c, e, c.In(environment).InstallsVfox)
 		}
 	}
-	_, answered := e.res.Value()
-	return answered
+	can, _ := e.res.Value()
+	return can
 }
 
 // Installer returns where installing vfox in the environment with id stands,
