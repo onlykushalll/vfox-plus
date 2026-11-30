@@ -83,5 +83,125 @@
   ],
   "commands": [
     "deno"
+  ],
+  "installs": [
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "deno-install",
+      "path": "${DENO_INSTALL:-~/.deno}/bin",
+      "program": "deno",
+      "version": "none"
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "dvm",
+      "path": "${DVM_DIR:-~/.dvm}/versions/*",
+      "program": "deno"
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "asdf",
+      "path": "${ASDF_DATA_DIR:-~/.asdf}/installs/deno/*",
+      "home": [
+        "bin",
+        "."
+      ],
+      "program": "deno"
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-~/.local/share/mise}/installs/deno/*",
+      "home": [
+        "bin",
+        "."
+      ],
+      "program": "deno"
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-${LOCALAPPDATA}/mise}/installs/deno/*",
+      "home": [
+        "bin",
+        "."
+      ],
+      "program": "deno.exe"
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/opt/homebrew/Cellar/deno/*",
+      "home": "bin",
+      "program": "deno",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/usr/local/Cellar/deno/*",
+      "home": "bin",
+      "program": "deno",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "homebrew",
+      "path": "/home/linuxbrew/.linuxbrew/Cellar/deno/*",
+      "home": "bin",
+      "program": "deno",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "deno-install",
+      "path": "${DENO_INSTALL:-~/.deno}/bin",
+      "program": "deno.exe",
+      "version": "none"
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "scoop",
+      "path": "${SCOOP:-~/scoop}/apps/deno/*",
+      "program": "deno.exe"
+    }
   ]
 }

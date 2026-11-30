@@ -61,5 +61,187 @@
   ],
   "commands": [
     "mvn"
+  ],
+  "installs": [
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "sdkman",
+      "path": "${SDKMAN_DIR:-~/.sdkman}/candidates/maven/*",
+      "program": "bin/mvn"
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "maven-wrapper",
+      "path": "${MAVEN_USER_HOME:-~/.m2}/wrapper/dists/apache-maven-*/*",
+      "program": "bin/mvn",
+      "version": {
+        "names": "lib/maven-core-*.jar",
+        "pattern": "^maven-core-(?P<version>[0-9][0-9.]*(-[0-9A-Za-z-]+)?)\\.jar$"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "maven-wrapper",
+      "path": "${MAVEN_USER_HOME:-~/.m2}/wrapper/dists/apache-maven-*/*/apache-maven-*",
+      "program": "bin/mvn",
+      "version": {
+        "names": "lib/maven-core-*.jar",
+        "pattern": "^maven-core-(?P<version>[0-9][0-9.]*(-[0-9A-Za-z-]+)?)\\.jar$"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "manual",
+      "path": "/opt/apache-maven-*",
+      "program": "bin/mvn",
+      "version": {
+        "names": "lib/maven-core-*.jar",
+        "pattern": "^maven-core-(?P<version>[0-9][0-9.]*(-[0-9A-Za-z-]+)?)\\.jar$"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "manual",
+      "path": "/opt/maven",
+      "program": "bin/mvn",
+      "version": {
+        "names": "lib/maven-core-*.jar",
+        "pattern": "^maven-core-(?P<version>[0-9][0-9.]*(-[0-9A-Za-z-]+)?)\\.jar$"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "apt",
+      "path": "/usr/share/maven",
+      "program": "bin/mvn",
+      "version": {
+        "package": "maven"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/opt/homebrew/Cellar/maven/*",
+      "home": "libexec",
+      "program": "bin/mvn",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/usr/local/Cellar/maven/*",
+      "home": "libexec",
+      "program": "bin/mvn",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "homebrew",
+      "path": "/home/linuxbrew/.linuxbrew/Cellar/maven/*",
+      "home": "libexec",
+      "program": "bin/mvn",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "asdf",
+      "path": "${ASDF_DATA_DIR:-~/.asdf}/installs/maven/*",
+      "program": "bin/mvn"
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-~/.local/share/mise}/installs/maven/*",
+      "program": "bin/mvn"
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-${LOCALAPPDATA}/mise}/installs/maven/*",
+      "program": "bin/mvn.cmd"
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "maven-wrapper",
+      "path": "${MAVEN_USER_HOME:-~/.m2}/wrapper/dists/apache-maven-*/*",
+      "program": "bin/mvn.cmd",
+      "version": {
+        "names": "lib/maven-core-*.jar",
+        "pattern": "^maven-core-(?P<version>[0-9][0-9.]*(-[0-9A-Za-z-]+)?)\\.jar$"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "installer",
+      "path": "${ProgramFiles}/Apache/maven*",
+      "program": "bin/mvn.cmd",
+      "version": {
+        "names": "lib/maven-core-*.jar",
+        "pattern": "^maven-core-(?P<version>[0-9][0-9.]*(-[0-9A-Za-z-]+)?)\\.jar$"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "scoop",
+      "path": "${SCOOP:-~/scoop}/apps/maven/*",
+      "program": "bin/mvn.cmd"
+    }
   ]
 }

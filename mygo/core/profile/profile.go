@@ -110,6 +110,9 @@ type Profile struct {
 	// them is on the PATH of a machine without the plugin, the application suggests
 	// to add it.
 	Commands []string
+	// Installs are where the SDK is installed besides vfox, such as by a version
+	// manager, where the application looks for installs that vfox can link.
+	Installs []InstallRule
 }
 
 // Link is a page of documentation, in each language that has one.

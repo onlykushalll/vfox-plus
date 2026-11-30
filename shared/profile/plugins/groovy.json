@@ -128,5 +128,119 @@
   ],
   "commands": [
     "groovy"
+  ],
+  "installs": [
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "sdkman",
+      "path": "${SDKMAN_DIR:-~/.sdkman}/candidates/groovy/*",
+      "program": "bin/groovy"
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/opt/homebrew/Cellar/groovy/*",
+      "home": "libexec",
+      "program": "bin/groovy",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/usr/local/Cellar/groovy/*",
+      "home": "libexec",
+      "program": "bin/groovy",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "homebrew",
+      "path": "/home/linuxbrew/.linuxbrew/Cellar/groovy/*",
+      "home": "libexec",
+      "program": "bin/groovy",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "apt",
+      "path": "/usr/share/groovy",
+      "program": "bin/groovy",
+      "version": {
+        "names": "lib/groovy-*.jar",
+        "pattern": "^groovy-(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z-]+)?)\\.jar$"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "manual",
+      "path": "/opt/groovy*",
+      "program": "bin/groovy",
+      "version": {
+        "names": "lib/groovy-*.jar",
+        "pattern": "^groovy-(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z-]+)?)\\.jar$"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "asdf",
+      "path": "${ASDF_DATA_DIR:-~/.asdf}/installs/groovy/*",
+      "program": "bin/groovy"
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-~/.local/share/mise}/installs/groovy/*",
+      "program": "bin/groovy"
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-${LOCALAPPDATA}/mise}/installs/groovy/*",
+      "program": "bin/groovy.bat"
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "scoop",
+      "path": "${SCOOP:-~/scoop}/apps/groovy/*",
+      "program": "bin/groovy.bat"
+    }
   ]
 }

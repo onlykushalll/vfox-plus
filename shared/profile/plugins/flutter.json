@@ -213,5 +213,354 @@
   ],
   "commands": [
     "flutter"
+  ],
+  "installs": [
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "fvm",
+      "path": "${FVM_CACHE_PATH:-~/fvm}/versions/*",
+      "program": "bin/flutter"
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "fvm",
+      "path": "${FVM_CACHE_PATH:-~/fvm}/versions/*",
+      "program": "bin/flutter.bat"
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "puro",
+      "path": "~/.puro/envs/*",
+      "home": "flutter",
+      "program": "bin/flutter",
+      "version": {
+        "file": "bin/cache/flutter.version.json",
+        "pattern": "\"flutterVersion\"\\s*:\\s*\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "manual",
+      "path": "~/flutter",
+      "program": "bin/flutter",
+      "version": {
+        "file": "bin/cache/flutter.version.json",
+        "pattern": "\"flutterVersion\"\\s*:\\s*\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "manual",
+      "path": "~/flutter",
+      "program": "bin/flutter",
+      "version": {
+        "file": "version",
+        "pattern": "^(?P<version>[0-9][0-9A-Za-z.+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "manual",
+      "path": "~/development/flutter",
+      "program": "bin/flutter",
+      "version": {
+        "file": "bin/cache/flutter.version.json",
+        "pattern": "\"flutterVersion\"\\s*:\\s*\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "manual",
+      "path": "~/development/flutter",
+      "program": "bin/flutter",
+      "version": {
+        "file": "version",
+        "pattern": "^(?P<version>[0-9][0-9A-Za-z.+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "manual",
+      "path": "~/develop/flutter",
+      "program": "bin/flutter",
+      "version": {
+        "file": "bin/cache/flutter.version.json",
+        "pattern": "\"flutterVersion\"\\s*:\\s*\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "manual",
+      "path": "~/develop/flutter",
+      "program": "bin/flutter",
+      "version": {
+        "file": "version",
+        "pattern": "^(?P<version>[0-9][0-9A-Za-z.+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "manual",
+      "path": "/opt/flutter",
+      "program": "bin/flutter",
+      "version": {
+        "file": "bin/cache/flutter.version.json",
+        "pattern": "\"flutterVersion\"\\s*:\\s*\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "manual",
+      "path": "/opt/flutter",
+      "program": "bin/flutter",
+      "version": {
+        "file": "version",
+        "pattern": "^(?P<version>[0-9][0-9A-Za-z.+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "manual",
+      "path": "/usr/local/flutter",
+      "program": "bin/flutter",
+      "version": {
+        "file": "bin/cache/flutter.version.json",
+        "pattern": "\"flutterVersion\"\\s*:\\s*\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "manual",
+      "path": "/usr/local/flutter",
+      "program": "bin/flutter",
+      "version": {
+        "file": "version",
+        "pattern": "^(?P<version>[0-9][0-9A-Za-z.+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/opt/homebrew/share/flutter",
+      "program": "bin/flutter",
+      "version": {
+        "file": "bin/cache/flutter.version.json",
+        "pattern": "\"flutterVersion\"\\s*:\\s*\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/usr/local/share/flutter",
+      "program": "bin/flutter",
+      "version": {
+        "file": "bin/cache/flutter.version.json",
+        "pattern": "\"flutterVersion\"\\s*:\\s*\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "snap",
+      "path": "~/snap/flutter/common/flutter",
+      "program": "bin/flutter",
+      "version": {
+        "file": "bin/cache/flutter.version.json",
+        "pattern": "\"flutterVersion\"\\s*:\\s*\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "asdf",
+      "path": "${ASDF_DATA_DIR:-~/.asdf}/installs/flutter/*",
+      "program": "bin/flutter",
+      "version": {
+        "file": "bin/cache/flutter.version.json",
+        "pattern": "\"flutterVersion\"\\s*:\\s*\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-~/.local/share/mise}/installs/flutter/*",
+      "program": "bin/flutter",
+      "version": {
+        "file": "bin/cache/flutter.version.json",
+        "pattern": "\"flutterVersion\"\\s*:\\s*\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-${LOCALAPPDATA}/mise}/installs/flutter/*",
+      "program": "bin/flutter.bat",
+      "version": {
+        "file": "bin/cache/flutter.version.json",
+        "pattern": "\"flutterVersion\"\\s*:\\s*\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "manual",
+      "path": "C:/src/flutter",
+      "program": "bin/flutter.bat",
+      "version": {
+        "file": "bin/cache/flutter.version.json",
+        "pattern": "\"flutterVersion\"\\s*:\\s*\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "manual",
+      "path": "C:/src/flutter",
+      "program": "bin/flutter.bat",
+      "version": {
+        "file": "version",
+        "pattern": "^(?P<version>[0-9][0-9A-Za-z.+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "manual",
+      "path": "C:/flutter",
+      "program": "bin/flutter.bat",
+      "version": {
+        "file": "bin/cache/flutter.version.json",
+        "pattern": "\"flutterVersion\"\\s*:\\s*\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "manual",
+      "path": "C:/flutter",
+      "program": "bin/flutter.bat",
+      "version": {
+        "file": "version",
+        "pattern": "^(?P<version>[0-9][0-9A-Za-z.+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "manual",
+      "path": "~/flutter",
+      "program": "bin/flutter.bat",
+      "version": {
+        "file": "bin/cache/flutter.version.json",
+        "pattern": "\"flutterVersion\"\\s*:\\s*\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "manual",
+      "path": "~/flutter",
+      "program": "bin/flutter.bat",
+      "version": {
+        "file": "version",
+        "pattern": "^(?P<version>[0-9][0-9A-Za-z.+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "scoop",
+      "path": "${SCOOP:-~/scoop}/apps/flutter/*",
+      "program": "bin/flutter.bat",
+      "version": {
+        "file": "bin/cache/flutter.version.json",
+        "pattern": "\"flutterVersion\"\\s*:\\s*\"(?P<version>[^\"]+)\""
+      }
+    }
   ]
 }

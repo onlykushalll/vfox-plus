@@ -72,7 +72,7 @@ func ParseDocument(content []byte) (Document, []Problem, error) {
 	}
 	p := &parser{}
 	p.warnUnknown("", object, "$schema", "schema", "plugin", "search", "naming", "shorthands", "variables",
-		"legacyFiles", "legacyStrategy", "facets", "guide", "tips", "docs", "commands")
+		"legacyFiles", "legacyStrategy", "facets", "guide", "tips", "docs", "commands", "installs")
 	var d Document
 	if raw, ok := object["schema"]; ok {
 		var schema int
@@ -150,6 +150,11 @@ func ParseDocument(content []byte) (Document, []Problem, error) {
 				d.commands = append(d.commands, part.value)
 			}
 			d.sections |= SectionCommands
+		}
+	}
+	if raw, ok := object["installs"]; ok {
+		if parts, ok := list(p, "installs", raw, maxInstalls, p.install); ok {
+			d.installs, d.sections = parts, d.sections|SectionInstalls
 		}
 	}
 	return d, p.problems, nil

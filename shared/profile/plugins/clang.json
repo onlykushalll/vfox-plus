@@ -79,5 +79,171 @@
   ],
   "commands": [
     "clang"
+  ],
+  "installs": [
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "apt-llvm",
+      "path": "/usr/lib/llvm-*",
+      "program": "bin/clang",
+      "version": {
+        "names": "lib/clang/*",
+        "pattern": "^(?P<version>[0-9]+(\\.[0-9]+)*)$"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "system",
+      "path": "/usr/lib64/llvm*",
+      "program": "bin/clang",
+      "version": {
+        "names": "lib/clang/*",
+        "pattern": "^(?P<version>[0-9]+(\\.[0-9]+)*)$"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "apt",
+      "path": "/usr",
+      "program": "bin/clang",
+      "version": {
+        "package": "clang"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "manual",
+      "path": "/opt/llvm*",
+      "program": "bin/clang",
+      "version": {
+        "names": "lib/clang/*",
+        "pattern": "^(?P<version>[0-9]+(\\.[0-9]+)*)$"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/opt/homebrew/opt/llvm*",
+      "program": "bin/clang",
+      "version": {
+        "names": "lib/clang/*",
+        "pattern": "^(?P<version>[0-9]+(\\.[0-9]+)*)$"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/usr/local/opt/llvm*",
+      "program": "bin/clang",
+      "version": {
+        "names": "lib/clang/*",
+        "pattern": "^(?P<version>[0-9]+(\\.[0-9]+)*)$"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "homebrew",
+      "path": "/home/linuxbrew/.linuxbrew/opt/llvm*",
+      "program": "bin/clang",
+      "version": {
+        "names": "lib/clang/*",
+        "pattern": "^(?P<version>[0-9]+(\\.[0-9]+)*)$"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "asdf",
+      "path": "${ASDF_DATA_DIR:-~/.asdf}/installs/clang/*",
+      "program": "bin/clang",
+      "version": {
+        "names": "lib/clang/*",
+        "pattern": "^(?P<version>[0-9]+(\\.[0-9]+)*)$"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-~/.local/share/mise}/installs/clang/*",
+      "program": "bin/clang",
+      "version": {
+        "names": "lib/clang/*",
+        "pattern": "^(?P<version>[0-9]+(\\.[0-9]+)*)$"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-${LOCALAPPDATA}/mise}/installs/clang/*",
+      "program": "bin/clang.exe",
+      "version": {
+        "names": "lib/clang/*",
+        "pattern": "^(?P<version>[0-9]+(\\.[0-9]+)*)$"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "llvm",
+      "path": "${ProgramFiles}/LLVM",
+      "program": "bin/clang.exe",
+      "version": {
+        "names": "lib/clang/*",
+        "pattern": "^(?P<version>[0-9]+(\\.[0-9]+)*)$"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "visual-studio",
+      "path": "${ProgramFiles}/Microsoft Visual Studio/*/*/VC/Tools/Llvm/x64",
+      "program": "bin/clang.exe",
+      "version": {
+        "names": "lib/clang/*",
+        "pattern": "^(?P<version>[0-9]+(\\.[0-9]+)*)$"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "scoop",
+      "path": "${SCOOP:-~/scoop}/apps/llvm/*",
+      "program": "bin/clang.exe",
+      "version": {
+        "names": "lib/clang/*",
+        "pattern": "^(?P<version>[0-9]+(\\.[0-9]+)*)$"
+      }
+    }
   ]
 }

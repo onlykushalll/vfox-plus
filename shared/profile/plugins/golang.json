@@ -111,5 +111,257 @@
   ],
   "commands": [
     "go"
+  ],
+  "installs": [
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "golang-org",
+      "path": "/usr/local/go",
+      "program": "bin/go",
+      "version": {
+        "file": "VERSION",
+        "pattern": "^go(?P<version>[0-9][0-9.]*(rc[0-9]+|beta[0-9]+)?)"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "go-dl",
+      "path": "~/sdk/go*",
+      "program": "bin/go",
+      "version": {
+        "file": "VERSION",
+        "pattern": "^go(?P<version>[0-9][0-9.]*(rc[0-9]+|beta[0-9]+)?)"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "goenv",
+      "path": "${GOENV_ROOT:-~/.goenv}/versions/*",
+      "program": "bin/go",
+      "version": {
+        "file": "VERSION",
+        "pattern": "^go(?P<version>[0-9][0-9.]*(rc[0-9]+|beta[0-9]+)?)"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "gvm",
+      "path": "${GVM_ROOT:-~/.gvm}/gos/go*",
+      "program": "bin/go",
+      "version": {
+        "file": "VERSION",
+        "pattern": "^go(?P<version>[0-9][0-9.]*(rc[0-9]+|beta[0-9]+)?)"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "asdf",
+      "path": "${ASDF_DATA_DIR:-~/.asdf}/installs/golang/*",
+      "home": "go",
+      "program": "bin/go",
+      "version": {
+        "file": "VERSION",
+        "pattern": "^go(?P<version>[0-9][0-9.]*(rc[0-9]+|beta[0-9]+)?)"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-~/.local/share/mise}/installs/go/*",
+      "program": "bin/go",
+      "version": {
+        "file": "VERSION",
+        "pattern": "^go(?P<version>[0-9][0-9.]*(rc[0-9]+|beta[0-9]+)?)"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-${LOCALAPPDATA}/mise}/installs/go/*",
+      "program": "bin/go.exe",
+      "version": {
+        "file": "VERSION",
+        "pattern": "^go(?P<version>[0-9][0-9.]*(rc[0-9]+|beta[0-9]+)?)"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/opt/homebrew/Cellar/go/*",
+      "home": "libexec",
+      "program": "bin/go",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/usr/local/Cellar/go/*",
+      "home": "libexec",
+      "program": "bin/go",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "homebrew",
+      "path": "/home/linuxbrew/.linuxbrew/Cellar/go/*",
+      "home": "libexec",
+      "program": "bin/go",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "system",
+      "path": "/usr/lib/go-*",
+      "program": "bin/go",
+      "version": {
+        "file": "VERSION",
+        "pattern": "^go(?P<version>[0-9][0-9.]*(rc[0-9]+|beta[0-9]+)?)"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "system",
+      "path": "/usr/lib/golang",
+      "program": "bin/go",
+      "version": {
+        "file": "VERSION",
+        "pattern": "^go(?P<version>[0-9][0-9.]*(rc[0-9]+|beta[0-9]+)?)"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "snap",
+      "path": "/snap/go/current",
+      "program": "bin/go",
+      "version": {
+        "file": "VERSION",
+        "pattern": "^go(?P<version>[0-9][0-9.]*(rc[0-9]+|beta[0-9]+)?)"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "go-toolchain",
+      "path": "${GOMODCACHE:-~/go/pkg/mod}/golang.org/toolchain@*",
+      "program": "bin/go",
+      "version": {
+        "file": "VERSION",
+        "pattern": "^go(?P<version>[0-9][0-9.]*(rc[0-9]+|beta[0-9]+)?)"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "golang-org",
+      "path": "${ProgramFiles}/Go",
+      "program": "bin/go.exe",
+      "version": {
+        "file": "VERSION",
+        "pattern": "^go(?P<version>[0-9][0-9.]*(rc[0-9]+|beta[0-9]+)?)"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "golang-org",
+      "path": "C:/Go",
+      "program": "bin/go.exe",
+      "version": {
+        "file": "VERSION",
+        "pattern": "^go(?P<version>[0-9][0-9.]*(rc[0-9]+|beta[0-9]+)?)"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "go-dl",
+      "path": "~/sdk/go*",
+      "program": "bin/go.exe",
+      "version": {
+        "file": "VERSION",
+        "pattern": "^go(?P<version>[0-9][0-9.]*(rc[0-9]+|beta[0-9]+)?)"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "go-toolchain",
+      "path": "${GOMODCACHE:-~/go/pkg/mod}/golang.org/toolchain@*",
+      "program": "bin/go.exe",
+      "version": {
+        "file": "VERSION",
+        "pattern": "^go(?P<version>[0-9][0-9.]*(rc[0-9]+|beta[0-9]+)?)"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "scoop",
+      "path": "${SCOOP:-~/scoop}/apps/go/*",
+      "program": "bin/go.exe",
+      "version": {
+        "file": "VERSION",
+        "pattern": "^go(?P<version>[0-9][0-9.]*(rc[0-9]+|beta[0-9]+)?)"
+      }
+    }
   ]
 }

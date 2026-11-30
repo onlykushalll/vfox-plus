@@ -77,6 +77,11 @@ func Lint(content []byte, options LintOptions) []Problem {
 			report(false, "commands", "%q is listed twice", name)
 		}
 	}
+	duplicates(d.installs, func(r InstallRule) string {
+		return strings.TrimSpace(r.Path + " " + strings.Join(r.Programs, " ") + " " + r.Version.File)
+	}, func(i int, key string) {
+		report(false, "installs", "%q is listed twice for one platform", key)
+	})
 	for i, variant := range d.search {
 		if !slices.ContainsFunc(lintPlatforms, func(platform Platform) bool {
 			first := slices.IndexFunc(d.search, func(v conditional[*Search]) bool { return v.when.matches(platform) })

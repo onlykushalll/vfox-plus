@@ -222,5 +222,276 @@
   ],
   "commands": [
     "node"
+  ],
+  "installs": [
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "nvm",
+      "path": "${NVM_DIR:-~/.nvm}/versions/node/*",
+      "program": "bin/node"
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "nvm",
+      "path": "${XDG_CONFIG_HOME:-~/.config}/nvm/versions/node/*",
+      "program": "bin/node"
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "fnm",
+      "path": "${FNM_DIR:-~/.local/share/fnm}/node-versions/*",
+      "home": "installation",
+      "program": "bin/node"
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "fnm",
+      "path": "~/.fnm/node-versions/*",
+      "home": "installation",
+      "program": "bin/node"
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "fnm",
+      "path": "~/Library/Application Support/fnm/node-versions/*",
+      "home": "installation",
+      "program": "bin/node"
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "volta",
+      "path": "${VOLTA_HOME:-~/.volta}/tools/image/node/*",
+      "program": "bin/node"
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "n",
+      "path": "${N_PREFIX:-/usr/local}/n/versions/node/*",
+      "program": "bin/node"
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "nodenv",
+      "path": "${NODENV_ROOT:-~/.nodenv}/versions/*",
+      "program": "bin/node"
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "pnpm",
+      "path": "${PNPM_HOME:-~/.local/share/pnpm}/nodejs/*",
+      "program": "bin/node"
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "pnpm",
+      "path": "${PNPM_HOME:-~/Library/pnpm}/nodejs/*",
+      "program": "bin/node"
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "asdf",
+      "path": "${ASDF_DATA_DIR:-~/.asdf}/installs/nodejs/*",
+      "program": "bin/node"
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-~/.local/share/mise}/installs/node/*",
+      "program": "bin/node"
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/opt/homebrew/Cellar/node/*",
+      "program": "bin/node",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/usr/local/Cellar/node/*",
+      "program": "bin/node",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "homebrew",
+      "path": "/home/linuxbrew/.linuxbrew/Cellar/node/*",
+      "program": "bin/node",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/opt/homebrew/Cellar/node@*/*",
+      "program": "bin/node",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/usr/local/Cellar/node@*/*",
+      "program": "bin/node",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "homebrew",
+      "path": "/home/linuxbrew/.linuxbrew/Cellar/node@*/*",
+      "program": "bin/node",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "apt",
+      "path": "/usr",
+      "program": "bin/node",
+      "version": {
+        "package": "nodejs"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "nvm-windows",
+      "path": "${NVM_HOME:-${APPDATA}/nvm}/v*",
+      "program": "node.exe"
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "nvm-windows",
+      "path": "${LOCALAPPDATA}/nvm/v*",
+      "program": "node.exe"
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "fnm",
+      "path": "${FNM_DIR:-${APPDATA}/fnm}/node-versions/*",
+      "home": "installation",
+      "program": "node.exe"
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "volta",
+      "path": "${VOLTA_HOME:-${LOCALAPPDATA}/Volta}/tools/image/node/*",
+      "program": "node.exe"
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "pnpm",
+      "path": "${PNPM_HOME:-${LOCALAPPDATA}/pnpm}/nodejs/*",
+      "program": "node.exe"
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-${LOCALAPPDATA}/mise}/installs/node/*",
+      "program": "node.exe"
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "scoop",
+      "path": "${SCOOP:-~/scoop}/apps/nodejs*/*",
+      "program": "node.exe"
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "installer",
+      "path": "${ProgramFiles}/nodejs",
+      "program": "node.exe",
+      "version": "none"
+    }
   ]
 }

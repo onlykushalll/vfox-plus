@@ -105,6 +105,7 @@ every one). The platform is the one that vfox runs on.
 | `tips` | What is good to know before the first install |
 | `docs` | Documentation: `{title, url}`, where `url` is an `https://` address or one by language |
 | `commands` | The commands that the SDK of the plugin brings, such as `["java", "javac"]`: where one is on the PATH of an environment without the plugin, the application suggests to add it ([suggestions](#suggestions)). Each is the name of a file without folders and without the extension of Windows, such as `python3` |
+| `installs` | Where other tools install the SDK of the plugin, such as nvm, SDKMAN!, Homebrew or apt ([installs](#installs)) |
 
 ### Suggestions
 
@@ -114,6 +115,36 @@ machine](vfox-cli-contract.md#sdks-on-the-machine)). The lookup only reads the f
 leaves out the files of vfox itself and the stand-ins of Windows and macOS for programs that are not
 installed. A plugin of one of the profiles of the application, of its online directory or of the
 user is suggested; a plugin that is added under another name counts as added.
+
+### Installs
+
+`installs` says where the SDK of a plugin is installed besides vfox, so that an interface can show
+those installs and link them (see [SDKs on the machine](vfox-cli-contract.md#sdks-on-the-machine)):
+
+```json
+"installs": [
+  {"source": "nvm", "path": "${NVM_DIR:-~/.nvm}/versions/node/*", "program": "bin/node", "when": {"os": ["linux", "darwin"]}},
+  {"source": "apt", "path": "/usr", "program": "bin/node", "version": {"package": "nodejs"}, "when": {"os": "linux"}},
+  {"source": "fnm", "path": "${FNM_DIR:-~/.local/share/fnm}/node-versions/*", "home": "installation", "program": "bin/node",
+   "when": {"os": ["linux", "darwin"]}},
+  {"source": "system", "path": "/usr/lib/jvm/*", "program": "bin/java",
+   "version": {"file": "release", "pattern": "JAVA_VERSION=\"(?<version>[^\"]+)\""}, "when": {"os": "linux"}}
+]
+```
+
+| Field | Content |
+| --- | --- |
+| `source` | What installs there, in lower case, such as `nvm`; the interfaces name the known ones, and `system`, `manual`, `installer` in their own language |
+| `path` | The folders that may hold an install, with `/` between their parts: from `~` (the home folder), `/`, a drive of Windows or a variable, `${NAME}` or `${NAME:-default}`. A part may hold `*`, which stands for any characters of one name. No part is `..` |
+| `home` | The folders of such a folder that may be the home of the install, relative to it; the first that has a program is. Without it, the folder itself is |
+| `program` | Files of the home, one of which it takes to count. On Windows a name without an extension also stands for the `.exe`, `.bat` and `.cmd` of that name |
+| `version` | Where the version shows: `"name"` (the default: the name of the folder that `path` matched, without a leading `v` before a digit), `{"file": …, "pattern": …}` (a file of the home), `{"names": …, "pattern": …}` (the names of files of the home), `{"package": …}` (the version of an installed package of the system, from dpkg) or `"none"` |
+
+A `pattern` is a regular expression of Go (RE2) with a group `version`, or groups `major`, `minor`
+and `patch`, which are joined with dots; with `{"pattern": …}` alone it reads the name of the
+folder. A version has a digit and is a name that vfox takes; a folder whose version cannot be read
+does not count, so that a link such as `current` leaves out. The application only reads folders and
+files there: it runs nothing, and leaves out what vfox itself installed.
 
 ### Variables
 

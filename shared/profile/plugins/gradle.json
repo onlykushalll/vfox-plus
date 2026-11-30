@@ -103,5 +103,158 @@
   ],
   "commands": [
     "gradle"
+  ],
+  "installs": [
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "sdkman",
+      "path": "${SDKMAN_DIR:-~/.sdkman}/candidates/gradle/*",
+      "program": "bin/gradle"
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "gradle-wrapper",
+      "path": "${GRADLE_USER_HOME:-~/.gradle}/wrapper/dists/gradle-*/*/gradle-*",
+      "program": "bin/gradle",
+      "version": {
+        "names": "lib/gradle-launcher-*.jar",
+        "pattern": "^gradle-launcher-(?P<version>[0-9][0-9A-Za-z.+-]*)\\.jar$"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "manual",
+      "path": "/opt/gradle/gradle-*",
+      "program": "bin/gradle",
+      "version": {
+        "names": "lib/gradle-launcher-*.jar",
+        "pattern": "^gradle-launcher-(?P<version>[0-9][0-9A-Za-z.+-]*)\\.jar$"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "apt",
+      "path": "/usr/share/gradle",
+      "program": "bin/gradle",
+      "version": {
+        "names": "lib/gradle-launcher-*.jar",
+        "pattern": "^gradle-launcher-(?P<version>[0-9][0-9A-Za-z.+-]*)\\.jar$"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/opt/homebrew/Cellar/gradle/*",
+      "home": "libexec",
+      "program": "bin/gradle",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/usr/local/Cellar/gradle/*",
+      "home": "libexec",
+      "program": "bin/gradle",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "homebrew",
+      "path": "/home/linuxbrew/.linuxbrew/Cellar/gradle/*",
+      "home": "libexec",
+      "program": "bin/gradle",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "asdf",
+      "path": "${ASDF_DATA_DIR:-~/.asdf}/installs/gradle/*",
+      "program": "bin/gradle"
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-~/.local/share/mise}/installs/gradle/*",
+      "program": "bin/gradle"
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-${LOCALAPPDATA}/mise}/installs/gradle/*",
+      "program": "bin/gradle.bat"
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "gradle-wrapper",
+      "path": "${GRADLE_USER_HOME:-~/.gradle}/wrapper/dists/gradle-*/*/gradle-*",
+      "program": "bin/gradle.bat",
+      "version": {
+        "names": "lib/gradle-launcher-*.jar",
+        "pattern": "^gradle-launcher-(?P<version>[0-9][0-9A-Za-z.+-]*)\\.jar$"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "manual",
+      "path": "C:/Gradle/gradle-*",
+      "program": "bin/gradle.bat",
+      "version": {
+        "names": "lib/gradle-launcher-*.jar",
+        "pattern": "^gradle-launcher-(?P<version>[0-9][0-9A-Za-z.+-]*)\\.jar$"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "scoop",
+      "path": "${SCOOP:-~/scoop}/apps/gradle/*",
+      "program": "bin/gradle.bat"
+    }
   ]
 }

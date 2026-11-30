@@ -87,6 +87,19 @@ func (r *Registry) SetPlatform(platform Platform) {
 // (see Profile.Commands), on the platform of the registry, by the name of the
 // plugin, of the plugins that name any.
 func (r *Registry) Commands() map[string][]string {
+	return eachPlugin(r, func(p Profile) []string { return p.Commands })
+}
+
+// Installs are the places that the profiles name where the SDKs of the plugins
+// are installed besides vfox (see Profile.Installs), on the platform of the
+// registry, by the name of the plugin, of the plugins that name any.
+func (r *Registry) Installs() map[string][]InstallRule {
+	return eachPlugin(r, func(p Profile) []InstallRule { return p.Installs })
+}
+
+// eachPlugin is the part of the profile of each plugin of the registry that part
+// answers, by the name of the plugin, of the plugins that have any.
+func eachPlugin[T any](r *Registry, part func(Profile) []T) map[string][]T {
 	if r == nil {
 		return nil
 	}
@@ -101,13 +114,13 @@ func (r *Registry) Commands() map[string][]string {
 		plugins[name] = true
 	}
 	r.mu.RUnlock()
-	commands := map[string][]string{}
+	found := map[string][]T{}
 	for name := range plugins {
-		if resolution := r.Resolve(name, "", nil); len(resolution.Profile.Commands) > 0 {
-			commands[name] = slices.Clone(resolution.Profile.Commands)
+		if values := part(r.Resolve(name, "", nil).Profile); len(values) > 0 {
+			found[name] = slices.Clone(values)
 		}
 	}
-	return commands
+	return found
 }
 
 // Resolution is what the registry knows about a plugin.

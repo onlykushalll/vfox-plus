@@ -107,5 +107,193 @@
   ],
   "commands": [
     "dart"
+  ],
+  "installs": [
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "flutter",
+      "path": "~/flutter/bin/cache/dart-sdk",
+      "program": "bin/dart",
+      "version": {
+        "file": "version",
+        "pattern": "^(?P<version>[0-9][0-9A-Za-z.+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "flutter",
+      "path": "/opt/flutter/bin/cache/dart-sdk",
+      "program": "bin/dart",
+      "version": {
+        "file": "version",
+        "pattern": "^(?P<version>[0-9][0-9A-Za-z.+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "manual",
+      "path": "~/dart-sdk",
+      "program": "bin/dart",
+      "version": {
+        "file": "version",
+        "pattern": "^(?P<version>[0-9][0-9A-Za-z.+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "apt",
+      "path": "/usr/lib/dart",
+      "program": "bin/dart",
+      "version": {
+        "file": "version",
+        "pattern": "^(?P<version>[0-9][0-9A-Za-z.+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/opt/homebrew/opt/dart",
+      "home": "libexec",
+      "program": "bin/dart",
+      "version": {
+        "file": "version",
+        "pattern": "^(?P<version>[0-9][0-9A-Za-z.+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/usr/local/opt/dart",
+      "home": "libexec",
+      "program": "bin/dart",
+      "version": {
+        "file": "version",
+        "pattern": "^(?P<version>[0-9][0-9A-Za-z.+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "homebrew",
+      "path": "/home/linuxbrew/.linuxbrew/opt/dart",
+      "home": "libexec",
+      "program": "bin/dart",
+      "version": {
+        "file": "version",
+        "pattern": "^(?P<version>[0-9][0-9A-Za-z.+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "asdf",
+      "path": "${ASDF_DATA_DIR:-~/.asdf}/installs/dart/*",
+      "home": [
+        ".",
+        "dart-sdk"
+      ],
+      "program": "bin/dart",
+      "version": {
+        "file": "version",
+        "pattern": "^(?P<version>[0-9][0-9A-Za-z.+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-~/.local/share/mise}/installs/dart/*",
+      "home": [
+        ".",
+        "dart-sdk"
+      ],
+      "program": "bin/dart",
+      "version": {
+        "file": "version",
+        "pattern": "^(?P<version>[0-9][0-9A-Za-z.+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-${LOCALAPPDATA}/mise}/installs/dart/*",
+      "home": [
+        ".",
+        "dart-sdk"
+      ],
+      "program": "bin/dart.exe",
+      "version": {
+        "file": "version",
+        "pattern": "^(?P<version>[0-9][0-9A-Za-z.+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "flutter",
+      "path": "C:/src/flutter/bin/cache/dart-sdk",
+      "program": "bin/dart.exe",
+      "version": {
+        "file": "version",
+        "pattern": "^(?P<version>[0-9][0-9A-Za-z.+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "chocolatey",
+      "path": "C:/tools/dart-sdk",
+      "program": "bin/dart.exe",
+      "version": {
+        "file": "version",
+        "pattern": "^(?P<version>[0-9][0-9A-Za-z.+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "scoop",
+      "path": "${SCOOP:-~/scoop}/apps/dart-sdk/*",
+      "program": "bin/dart.exe",
+      "version": {
+        "file": "version",
+        "pattern": "^(?P<version>[0-9][0-9A-Za-z.+-]*)"
+      }
+    }
   ]
 }

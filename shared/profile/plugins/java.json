@@ -774,5 +774,352 @@
   "commands": [
     "java",
     "javac"
+  ],
+  "installs": [
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "sdkman",
+      "path": "${SDKMAN_DIR:-~/.sdkman}/candidates/java/*",
+      "program": "bin/java"
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "asdf",
+      "path": "${ASDF_DATA_DIR:-~/.asdf}/installs/java/*",
+      "home": [
+        ".",
+        "Contents/Home"
+      ],
+      "program": "bin/java",
+      "version": {
+        "file": "release",
+        "pattern": "(?m)^JAVA_VERSION=\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-~/.local/share/mise}/installs/java/*",
+      "home": [
+        ".",
+        "Contents/Home"
+      ],
+      "program": "bin/java",
+      "version": {
+        "file": "release",
+        "pattern": "(?m)^JAVA_VERSION=\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-${LOCALAPPDATA}/mise}/installs/java/*",
+      "home": [
+        ".",
+        "Contents/Home"
+      ],
+      "program": "bin/java.exe",
+      "version": {
+        "file": "release",
+        "pattern": "(?m)^JAVA_VERSION=\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "jabba",
+      "path": "${JABBA_HOME:-~/.jabba}/jdk/*",
+      "home": [
+        ".",
+        "Contents/Home"
+      ],
+      "program": "bin/java",
+      "version": {
+        "file": "release",
+        "pattern": "(?m)^JAVA_VERSION=\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "gradle",
+      "path": "${GRADLE_USER_HOME:-~/.gradle}/jdks/*",
+      "home": [
+        ".",
+        "Contents/Home"
+      ],
+      "program": "bin/java",
+      "version": {
+        "file": "release",
+        "pattern": "(?m)^JAVA_VERSION=\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "intellij",
+      "path": "~/.jdks/*",
+      "program": "bin/java",
+      "version": {
+        "file": "release",
+        "pattern": "(?m)^JAVA_VERSION=\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "intellij",
+      "path": "~/Library/Java/JavaVirtualMachines/*",
+      "home": "Contents/Home",
+      "program": "bin/java",
+      "version": {
+        "file": "release",
+        "pattern": "(?m)^JAVA_VERSION=\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/opt/homebrew/opt/openjdk*",
+      "home": [
+        "libexec/openjdk.jdk/Contents/Home",
+        "libexec"
+      ],
+      "program": "bin/java",
+      "version": {
+        "file": "release",
+        "pattern": "(?m)^JAVA_VERSION=\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/usr/local/opt/openjdk*",
+      "home": [
+        "libexec/openjdk.jdk/Contents/Home",
+        "libexec"
+      ],
+      "program": "bin/java",
+      "version": {
+        "file": "release",
+        "pattern": "(?m)^JAVA_VERSION=\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "homebrew",
+      "path": "/home/linuxbrew/.linuxbrew/opt/openjdk*",
+      "home": [
+        "libexec/openjdk.jdk/Contents/Home",
+        "libexec"
+      ],
+      "program": "bin/java",
+      "version": {
+        "file": "release",
+        "pattern": "(?m)^JAVA_VERSION=\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "system",
+      "path": "/usr/lib/jvm/*",
+      "program": "bin/java",
+      "version": {
+        "file": "release",
+        "pattern": "(?m)^JAVA_VERSION=\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "system",
+      "path": "/usr/lib64/jvm/*",
+      "program": "bin/java",
+      "version": {
+        "file": "release",
+        "pattern": "(?m)^JAVA_VERSION=\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "system",
+      "path": "/usr/java/*",
+      "program": "bin/java",
+      "version": {
+        "file": "release",
+        "pattern": "(?m)^JAVA_VERSION=\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "manual",
+      "path": "/opt/java/*",
+      "program": "bin/java",
+      "version": {
+        "file": "release",
+        "pattern": "(?m)^JAVA_VERSION=\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "installer",
+      "path": "/Library/Java/JavaVirtualMachines/*",
+      "home": "Contents/Home",
+      "program": "bin/java",
+      "version": {
+        "file": "release",
+        "pattern": "(?m)^JAVA_VERSION=\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "intellij",
+      "path": "~/.jdks/*",
+      "program": "bin/java.exe",
+      "version": {
+        "file": "release",
+        "pattern": "(?m)^JAVA_VERSION=\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "gradle",
+      "path": "${GRADLE_USER_HOME:-~/.gradle}/jdks/*",
+      "program": "bin/java.exe",
+      "version": {
+        "file": "release",
+        "pattern": "(?m)^JAVA_VERSION=\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "installer",
+      "path": "${ProgramFiles}/Java/*",
+      "program": "bin/java.exe",
+      "version": {
+        "file": "release",
+        "pattern": "(?m)^JAVA_VERSION=\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "installer",
+      "path": "${ProgramFiles}/Eclipse Adoptium/*",
+      "program": "bin/java.exe",
+      "version": {
+        "file": "release",
+        "pattern": "(?m)^JAVA_VERSION=\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "installer",
+      "path": "${ProgramFiles}/Microsoft/jdk-*",
+      "program": "bin/java.exe",
+      "version": {
+        "file": "release",
+        "pattern": "(?m)^JAVA_VERSION=\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "installer",
+      "path": "${ProgramFiles}/Amazon Corretto/*",
+      "program": "bin/java.exe",
+      "version": {
+        "file": "release",
+        "pattern": "(?m)^JAVA_VERSION=\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "installer",
+      "path": "${ProgramFiles}/Zulu/*",
+      "program": "bin/java.exe",
+      "version": {
+        "file": "release",
+        "pattern": "(?m)^JAVA_VERSION=\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "installer",
+      "path": "${ProgramFiles}/BellSoft/*",
+      "program": "bin/java.exe",
+      "version": {
+        "file": "release",
+        "pattern": "(?m)^JAVA_VERSION=\"(?P<version>[^\"]+)\""
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "scoop",
+      "path": "${SCOOP:-~/scoop}/apps/*jdk*/*",
+      "program": "bin/java.exe",
+      "version": {
+        "file": "release",
+        "pattern": "(?m)^JAVA_VERSION=\"(?P<version>[^\"]+)\""
+      }
+    }
   ]
 }

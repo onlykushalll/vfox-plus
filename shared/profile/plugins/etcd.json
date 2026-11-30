@@ -119,5 +119,122 @@
   ],
   "commands": [
     "etcd"
+  ],
+  "installs": [
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "manual",
+      "path": "/opt/etcd*",
+      "home": [
+        ".",
+        "bin"
+      ],
+      "program": "etcd",
+      "version": {
+        "pattern": "etcd-v?(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "apt",
+      "path": "/usr",
+      "program": "bin/etcd",
+      "version": {
+        "package": "etcd-server"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/opt/homebrew/Cellar/etcd/*",
+      "home": "bin",
+      "program": "etcd",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/usr/local/Cellar/etcd/*",
+      "home": "bin",
+      "program": "etcd",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "homebrew",
+      "path": "/home/linuxbrew/.linuxbrew/Cellar/etcd/*",
+      "home": "bin",
+      "program": "etcd",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "asdf",
+      "path": "${ASDF_DATA_DIR:-~/.asdf}/installs/etcd/*",
+      "home": [
+        ".",
+        "bin"
+      ],
+      "program": "etcd"
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-~/.local/share/mise}/installs/etcd/*",
+      "home": [
+        ".",
+        "bin"
+      ],
+      "program": "etcd"
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-${LOCALAPPDATA}/mise}/installs/etcd/*",
+      "home": [
+        ".",
+        "bin"
+      ],
+      "program": "etcd.exe"
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "scoop",
+      "path": "${SCOOP:-~/scoop}/apps/etcd/*",
+      "program": "etcd.exe"
+    }
   ]
 }

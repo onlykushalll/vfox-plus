@@ -82,5 +82,90 @@
   ],
   "commands": [
     "zig"
+  ],
+  "installs": [
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "zvm",
+      "path": "${ZVM_PATH:-~/.zvm}/*",
+      "program": "zig"
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "zigup",
+      "path": "${XDG_DATA_HOME:-~/.local/share}/zigup/*",
+      "home": "files",
+      "program": "zig"
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "asdf",
+      "path": "${ASDF_DATA_DIR:-~/.asdf}/installs/zig/*",
+      "program": "zig"
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-~/.local/share/mise}/installs/zig/*",
+      "program": "zig"
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-${LOCALAPPDATA}/mise}/installs/zig/*",
+      "program": "zig.exe"
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "manual",
+      "path": "/opt/zig*",
+      "program": "zig",
+      "version": {
+        "pattern": "(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+[0-9A-Za-z.+-]*)$"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "zvm",
+      "path": "~/.zvm/*",
+      "program": "zig.exe"
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "scoop",
+      "path": "${SCOOP:-~/scoop}/apps/zig/*",
+      "program": "zig.exe"
+    }
   ]
 }

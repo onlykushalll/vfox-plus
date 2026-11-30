@@ -37,6 +37,7 @@ const (
 	SectionTips
 	SectionDocs
 	SectionCommands
+	SectionInstalls
 )
 
 // Has reports whether every section of other is in the set.
@@ -106,6 +107,7 @@ type Document struct {
 	tips           []conditional[Text]
 	docs           []conditional[Link]
 	commands       []string
+	installs       []conditional[InstallRule]
 }
 
 // Sections are the sections that the document carries.
@@ -154,6 +156,9 @@ func Merge(documents ...Document) Document {
 		if missing&SectionCommands != 0 {
 			merged.commands = d.commands
 		}
+		if missing&SectionInstalls != 0 {
+			merged.installs = d.installs
+		}
 		merged.sections |= missing
 	}
 	return merged
@@ -174,6 +179,7 @@ func (d Document) Resolve(platform Platform) Profile {
 		Tips:           selected(d.tips, platform, func(Text) string { return "" }),
 		Docs:           selected(d.docs, platform, func(Link) string { return "" }),
 		Commands:       d.commands,
+		Installs:       selected(d.installs, platform, func(InstallRule) string { return "" }),
 	}
 	for _, variant := range d.search {
 		if variant.when.matches(platform) {

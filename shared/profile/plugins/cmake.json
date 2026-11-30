@@ -85,5 +85,152 @@
   ],
   "commands": [
     "cmake"
+  ],
+  "installs": [
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "apt",
+      "path": "/usr",
+      "program": "bin/cmake",
+      "version": {
+        "package": "cmake"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "manual",
+      "path": "/opt/cmake*",
+      "program": "bin/cmake",
+      "version": {
+        "names": "share/cmake-*",
+        "pattern": "^cmake-(?P<version>[0-9]+\\.[0-9]+)$"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "kitware",
+      "path": "/Applications/CMake.app/Contents",
+      "program": "bin/cmake",
+      "version": {
+        "names": "share/cmake-*",
+        "pattern": "^cmake-(?P<version>[0-9]+\\.[0-9]+)$"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "asdf",
+      "path": "${ASDF_DATA_DIR:-~/.asdf}/installs/cmake/*",
+      "home": [
+        ".",
+        "CMake.app/Contents"
+      ],
+      "program": "bin/cmake",
+      "version": {
+        "names": "share/cmake-*",
+        "pattern": "^cmake-(?P<version>[0-9]+\\.[0-9]+)$"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-~/.local/share/mise}/installs/cmake/*",
+      "home": [
+        ".",
+        "CMake.app/Contents"
+      ],
+      "program": "bin/cmake",
+      "version": {
+        "names": "share/cmake-*",
+        "pattern": "^cmake-(?P<version>[0-9]+\\.[0-9]+)$"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-${LOCALAPPDATA}/mise}/installs/cmake/*",
+      "home": [
+        ".",
+        "CMake.app/Contents"
+      ],
+      "program": "bin/cmake.exe",
+      "version": {
+        "names": "share/cmake-*",
+        "pattern": "^cmake-(?P<version>[0-9]+\\.[0-9]+)$"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/opt/homebrew/Cellar/cmake/*",
+      "program": "bin/cmake",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/usr/local/Cellar/cmake/*",
+      "program": "bin/cmake",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "homebrew",
+      "path": "/home/linuxbrew/.linuxbrew/Cellar/cmake/*",
+      "program": "bin/cmake",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "kitware",
+      "path": "${ProgramFiles}/CMake",
+      "program": "bin/cmake.exe",
+      "version": {
+        "names": "share/cmake-*",
+        "pattern": "^cmake-(?P<version>[0-9]+\\.[0-9]+)$"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "scoop",
+      "path": "${SCOOP:-~/scoop}/apps/cmake/*",
+      "program": "bin/cmake.exe"
+    }
   ]
 }

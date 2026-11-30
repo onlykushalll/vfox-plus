@@ -101,5 +101,161 @@
   ],
   "commands": [
     "elixir"
+  ],
+  "installs": [
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "asdf",
+      "path": "${ASDF_DATA_DIR:-~/.asdf}/installs/elixir/*",
+      "program": "bin/elixir"
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-~/.local/share/mise}/installs/elixir/*",
+      "program": "bin/elixir"
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-${LOCALAPPDATA}/mise}/installs/elixir/*",
+      "program": "bin/elixir.bat"
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "elixir-install",
+      "path": "~/.elixir-install/installs/elixir/*",
+      "program": "bin/elixir"
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "kiex",
+      "path": "~/.kiex/elixirs/elixir-*",
+      "program": "bin/elixir",
+      "version": {
+        "pattern": "^elixir-(?P<version>[0-9][0-9A-Za-z.+-]*)$"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "system",
+      "path": "/usr/lib/elixir",
+      "program": "bin/elixir",
+      "version": {
+        "file": "VERSION",
+        "pattern": "^(?P<version>[0-9][0-9A-Za-z.+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "manual",
+      "path": "/usr/local/lib/elixir",
+      "program": "bin/elixir",
+      "version": {
+        "file": "VERSION",
+        "pattern": "^(?P<version>[0-9][0-9A-Za-z.+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/opt/homebrew/opt/elixir",
+      "home": [
+        "libexec",
+        "lib/elixir"
+      ],
+      "program": "bin/elixir",
+      "version": {
+        "file": "VERSION",
+        "pattern": "^(?P<version>[0-9][0-9A-Za-z.+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/usr/local/opt/elixir",
+      "home": [
+        "libexec",
+        "lib/elixir"
+      ],
+      "program": "bin/elixir",
+      "version": {
+        "file": "VERSION",
+        "pattern": "^(?P<version>[0-9][0-9A-Za-z.+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "homebrew",
+      "path": "/home/linuxbrew/.linuxbrew/opt/elixir",
+      "home": [
+        "libexec",
+        "lib/elixir"
+      ],
+      "program": "bin/elixir",
+      "version": {
+        "file": "VERSION",
+        "pattern": "^(?P<version>[0-9][0-9A-Za-z.+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "installer",
+      "path": "${ProgramFiles}/Elixir",
+      "program": "bin/elixir.bat",
+      "version": {
+        "file": "VERSION",
+        "pattern": "^(?P<version>[0-9][0-9A-Za-z.+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "scoop",
+      "path": "${SCOOP:-~/scoop}/apps/elixir/*",
+      "program": "bin/elixir.bat",
+      "version": {
+        "file": "VERSION",
+        "pattern": "^(?P<version>[0-9][0-9A-Za-z.+-]*)"
+      }
+    }
   ]
 }

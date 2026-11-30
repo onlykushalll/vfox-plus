@@ -78,5 +78,148 @@
   ],
   "commands": [
     "dotnet"
+  ],
+  "installs": [
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "dotnet-install",
+      "path": "${DOTNET_ROOT:-~/.dotnet}",
+      "program": "dotnet",
+      "version": {
+        "names": "shared/Microsoft.NETCore.App/*",
+        "pattern": "^(?P<version>[0-9][0-9.]*(-[0-9A-Za-z.]+)?)$"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "system",
+      "path": "/usr/share/dotnet",
+      "program": "dotnet",
+      "version": {
+        "names": "shared/Microsoft.NETCore.App/*",
+        "pattern": "^(?P<version>[0-9][0-9.]*(-[0-9A-Za-z.]+)?)$"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "system",
+      "path": "/usr/lib/dotnet",
+      "program": "dotnet",
+      "version": {
+        "names": "shared/Microsoft.NETCore.App/*",
+        "pattern": "^(?P<version>[0-9][0-9.]*(-[0-9A-Za-z.]+)?)$"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "system",
+      "path": "/usr/lib64/dotnet",
+      "program": "dotnet",
+      "version": {
+        "names": "shared/Microsoft.NETCore.App/*",
+        "pattern": "^(?P<version>[0-9][0-9.]*(-[0-9A-Za-z.]+)?)$"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "installer",
+      "path": "/usr/local/share/dotnet",
+      "program": "dotnet",
+      "version": {
+        "names": "shared/Microsoft.NETCore.App/*",
+        "pattern": "^(?P<version>[0-9][0-9.]*(-[0-9A-Za-z.]+)?)$"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/opt/homebrew/opt/dotnet*",
+      "home": "libexec",
+      "program": "dotnet",
+      "version": {
+        "names": "shared/Microsoft.NETCore.App/*",
+        "pattern": "^(?P<version>[0-9][0-9.]*(-[0-9A-Za-z.]+)?)$"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/usr/local/opt/dotnet*",
+      "home": "libexec",
+      "program": "dotnet",
+      "version": {
+        "names": "shared/Microsoft.NETCore.App/*",
+        "pattern": "^(?P<version>[0-9][0-9.]*(-[0-9A-Za-z.]+)?)$"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "homebrew",
+      "path": "/home/linuxbrew/.linuxbrew/opt/dotnet*",
+      "home": "libexec",
+      "program": "dotnet",
+      "version": {
+        "names": "shared/Microsoft.NETCore.App/*",
+        "pattern": "^(?P<version>[0-9][0-9.]*(-[0-9A-Za-z.]+)?)$"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-~/.local/share/mise}/installs/dotnet/*",
+      "program": "dotnet",
+      "version": {
+        "names": "shared/Microsoft.NETCore.App/*",
+        "pattern": "^(?P<version>[0-9][0-9.]*(-[0-9A-Za-z.]+)?)$"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "installer",
+      "path": "${ProgramFiles}/dotnet",
+      "program": "dotnet.exe",
+      "version": {
+        "names": "shared/Microsoft.NETCore.App/*",
+        "pattern": "^(?P<version>[0-9][0-9.]*(-[0-9A-Za-z.]+)?)$"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "dotnet-install",
+      "path": "${LOCALAPPDATA}/Microsoft/dotnet",
+      "program": "dotnet.exe",
+      "version": {
+        "names": "shared/Microsoft.NETCore.App/*",
+        "pattern": "^(?P<version>[0-9][0-9.]*(-[0-9A-Za-z.]+)?)$"
+      }
+    }
   ]
 }

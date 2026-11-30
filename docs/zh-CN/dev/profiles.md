@@ -68,12 +68,41 @@
 | `tips` | 首次安装前值得知道的事 |
 | `docs` | 文档：`{title, url}`，`url` 为 `https://` 地址，或按语言给出 |
 | `commands` | 插件的 SDK 带来的命令，如 `["java", "javac"]`：某个环境的 PATH 上有其中之一而插件未添加时，应用建议添加（[推荐](#推荐)）。每个都是不含目录、不含 Windows 扩展名的文件名，如 `python3` |
+| `installs` | 其他工具（如 nvm、SDKMAN!、Homebrew、apt）把插件的 SDK 装在哪里（[安装位置](#安装位置)） |
 
 ### 推荐
 
 除了已添加插件找到的 SDK（见[机器上的 SDK](vfox-cli-contract.md#机器上的-sdk)），界面还可以推荐尚未添加、但其
 `commands` 在环境 PATH 上的插件。查找只读文件系统，忽略 vfox 自己的文件，以及 Windows 和 macOS 上为未安装程序
 准备的占位程序。应用内置、在线目录或用户的档案里的插件都会被推荐；用其他名称添加的插件算作已添加。
+
+### 安装位置
+
+`installs` 写明插件的 SDK 在 vfox 之外装在哪里，界面据此列出这些安装并链接（见
+[机器上的 SDK](vfox-cli-contract.md#机器上的-sdk)）：
+
+```json
+"installs": [
+  {"source": "nvm", "path": "${NVM_DIR:-~/.nvm}/versions/node/*", "program": "bin/node", "when": {"os": ["linux", "darwin"]}},
+  {"source": "apt", "path": "/usr", "program": "bin/node", "version": {"package": "nodejs"}, "when": {"os": "linux"}},
+  {"source": "fnm", "path": "${FNM_DIR:-~/.local/share/fnm}/node-versions/*", "home": "installation", "program": "bin/node",
+   "when": {"os": ["linux", "darwin"]}},
+  {"source": "system", "path": "/usr/lib/jvm/*", "program": "bin/java",
+   "version": {"file": "release", "pattern": "JAVA_VERSION=\"(?<version>[^\"]+)\""}, "when": {"os": "linux"}}
+]
+```
+
+| 字段 | 内容 |
+| --- | --- |
+| `source` | 是什么装在这里，小写，如 `nvm`；界面认识常见来源的名称，`system`、`manual`、`installer` 按界面语言显示 |
+| `path` | 可能放着安装的目录，各段用 `/` 分隔：从 `~`（主目录）、`/`、Windows 盘符或变量 `${NAME}`、`${NAME:-默认值}` 开始。一段里可以用 `*` 匹配该段名称中的任意字符。任何一段都不能是 `..` |
+| `home` | 这类目录里可能作为安装根目录的子目录，相对路径；取第一个含有程序的。缺省时就是该目录本身 |
+| `program` | 根目录里的文件，至少要有其中一个才算数。Windows 上不带扩展名的名称也代表同名的 `.exe`、`.bat`、`.cmd` |
+| `version` | 版本写在哪里：`"name"`（默认：`path` 匹配到的目录名，数字前的 `v` 去掉）、`{"file": …, "pattern": …}`（根目录里的文件）、`{"names": …, "pattern": …}`（根目录里文件的文件名）、`{"package": …}`（系统软件包的已安装版本，取自 dpkg）或 `"none"` |
+
+`pattern` 是 Go 的正则表达式（RE2），带分组 `version`，或分组 `major`、`minor`、`patch`（用点号连接）；只写
+`{"pattern": …}` 时读目录名。版本须含数字且是 vfox 接受的名称；读不出版本的目录不算，因此 `current`
+之类的链接会被略过。应用只读取这些目录和文件，不运行任何程序，并略过 vfox 自己安装的内容。
 
 ### 变量
 

@@ -118,5 +118,185 @@
   ],
   "commands": [
     "erl"
+  ],
+  "installs": [
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "system",
+      "path": "/usr/lib/erlang",
+      "program": "bin/erl",
+      "version": {
+        "file": "releases/*/OTP_VERSION",
+        "pattern": "^(?P<version>[0-9][0-9.]*)"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "manual",
+      "path": "/usr/local/lib/erlang",
+      "program": "bin/erl",
+      "version": {
+        "file": "releases/*/OTP_VERSION",
+        "pattern": "^(?P<version>[0-9][0-9.]*)"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "manual",
+      "path": "/opt/erlang/*",
+      "home": [
+        ".",
+        "lib/erlang"
+      ],
+      "program": "bin/erl",
+      "version": {
+        "file": "releases/*/OTP_VERSION",
+        "pattern": "^(?P<version>[0-9][0-9.]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/opt/homebrew/opt/erlang*",
+      "home": "lib/erlang",
+      "program": "bin/erl",
+      "version": {
+        "file": "releases/*/OTP_VERSION",
+        "pattern": "^(?P<version>[0-9][0-9.]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/usr/local/opt/erlang*",
+      "home": "lib/erlang",
+      "program": "bin/erl",
+      "version": {
+        "file": "releases/*/OTP_VERSION",
+        "pattern": "^(?P<version>[0-9][0-9.]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "homebrew",
+      "path": "/home/linuxbrew/.linuxbrew/opt/erlang*",
+      "home": "lib/erlang",
+      "program": "bin/erl",
+      "version": {
+        "file": "releases/*/OTP_VERSION",
+        "pattern": "^(?P<version>[0-9][0-9.]*)"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "elixir-install",
+      "path": "~/.elixir-install/installs/otp/*",
+      "home": [
+        ".",
+        "lib/erlang"
+      ],
+      "program": "bin/erl",
+      "version": {
+        "file": "releases/*/OTP_VERSION",
+        "pattern": "^(?P<version>[0-9][0-9.]*)"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "asdf",
+      "path": "${ASDF_DATA_DIR:-~/.asdf}/installs/erlang/*",
+      "home": [
+        ".",
+        "lib/erlang"
+      ],
+      "program": "bin/erl",
+      "version": {
+        "file": "releases/*/OTP_VERSION",
+        "pattern": "^(?P<version>[0-9][0-9.]*)"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-~/.local/share/mise}/installs/erlang/*",
+      "home": [
+        ".",
+        "lib/erlang"
+      ],
+      "program": "bin/erl",
+      "version": {
+        "file": "releases/*/OTP_VERSION",
+        "pattern": "^(?P<version>[0-9][0-9.]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "installer",
+      "path": "${ProgramFiles}/Erlang OTP",
+      "program": "bin/erl.exe",
+      "version": {
+        "file": "releases/*/OTP_VERSION",
+        "pattern": "^(?P<version>[0-9][0-9.]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "installer",
+      "path": "${ProgramFiles}/erl*",
+      "program": "bin/erl.exe",
+      "version": {
+        "file": "releases/*/OTP_VERSION",
+        "pattern": "^(?P<version>[0-9][0-9.]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "scoop",
+      "path": "${SCOOP:-~/scoop}/apps/erlang/*",
+      "program": "bin/erl.exe",
+      "version": {
+        "file": "releases/*/OTP_VERSION",
+        "pattern": "^(?P<version>[0-9][0-9.]*)"
+      }
+    }
   ]
 }

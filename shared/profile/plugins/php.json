@@ -245,5 +245,160 @@
   ],
   "commands": [
     "php"
+  ],
+  "installs": [
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/opt/homebrew/Cellar/php/*",
+      "program": "bin/php",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/usr/local/Cellar/php/*",
+      "program": "bin/php",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "homebrew",
+      "path": "/home/linuxbrew/.linuxbrew/Cellar/php/*",
+      "program": "bin/php",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/opt/homebrew/Cellar/php@*/*",
+      "program": "bin/php",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/usr/local/Cellar/php@*/*",
+      "program": "bin/php",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "homebrew",
+      "path": "/home/linuxbrew/.linuxbrew/Cellar/php@*/*",
+      "program": "bin/php",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "apt",
+      "path": "/usr",
+      "program": "bin/php",
+      "version": {
+        "names": "bin/php*.*",
+        "pattern": "^php(?P<version>[0-9]+\\.[0-9]+)$"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "phpbrew",
+      "path": "${PHPBREW_ROOT:-~/.phpbrew}/php/php-*",
+      "program": "bin/php",
+      "version": {
+        "pattern": "^php-(?P<version>[0-9][0-9A-Za-z.]*)$"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "phpenv",
+      "path": "${PHPENV_ROOT:-~/.phpenv}/versions/*",
+      "program": "bin/php"
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "asdf",
+      "path": "${ASDF_DATA_DIR:-~/.asdf}/installs/php/*",
+      "program": "bin/php"
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-~/.local/share/mise}/installs/php/*",
+      "program": "bin/php"
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "xampp",
+      "path": "C:/xampp/php",
+      "program": "php.exe",
+      "version": "none"
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "laragon",
+      "path": "C:/laragon/bin/php/php-*",
+      "program": "php.exe",
+      "version": {
+        "pattern": "^php-(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "scoop",
+      "path": "${SCOOP:-~/scoop}/apps/php*/*",
+      "program": "php.exe"
+    }
   ]
 }

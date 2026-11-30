@@ -137,6 +137,12 @@
       "maxItems": 20,
       "uniqueItems": true,
       "items": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$" }
+    },
+    "installs": {
+      "description": "Where the SDK is installed besides vfox, such as by a version manager or the package manager of the system: vfox plus looks there, running nothing, and offers to link what it finds.",
+      "type": "array",
+      "maxItems": 100,
+      "items": { "$ref": "#/$defs/install" }
     }
   },
   "additionalProperties": false,
@@ -212,6 +218,52 @@
       "required": ["label", "default", "choices"],
       "additionalProperties": false
     },
+    "install": {
+      "type": "object",
+      "properties": {
+        "when": { "$ref": "#/$defs/when" },
+        "source": { "description": "What installs there, such as nvm or apt.", "type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$" },
+        "path": {
+          "description": "The folders that may hold an install, with / between their parts: from ~, /, a drive of Windows or a variable (${NAME} or ${NAME:-default}); a part may hold *.",
+          "type": "string",
+          "maxLength": 512,
+          "pattern": "^(/|~/|[A-Za-z]:/|\\$\\{[A-Za-z_][A-Za-z0-9_]*(\\(x86\\))?[}:])[^\\\\?\\[\\]|]*$"
+        },
+        "home": {
+          "description": "The folders of an install that may be its home, relative to it; the first with a program is. Without it, the folder itself.",
+          "oneOf": [
+            { "$ref": "#/$defs/relative" },
+            { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/relative" } }
+          ]
+        },
+        "program": {
+          "description": "Files of the home of an install, relative to it, one of which it takes to count.",
+          "oneOf": [
+            { "$ref": "#/$defs/relative" },
+            { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "#/$defs/relative" } }
+          ]
+        },
+        "version": {
+          "description": "Where the version shows: the name of the folder (the default), a file of the home, names of its files, a package of the system, or nothing.",
+          "oneOf": [
+            { "enum": ["name", "none"] },
+            {
+              "type": "object",
+              "properties": {
+                "file": { "$ref": "#/$defs/relative" },
+                "names": { "$ref": "#/$defs/relative" },
+                "package": { "type": "string", "pattern": "^[a-z0-9][a-z0-9+.-]{0,127}$" },
+                "pattern": { "$ref": "#/$defs/pattern" }
+              },
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": ["source", "path", "program"],
+      "additionalProperties": false
+    },
+    "relative": { "type": "string", "minLength": 1, "maxLength": 256, "pattern": "^[^/~$:\\\\?\\[\\]|][^$:\\\\?\\[\\]|]*$" },
     "variable": {
       "type": "object",
       "properties": {

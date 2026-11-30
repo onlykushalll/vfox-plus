@@ -281,5 +281,263 @@
   "commands": [
     "python3",
     "python"
+  ],
+  "installs": [
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "pyenv",
+      "path": "${PYENV_ROOT:-~/.pyenv}/versions/*",
+      "program": "bin/python3",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9A-Za-z.+-]*)$"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "uv",
+      "path": "${UV_PYTHON_INSTALL_DIR:-~/.local/share/uv/python}/cpython-*",
+      "program": "bin/python3",
+      "version": {
+        "pattern": "^cpython-(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+[0-9A-Za-z.]*)"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "conda",
+      "path": "~/miniconda3",
+      "program": "bin/python",
+      "version": {
+        "names": "conda-meta/python-*.json",
+        "pattern": "^python-(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)-"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "conda",
+      "path": "~/anaconda3",
+      "program": "bin/python",
+      "version": {
+        "names": "conda-meta/python-*.json",
+        "pattern": "^python-(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)-"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "conda",
+      "path": "~/miniforge3",
+      "program": "bin/python",
+      "version": {
+        "names": "conda-meta/python-*.json",
+        "pattern": "^python-(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)-"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "conda",
+      "path": "/opt/conda",
+      "program": "bin/python",
+      "version": {
+        "names": "conda-meta/python-*.json",
+        "pattern": "^python-(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)-"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "asdf",
+      "path": "${ASDF_DATA_DIR:-~/.asdf}/installs/python/*",
+      "program": "bin/python3",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9A-Za-z.+-]*)$"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-~/.local/share/mise}/installs/python/*",
+      "program": "bin/python3",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9A-Za-z.+-]*)$"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/opt/homebrew/Cellar/python@*/*",
+      "program": "bin/python3",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "homebrew",
+      "path": "/usr/local/Cellar/python@*/*",
+      "program": "bin/python3",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "homebrew",
+      "path": "/home/linuxbrew/.linuxbrew/Cellar/python@*/*",
+      "program": "bin/python3",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "python-org",
+      "path": "/Library/Frameworks/Python.framework/Versions/3.*",
+      "program": "bin/python3"
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "apt",
+      "path": "/usr",
+      "program": "bin/python3",
+      "version": {
+        "package": "python3"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "pyenv",
+      "path": "${PYENV_ROOT:-~/.pyenv/pyenv-win}/versions/*",
+      "program": "python.exe",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9A-Za-z.+-]*)$"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "uv",
+      "path": "${UV_PYTHON_INSTALL_DIR:-${APPDATA}/uv/python}/cpython-*",
+      "program": "python.exe",
+      "version": {
+        "pattern": "^cpython-(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+[0-9A-Za-z.]*)"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "conda",
+      "path": "~/miniconda3",
+      "program": "python.exe",
+      "version": {
+        "names": "conda-meta/python-*.json",
+        "pattern": "^python-(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)-"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "conda",
+      "path": "~/anaconda3",
+      "program": "python.exe",
+      "version": {
+        "names": "conda-meta/python-*.json",
+        "pattern": "^python-(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)-"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "conda",
+      "path": "~/miniforge3",
+      "program": "python.exe",
+      "version": {
+        "names": "conda-meta/python-*.json",
+        "pattern": "^python-(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)-"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "python-org",
+      "path": "${LOCALAPPDATA}/Programs/Python/Python*",
+      "program": "python.exe",
+      "version": {
+        "pattern": "^Python(?P<major>[0-9])(?P<minor>[0-9]+)"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "python-org",
+      "path": "${ProgramFiles}/Python*",
+      "program": "python.exe",
+      "version": {
+        "pattern": "^Python(?P<major>[0-9])(?P<minor>[0-9]+)"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "scoop",
+      "path": "${SCOOP:-~/scoop}/apps/python*/*",
+      "program": "python.exe"
+    }
   ]
 }
