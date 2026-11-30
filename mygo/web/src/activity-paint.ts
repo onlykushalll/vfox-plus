@@ -21,7 +21,7 @@
 import { clamp01, CONFETTI, elapsed, seeded, type ActivityFrame } from "./activity-model";
 import type { Point, Size } from "./camera";
 import { alpha, avatarColors, css, mix, type Color } from "./color";
-import { initial, shorten } from "./dom";
+import { initial, initialScale, shorten } from "./dom";
 import type { Painter, Rect } from "./paint";
 import { STATION } from "./scene";
 import { SHAPE, shapeOf } from "./shapes";
@@ -152,7 +152,7 @@ export class Painting<F extends ActivityFrame = ActivityFrame> {
     if (size < 1 || opacity < 0.02) return;
     const { background, foreground } = avatarColors(this.p.cs, sdk);
     this.p.shape(this.p.res.outline(shapeOf(sdk)), at.x, at.y, size, turned, alpha(background, opacity));
-    this.p.label(initial(sdk), at.x, at.y, size * 0.45, 800, alpha(foreground, opacity));
+    this.p.label(initial(sdk), at.x, at.y, size * (initialScale(sdk) + 0.03), 800, alpha(foreground, opacity));
   }
 
   /** The seconds since the parcel reached its stage, and a long time where it did before the picture was drawn. */

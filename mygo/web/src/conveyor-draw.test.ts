@@ -87,8 +87,8 @@ describe("the drawing of the conveyor", () => {
     const resolving = draw(stages[1][1], { after: 3000 }).texts;
     for (const text of ["Resolve", "Download", "Verify", "Unpack", "Versions", "java 21-tem", "3 waiting"]) expect(resolving).toContain(text);
     // The initials of the parcels that wait, two of them.
-    expect(resolving.filter((text) => text === "N")).toHaveLength(1);
-    expect(resolving.filter((text) => text === "G")).toHaveLength(1);
+    expect(resolving.filter((text) => text === "Js")).toHaveLength(1);
+    expect(resolving.filter((text) => text === "Go")).toHaveLength(1);
     expect(resolving).not.toContain("R-ruby");
   });
 

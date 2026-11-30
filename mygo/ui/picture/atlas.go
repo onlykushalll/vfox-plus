@@ -859,7 +859,7 @@ func (a *atlas) shape(p *ui.Painter, cs *kit.Palette, n scene.Node, at point, ru
 		}
 		p.Shadow(square(at, size*0.8), size*0.4, 0, 2, 6, 0, tint(black.Alpha(0.14)))
 		shapeAt(p, kit.DecorativeShape(n.Sdk).Cubics, at.x, at.y, size, 0, tint(background))
-		label(p, kit.Initial(n.Sdk), at.x, at.y, size*0.42, 800, tint(foreground))
+		label(p, kit.Initial(n.Sdk), at.x, at.y, size*kit.InitialScale(n.Sdk), 800, tint(foreground))
 	}
 	if a.ring == n.ID {
 		p.Stroke(square(at, size*1.45), cs.Secondary, size*0.5, 3)

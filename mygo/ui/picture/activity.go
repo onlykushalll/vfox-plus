@@ -411,7 +411,7 @@ func (s *painting) avatar(sdk string, c point, size float32, turned float64, alp
 	}
 	background, foreground := kit.AvatarColors(s.cs, sdk)
 	shapeAt(s.p, kit.DecorativeShape(sdk).Cubics, c.x, c.y, size, turned, background.Alpha(alpha))
-	label(s.p, kit.Initial(sdk), c.x, c.y, size*0.45, 800, foreground.Alpha(alpha))
+	label(s.p, kit.Initial(sdk), c.x, c.y, size*(kit.InitialScale(sdk)+0.03), 800, foreground.Alpha(alpha))
 }
 
 // since is the time in seconds since the parcel reached its stage, and a long

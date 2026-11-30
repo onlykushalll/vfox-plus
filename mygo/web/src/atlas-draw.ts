@@ -36,7 +36,7 @@ import {
 } from "./atlas-model";
 import type { Point, Size } from "./camera";
 import { alpha, avatarColors, BLACK, css, mix, type Color } from "./color";
-import { initial, shorten, stableHash } from "./dom";
+import { initial, initialScale, shorten, stableHash } from "./dom";
 import { CORNER, type Painter, type Rect } from "./paint";
 import { see, shore, type Water as RiverWater } from "./river";
 import { banks, cracks, current, pool, ribbon, riverHues, toward, wavefront, type Hues } from "./river-draw";
@@ -303,7 +303,7 @@ class AtlasScene {
         if (node.state === "missing") [background, foreground] = [cs.errorContainer, cs.onErrorContainer];
         shadow(size * 0.8, size * 0.4, 0.14);
         this.p.shape(this.p.res.outline(shapeOf(name)), at.x, at.y, size, 0, tint(background));
-        this.p.label(initial(name), at.x, at.y, size * 0.42, 800, tint(foreground));
+        this.p.label(initial(name), at.x, at.y, size * initialScale(name), 800, tint(foreground));
       }
     }
     if (this.f.ring === node.id) this.p.stroke(square(at, size * 1.45), cs.secondary, size * 0.5, 3);

@@ -317,7 +317,7 @@ func (s *conveyorPainter) queue() {
 		at := cam.at(queueX, y+box.h/2, -box.d/2)
 		size := cam.scale * 0.36
 		shapeAt(p, kit.DecorativeShape(parcel.Sdk).Cubics, at.x, at.y, size, 0, background)
-		label(p, kit.Initial(parcel.Sdk), at.x, at.y, size*0.45, 800, foreground)
+		label(p, kit.Initial(parcel.Sdk), at.x, at.y, size*(kit.InitialScale(parcel.Sdk)+0.03), 800, foreground)
 	}
 	if len(waiting) > 0 && f.spec.Queued != nil {
 		at := cam.at(queueX, 0.6+0.62*float64(min(len(waiting), 2)), 0)
@@ -419,7 +419,7 @@ func (s *conveyorPainter) parcel() {
 		p.Fill(card, cs.Surface.Alpha(0.96), 12)
 		ax, ay := card.X+card.W/2, card.Y+card.H/2
 		shapeAt(p, kit.DecorativeShape(f.parcel.Sdk).Cubics, ax, ay, 48, 0, background)
-		label(p, kit.Initial(f.parcel.Sdk), ax, ay, 24, 800, foreground)
+		label(p, kit.Initial(f.parcel.Sdk), ax, ay, 48*(kit.InitialScale(f.parcel.Sdk)+0.08), 800, foreground)
 	})
 	if open {
 		// The lid turns up on its hinge at the back.

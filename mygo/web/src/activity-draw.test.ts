@@ -161,8 +161,8 @@ describe("what each mode writes", () => {
     expect(written("orbit", "cancelled")).toContain("Cancelled · java 21-tem");
     expect(written("orbit", "history")).toContain("2 waiting");
     // The initials of those that wait go round the ring, and that of the parcel is in its middle.
-    expect(written("orbit", "history").filter((t) => ["J", "N", "P"].includes(t)).sort()).toEqual(["J", "N", "P"]);
-    expect(written("orbit", "waiting")).not.toContain("J");
+    expect(written("orbit", "history").filter((t) => ["Js", "Jv", "Py"].includes(t)).sort()).toEqual(["Js", "Jv", "Py"]);
+    expect(written("orbit", "waiting")).not.toContain("Jv");
   });
 
   it("weaves a named row for each installation of the loom, where it is wide", () => {

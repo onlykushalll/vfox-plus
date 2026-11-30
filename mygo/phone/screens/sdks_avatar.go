@@ -15,8 +15,6 @@
 package screens
 
 import (
-	"unicode"
-
 	"github.com/egoist/mygo/ui"
 
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
@@ -51,15 +49,6 @@ func sdkShape(hash uint32) *shapes.Polygon {
 	return shapes.AvatarShapes[hash%uint32(len(shapes.AvatarShapes))] //nolint:gosec // G115: see the comment above.
 }
 
-// sdkInitial is the letter of an avatar: the first character of the name in upper
-// case, or "?" for a name that is empty.
-func sdkInitial(name string) string {
-	for _, c := range name {
-		return string(unicode.ToUpper(c))
-	}
-	return "?"
-}
-
 // sdkTonePair returns the background and the content colour of a tone. The primary
 // tone uses the palette's fixed primary colours, which are the web's primary-fixed
 // ones. The palette has no fixed secondary or tertiary colours, so those tones use
@@ -75,14 +64,15 @@ func sdkTonePair(cs *kit.Palette, tone int) (background, foreground ui.Color) {
 	return cs.PrimaryFixed, cs.OnPrimaryFixed
 }
 
-// sdkAvatar draws the avatar of a plugin: the initial of its name, on a shape and in
-// a colour that the name's hash picks, as the web interface draws it. The toolkit
-// attaches the shape to the view when it is built, so nothing needs to be kept.
+// sdkAvatar draws the avatar of a plugin: the letters of its name (kit.Initial), on a
+// shape and in a colour that the name's hash picks, as the web interface draws it.
+// The toolkit attaches the shape to the view when it is built, so nothing needs to be
+// kept.
 func sdkAvatar(k kit.Ctx, name string, size float32) {
 	hash := sdkNameHash(name)
 	background, foreground := sdkTonePair(k.Colors(), sdkTone(hash))
-	style := kit.Emph(kit.TitleMedium).WithSize(kit.ScaleSize(size * 0.42)).WithWeight(700)
-	letter := sdkInitial(name)
+	style := kit.Emph(kit.TitleMedium).WithSize(kit.ScaleSize(size * kit.InitialScale(name))).WithWeight(700)
+	letter := kit.Initial(name)
 	kit.Shape(k, sdkShape(hash), size, background, func() {
 		kit.Line(k, letter, style, foreground, kit.InitialText())
 	})

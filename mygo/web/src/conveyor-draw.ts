@@ -35,7 +35,7 @@ import {
   STATION_X,
   type ConveyorFrame,
 } from "./conveyor-model";
-import { initial } from "./dom";
+import { initial, initialScale } from "./dom";
 import * as morphs from "./morphs";
 import type { Painter } from "./paint";
 import type { Parcel } from "./scene";
@@ -194,7 +194,7 @@ class ConveyorScene {
       const at = this.at(QUEUE_X, y + h / 2, -d / 2);
       const size = this.camera.scale * 0.36;
       this.p.shape(this.p.res.outline(shapeOf(parcel.sdk)), at.x, at.y, size, 0, background);
-      this.p.label(initial(parcel.sdk), at.x, at.y, size * 0.45, 800, foreground);
+      this.p.label(initial(parcel.sdk), at.x, at.y, size * (initialScale(parcel.sdk) + 0.03), 800, foreground);
     });
     if (!waiting.length) return;
     const at = this.at(QUEUE_X, 0.6 + 0.62 * Math.min(waiting.length, 2), 0);
@@ -270,7 +270,7 @@ class ConveyorScene {
       const ax = card.x + card.w / 2;
       const ay = card.y + card.h / 2;
       this.p.shape(this.p.res.outline(shapeOf(parcel.sdk)), ax, ay, 48, 0, background);
-      this.p.label(initial(parcel.sdk), ax, ay, 24, 800, foreground);
+      this.p.label(initial(parcel.sdk), ax, ay, 48 * (initialScale(parcel.sdk) + 0.08), 800, foreground);
     });
     if (!open) return;
     // The lid turns up on its hinge at the back.

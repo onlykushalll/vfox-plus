@@ -831,8 +831,11 @@ func TestAvatarsAreStable(t *testing.T) {
 	if again := DecorativeShape("maven"); again != shape {
 		t.Error("a name always gets the same shape")
 	}
-	if initial("nodejs") != "N" || initial("") != "?" || initial("élan") != "É" {
-		t.Error("the initial is the first letter in upper case")
+	if Initial("nodejs") != "Js" || Initial("ruby") != "R" || Initial("") != "?" || Initial("élan") != "É" {
+		t.Error("the initial is the first letter in upper case, two letters for an official plugin")
+	}
+	if InitialScale("golang") >= InitialScale("ruby") {
+		t.Error("two letters are no smaller than one")
 	}
 }
 

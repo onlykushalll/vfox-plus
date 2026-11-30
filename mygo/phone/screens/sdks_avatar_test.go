@@ -38,21 +38,21 @@ type sdkAvatarCase struct {
 
 var sdkAvatarCases = []sdkAvatarCase{
 	{name: "go", hash: 3304, tone: 1, shape: 4, letter: "G"},
-	{name: "java", hash: 3254818, tone: 1, shape: 10, letter: "J"},
-	{name: "nodejs", hash: 3254797003, tone: 1, shape: 7, letter: "N"},
-	{name: "flutter", hash: 3534632988, tone: 0, shape: 0, letter: "F"},
-	{name: "dotnet", hash: 2968990644, tone: 0, shape: 0, letter: "D"},
-	{name: "kotlin", hash: 3169392897, tone: 0, shape: 9, letter: "K"},
-	{name: "cmake", hash: 94772433, tone: 0, shape: 9, letter: "C"},
-	{name: "maven", hash: 103670155, tone: 1, shape: 7, letter: "M"},
-	{name: "php", hash: 110968, tone: 1, shape: 4, letter: "P"},
-	{name: "dart", hash: 3075967, tone: 1, shape: 7, letter: "D"},
+	{name: "java", hash: 3254818, tone: 1, shape: 10, letter: "Jv"},
+	{name: "nodejs", hash: 3254797003, tone: 1, shape: 7, letter: "Js"},
+	{name: "flutter", hash: 3534632988, tone: 0, shape: 0, letter: "Fl"},
+	{name: "dotnet", hash: 2968990644, tone: 0, shape: 0, letter: ".N"},
+	{name: "kotlin", hash: 3169392897, tone: 0, shape: 9, letter: "Kt"},
+	{name: "cmake", hash: 94772433, tone: 0, shape: 9, letter: "Cm"},
+	{name: "maven", hash: 103670155, tone: 1, shape: 7, letter: "Mv"},
+	{name: "php", hash: 110968, tone: 1, shape: 4, letter: "Ph"},
+	{name: "dart", hash: 3075967, tone: 1, shape: 7, letter: "Da"},
 	{name: "Go", hash: 2312, tone: 2, shape: 8, letter: "G"},
 	{name: "ü", hash: 252, tone: 0, shape: 0, letter: "Ü"},
 	{name: "日本", hash: 835047, tone: 0, shape: 3, letter: "日"},
 	{name: "a", hash: 97, tone: 1, shape: 1, letter: "A"},
 	{name: "", hash: 0, tone: 0, shape: 0, letter: "?"},
-	{name: "zig", hash: 120600, tone: 0, shape: 0, letter: "Z"},
+	{name: "zig", hash: 120600, tone: 0, shape: 0, letter: "Zg"},
 	{name: "vfox-plus", hash: 2055927374, tone: 2, shape: 2, letter: "V"},
 	{name: "terraform-lint", hash: 638723932, tone: 1, shape: 4, letter: "T"},
 }
@@ -69,7 +69,7 @@ func TestSDKAvatarFollowsTheHashOfTheWeb(t *testing.T) {
 		if got := sdkShape(hash); got != shapes.AvatarShapes[c.shape] {
 			t.Errorf("shape of %q is not the web's av-%d", c.name, c.shape)
 		}
-		if letter := sdkInitial(c.name); letter != c.letter {
+		if letter := kit.Initial(c.name); letter != c.letter {
 			t.Errorf("letter of %q is %q, the web's is %q", c.name, letter, c.letter)
 		}
 	}

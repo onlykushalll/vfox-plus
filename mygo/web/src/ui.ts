@@ -29,7 +29,9 @@ export function icon(name: string, cls = "") {
 
 /** The avatar of a plugin. */
 export function avatar(name: string, large = false) {
-  return html`<span class=${avatarClass(name) + (large ? " lg" : "")} aria-hidden="true"><span>${initial(name)}</span></span>`;
+  const letters = initial(name);
+  const look = avatarClass(name) + (large ? " lg" : "") + (letters.length > 1 ? " two" : "");
+  return html`<span class=${look} aria-hidden="true"><span>${letters}</span></span>`;
 }
 
 /** The tile of a project: a folder on a square of the colour of its name. */

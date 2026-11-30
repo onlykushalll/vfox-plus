@@ -256,6 +256,9 @@ a.btn{text-decoration:none}
 .avatar:hover{transform:rotate(30deg)}
 .avatar:hover>span{transform:rotate(-30deg)}
 .avatar.lg{width:72px;height:72px;font-size:28px}
+/* two letters, of an official plugin, are smaller than one */
+.avatar.two{font-size:16px}
+.avatar.lg.two{font-size:22px}
 .av-p{background:var(--m3-primary-fixed-dim);color:var(--m3-on-primary-fixed)}
 .av-s{background:var(--m3-secondary);color:var(--m3-on-secondary)}
 .av-t{background:var(--m3-tertiary-container);color:var(--m3-on-tertiary-container)}
@@ -490,6 +493,7 @@ input.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font
 .pcard{justify-content:space-between}
 .pcard .lead{display:flex;align-items:center;gap:12px;min-width:0}
 .pcard .lead .avatar{width:40px;height:40px;font-size:16px}
+.pcard .lead .avatar.two{font-size:14px}
 .pcard .lead .names{min-width:0;display:flex;flex-direction:column}
 .pcard .lead .names b{font-weight:500}
 .pcard .lead .names .nameline{display:flex;align-items:center;gap:6px}

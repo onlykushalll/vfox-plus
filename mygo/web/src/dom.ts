@@ -37,9 +37,24 @@ export function avatarClass(name: string): string {
   return "avatar " + TONES[h % 3] + " av-" + (h % 12);
 }
 
-/** The initial that an avatar shows. */
+// The letters of the avatars of the official plugins of vfox, whose first letters are often the same, as on the desktop
+// (core.Monogram).
+const MONOGRAMS = new Map<string, string>(
+  Object.entries({
+    clang: "Cl", cmake: "Cm", dart: "Da", deno: "De", dotnet: ".N", elixir: "Ex", erlang: "Er", etcd: "Et", flutter: "Fl",
+    golang: "Go", gradle: "Gr", groovy: "Gv", java: "Jv", kotlin: "Kt", maven: "Mv", nodejs: "Js", php: "Ph", python: "Py",
+    scala: "Sc", zig: "Zg",
+  }),
+);
+
+/** What an avatar shows: two letters for an official plugin of vfox, otherwise the first character in upper case. */
 export function initial(name: string): string {
-  return (name || "?")[0].toUpperCase();
+  return MONOGRAMS.get(name.toLowerCase()) ?? (Array.from(name || "?")[0] ?? "?").toUpperCase();
+}
+
+/** How large the letters of an avatar are in a picture, as a share of its side (kit.InitialScale of the desktop). */
+export function initialScale(name: string): number {
+  return initial(name).length > 1 ? 0.36 : 0.42;
 }
 
 /** `text` cut to `characters` characters, with an ellipsis, as the pictures write what has little room. */

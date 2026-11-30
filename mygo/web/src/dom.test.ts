@@ -15,15 +15,26 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { aliasesOf, avatarClass, initial, stableHash, tileClass, txt } from "./dom";
+import { aliasesOf, avatarClass, initial, initialScale, stableHash, tileClass, txt } from "./dom";
 
 describe("avatar", () => {
   it("is deterministic per name", () => {
     expect(avatarClass("flutter")).toBe(avatarClass("flutter"));
   });
-  it("shows the uppercased first letter", () => {
-    expect(initial("flutter")).toBe("F");
+  it("shows two letters for an official plugin and else the uppercased first one", () => {
+    expect(initial("flutter")).toBe("Fl");
+    expect(initial("Golang")).toBe("Go");
+    expect(initial("ruby")).toBe("R");
+    expect(initial("constructor")).toBe("C");
     expect(initial("")).toBe("?");
+    expect(initialScale("golang")).toBeLessThan(initialScale("ruby"));
+  });
+  it("tells the twenty official plugins apart", () => {
+    const official = [
+      "clang", "cmake", "dart", "deno", "dotnet", "elixir", "erlang", "etcd", "flutter", "golang",
+      "gradle", "groovy", "java", "kotlin", "maven", "nodejs", "php", "python", "scala", "zig",
+    ];
+    expect(new Set(official.map(initial)).size).toBe(official.length);
   });
   // The values of kit.StableHash (mygo/ui/kit/avatar.go), which give a plugin the shape and the colours that it has on
   // the desktop.

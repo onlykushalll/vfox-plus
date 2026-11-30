@@ -85,7 +85,7 @@ func TestTheRegistryListsItsPluginsWithTheirSourcesAndMarks(t *testing.T) {
 		t.Error("the registry offers to update every plugin, which the toolchain does")
 	}
 	// Each plugin has the avatar of its initial, which the web draws for its name.
-	for _, initial := range []string{"G", "R", "Z"} {
+	for _, initial := range []string{"G", "R", "Zg"} {
 		if !hasText(tt, initial) {
 			t.Errorf("the registry has no avatar %q; the frame shows %q", initial, tt.Texts())
 		}
