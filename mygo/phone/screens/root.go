@@ -67,6 +67,9 @@ type Root struct {
 	// allFindings is whether the overview lists every finding of the health check,
 	// not only the first ones.
 	allFindings bool
+	// terminalsAsked says that the person asked to see the shells on the overview,
+	// which scrolls to them once (see overviewTerminals).
+	terminalsAsked bool
 
 	// mu guards redraw, done, said, refused and starting, which the goroutines of the
 	// calls reach (see Attach and Do).
@@ -257,6 +260,11 @@ func (r *Root) sync(k kit.Ctx) {
 	}
 	r.app.Reconcile()
 	r.leaveAGoneEnvironment(k)
+	// The shells that the person asked to see are those of the overview of the
+	// computer.
+	if r.app.Tab() != app.TabOverview || r.service.Selected() != remote.LocalEnvironment {
+		r.terminalsAsked = false
+	}
 	if page, ok := r.app.Top(); ok && showsTasks(page.Kind) {
 		r.service.SeeFailures()
 	}

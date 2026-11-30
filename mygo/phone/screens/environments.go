@@ -209,6 +209,12 @@ func (r *Root) environmentStrip(k kit.Ctx, view environmentView) {
 			ID: "environment", Position: kit.PosSingle, Current: true, Icon: environmentIcon(e), Title: environmentName(e),
 			State: state, Health: environmentHealth(e, starting, view.vfox),
 		}
+		// A vfox that is too old can be updated from every tab.
+		if view.outdated() && r.vfoxInstallable(view) {
+			item.Below = func() {
+				ui.Row(k.Context).Justify(ui.End).Children(func() { r.installVfoxButton(k, view) })
+			}
+		}
 		// Another environment than the computer can always be left.
 		if len(view.list.Environments) > 1 || e.ID != remote.LocalEnvironment {
 			item.OnClick = r.openEnvironments
@@ -224,18 +230,22 @@ func (r *Root) environmentStrip(k kit.Ctx, view environmentView) {
 	})
 }
 
-// environmentDown reports whether vfox cannot run in the chosen environment: another
-// one than the computer that is stopped, is being checked, or has no vfox or one that
-// does not work. The tabs of the computer say so on their own.
-func environmentDown(view environmentView) bool {
-	return view.chosen.ID != remote.LocalEnvironment && view.vfox != nil &&
-		view.vfox.Availability != remote.AvailabilityReady && view.vfox.Availability != remote.AvailabilityOutdated
+// environmentDown reports whether vfox cannot run in the chosen environment, which
+// the tabs then say: another one than the computer that is stopped, is being
+// checked, or has no vfox or one that does not work; and the computer without a
+// vfox that works, where it can install one. A computer with an older vfox+ shows
+// its tabs as before.
+func (r *Root) environmentDown(view environmentView) bool {
+	if view.vfox == nil || view.vfox.Availability == remote.AvailabilityReady || view.vfox.Availability == remote.AvailabilityOutdated {
+		return false
+	}
+	return view.chosen.ID != remote.LocalEnvironment || r.vfoxInstallable(view)
 }
 
 // environmentUnavailable builds, in place of a tab about vfox, why vfox cannot run in
 // the chosen environment, and reports whether it did (see environmentDown).
 func (r *Root) environmentUnavailable(k kit.Ctx, title string, view environmentView) bool {
-	if !environmentDown(view) {
+	if !r.environmentDown(view) {
 		return false
 	}
 	ui.Column(k.Context).Fill().Children(func() {
@@ -248,17 +258,30 @@ func (r *Root) environmentUnavailable(k kit.Ctx, title string, view environmentV
 }
 
 // environmentMessage says why vfox cannot run in the chosen environment, with the
-// button that starts it, connects to it or tries again. show draws the message.
+// button that installs vfox where the computer can, and the one that starts the
+// environment, connects to it or tries again. show draws the message.
 func (r *Root) environmentMessage(k kit.Ctx, view environmentView, show func(kit.StatusSpec)) {
 	if r.sshMessage(k, view, show) {
 		return
 	}
 	e := view.chosen
+	local := e.ID == remote.LocalEnvironment
 	named := strings.NewReplacer("{name}", environmentName(e))
-	retry := func() {
-		kit.Button(k, kit.ButtonSpec{
-			ID: "environmentRetry", Kind: kit.TonalButton, Label: i18n.Text("retry"), Icon: "retry", OnClick: r.refreshEnvironments,
-		})
+	// The computer checks its own vfox again only when its settings change, or on
+	// the desktop, so only another environment is tried again.
+	actions := func() []func() {
+		var actions []func()
+		if r.vfoxInstallable(view) {
+			actions = append(actions, func() { r.installVfoxButton(k, view) })
+		}
+		if !local {
+			actions = append(actions, func() {
+				kit.Button(k, kit.ButtonSpec{
+					ID: "environmentRetry", Kind: kit.TonalButton, Label: i18n.Text("retry"), Icon: "retry", OnClick: r.refreshEnvironments,
+				})
+			})
+		}
+		return actions
 	}
 	switch view.vfox.Availability {
 	case remote.AvailabilityStopped:
@@ -267,15 +290,17 @@ func (r *Root) environmentMessage(k kit.Ctx, view environmentView, show func(kit
 			Actions: []func(){func() { r.environmentStartButton(k, e) }},
 		})
 	case remote.AvailabilityNotFound:
-		show(kit.StatusSpec{
-			Icon: "notFound", Title: named.Replace(i18n.Text("envNoVfoxTitle")), Body: i18n.Text("envNoVfoxBody"),
-			Actions: []func(){retry},
-		})
+		title, body := named.Replace(i18n.Text("envNoVfoxTitle")), i18n.Text("envNoVfoxBody")
+		if local {
+			title, body = i18n.Text("vfoxMissingTitle"), i18n.Text("vfoxMissingBody")
+		}
+		show(kit.StatusSpec{Icon: "notFound", Title: title, Body: body, Actions: actions()})
 	case remote.AvailabilityBroken:
-		show(kit.StatusSpec{
-			Icon: "error", IsError: true, Title: named.Replace(i18n.Text("envBrokenTitle")), Body: view.vfox.Error,
-			Actions: []func(){retry},
-		})
+		title := named.Replace(i18n.Text("envBrokenTitle"))
+		if local {
+			title = i18n.Text("vfoxBrokenTitle")
+		}
+		show(kit.StatusSpec{Icon: "error", IsError: true, Title: title, Body: view.vfox.Error, Actions: actions()})
 	default:
 		kit.LoadingMessage(k, "", i18n.Text("envChecking"))
 	}

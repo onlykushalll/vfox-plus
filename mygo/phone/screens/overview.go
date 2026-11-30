@@ -53,13 +53,13 @@ func (r *Root) overviewTab(k kit.Ctx) {
 				tasks, _ := r.service.Tasks().Value()
 				active := activeTasks(tasks)
 				r.overviewActivity(k, active)
-				if environmentDown(view) {
+				if r.environmentDown(view) {
 					// The overview scrolls already.
 					r.environmentMessage(k, view, func(spec kit.StatusSpec) { kit.StatusMessage(k, spec) })
 				} else {
 					r.overviewAttention(k, view)
 					r.overviewInUse(k, inventory)
-					r.terminals(k, inventory, shell)
+					r.overviewTerminals(k, view, inventory, shell)
 				}
 				if recent := recentTasks(tasks); len(active) == 0 && len(recent) > 0 {
 					r.overviewTasks(k, "recent", i18n.Text("recentTasks"), recent)
@@ -73,7 +73,7 @@ func (r *Root) overviewTab(k kit.Ctx) {
 // the button that refreshes everything.
 func (r *Root) overviewHeader(k kit.Ctx, view environmentView, inventory app.Resource[remote.Inventory]) {
 	version := ""
-	if !environmentDown(view) {
+	if !r.environmentDown(view) {
 		version = versionLine(inventory)
 	}
 	kit.PageHeader(k, tabTitle(app.TabOverview), version, nil, func() {
@@ -100,6 +100,29 @@ func versionLine(inventory app.Resource[remote.Inventory]) string {
 		return ""
 	}
 	return i18n.Text("loading")
+}
+
+// overviewTerminals is the shells of the environment, scrolled into view where the
+// person asked to see them, once nothing above them is loading, so that they stay
+// where they are scrolled to.
+func (r *Root) overviewTerminals(k kit.Ctx, view environmentView, inventory app.Resource[remote.Inventory], state *shellState) {
+	section := ui.Column(k.Key("shells")).Children(func() { r.terminals(k, inventory, state) })
+	if r.terminalsAsked && !r.overviewLoading(view) {
+		r.terminalsAsked = false
+		section.ScrollIntoView(ui.ScrollIntoViewOptions{Block: ui.ScrollStart})
+	}
+}
+
+// overviewLoading reports whether what the overview shows, up to the shells, is
+// loading.
+func (r *Root) overviewLoading(view environmentView) bool {
+	shells := r.service.Shells()
+	found, loaded := shells.Value()
+	if shells.Loading() || loaded && found.Loading || r.service.Inventory().Loading() || r.service.Scene().Loading() || r.service.Projects().Loading() {
+		return true
+	}
+	// An outdated vfox is not asked about its health, or about the SDKs of the system.
+	return !view.outdated() && (r.service.Doctor("", "").Loading() || r.service.System().Loading())
 }
 
 // activeTasks returns the tasks that wait or run, the newest first.

@@ -329,8 +329,9 @@ func (r *Root) copyCommand(k kit.Ctx, id, command string, state *shellState) {
 		Content: cs.OnSurface,
 		Children: func() {
 			ui.Row(k.Context).Padding(4, 4, 4, 16).Gap(8).Children(func() {
+				// A command of several lines keeps away from the edges of the card.
 				kit.Label(k, command, kit.Type(kit.BodyMedium), cs.OnSurface, kit.Monospace(), kit.Breakable(), kit.Selectable()).
-					Grow(1).Shrink(1)
+					Grow(1).Shrink(1).Padding(8, 0)
 				kit.IconButton(k, kit.IconButtonSpec{
 					ID:      "copyCommand",
 					Icon:    icon,

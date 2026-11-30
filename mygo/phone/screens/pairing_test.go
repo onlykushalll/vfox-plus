@@ -113,6 +113,18 @@ type pairDesktop struct {
 	// streams counts the event streams that opened.
 	greets  bool
 	streams int
+	// installers is where installing vfox stands, by environment, which a computer
+	// with an older vfox+ does not answer; installerReads are the reads of it, as
+	// "environment query", which answer installerStatus when it is not 0, and those
+	// that ask to look again lookStatus, and installs the installs asked for, as
+	// "environment version".
+	installers      map[string]remote.Installer
+	installerReads  []string
+	installerStatus int
+	lookStatus      int
+	installs        []string
+	// events are the events that a test sends over the event stream.
+	events chan [2]string
 }
 
 // rescans is how often the phone had the computer look for its shells or the SDKs
@@ -133,8 +145,9 @@ func (fd *pairDesktop) openStreams() int {
 // newPairDesktop starts a computer that answers on the loopback address.
 func newPairDesktop(t *testing.T) *pairDesktop {
 	t.Helper()
-	fd := &pairDesktop{inventory: pairTestInventory, doctor: `{"ok":true,"findings":[]}`, taskList: `[]`}
+	fd := &pairDesktop{inventory: pairTestInventory, doctor: `{"ok":true,"findings":[]}`, taskList: `[]`, events: make(chan [2]string, 16)}
 	mux := http.NewServeMux()
+	mux.HandleFunc("/api/vfox/installer", fd.serveInstaller)
 	mux.HandleFunc("/auth/connect/", fd.connect)
 	mux.HandleFunc("/api/settings", func(w http.ResponseWriter, r *http.Request) {
 		pairWriteJSON(w, `{"vfoxExecutable":"","extraEnvironment":{},"language":"system","updateMirror":""}`)
@@ -155,7 +168,17 @@ func newPairDesktop(t *testing.T) *pairDesktop {
 		fd.mu.Lock()
 		fd.streams++
 		fd.mu.Unlock()
-		<-r.Context().Done()
+		for {
+			select {
+			case event := <-fd.events:
+				_, _ = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event[0], event[1])
+				if flusher, ok := w.(http.Flusher); ok {
+					flusher.Flush()
+				}
+			case <-r.Context().Done():
+				return
+			}
+		}
 	})
 	mux.HandleFunc("/api/inventory", fd.serveInventory)
 	mux.HandleFunc("/api/doctor", func(w http.ResponseWriter, r *http.Request) {

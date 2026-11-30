@@ -61,6 +61,9 @@ type ContextSpec struct {
 	Selected bool
 	// Trailing builds what is at the end, such as a button that starts it.
 	Trailing func()
+	// Below builds what is under the item, across its width, such as a button that
+	// updates what it names (ListItemSpec.Below).
+	Below func()
 	// OnClick runs when the user chooses the item.
 	OnClick func()
 	// Position is where the item sits in its list.
@@ -78,7 +81,7 @@ func ContextItem(c Ctx, s ContextSpec) ui.Element {
 	}
 	item := ListItemSpec{
 		ID: s.ID, Position: s.Position, Title: s.Title, Name: strings.Join(named, ", "), Selected: s.Selected,
-		Trailing: s.Trailing, OnClick: s.OnClick,
+		Trailing: s.Trailing, Below: s.Below, OnClick: s.OnClick,
 		Leading: func(ui.Color) { contextBadge(c, s) },
 	}
 	if s.About != "" || s.State != "" {

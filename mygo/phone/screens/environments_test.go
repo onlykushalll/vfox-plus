@@ -78,6 +78,10 @@ func (fd *pairDesktop) serveEnvironment(w http.ResponseWriter, r *http.Request) 
 		pairWriteJSON(w, fd.inventories[id])
 	case "doctor":
 		pairWriteJSON(w, `{"ok":true,"findings":[]}`)
+	case "vfox/installer":
+		fd.serveInstallerLocked(w, r, id)
+	case "settings":
+		pairWriteJSON(w, `{"vfoxExecutable":"/opt/vfox","extraEnvironment":{},"language":"system","updateMirror":""}`)
 	default:
 		http.NotFound(w, r)
 	}
