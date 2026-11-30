@@ -33,6 +33,7 @@ type AsyncResource[T any] struct {
 	loaded     bool
 	err        error
 	failed     time.Time
+	settled    time.Time
 	loading    bool
 	generation uint64
 	inFlight   chan struct{}
@@ -62,6 +63,21 @@ func (r *AsyncResource[T]) Error() error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.err
+}
+
+// Settled is when the latest load that counts ended, with a value or with an
+// error, and false before one did.
+func (r *AsyncResource[T]) Settled() (time.Time, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.settled, !r.settled.IsZero()
+}
+
+// failedWithin reports whether the latest load failed less than since ago.
+func (r *AsyncResource[T]) failedWithin(since time.Duration) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return !r.loading && r.err != nil && time.Since(r.failed) < since
 }
 
 // IsLoading reports whether a load is in progress.
@@ -110,10 +126,7 @@ func (r *AsyncResource[T]) EnsureLoaded() <-chan struct{} {
 // change that it is told of: a load tells of changes, so that one that fails
 // would be run without end.
 func (r *AsyncResource[T]) EnsureLoadedUnlessFailed(since time.Duration) <-chan struct{} {
-	r.mu.Lock()
-	recent := !r.loading && r.err != nil && time.Since(r.failed) < since
-	r.mu.Unlock()
-	if recent {
+	if r.failedWithin(since) {
 		done := make(chan struct{})
 		close(done)
 		return done
@@ -130,6 +143,7 @@ func (r *AsyncResource[T]) SetValue(value T) {
 	r.loaded = true
 	r.err = nil
 	r.loading = false
+	r.settled = time.Now()
 	r.mu.Unlock()
 	r.NotifyListeners()
 }
@@ -146,6 +160,7 @@ func (r *AsyncResource[T]) Reset() {
 	r.loaded = false
 	r.err = nil
 	r.loading = false
+	r.settled = time.Time{}
 	r.mu.Unlock()
 	r.NotifyListeners()
 }
@@ -166,6 +181,7 @@ func (r *AsyncResource[T]) run(generation uint64, done chan struct{}) {
 		r.err = nil
 	}
 	r.loading = false
+	r.settled = time.Now()
 	r.mu.Unlock()
 	r.NotifyListeners()
 	close(done)

@@ -162,7 +162,7 @@ func NewVfoxController(cli *vfox.Client, locator *vfox.VfoxLocator, environment 
 // process that it runs.
 func newRemoteVfoxController(ctx context.Context, reach func(context.Context) (*env.Connection, error), connected func(*env.Connection)) *VfoxController {
 	c := &VfoxController{reach: reach, connected: connected, context: ctx, availability: VfoxUnknown}
-	config := vfox.VfoxLaunchConfig{Executable: vfox.ExecutableName("linux"), NeutralDirectory: "/"}
+	config := vfox.VfoxLaunchConfig{Executable: vfox.ExecutableName("linux"), NeutralDirectory: "/", OS: "linux"}
 	c.cli = vfox.NewClient(connectedRunner{c}, config)
 	c.cli.SetPrepare(c.prepare)
 	c.cli.SetCheck(c.findVersion)
@@ -339,7 +339,7 @@ func (c *VfoxController) launchLocked() {
 	}
 	c.cli.SetLaunchConfig(vfox.VfoxLaunchConfig{
 		Executable: executable, BaseEnvironment: c.connection.Environment,
-		ExtraEnvironment: c.preference.ExtraEnvironment, NeutralDirectory: "/",
+		ExtraEnvironment: c.preference.ExtraEnvironment, NeutralDirectory: "/", OS: c.connection.Platform.OS,
 	})
 }
 
@@ -496,6 +496,9 @@ func (c *VfoxController) probe() (string, error) {
 type VfoxConfigController struct {
 	*AsyncResource[[]core.ConfigEntry]
 	cli *vfox.Client
+	// onSaved, when set, is told that a key was written, before the configuration
+	// is read again.
+	onSaved func()
 
 	mu     sync.Mutex
 	saving map[string]bool
@@ -522,6 +525,15 @@ func (c *VfoxConfigController) ValueFor(key string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// IsList reports whether key holds a list or a table, such as
+// `diagnostics.ignore` or `path.preserve`, which vfox cannot set: an interface
+// offers to reset it only, and the person edits it in the file of the
+// configuration.
+func (c *VfoxConfigController) IsList(key string) bool {
+	entries, _ := c.Value()
+	return slices.ContainsFunc(entries, func(entry core.ConfigEntry) bool { return entry.Key == key && entry.List })
 }
 
 // IsSaving reports whether key is being saved.
@@ -554,6 +566,9 @@ func (c *VfoxConfigController) save(key string, action func() error) error {
 	c.mu.Lock()
 	delete(c.saving, key)
 	c.mu.Unlock()
+	if err == nil && c.onSaved != nil {
+		c.onSaved()
+	}
 	<-c.Load()
 	return err
 }
@@ -602,10 +617,14 @@ type SdkDetailController struct {
 	// whether it finds installs that are already on the machine.
 	Files *AsyncResource[profile.PluginFiles]
 	// Detected are the SDKs that are on the machine already, which the plugin finds
-	// and vfox can link (`vfox link --detect <name>`), loaded on demand.
+	// and vfox can link (`vfox link --detect <name>`), loaded on demand; Skipped
+	// are those that it leaves out.
 	Detected *AsyncResource[[]vfox.DetectedInstall]
 
-	cli      *vfox.Client
+	cli *vfox.Client
+	// look runs the detection of a plugin: that of the client, or that of the
+	// environment, which keeps what it finds.
+	look     func(string) (vfox.Detection, error)
 	profiles *profile.Registry
 	memory   SearchMemory
 	// machine gives the files of the machine that vfox runs on.
@@ -624,6 +643,9 @@ type SdkDetailController struct {
 	stops     []Unsubscribe
 	// listed is what was worked out for the last list of versions.
 	listed listedFacets
+	// skipped are those of the latest look of Detected, which looks counts.
+	skipped []vfox.SkippedInstall
+	looks   int
 }
 
 // listedFacets are the facets of a list of versions, which starts at first and
@@ -653,7 +675,8 @@ func NewSdkDetailController(cli *vfox.Client, name string, profiles *profile.Reg
 		return cli.SearchVersions(name, c.SearchArguments()...)
 	})
 	c.Aliases = NewAsyncResource(func() ([]vfox.VersionAlias, error) { return cli.Aliases(name) })
-	c.Detected = NewAsyncResource(func() ([]vfox.DetectedInstall, error) { return cli.Detect(name) })
+	c.look = func(plugin string) (vfox.Detection, error) { return c.cli.Detection(plugin) }
+	c.Detected = NewAsyncResource(c.detect)
 	c.Files = NewAsyncResource(func() (profile.PluginFiles, error) { return c.readFiles(), nil })
 	c.stops = []Unsubscribe{
 		c.Versions.AddListener(c.NotifyListeners), c.Info.AddListener(c.resolve), c.Files.AddListener(c.resolve),
@@ -786,6 +809,30 @@ func (c *SdkDetailController) EffectiveProfile() (profile.Profile, bool) {
 		return inferred, true
 	}
 	return resolution.Filled(inferred), true
+}
+
+// detect is a look of Detected, whose skipped installs it keeps.
+func (c *SdkDetailController) detect() ([]vfox.DetectedInstall, error) {
+	c.mu.Lock()
+	c.looks++
+	look := c.looks
+	c.mu.Unlock()
+	detection, err := c.look(c.Name)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	// A look that another one replaced says nothing any more, as for Detected.
+	if look == c.looks {
+		c.skipped = detection.Skipped
+	}
+	return detection.Found, err
+}
+
+// Skipped are the installs that the latest look of Detected found and vfox leaves
+// out, with why.
+func (c *SdkDetailController) Skipped() []vfox.SkippedInstall {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.skipped)
 }
 
 // CanDetect reports whether the plugin may find installs that are already on

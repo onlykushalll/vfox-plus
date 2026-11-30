@@ -52,8 +52,11 @@ type EnvModel struct {
 	// VfoxConfig is the vfox configuration.
 	VfoxConfig *VfoxConfigController
 	// Doctor reports the health of vfox and the installed SDKs (`vfox doctor
-	// --json`), loaded on demand for the overview.
+	// --json`), loaded on demand for the overview (see RefreshDoctor).
 	Doctor *AsyncResource[vfox.DoctorReport]
+	// System looks for the SDKs of the environment that vfox did not install, and
+	// for the plugins that could be added.
+	System *SystemController
 	// Tasks runs the state-changing operations of the environment.
 	Tasks *TaskView
 	// Projects are the projects of the environment, and what vfox says of them.
@@ -74,12 +77,19 @@ type EnvModel struct {
 	stops            []Unsubscribe
 	lastAvailability VfoxAvailability
 	applied          *settings.EnvironmentSettings
+	// config is the configuration of vfox as it was last read, which a change of
+	// it is told from; saved reports that the application wrote it since.
+	config []core.ConfigEntry
+	saved  bool
 }
 
 // newLocalClient creates the client of vfox on the machine of the application.
 func newLocalClient(options WorkspaceOptions) *vfox.Client {
 	config := vfox.DefaultLaunchConfig()
 	config.BaseEnvironment = options.Environment
+	if options.OS != "" {
+		config.OS = options.OS
+	}
 	return vfox.NewClient(options.Runner, config)
 }
 
@@ -131,10 +141,13 @@ func (m *EnvModel) wire() {
 	m.VfoxConfig = NewVfoxConfigController(m.Cli)
 	m.Doctor = NewAsyncResource(func() (vfox.DoctorReport, error) { return m.Cli.DoctorReport("", "") })
 	m.Projects = newProjectsController(m)
+	m.System = newSystemController(m)
+	m.VfoxConfig.onSaved = m.onConfigSaved
 	m.stops = []Unsubscribe{
 		m.Tasks.OnFinished(m.onTaskFinished),
 		m.Vfox.AddListener(m.onVfoxChanged),
 		m.Settings.AddListener(m.onSettingsChanged),
+		m.VfoxConfig.AddListener(m.onConfigLoaded),
 	}
 }
 
@@ -206,6 +219,7 @@ func (m *EnvModel) update(place env.Environment) {
 		m.VfoxConfig.AsyncResource.Reset()
 		m.Doctor.Reset()
 		m.Projects.reset()
+		m.System.reset()
 		return
 	}
 	if availability := m.Vfox.Availability(); info.Running && (availability == VfoxNotFound || availability == VfoxBroken) {
@@ -235,11 +249,13 @@ func (m *EnvModel) Activations() []vfox.Activation {
 
 // SdkDetail creates the controller for the detail view of name. Its search
 // starts at the choice that the user made for the plugin, and the choices that
-// they make are kept in the settings.
+// they make are kept in the settings. What its plugin detects is kept by System
+// as well.
 func (m *EnvModel) SdkDetail(name string) *SdkDetailController {
 	m.workspace.refreshCatalog()
 	controller := NewSdkDetailController(m.Cli, name, m.Profiles, m.workspace)
 	controller.machine = m.Vfox.Machine
+	controller.look = m.System.Detect
 	return controller
 }
 
@@ -410,8 +426,21 @@ func (m *EnvModel) onVfoxChanged() {
 	m.mu.Lock()
 	changed := availability != m.lastAvailability
 	m.lastAvailability = availability
+	if changed {
+		// Another vfox, or another configuration of it, may answer now.
+		m.config = nil
+	}
 	m.mu.Unlock()
-	if !changed || !availability.Usable() {
+	if !changed {
+		return
+	}
+	// What was found was found by the vfox that was there.
+	m.System.reset()
+	if availability != VfoxReady {
+		// Nor is a vfox that cannot be used, or is too old, asked for its report.
+		m.Doctor.Reset()
+	}
+	if !availability.Usable() {
 		return
 	}
 	m.Installed.Load()
@@ -421,7 +450,36 @@ func (m *EnvModel) onVfoxChanged() {
 	if m.VfoxConfig.HasValue() || m.VfoxConfig.Error() != nil {
 		m.VfoxConfig.Load()
 	}
+	m.reloadDoctor()
 	m.Projects.reload()
+}
+
+// onConfigSaved notes that the application wrote the configuration of vfox, so
+// that the load that follows counts as a change.
+func (m *EnvModel) onConfigSaved() {
+	m.mu.Lock()
+	m.saved = true
+	m.mu.Unlock()
+}
+
+// onConfigLoaded looks again at what the configuration of vfox changes, such as
+// the findings that are ignored and where the SDKs are kept, once it changed.
+func (m *EnvModel) onConfigLoaded() {
+	if m.VfoxConfig.IsLoading() {
+		return
+	}
+	entries, ok := m.VfoxConfig.Value()
+	if !ok {
+		return
+	}
+	m.mu.Lock()
+	changed := m.saved || m.config != nil && !slices.Equal(m.config, entries)
+	m.config, m.saved = slices.Clone(entries), false
+	m.mu.Unlock()
+	if changed {
+		m.reloadDoctor()
+		m.System.invalidate()
+	}
 }
 
 func (m *EnvModel) onSettingsChanged() {
@@ -465,10 +523,10 @@ func (m *EnvModel) onTaskFinished(task *VfoxTask) {
 			return
 		}
 	}
+	// The list is read before what else the task changed, which waits for it.
 	m.Installed.Load()
-	if m.Doctor.HasValue() || m.Doctor.Error() != nil {
-		m.Doctor.Load()
-	}
+	m.System.taskFinished(task.Command)
+	m.reloadDoctor()
 	m.Projects.reload()
 }
 
@@ -481,5 +539,6 @@ func (m *EnvModel) dispose() {
 	m.VfoxConfig.Dispose()
 	m.Doctor.Dispose()
 	m.Projects.dispose()
+	m.System.dispose()
 	m.Vfox.Dispose()
 }

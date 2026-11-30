@@ -77,6 +77,7 @@ func main() {
 		ProfilesDir:   profile.ProfilesDir(settingsPath),
 		Catalog:       onlineProfiles(),
 		Discover:      discoverEnvironments(environment),
+		FindCommands:  findCommands(environment),
 	})
 	// Other devices may connect once the user allows them in the settings, and the
 	// application serves them for as long as it runs. The settings are loaded before

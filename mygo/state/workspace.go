@@ -67,6 +67,11 @@ type WorkspaceOptions struct {
 	// Discover lists the environments besides the machine of the application,
 	// without changing any (see env.Discover); nil lists none.
 	Discover func(context.Context) ([]env.Environment, []error)
+	// FindCommands, when set, stands for the search of the commands on the PATH of
+	// an environment, by its ID, for the plugins that could be added (see
+	// EnvModel.System): nil searches the PATH. Tests and the end-to-end build set
+	// it, so that what they show does not depend on the machine that runs them.
+	FindCommands func(environment string, names []string) ([]vfox.CommandPath, error)
 }
 
 // Workspace is the state of the application: the settings, the tasks, and a

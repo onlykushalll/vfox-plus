@@ -429,3 +429,19 @@ func FixtureRunner() *FakeProcessRunner {
 		On("alias list coffee", FixtureOutput("alias-list", 0)).
 		On("info --json nodejs", FixtureOutput("info-json", 0))
 }
+
+// SystemRunner is FixtureRunner for the machine of the captures named
+// `*-system`, which has SDKs of its own: its plugins find some of them and leave
+// others out, mvn2 cannot look, and `vfox doctor` finds a Flutter that upgraded
+// itself, a linked one that changed, a version without a receipt and a link to a
+// folder that is gone.
+func SystemRunner() *FakeProcessRunner {
+	runner := FixtureRunner().
+		On("list", FixtureOutput("list-system", 0)).
+		On("current", FixtureOutput("current-system", 0)).
+		On("doctor --json", FixtureOutput("doctor-json-system-not-activated", 1))
+	for sdk, exitCode := range map[string]int{"flutter": 1, "golang": 1, "java": 1, "maven": 0, "mvn2": 1, "nodejs": 1} {
+		runner.On("link --detect "+sdk, FixtureOutput("detect-system-"+sdk, exitCode))
+	}
+	return runner
+}
