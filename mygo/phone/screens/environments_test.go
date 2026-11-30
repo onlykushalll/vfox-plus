@@ -54,10 +54,23 @@ func (fd *pairDesktop) serveEnvironment(w http.ResponseWriter, r *http.Request) 
 	switch rest {
 	case "start":
 		fd.starts = append(fd.starts, id)
+		refusal, refused := fd.unreached[id]
 		for i := range fd.environments {
-			if fd.environments[i].ID == id {
-				fd.environments[i].Running = true
+			if fd.environments[i].ID != id {
+				continue
 			}
+			if refused {
+				fd.environments[i].Failure = &refusal
+			} else {
+				fd.environments[i].Running, fd.environments[i].Failure = true, nil
+			}
+		}
+		if refused {
+			// As the computer answers a connection that failed.
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadGateway)
+			_ = json.NewEncoder(w).Encode(map[string]string{"error": refusal.Message})
+			return
 		}
 		fd.inventories[id] = envInventory("1.1.0", "ready", "deno")
 		pairWriteEnvironments(w, fd.environments)

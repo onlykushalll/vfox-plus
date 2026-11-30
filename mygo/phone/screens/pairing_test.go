@@ -94,8 +94,10 @@ type pairDesktop struct {
 	// inventories their bodies of GET /api/environments/<id>/inventory.
 	environments []remote.Environment
 	inventories  map[string]string
-	// starts are the environments that the phone started, in order.
-	starts []string
+	// starts are the environments that the phone started, in order, and unreached
+	// why the computer cannot connect to the SSH hosts that it cannot reach.
+	starts    []string
+	unreached map[string]remote.SSHFailure
 	// scene is the body of GET /api/scene; a computer with an older vfox+ answers
 	// nothing of it, nor of its shells and the SDKs of its system, whose bodies are
 	// shells and system, and looks counts the requests to look for them again.

@@ -36,6 +36,7 @@ import (
 	"github.com/version-fox/vfox-plus/mygo/assets"
 	"github.com/version-fox/vfox-plus/mygo/phone/app"
 	"github.com/version-fox/vfox-plus/mygo/phone/i18n"
+	"github.com/version-fox/vfox-plus/mygo/phone/remote"
 	"github.com/version-fox/vfox-plus/mygo/ui/kit"
 )
 
@@ -79,9 +80,16 @@ type Root struct {
 	// refused holds the links that the computer refused, which sync asks about one at
 	// a time (see askRefused).
 	refused []linkRefusal
+	// unconnected holds the SSH hosts that the computer could not connect to when
+	// the phone asked it to, which sync tells where no page does.
+	unconnected []remote.Environment
 	// starting holds the environments that the phone asked the computer to start, and
 	// that it has not answered about yet.
 	starting map[string]bool
+
+	// ssh is what the page of an SSH host keeps between frames; only the frames use
+	// it.
+	ssh sshPage
 
 	// tasks is the watch of the tasks that end, which sync announces on every screen.
 	// Only the frames use it, on the main thread.
@@ -264,6 +272,7 @@ func (r *Root) sync(k kit.Ctx) {
 		k.Env.ShowSnackbar(kit.Snack{Text: text})
 	}
 	r.askRefused(k.Env)
+	r.tellUnconnected(k)
 	// The tasks that ended are announced on every screen, as the web announces them on
 	// every page, so the watch is read here and not on the list of tasks only.
 	r.announceTasks(k, &r.tasks)

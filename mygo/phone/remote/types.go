@@ -61,13 +61,14 @@ const (
 	EnvironmentLocal     = "local"
 	EnvironmentWSL       = "wsl"
 	EnvironmentContainer = "container"
+	EnvironmentSSH       = "ssh"
 )
 
 // LocalEnvironment is the ID of the computer itself among the environments.
 const LocalEnvironment = "local"
 
 // Environment is one place that vfox runs in: the computer, a distribution of
-// WSL or a development container.
+// WSL, a development container or an SSH host.
 type Environment struct {
 	ID      string `json:"id"`
 	Kind    string `json:"kind"`
@@ -75,10 +76,32 @@ type Environment struct {
 	Detail  string `json:"detail,omitempty"`
 	Project string `json:"project,omitempty"`
 	Running bool   `json:"running"`
-	// Starting reports that it is being started.
+	// Starting reports that it is being started, or an SSH host connected to.
 	Starting bool `json:"starting,omitempty"`
 	// Vfox is the state of vfox there, once something asked for it.
 	Vfox *VfoxStatus `json:"vfox,omitempty"`
+	// Failure is why the computer cannot reach an SSH host.
+	Failure *SSHFailure `json:"failure,omitempty"`
+}
+
+// Reasons of SSHFailure.Reason.
+const (
+	SSHAuthentication = "authentication"
+	SSHUnknownHostKey = "unknownHostKey"
+	SSHChangedHostKey = "changedHostKey"
+	SSHUnreachable    = "unreachable"
+	SSHUnsupported    = "unsupported"
+	SSHNoClient       = "noClient"
+	SSHFailed         = "failed"
+)
+
+// SSHFailure is why the computer cannot reach an SSH host.
+type SSHFailure struct {
+	Reason string `json:"reason"`
+	// Command connects to the host in a terminal of the computer.
+	Command string `json:"command,omitempty"`
+	// Message is what ssh said.
+	Message string `json:"message,omitempty"`
 }
 
 // Environments is what GET /api/environments answers, the computer first.

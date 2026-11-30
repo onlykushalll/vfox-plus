@@ -15,12 +15,14 @@
 package screens
 
 // The environments that vfox runs in on the computer (the computer itself, its WSL
-// distributions and its development containers): the strip above the tabs that names
-// the chosen one and switches it, the dialog that lists them and starts one, and what
-// a tab says when vfox cannot run in the chosen one.
+// distributions, its development containers and its SSH hosts): the strip above the
+// tabs that names the chosen one and switches it, the dialog that lists them and
+// starts one or connects to it, and what a tab says when vfox cannot run in the
+// chosen one.
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 
@@ -101,12 +103,15 @@ func environmentIcon(e remote.Environment) string {
 		return "envWsl"
 	case remote.EnvironmentContainer:
 		return "envContainer"
+	case remote.EnvironmentSSH:
+		return "envSsh"
 	}
 	return "envLocal"
 }
 
 // environmentAbout says what an environment is: its kind, with the image of a
-// container or the distribution whose Docker runs it. It is empty for the computer.
+// container, the distribution whose Docker runs it or the destination of an SSH
+// host. It is empty for the computer.
 func environmentAbout(e remote.Environment) string {
 	var parts []string
 	switch environmentKind(e) {
@@ -114,6 +119,8 @@ func environmentAbout(e remote.Environment) string {
 		parts = append(parts, i18n.Text("envKindWsl"))
 	case remote.EnvironmentContainer:
 		parts = append(parts, i18n.Text("envKindContainer"))
+	case remote.EnvironmentSSH:
+		parts = append(parts, i18n.Text("envKindSsh"))
 	}
 	if e.Detail != "" {
 		parts = append(parts, e.Detail)
@@ -127,8 +134,14 @@ func environmentAbout(e remote.Environment) string {
 func environmentState(e remote.Environment, starting bool, vfox *remote.VfoxStatus) string {
 	local := e.ID == remote.LocalEnvironment
 	switch {
+	case starting && isSSH(e):
+		return i18n.Text("envConnecting")
 	case starting:
 		return i18n.Text("envStarting")
+	case !e.Running && isSSH(e) && e.Failure != nil:
+		return sshShortFailure(e.Failure.Reason)
+	case !e.Running && isSSH(e):
+		return i18n.Text("envNotConnected")
 	case !e.Running && !local:
 		return i18n.Text("envStopped")
 	case vfox == nil && local:
@@ -145,6 +158,9 @@ func environmentState(e remote.Environment, starting bool, vfox *remote.VfoxStat
 	case remote.AvailabilityNotFound:
 		return i18n.Text("envNoVfox")
 	case remote.AvailabilityBroken:
+		if isSSH(e) && e.Failure != nil {
+			return sshShortFailure(e.Failure.Reason)
+		}
 		return i18n.Text("envBroken")
 	case remote.AvailabilityStopped:
 		return i18n.Text("envStopped")
@@ -157,6 +173,8 @@ func environmentHealth(e remote.Environment, starting bool, vfox *remote.VfoxSta
 	switch {
 	case starting:
 		return kit.HealthUnknown
+	case !e.Running && isSSH(e) && e.Failure != nil:
+		return kit.HealthError
 	case !e.Running && e.ID != remote.LocalEnvironment:
 		return kit.HealthOff
 	case vfox == nil:
@@ -230,8 +248,11 @@ func (r *Root) environmentUnavailable(k kit.Ctx, title string, view environmentV
 }
 
 // environmentMessage says why vfox cannot run in the chosen environment, with the
-// button that starts it or tries again. show draws the message.
+// button that starts it, connects to it or tries again. show draws the message.
 func (r *Root) environmentMessage(k kit.Ctx, view environmentView, show func(kit.StatusSpec)) {
+	if r.sshMessage(k, view, show) {
+		return
+	}
 	e := view.chosen
 	named := strings.NewReplacer("{name}", environmentName(e))
 	retry := func() {
@@ -260,17 +281,20 @@ func (r *Root) environmentMessage(k kit.Ctx, view environmentView, show func(kit
 	}
 }
 
-// environmentStartButton starts an environment that does not run, which only the user
-// asks for.
+// environmentStartButton starts an environment that does not run, or connects to
+// an SSH host, which only the user asks for.
 func (r *Root) environmentStartButton(k kit.Ctx, e remote.Environment) {
 	starting := r.environmentStarting(e)
-	label := i18n.Text("envStart")
+	label, busy, icon := "envStart", "envStarting", "envStart"
+	if isSSH(e) {
+		label, busy, icon = "envConnect", "envConnecting", "envConnect"
+	}
 	if starting {
-		label = i18n.Text("envStarting")
+		label = busy
 	}
 	kit.Button(k, kit.ButtonSpec{
-		ID: "start/" + e.ID, Kind: kit.FilledButton, Label: label, Icon: "envStart", Disabled: starting,
-		OnClick: func() { r.startEnvironment(e.ID) },
+		ID: "start/" + e.ID, Kind: kit.FilledButton, Label: i18n.Text(label), Icon: icon, Disabled: starting,
+		OnClick: func() { r.startEnvironment(e) },
 	})
 }
 
@@ -351,8 +375,10 @@ func (r *Root) environmentStarting(e remote.Environment) bool {
 	return e.Starting || r.starting[e.ID]
 }
 
-// startEnvironment asks the computer to start the environment with id, once at a time.
-func (r *Root) startEnvironment(id string) {
+// startEnvironment asks the computer to start the environment e, or to connect to
+// it, once at a time.
+func (r *Root) startEnvironment(e remote.Environment) {
+	id := e.ID
 	r.mu.Lock()
 	if r.starting[id] {
 		r.mu.Unlock()
@@ -365,10 +391,18 @@ func (r *Root) startEnvironment(id string) {
 	r.mu.Unlock()
 	r.Do(func(ctx context.Context) error {
 		err := r.service.StartEnvironment(ctx, id)
+		// Why a host could not be connected to is told apart from the other failures.
+		unconnected := isSSH(e) && errors.Is(err, remote.ErrUnavailable)
 		r.mu.Lock()
 		delete(r.starting, id)
+		if unconnected {
+			r.unconnected = append(r.unconnected, e)
+		}
 		r.mu.Unlock()
 		r.invalidate()
+		if unconnected {
+			return nil
+		}
 		return err
 	}, "")
 }

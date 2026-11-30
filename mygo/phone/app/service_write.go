@@ -274,6 +274,15 @@ func (s *Service) StartEnvironment(ctx context.Context, id string) error {
 				s.markAllLocked()
 			}
 		})
+		return nil
+	}
+	// The list says why an SSH host could not be connected to.
+	var now remote.Environments
+	if s.call(func(c *remote.Client) (listErr error) {
+		now, listErr = c.Environments(ctx)
+		return listErr
+	}) == nil {
+		s.touch(func() { set(s.environments, now) })
 	}
 	return err
 }
