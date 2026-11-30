@@ -126,12 +126,17 @@ var (
 	latinWord = regexp.MustCompile(`[A-Za-z0-9][A-Za-z0-9'.\-/]*`)
 	// dataToken is what a text holds that is data and no words: an address, a fingerprint of a certificate.
 	dataToken = regexp.MustCompile(`https?://\S+|(?:[0-9A-Fa-f]{2}:){7,}[0-9A-Fa-f]{2}`)
+	// windowsPath is a path of Windows, from its drive or the server of its share on, such as C:\Users\me\app: one word, as
+	// a path of Linux is, whose slashes are parts of a word, where the backslashes of Windows would each start one.
+	windowsPath = regexp.MustCompile(`(?:\b[A-Za-z]:|\\\\[^\\\s]+)\\\S*`)
 	// controls are the nodes that a pointer has to hit.
 	controls = map[Role]bool{RoleButton: true, RoleTab: true, RoleSwitch: true, RoleTextField: true, RoleMenuItem: true}
 )
 
-// CountWords counts the words of a text: a run of letters and digits is one, and so is a character of Han.
+// CountWords counts the words of a text: a run of letters and digits is one, and so are a path of Windows and a character of
+// Han.
 func CountWords(text string) int {
+	text = windowsPath.ReplaceAllString(text, " path ")
 	n := len(latinWord.FindAllString(text, -1))
 	for _, r := range text {
 		if unicode.Is(unicode.Han, r) {

@@ -37,6 +37,10 @@ func TestTheCensusCountsWordsAndAHanCharacterIsOne(t *testing.T) {
 		"21.0.8-tem, such as j17.": 4,
 		"未发现问题。":                   5,
 		"已安装 (2)":                  4,
+		// A path is one word, of Linux or of Windows.
+		"/home/me/work/polyglot-monorepo":                              1,
+		`C:\Users\RUNNER~1\AppData\Local\Temp\work1\polyglot-monorepo`: 1,
+		`Uses \\server\share\app and d:\dev\x, or not`:                 6,
 	} {
 		if got := CountWords(text); got != want {
 			t.Errorf("CountWords(%q) = %d, want %d", text, got, want)
