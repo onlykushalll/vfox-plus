@@ -27,6 +27,8 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -87,6 +89,11 @@ type run struct {
 	name     string
 	env      []string
 	settings map[string]any
+	// opens is what the application says when it is ready for the first picture, "In use" unless set, as on the
+	// overview of a computer with vfox.
+	opens string
+	// setup prepares the home directory of the application, as appsession.Config.Setup does.
+	setup    func(home string) ([]string, error)
 	scenario func(*appsession.Session, shooter)
 }
 
@@ -193,6 +200,46 @@ type environment struct {
 	Inventory string `json:"inventory,omitempty"`
 }
 
+// withoutVfox are the settings of a computer whose vfox, the one that the person chose, is not there, as on one that has
+// none: the application then says so, and offers to install it. The sandbox of the pictures has a vfox of its own, which
+// the application would else find.
+func withoutVfox() map[string]any {
+	settings := demoSettings()
+	settings["vfoxExecutable"] = "/opt/vfox/vfox"
+	return settings
+}
+
+// withSSHHost are demoSettings with an SSH host that the person added, which the end-to-end build plays, and which the
+// pictures of the environments show not connected.
+func withSSHHost() map[string]any {
+	settings := demoSettings()
+	settings["sshHosts"] = []map[string]string{{"id": "ssh:build", "name": "build-server", "destination": "dev@build.example.com"}}
+	return settings
+}
+
+// demoHome gives the application a home directory of the pictures, so that the folder that vfox would be installed into is
+// the same at every run, with the settings where the session wrote them.
+func demoHome(home string) ([]string, error) {
+	directory := filepath.Join(demoDirectory(), "home")
+	return []string{"HOME=" + directory, "XDG_CONFIG_HOME=" + filepath.Join(home, ".config")}, os.MkdirAll(directory, 0o755)
+}
+
+// latestVfox answers as GitHub does about the latest release of vfox, which the application reads where the end-to-end
+// build is told (VFOX_PLUS_E2E_VFOX_RELEASES): the pictures ask what installing it would do, and download nothing.
+func latestVfox(response http.ResponseWriter, _ *http.Request) {
+	var assets []map[string]string
+	for _, arch := range []string{"x86_64", "aarch64"} {
+		name := "vfox_1.1.0_linux_" + arch + ".tar.gz"
+		assets = append(assets, map[string]string{
+			"name": name, "digest": "sha256:" + strings.Repeat("0", 64),
+			"browser_download_url": "https://github.com/version-fox/vfox/releases/download/v1.1.0/" + name,
+		})
+	}
+	_ = json.NewEncoder(response).Encode(map[string]any{
+		"tag_name": "v1.1.0", "html_url": "https://github.com/version-fox/vfox/releases/tag/v1.1.0", "assets": assets,
+	})
+}
+
 // demoEnvironments are the environments of their pictures: two distributions of WSL, one of which does not run, and
 // the development container of a project.
 func demoEnvironments() string {
@@ -223,7 +270,10 @@ var runs = []run{
 		scenario: findings},
 	// The distributions of WSL and a development container beside the machine.
 	{name: "environments", env: []string{official, otherTools, tallWindow, "VFOX_PLUS_E2E_ENVIRONMENTS=" + demoEnvironments()},
-		settings: demoSettings(), scenario: environments},
+		settings: withSSHHost(), scenario: environments},
+	// A computer without vfox, which the application offers to install, in the window that it opens in.
+	{name: "without vfox", env: []string{official, otherTools, "VFOX_PLUS_E2E_COMMANDS=apt-get=/usr/bin/apt-get"},
+		settings: withoutVfox(), opens: "vfox is not installed", setup: demoHome, scenario: installingVfox},
 	// The pages of the plugins that have a profile.
 	{name: "profiles", env: []string{official, otherTools, tallWindow}, settings: demoSettings(), scenario: profiles},
 	// Python has a profile too: its options, and the filter of the GraalPy builds.
@@ -259,13 +309,16 @@ func Run(args []string) error {
 		return err
 	}
 	defer func() { _ = os.RemoveAll(demo) }()
+	releases := httptest.NewServer(http.HandlerFunc(latestVfox))
+	defer releases.Close()
 	for _, r := range runs {
-		config := appsession.Config{Name: "screenshots", Command: command, Fixtures: appsession.FixturesDir(root), Env: r.env, Settings: r.settings,
-			FakeVfoxDirectory: filepath.Join(demo, "bin")}
+		env := append(slices.Clone(r.env), "VFOX_PLUS_E2E_VFOX_RELEASES="+releases.URL)
+		config := appsession.Config{Name: "screenshots", Command: command, Fixtures: appsession.FixturesDir(root), Env: env, Settings: r.settings,
+			FakeVfoxDirectory: filepath.Join(demo, "bin"), Setup: r.setup}
 		err := appsession.RunScenario(config, r.name, func(s *appsession.Session) {
 			// The startup overlay fades out after vfox is found; the first shot must
 			// wait for it, or the overview is still dimmed.
-			s.WaitForText("In use")
+			s.WaitForText(cmp.Or(r.opens, "In use"))
 			s.WaitUntil("the startup overlay to go away", 30*time.Second, func(t automation.Tree) bool { return !t.Shows("Looking for vfox…") })
 			r.scenario(s, shooter{outputDir})
 		})
@@ -385,24 +438,38 @@ func scrollTo(s *appsession.Session, key string) {
 	bringIntoView(s, "the element with the key "+key, func(n automation.Node) bool { return n.KeyText() == key })
 }
 
-// scrollToText moves the page so that what says the text is in view, such as the end of an item that
-// takes no press, which assistive technology, and so the scenarios, finds by what it says.
-func scrollToText(s *appsession.Session, text string) {
-	bringIntoView(s, fmt.Sprintf("the text %q", text), func(n automation.Node) bool { return n.Label == text })
+// scrollToEnd moves the page to its end, where what says the text is. Assistive technology, and so
+// the scenarios, finds what takes no press, such as an item without one, only by what it says.
+func scrollToEnd(s *appsession.Session, text string) {
+	last := bringIntoView(s, fmt.Sprintf("the text %q", text), func(n automation.Node) bool { return n.Label == text })
+	// Over the text, which is within the page, and then the pointer leaves for the corner of the window.
+	wheel := automation.Event{
+		Type: "wheel", X: last.Bounds.X + last.Bounds.Width/2, Y: last.Bounds.Y + last.Bounds.Height/2, DY: 100_000, Precise: true,
+	}
+	if err := s.Client().Input(wheel, automation.Event{Type: "pointerMove", X: 1, Y: 1}); err != nil {
+		s.Fail("scroll to the end: %v", err)
+	}
+	s.Settle()
 }
 
-// bringIntoView moves the page so that the first element that match takes, what names it, is in view.
-func bringIntoView(s *appsession.Session, what string, match func(automation.Node) bool) {
+// bringIntoView moves the page so that the first element that match takes, what names it, is in view,
+// and returns it as it then is.
+func bringIntoView(s *appsession.Session, what string, match func(automation.Node) bool) automation.Node {
 	var found automation.Node
-	s.WaitUntil(what, 30*time.Second, func(t automation.Tree) bool {
-		node, ok := t.Find(match)
-		found = node
-		return ok
-	})
+	find := func() {
+		s.WaitUntil(what, 30*time.Second, func(t automation.Tree) bool {
+			node, ok := t.Find(match)
+			found = node
+			return ok
+		})
+	}
+	find()
 	if err := s.Client().Act(found.ID, automation.ScrollIntoView, ""); err != nil {
 		s.Fail("scroll to %s: %v", what, err)
 	}
 	s.Settle()
+	find()
+	return found
 }
 
 // pluginRow is the start of the key of the row of a plugin in the list of the toolchain, and in the list of what is in
@@ -629,9 +696,25 @@ func findings(s *appsession.Session, c shooter) {
 	c.shot(s, "terminals")
 	// The shells that the computer lacks, with where to get them.
 	s.PressKey("more")
-	// The command that installs the last of them, at the end of the page.
-	scrollToText(s, "winget install --id chrisant996.Clink -e")
+	// To the end of the page, where the command that installs the last of them is.
+	scrollToEnd(s, "winget install --id chrisant996.Clink -e")
 	c.shot(s, "terminals-more")
+}
+
+// installingVfox shows what a computer without vfox says, and what installing it would do, with the commands of its
+// package managers, in English and in Simplified Chinese.
+func installingVfox(s *appsession.Session, c shooter) {
+	c.shot(s, "vfox-missing")
+	s.ClickButton("Install vfox")
+	s.WaitForTextContaining("goes to")
+	c.shot(s, "install-vfox")
+	s.TapDialog(false)
+	s.Navigate(appsession.Settings)
+	s.PressKey("simplifiedChinese")
+	s.Navigate(appsession.Overview)
+	s.ClickButton("安装 vfox")
+	s.WaitForTextContaining("安装到")
+	c.shot(s, "zh-install-vfox")
 }
 
 // environments shows the distributions of WSL and the development container beside the machine: the overview of a
@@ -643,7 +726,8 @@ func environments(s *appsession.Session, c shooter) {
 	s.WaitForTextGone("Environments")
 	s.WaitForText("In use")
 	overview(s, false)
-	scrollTo(s, "atlas")
+	// To the header of the terminals, under the map: the title of the page is then out of view, not cut in half.
+	scrollTo(s, "shells-refresh")
 	c.shot(s, "environment")
 	s.PressKey("switcher")
 	s.WaitForText("Environments")

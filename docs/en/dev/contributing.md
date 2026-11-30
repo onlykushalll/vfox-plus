@@ -304,7 +304,7 @@ account, and linked.
 into `dist/sandbox/mygo/screenshots/`, reproducibly: with the title bar of an
 Ubuntu 26.04 GNOME session on X11, drawn by Metacity with the Yaru theme, over the default wallpaper of
 Ubuntu instead of the black of a bare X server. It starts the end-to-end build
-twelve times against the fake vfox, drives it to every page through the automation plugin
+thirteen times against the fake vfox, drives it to every page through the automation plugin
 of mygo, and captures the screen with ImageMagick when the page has settled.
 
 The pictures show a machine that has every official plugin of vfox, with several versions of
@@ -324,7 +324,8 @@ tools installed too (`VFOX_PLUS_E2E_MACHINE=1`), which the application lists by 
 | `VFOX_PLUS_FAKE_DELAY=20` | an installation in progress, `installing`, the conveyor of the overview with others waiting behind it, `conveyor`, and the list of the tasks, `tasks` |
 | the projects | the projects, and the overview scrolled to the map of what is in use, in both themes and languages: `projects`, `overview`, `dark-overview`, `zh-overview`, `zh-projects` |
 | `VFOX_PLUS_E2E_SHELLS=windows` | the overview with all the findings of the doctor, `system-overview`; what a version that changed says, `finding-drift`; the SDKs of the computer that vfox does not manage, `system`; the shells of Windows, Windows PowerShell opened, `terminals`; and those that the computer lacks, opened, `terminals-more` |
-| `VFOX_PLUS_E2E_ENVIRONMENTS` | two distributions of WSL and a development container beside the computer: the overview of one distribution, `environment`, and the list of them all, `environments` |
+| `VFOX_PLUS_E2E_ENVIRONMENTS` | two distributions of WSL and a development container beside the computer, and an SSH host of the settings: the overview of one distribution, `environment`, and the list of them all, `environments` |
+| a computer without vfox, whose releases the pictures serve | the page that says so and offers to install it, `vfox-missing`, and what installing it would do, in English and in Simplified Chinese: `install-vfox`, `zh-install-vfox` |
 | the profiles | what vfox-plus offers for the plugins that it knows, Java, Flutter and Node.js: `java-installed`, `java-available`, `java-choose`, `java-temurin`, `java-install-name`, `java-all`, `flutter-available`, `options`, `options-mirror`, `zh-options`, `zh-java-available`, `options-aliases`, `alias-set`, `link-manual` |
 | Python | the options of Python and the filter of the GraalPy builds: `python-options`, `python-install-method` and `python-graalpy-community`, and in the dark theme `dark-python-options` |
 | `VFOX_PLUS_E2E_WINDOW=480x960` | the compact layout, where the window is narrower than 600 dp: the overview scrolled to what is in use and the page of a plugin, `compact-overview`, `compact-detail` |
@@ -356,7 +357,7 @@ every run; the command refuses to start while that folder is there already.
 
 To take another picture, add a `c.shot(s, "name")` to the function of the run in
 `shared/tooling/internal/screenshots/screenshots.go` (`toolchainPages`, `settingsPages`, `installing`,
-`projects`, `findings`, `environments`, `profiles`, `pythonPages`, `compactPages`, `compactProfiles` or
+`projects`, `findings`, `installingVfox`, `environments`, `profiles`, `pythonPages`, `compactPages`, `compactProfiles` or
 `webInterface`). The steps before it click and wait the way a
 person with a screen reader does, through the names that the user sees (the label
 of a button, the key that a component gave it), so a renamed button fails the
@@ -371,7 +372,8 @@ browser, `web-wide-overview`, and on a phone, `webapp-en`, `web-phone-project` a
 `web-phone-java-temurin` (`webapp-zh`, `web-phone-zh-project` and `web-phone-zh-java-temurin` in
 Simplified Chinese; see below); and the Android app, `android-overview`, `android-projects` and
 `android-sdk`. The [usage guide](../user/using.md) links `environments`, `projects` (`zh-projects`),
-`java-install-name` and `options-mirror`, and `zh-java-available` and `zh-options` in Simplified Chinese.
+`java-install-name`, `options-mirror` and `install-vfox`, and `zh-java-available`, `zh-options` and
+`zh-install-vfox` in Simplified Chinese.
 The [guide to other devices](../user/remote.md) links `web-allow`, `web-remote` and `web-pair` (with the
 prefix `zh-` in Simplified Chinese), and the web interface on a phone: `web-connections-pair` and
 `web-connections` (`web-zh-connections-pair` and `web-zh-connections` in Simplified Chinese). The
