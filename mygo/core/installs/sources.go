@@ -32,7 +32,7 @@ var sourceNames = map[string]string{
 	"flutter": "Flutter", "fnm": "fnm", "fvm": "FVM", "go-dl": "golang.org/dl", "go-toolchain": "GOTOOLCHAIN", "goenv": "goenv",
 	"golang-org": "go.dev", "gradle": "Gradle", "gradle-wrapper": "Gradle Wrapper", "gvm": "gvm", "homebrew": "Homebrew",
 	"intellij": "IntelliJ IDEA", "jabba": "Jabba", "kiex": "kiex", "kitware": "Kitware", "laragon": "Laragon", "llvm": "LLVM",
-	"maven-wrapper": "Maven Wrapper", "mise": "mise", "n": "n", "nodenv": "nodenv", "nvm": "nvm", "nvm-windows": "nvm-windows",
+	"macports": "MacPorts", "maven-wrapper": "Maven Wrapper", "mise": "mise", "n": "n", "nodenv": "nodenv", "nvm": "nvm", "nvm-windows": "nvm-windows",
 	"phpbrew": "phpbrew", "phpenv": "phpenv", "pnpm": "pnpm", "puro": "Puro", "pyenv": "pyenv", "python-org": "python.org",
 	"scoop": "Scoop", "sdkman": "SDKMAN!", "snap": "Snap", "uv": "uv", "visual-studio": "Visual Studio", "volta": "Volta",
 	"xampp": "XAMPP", "zigup": "zigup", "zvm": "zvm",

@@ -168,10 +168,27 @@ func TestTheProfilesFindTheSDKsOfWindows(t *testing.T) {
 		"/xampp/php/php.exe":                                                    "x",
 		h + "/scoop/apps/maven/3.9.9/bin/mvn.cmd":                               "x",
 		h + "/scoop/apps/gradle/8.11.1/bin/gradle.bat":                          "x",
+		// Gradle wherever vfox-gradle looks for it: any folder of C:\Gradle, the
+		// installer's folder, the other apps of Scoop and its global ones,
+		// Chocolatey, and mise, whose default backend keeps the home one level down.
+		"/Gradle/tools/bin/gradle.bat":                                                             "x",
+		"/Gradle/tools/lib/gradle-launcher-8.14.7.jar":                                             "",
+		"/Program Files/Gradle/gradle-9.1.0/bin/gradle.bat":                                        "x",
+		"/Program Files/Gradle/gradle-9.1.0/lib/gradle-launcher-9.1.0.jar":                         "",
+		h + "/scoop/apps/gradle-bin/9.9.3/bin/gradle.bat":                                          "x",
+		h + "/scoop/apps/gradle-bin/current":                                                       "->9.9.3",
+		"/ProgramData/scoop/apps/gradle7/7.6.6/bin/gradle.bat":                                     "x",
+		"/ProgramData/chocolatey/lib/gradle/tools/gradle-9.9.1/bin/gradle.bat":                     "x",
+		"/ProgramData/chocolatey/lib/gradle/tools/gradle-9.9.1/lib/gradle-launcher-9.9.1.jar":      "",
+		h + "/AppData/Local/mise/installs/gradle/9.8.0/gradle-9.8.0/bin/gradle.bat":                "x",
+		h + "/AppData/Local/mise/installs/gradle/9.8.0/gradle-9.8.0/lib/gradle-launcher-9.8.0.jar": "",
+		// A Gradle that GRADLE_HOME names.
+		"/tools/gradle-home/bin/gradle.bat":               "x",
+		"/tools/gradle-home/lib/gradle-launcher-8.12.jar": "",
 	}
 	const p = `C:\Program Files`
 	const u = `C:\Users\tester`
-	expect(t, find(t, "windows", files, nil), []string{
+	expect(t, find(t, "windows", files, map[string]string{"GRADLE_HOME": `C:\tools\gradle-home`}), []string{
 		`nodejs nvm-windows 22.12.0 ` + u + `\AppData\Roaming\nvm\v22.12.0`,
 		`nodejs fnm 20.18.1 ` + u + `\AppData\Roaming\fnm\node-versions\v20.18.1\installation`,
 		`nodejs volta 18.20.5 ` + u + `\AppData\Local\Volta\tools\image\node\18.20.5`,
@@ -189,5 +206,12 @@ func TestTheProfilesFindTheSDKsOfWindows(t *testing.T) {
 		`php xampp  C:\xampp\php`,
 		`maven scoop 3.9.9 ` + u + `\scoop\apps\maven\3.9.9`,
 		`gradle scoop 8.11.1 ` + u + `\scoop\apps\gradle\8.11.1`,
+		`gradle manual 8.14.7 C:\Gradle\tools`,
+		`gradle installer 9.1.0 ` + p + `\Gradle\gradle-9.1.0`,
+		`gradle scoop 9.9.3 ` + u + `\scoop\apps\gradle-bin\9.9.3`,
+		`gradle scoop 7.6.6 C:\ProgramData\scoop\apps\gradle7\7.6.6`,
+		`gradle chocolatey 9.9.1 C:\ProgramData\chocolatey\lib\gradle\tools\gradle-9.9.1`,
+		`gradle mise 9.8.0 ` + u + `\AppData\Local\mise\installs\gradle\9.8.0\gradle-9.8.0`,
+		`gradle manual 8.12 C:\tools\gradle-home`,
 	})
 }

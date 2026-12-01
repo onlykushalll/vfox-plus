@@ -1875,7 +1875,7 @@
           "homepage": "https://github.com/version-fox/vfox-gradle",
           "installPath": "/tmp/vfox-sb/home/.vfox/cache/gradle",
           "name": "gradle",
-          "version": "0.1.3"
+          "version": "0.1.5"
         }
       }
     },

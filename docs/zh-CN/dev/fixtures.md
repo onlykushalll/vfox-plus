@@ -145,11 +145,10 @@ Erlang/OTP、etcd、Flutter、Go、Gradle、Groovy、Java、Kotlin、Maven、Nod
 以及 java、golang 与 nodejs 的 `detect-official-<插件>`（查找结果略过 vfox 已有的版本）。它们不是 vfox 打印的，
 而是按 vfox 1.1.0 的输出格式写成，让每个界面都经受插件与版本很多的机器检验。
 
-这些插件的搜索与插件信息是 vfox 1.1.0 的捕获，唯有 `search-gradle` 例外：gradle.org 的发行页改版之后，
-vfox-gradle 0.1.3 找不到任何版本，所以它是按那一页、照 vfox 的打印格式写的。`vfxtool capture -official`
+这些插件的搜索与插件信息是 vfox 1.1.0 的捕获。`vfxtool capture -official`
 补上别的模式不生成的捕获：CMake、Dart、.NET、Go、Gradle、Kotlin 与 PHP 的 `search-<插件>` 与 `info-<插件>`，
 以及 `info-maven`（Maven 的搜索是 `search-maven-installed`）。每个插件从 `VFOX_PLUGIN_ZIPS` 指定的 zip 添加，
-否则从注册表添加；其他捕获保持不变。
+否则从注册表添加；其他捕获保持不变。Gradle 的捕获来自 vfox-gradle 0.1.5，它从 Gradle 的版本服务读取发行版。
 
 应用测试用这些文件作答（`testsupport.OfficialRunner`），假 vfox 也一样。每个官方插件都能查找本机的 SDK：两者对
 flutter 与 maven 的 `link --detect` 回放上一节那台机器的捕获，对 java、golang 与 nodejs 回放它们自己的捕获，

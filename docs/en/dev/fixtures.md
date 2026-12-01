@@ -180,12 +180,12 @@ the first) and `detect-official-<plugin>` for java, golang and nodejs, whose fin
 that vfox has already. vfox did not print them: they are written in the format that vfox 1.1.0 prints, so
 that every interface is held to a machine with many plugins and versions.
 
-The searches and the plugin information of its plugins are captures of vfox 1.1.0, but for `search-gradle`:
-vfox-gradle 0.1.3 finds no version since the releases page of gradle.org changed, so it is written from that
-page in the format that vfox prints. `vfxtool capture -official` adds the captures that no other mode makes,
-`search-<plugin>` and `info-<plugin>` for CMake, Dart, .NET, Go, Gradle, Kotlin and PHP, and `info-maven`
-(the search of Maven is `search-maven-installed`), adding each plugin from the zip that `VFOX_PLUGIN_ZIPS`
-names, or from the registry; it leaves the other captures as they are.
+The searches and the plugin information of its plugins are captures of vfox 1.1.0.
+`vfxtool capture -official` adds the captures that no other mode makes, `search-<plugin>` and
+`info-<plugin>` for CMake, Dart, .NET, Go, Gradle, Kotlin and PHP, and `info-maven` (the search of Maven is
+`search-maven-installed`), adding each plugin from the zip that `VFOX_PLUGIN_ZIPS` names, or from the
+registry; it leaves the other captures as they are. Gradle is captured with vfox-gradle 0.1.5, which reads
+the releases from Gradle's version service.
 
 The tests of the application answer with these files (`testsupport.OfficialRunner`), and so does the fake
 vfox. Every official plugin can look for the SDKs of the computer: both answer `link --detect` for flutter

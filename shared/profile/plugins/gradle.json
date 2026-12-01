@@ -6,8 +6,8 @@
     {
       "name": "latest",
       "meaning": {
-        "en": "The newest release that gradle.org lists",
-        "zh": "gradle.org 上列出的最新版本"
+        "en": "The newest release that vfox search gradle lists",
+        "zh": "vfox search gradle 列出的最新版本"
       }
     }
   ],
@@ -19,8 +19,8 @@
         "zh": "下载镜像"
       },
       "help": {
-        "en": "A mirror of services.gradle.org/distributions: the address that gradle-<version>-bin.zip sits under. The version list itself always comes from gradle.org.",
-        "zh": "services.gradle.org/distributions 的镜像：gradle-<版本>-bin.zip 所在的地址。版本列表始终来自 gradle.org。"
+        "en": "A mirror of services.gradle.org/distributions: the address that gradle-<version>-bin.zip sits under. The version list itself always comes from services.gradle.org.",
+        "zh": "services.gradle.org/distributions 的镜像：gradle-<版本>-bin.zip 所在的地址。版本列表始终来自 services.gradle.org。"
       },
       "kind": "url",
       "presets": [
@@ -148,10 +148,91 @@
     },
     {
       "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "manual",
+      "path": "/usr/local/gradle/gradle-*",
+      "program": "bin/gradle",
+      "version": {
+        "names": "lib/gradle-launcher-*.jar",
+        "pattern": "^gradle-launcher-(?P<version>[0-9][0-9A-Za-z.+-]*)\\.jar$"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "manual",
+      "path": "/opt/gradle*",
+      "program": "bin/gradle",
+      "version": {
+        "names": "lib/gradle-launcher-*.jar",
+        "pattern": "^gradle-launcher-(?P<version>[0-9][0-9A-Za-z.+-]*)\\.jar$"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "manual",
+      "path": "/usr/local/gradle*",
+      "program": "bin/gradle",
+      "version": {
+        "names": "lib/gradle-launcher-*.jar",
+        "pattern": "^gradle-launcher-(?P<version>[0-9][0-9A-Za-z.+-]*)\\.jar$"
+      }
+    },
+    {
+      "when": {
         "os": "linux"
       },
       "source": "apt",
       "path": "/usr/share/gradle",
+      "program": "bin/gradle",
+      "version": {
+        "names": "lib/gradle-launcher-*.jar",
+        "pattern": "^gradle-launcher-(?P<version>[0-9][0-9A-Za-z.+-]*)\\.jar$"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "system",
+      "path": "/usr/share/java/gradle",
+      "program": "bin/gradle",
+      "version": {
+        "names": "lib/gradle-launcher-*.jar",
+        "pattern": "^gradle-launcher-(?P<version>[0-9][0-9A-Za-z.+-]*)\\.jar$"
+      }
+    },
+    {
+      "when": {
+        "os": "linux"
+      },
+      "source": "snap",
+      "path": "/snap/gradle/current/opt/gradle",
+      "program": "bin/gradle",
+      "version": {
+        "names": "lib/gradle-launcher-*.jar",
+        "pattern": "^gradle-launcher-(?P<version>[0-9][0-9A-Za-z.+-]*)\\.jar$"
+      }
+    },
+    {
+      "when": {
+        "os": "darwin"
+      },
+      "source": "macports",
+      "path": "/opt/local/share/java/gradle",
       "program": "bin/gradle",
       "version": {
         "names": "lib/gradle-launcher-*.jar",
@@ -196,6 +277,18 @@
     },
     {
       "when": {
+        "os": "linux"
+      },
+      "source": "homebrew",
+      "path": "~/.linuxbrew/Cellar/gradle/*",
+      "home": "libexec",
+      "program": "bin/gradle",
+      "version": {
+        "pattern": "^(?P<version>[0-9][0-9.]*[0-9A-Za-z+-]*)"
+      }
+    },
+    {
+      "when": {
         "os": [
           "linux",
           "darwin"
@@ -212,9 +305,39 @@
           "darwin"
         ]
       },
+      "source": "asdf",
+      "path": "${ASDF_DATA_DIR:-~/.asdf}/installs/gradle/*/gradle-*",
+      "program": "bin/gradle",
+      "version": {
+        "names": "lib/gradle-launcher-*.jar",
+        "pattern": "^gradle-launcher-(?P<version>[0-9][0-9A-Za-z.+-]*)\\.jar$"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
       "source": "mise",
       "path": "${MISE_DATA_DIR:-~/.local/share/mise}/installs/gradle/*",
       "program": "bin/gradle"
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-~/.local/share/mise}/installs/gradle/*/gradle-*",
+      "program": "bin/gradle",
+      "version": {
+        "names": "lib/gradle-launcher-*.jar",
+        "pattern": "^gradle-launcher-(?P<version>[0-9][0-9A-Za-z.+-]*)\\.jar$"
+      }
     },
     {
       "when": {
@@ -223,6 +346,18 @@
       "source": "mise",
       "path": "${MISE_DATA_DIR:-${LOCALAPPDATA}/mise}/installs/gradle/*",
       "program": "bin/gradle.bat"
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "mise",
+      "path": "${MISE_DATA_DIR:-${LOCALAPPDATA}/mise}/installs/gradle/*/gradle-*",
+      "program": "bin/gradle.bat",
+      "version": {
+        "names": "lib/gradle-launcher-*.jar",
+        "pattern": "^gradle-launcher-(?P<version>[0-9][0-9A-Za-z.+-]*)\\.jar$"
+      }
     },
     {
       "when": {
@@ -241,7 +376,19 @@
         "os": "windows"
       },
       "source": "manual",
-      "path": "C:/Gradle/gradle-*",
+      "path": "C:/Gradle/*",
+      "program": "bin/gradle.bat",
+      "version": {
+        "names": "lib/gradle-launcher-*.jar",
+        "pattern": "^gradle-launcher-(?P<version>[0-9][0-9A-Za-z.+-]*)\\.jar$"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "installer",
+      "path": "${ProgramFiles}/Gradle/*",
       "program": "bin/gradle.bat",
       "version": {
         "names": "lib/gradle-launcher-*.jar",
@@ -253,8 +400,55 @@
         "os": "windows"
       },
       "source": "scoop",
-      "path": "${SCOOP:-~/scoop}/apps/gradle/*",
+      "path": "${SCOOP:-~/scoop}/apps/gradle*/*",
       "program": "bin/gradle.bat"
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "scoop",
+      "path": "${SCOOP_GLOBAL:-${ProgramData:-C:/ProgramData}/scoop}/apps/gradle*/*",
+      "program": "bin/gradle.bat"
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "chocolatey",
+      "path": "${ChocolateyInstall:-C:/ProgramData/chocolatey}/lib/gradle/tools/gradle-*",
+      "program": "bin/gradle.bat",
+      "version": {
+        "names": "lib/gradle-launcher-*.jar",
+        "pattern": "^gradle-launcher-(?P<version>[0-9][0-9A-Za-z.+-]*)\\.jar$"
+      }
+    },
+    {
+      "when": {
+        "os": [
+          "linux",
+          "darwin"
+        ]
+      },
+      "source": "manual",
+      "path": "${GRADLE_HOME}",
+      "program": "bin/gradle",
+      "version": {
+        "names": "lib/gradle-launcher-*.jar",
+        "pattern": "^gradle-launcher-(?P<version>[0-9][0-9A-Za-z.+-]*)\\.jar$"
+      }
+    },
+    {
+      "when": {
+        "os": "windows"
+      },
+      "source": "manual",
+      "path": "${GRADLE_HOME}",
+      "program": "bin/gradle.bat",
+      "version": {
+        "names": "lib/gradle-launcher-*.jar",
+        "pattern": "^gradle-launcher-(?P<version>[0-9][0-9A-Za-z.+-]*)\\.jar$"
+      }
     }
   ]
 }
