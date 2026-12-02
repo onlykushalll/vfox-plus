@@ -98,7 +98,7 @@ func refresh(t *testing.T, catalog *Catalog, want bool) {
 
 func TestTheDirectoryIsKeptWhereItDiffers(t *testing.T) {
 	online, server := serve(t)
-	shipped := map[string][]byte{"java": []byte(`{"plugin": "java"}`), "gradle": []byte(`{"plugin": "gradle"}`)}
+	shipped := map[string]string{"java": SHA256([]byte(`{"plugin": "java"}`)), "gradle": SHA256([]byte(`{"plugin": "gradle"}`))}
 	online.set("java", `{"plugin": "java"}`)
 	online.set("gradle", `{"plugin": "gradle", "guide": "newer"}`)
 	online.set("ruby", `{"plugin": "ruby", "guide": "added"}`)
@@ -131,7 +131,7 @@ func TestTheDirectoryIsKeptWhereItDiffers(t *testing.T) {
 	}
 	// Another version of the application drops the cache: what it ships may be
 	// newer than what the cache holds.
-	catalog.Shipped = map[string][]byte{"gradle": []byte(`{"plugin": "gradle", "guide": "newest"}`)}
+	catalog.Shipped = map[string]string{"gradle": SHA256([]byte(`{"plugin": "gradle", "guide": "newest"}`))}
 	if documents, _ := catalog.Load(); documents != nil || catalog.Fresh(time.Hour, time.Now()) {
 		t.Errorf("the cache of another version = %v", documents)
 	}

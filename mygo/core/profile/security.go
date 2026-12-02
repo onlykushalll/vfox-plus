@@ -115,10 +115,13 @@ func isSecureAddress(address string) bool {
 	return err == nil && parsed.Scheme == "https" && parsed.Host != ""
 }
 
-var pluginName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`)
+var pluginName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]*$`)
+
+// maxPluginName is the longest name of a plugin.
+const maxPluginName = 64
 
 // isPluginName reports whether name can name a plugin, and a file of its
 // profile.
 func isPluginName(name string) bool {
-	return pluginName.MatchString(name) && !strings.Contains(name, "..")
+	return len(name) <= maxPluginName && pluginName.MatchString(name) && !strings.Contains(name, "..")
 }

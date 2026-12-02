@@ -679,12 +679,16 @@ func (p *parser) fileName(path string, raw json.RawMessage) (conditional[string]
 }
 
 // commandPattern is the name of a command: the name of a file in a folder of the
-// PATH, which no option and no separator can hide in.
-var commandPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$`)
+// PATH, which no option and no separator can hide in, of at most maxCommand
+// bytes.
+var commandPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+-]*$`)
+
+// maxCommand is the longest name of a command.
+const maxCommand = 64
 
 func (p *parser) command(path string, raw json.RawMessage) (conditional[string], bool) {
 	var name string
-	if err := json.Unmarshal(raw, &name); err != nil || !commandPattern.MatchString(name) {
+	if err := json.Unmarshal(raw, &name); err != nil || len(name) > maxCommand || !commandPattern.MatchString(name) {
 		p.errorf(path, "is not the name of a command")
 		return conditional[string]{}, false
 	}

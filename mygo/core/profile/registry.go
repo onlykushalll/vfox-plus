@@ -38,7 +38,7 @@ type Registry struct {
 // sources are what every view of a registry reads.
 type sources struct {
 	mu         sync.RWMutex
-	builtin    map[string]Document
+	builtin    *shipped
 	catalog    map[string]Document
 	user       map[string]Document
 	registered map[string]Profile
@@ -53,9 +53,29 @@ type listener struct {
 }
 
 // NewRegistry creates a registry for the platform that vfox runs on, with the
-// profiles that the application ships (see package builtin), by plugin name.
+// profiles of the application, by plugin name.
 func NewRegistry(platform Platform, builtin map[string]Document) *Registry {
-	return &Registry{sources: &sources{builtin: maps.Clone(builtin)}, platform: platform}
+	documents := maps.Clone(builtin)
+	return NewLazyRegistry(platform, slices.Collect(maps.Keys(documents)), func(plugin string) (Document, bool) {
+		d, ok := documents[plugin]
+		return d, ok
+	})
+}
+
+// NewLazyRegistry creates a registry as NewRegistry does, whose profiles of the
+// application, those of the plugins that names lists (see package builtin), are
+// read by read when they are first asked for, and read again after Forget.
+func NewLazyRegistry(platform Platform, names []string, read func(plugin string) (Document, bool)) *Registry {
+	return &Registry{sources: &sources{builtin: &shipped{names: slices.Clone(names), read: read}}, platform: platform}
+}
+
+// Forget lets go of the profiles of the application that were read, which are
+// read again when asked for, as once the window of the application is closed.
+func (r *Registry) Forget() {
+	if r == nil {
+		return
+	}
+	r.builtin.forget()
 }
 
 // ForPlatform returns a view of the registry for another platform: of the same
@@ -105,7 +125,10 @@ func eachPlugin[T any](r *Registry, part func(Profile) []T) map[string][]T {
 	}
 	r.mu.RLock()
 	plugins := map[string]bool{}
-	for _, documents := range []map[string]Document{r.builtin, r.catalog, r.user} {
+	for _, name := range r.builtin.names {
+		plugins[name] = true
+	}
+	for _, documents := range []map[string]Document{r.catalog, r.user} {
 		for name := range documents {
 			plugins[name] = true
 		}
@@ -116,7 +139,8 @@ func eachPlugin[T any](r *Registry, part func(Profile) []T) map[string][]T {
 	r.mu.RUnlock()
 	found := map[string][]T{}
 	for name := range plugins {
-		if values := part(r.Resolve(name, "", nil).Profile); len(values) > 0 {
+		// Looking at every plugin keeps none of the profiles that it reads.
+		if values := part(r.resolve(name, "", nil, false).Profile); len(values) > 0 {
 			found[name] = slices.Clone(values)
 		}
 	}
@@ -152,6 +176,12 @@ func (r *Registry) Lookup(plugin string) (Profile, bool) {
 // that it is. Where several describe the plugin, each section comes from the
 // first of the user, the plugin, the online directory and the application.
 func (r *Registry) Resolve(name, declared string, own *Document) Resolution {
+	return r.resolve(name, declared, own, true)
+}
+
+// resolve is Resolve; keep tells whether the profiles of the application that
+// it reads are kept.
+func (r *Registry) resolve(name, declared string, own *Document, keep bool) Resolution {
 	if r == nil {
 		return Resolution{}
 	}
@@ -182,7 +212,10 @@ func (r *Registry) Resolve(name, declared string, own *Document) Resolution {
 	if hasCatalog {
 		layers = append(layers, catalog)
 	}
-	builtin, hasBuiltin := find(r.builtin)
+	builtin, hasBuiltin := r.builtin.document(name, keep)
+	if !hasBuiltin && declared != "" {
+		builtin, hasBuiltin = r.builtin.document(declared, keep)
+	}
 	if hasBuiltin {
 		layers = append(layers, builtin)
 	}

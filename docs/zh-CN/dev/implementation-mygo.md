@@ -6,7 +6,7 @@ vfox-plus 使用 [mygo](https://github.com/egoist/mygo)（Go 桌面应用框架�
 **原生用户界面**（`ui` 包）构建：无 Web 视图、无 HTML、无 JavaScript。mygo 从
 flexbox 布局的元素出发，用自研渲染器绘制窗口，经 GTK 3 打开，无需 C 编译器：
 经 [purego](https://github.com/ebitengine/purego) 调用 GTK、GLib、Pango 与 Cairo，
-故应用是仅链接 C 库、启动时加载 GTK 3 的约 22 MB 单 Go 可执行文件。mygo 没有
+故应用是仅链接 C 库、启动时加载 GTK 3 的约 24 MB 单 Go 可执行文件。mygo 没有
 Material 3 Expressive 观感的部件；其元素与无样式部件之上全部为本项目 Go 手写：
 
 | 目录 | 职责 |
@@ -75,7 +75,7 @@ go -C ../shared/tooling build -o ~/.local/bin/vfxtool ./cmd/vfxtool
 结果不提交；[`assets/assets.go`](../../../mygo/assets/assets.go) 的 `//go:embed` 缺失即构建失败。
 
 发布二进制用 `CGO_ENABLED=0`、位置无关（`-buildmode=pie`，Windows 除外）、strip、
-关 mygo 原生界面 inspector，约 18 到 22 MB，随系统而定。
+关 mygo 原生界面 inspector，约 17 到 24 MB，随系统而定。
 
 ## 沙箱
 
@@ -242,14 +242,14 @@ CI 在 Linux 交叉编译打包（未签名），用 `vfxtool validate-msix` 校
 
 | 状态 | RSS | PSS |
 | --- | ---: | ---: |
-| Home 页 | 69 MB | 54 MB |
-| 列出 Node.js 版本 | 72 MB | 57 MB |
+| Home 页 | 77 MB | 65 MB |
+| 列出 Node.js 版本 | 76 MB | 62 MB |
 
 mygo 用处理器绘制，应用阻止 GTK 加载 OpenGL：GDK 打开 OpenGL 连接即映射 Mesa，软件驱动
 再加其编译器 LLVM，比应用本身还大（同构建 GDK 打开时 Home 页 PSS 约 78 MB，关闭约
 43 MB，其它相同）。这种体量界面 CPU 绘制每帧零点几毫秒，不需要 GPU，内存不依赖本机
-驱动。剩下主要是带区域数据的可执行文件、Go 堆、GTK 及其 C 库。版本列表只构建可见行，
-增加 3 MB。
+驱动。剩下主要是带区域数据的可执行文件、Go 堆、GTK 及其 C 库。Home 页在它地图的水还在流动时读数；版本列表有 877 个版本，
+只构建可见行，读数反而少 3 MB（[内存](memory.md#结果)）。
 
 ## 局限
 

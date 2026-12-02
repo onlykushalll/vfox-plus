@@ -24,7 +24,3 @@ import (
 // closeSignal asks the end-to-end build of the application to close its window,
 // as the close button does.
 var closeSignal os.Signal = syscall.SIGUSR1
-
-// heapProfileSignal asks the end-to-end build to write an optional diagnostic
-// heap profile after the memory readings have been recorded.
-var heapProfileSignal os.Signal = syscall.SIGUSR2

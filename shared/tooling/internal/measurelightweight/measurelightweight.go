@@ -21,9 +21,9 @@
 // with a paired browser (lightweight-loaded).
 //
 // With --tray it measures instead what the icon in the tray costs (see tray.go).
-// When VFOX_PLUS_E2E_HEAP_PROFILE names a file, it asks the e2e build for a Go
-// heap profile after both measurements, so capturing it cannot change their
-// readings.
+// When VFOX_PLUS_MEASURE_SMAPS names a directory, it keeps there the mappings of
+// the application at each point (idle.smaps and loaded.smaps), read after the
+// reading, for a look at where its memory goes.
 //
 // It needs the end-to-end build of the application, which closes its window on
 // SIGUSR1 and writes a pairing link to the file that VFOX_PLUS_E2E_LINK names, and a
@@ -65,7 +65,9 @@ func sessionCookieValue(header string) (string, bool) {
 // the lightweight mode keeps the application running when its window is closed.
 const settings = `{"webRemote":true,"lightweight":true}`
 
-const heapProfileEnvironment = "VFOX_PLUS_E2E_HEAP_PROFILE"
+// smapsEnvironment names the directory where the mappings at each point are kept,
+// when it is set.
+const smapsEnvironment = "VFOX_PLUS_MEASURE_SMAPS"
 
 // Run implements `measure-lightweight [--output FILE] [--settle SECONDS] [--fixtures-root DIR] [--fake-vfox FILE] <application command...>`.
 // The application command usually is the end-to-end build of the application.
@@ -116,16 +118,11 @@ func Run(args []string) error {
 	if *trayFlag {
 		return measureTray(rest, fixturesDir, *fakeVfoxFlag, settle)
 	}
-	heapProfile := os.Getenv(heapProfileEnvironment)
-	if heapProfile != "" {
-		if heapProfileSignal == nil {
-			return errors.New("heap profiles are not supported on this system")
-		}
-		if err := os.MkdirAll(filepath.Dir(heapProfile), 0o700); err != nil {
+	mappings := os.Getenv(smapsEnvironment)
+	if mappings != "" {
+		if err := os.MkdirAll(mappings, 0o700); err != nil {
 			return err
 		}
-		_ = os.Remove(heapProfile)
-		_ = os.Remove(heapProfile + ".tmp")
 	}
 	homeDir, err := os.MkdirTemp("", "vfox-plus-measure-lightweight-")
 	if err != nil {
@@ -196,10 +193,8 @@ func Run(args []string) error {
 		stop()
 		return err
 	}
-	if heapProfile != "" {
-		if err := captureSmaps(command.Process.Pid, filepath.Join(filepath.Dir(heapProfile), "idle.smaps")); err != nil {
-			fmt.Fprintf(os.Stderr, "cannot collect idle smaps: %v\n", err)
-		}
+	if mappings != "" {
+		keepMappings(command.Process.Pid, filepath.Join(mappings, "idle.smaps"))
 	}
 	events, err := pairAndLoad(pairingURL)
 	if err != nil {
@@ -217,48 +212,25 @@ func Run(args []string) error {
 		stop()
 		return err
 	}
-	if heapProfile != "" {
-		if err := captureSmaps(command.Process.Pid, filepath.Join(filepath.Dir(heapProfile), "loaded.smaps")); err != nil {
-			fmt.Fprintf(os.Stderr, "cannot collect loaded smaps: %v\n", err)
-		}
-		if err := captureHeapProfile(command, heapProfile); err != nil {
-			fmt.Fprintf(os.Stderr, "cannot collect the optional Go heap profile: %v\n", err)
-		}
+	if mappings != "" {
+		keepMappings(command.Process.Pid, filepath.Join(mappings, "loaded.smaps"))
 	}
 	_ = events.Close()
 	stop()
 	return nil
 }
 
-// captureSmaps copies the mapping-level memory accounting of the measured app,
-// after its summary has been recorded, to help distinguish Go heap from native
-// allocations and file-backed pages.
-func captureSmaps(pid int, path string) error {
+// keepMappings copies the mappings of the process pid, with what each holds, to
+// path, which tells the heap of Go from the allocations of C and from the pages
+// of files.
+func keepMappings(pid int, path string) {
 	content, err := os.ReadFile(fmt.Sprintf("/proc/%d/smaps", pid))
+	if err == nil {
+		err = os.WriteFile(path, content, 0o600)
+	}
 	if err != nil {
-		return err
+		fmt.Fprintf(os.Stderr, "cannot keep the mappings in %s: %v\n", path, err)
 	}
-	return os.WriteFile(path, content, 0o600)
-}
-
-// captureHeapProfile asks the e2e application for a post-GC heap profile after
-// both reported readings have been taken. The diagnostic must not affect those
-// memory numbers.
-func captureHeapProfile(command *exec.Cmd, path string) error {
-	if command == nil || command.Process == nil || heapProfileSignal == nil {
-		return errors.New("the application cannot write a heap profile")
-	}
-	if err := command.Process.Signal(heapProfileSignal); err != nil {
-		return fmt.Errorf("signal the application: %w", err)
-	}
-	deadline := time.Now().Add(15 * time.Second)
-	for time.Now().Before(deadline) {
-		if info, err := os.Stat(path); err == nil && info.Size() > 0 {
-			return nil
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-	return errors.New("timed out waiting for the heap profile")
 }
 
 // application is the application that is running, and the way to end it.

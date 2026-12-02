@@ -337,10 +337,14 @@ target.
 mygo: the springs and `AnimateTo` in `mygo/ui/kit/motion.go`, drawn only while
 they move, so the window is idle when nothing changes.
 
-An animation does not change the size of a text from frame to frame: text that grows
-or shrinks, as the floating label of a field does, is drawn in one of its type sizes
-and scaled by a transform, since every size in between is a font of its own whose
-glyphs stay in memory ([memory](memory.md#motion-and-memory)).
+An animation does not change the size of a text from frame to frame: every size that text
+is drawn at is a font of its own, whose glyphs and metrics stay in memory, and mygo draws
+text under a scale at the size that it shows at, at eight sizes to an octave while the
+scale changes ([memory](memory.md#motion-and-memory)). Text that grows or shrinks a
+little, as the floating label of a field does, is drawn in one of its type sizes and
+scaled by a transform, which makes a few such sizes on the way. Where the way is long, as
+that of a node of the map that grows out of nothing, only what is filled grows, and the
+words keep their size and fade in.
 
 ### Transitions
 
@@ -421,7 +425,10 @@ side to side. Pointing at a node, or moving to it with the arrows of the keyboar
 the nodes of a band from one side to the other, up and down to the nearest node of the next), lights the
 nodes that it uses and those that use it and fades the others; a press, Enter or Space opens it. The map
 starts facing straight on, is turned between 21° and 62° from above (a narrow window looks further down)
-and 52° to either side, and shrinks as far as it takes to stay whole.
+and 52° to either side, and shrinks as far as it takes to stay whole. As it appears, the shapes of its
+nodes grow into place while their names fade in, and the pills of versions fade in whole; pointing at a
+node grows its shape or its pill, not its text. Its names and pills are written in the weight of the
+labels of the type scale, and the initials of its plugins as those of the avatars.
 
 A map with more versions in use, plugins, or projects with the global versions than 12 (8 on a narrow
 window) is **crowded**, as with every official plugin of vfox. Each version in use is then merged into

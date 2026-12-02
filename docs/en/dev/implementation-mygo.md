@@ -8,7 +8,7 @@ no web view, no HTML, no JavaScript. mygo draws the window itself, from elements
 that are laid out with flexbox and painted with its own renderer, and opens it
 through GTK 3 without a C compiler: it calls GTK, GLib, Pango and Cairo through
 [purego](https://github.com/ebitengine/purego), so that the application is one
-Go executable of about 22 MB that is linked to the C library alone and loads
+Go executable of about 24 MB that is linked to the C library alone and loads
 GTK 3 when it starts. mygo has no widgets that look like Material 3 Expressive;
 everything above its elements and its headless widgets is written for this
 project, in Go:
@@ -87,7 +87,7 @@ mirror of the registry), and for `go mod download`, which the licenses of the Go
 
 The release binary is built with `CGO_ENABLED=0`, position independent
 (`-buildmode=pie`, except on Windows), stripped, without the inspector of mygo's native user
-interface, and about 18 to 22 MB, depending on the system.
+interface, and about 17 to 24 MB, depending on the system.
 
 ## Sandbox
 
@@ -315,8 +315,8 @@ take up to 1 MB of PSS).
 
 | State | RSS | PSS |
 | --- | ---: | ---: |
-| Home page | 69 MB | 54 MB |
-| Versions of Node.js listed | 72 MB | 57 MB |
+| Home page | 77 MB | 65 MB |
+| Versions of Node.js listed | 76 MB | 62 MB |
 
 mygo draws with the processor, and the application keeps GTK from loading
 OpenGL: a GDK that opens its OpenGL connection maps Mesa, and with the software
@@ -325,8 +325,10 @@ same build took about 78 MB of PSS on the Home page when GDK did, and about
 43 MB when it did not, with every other setting equal). An interface this size
 does not need the GPU, and the memory does not depend on the driver of the
 machine. What is left is mostly the executable with the locale data it embeds,
-the heap of Go, and GTK with the C libraries it loads. The list of versions
-adds 3 MB because only the rows in view are built.
+the heap of Go, and GTK with the C libraries it loads. The Home page is read
+while the water of its map still flows; the list of versions reads 3 MB less with
+its 877 versions, because only the rows in view are built
+([memory](memory.md#results)).
 
 ## Limits
 

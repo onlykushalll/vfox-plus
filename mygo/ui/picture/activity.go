@@ -437,12 +437,19 @@ func (s *painting) queued(x, y float32) {
 
 // avatar draws the shape of a plugin with its initial, size dp wide at c.
 func (s *painting) avatar(sdk string, c point, size float32, turned float64, alpha float32) {
+	s.grownAvatar(sdk, c, size, 1, turned, alpha)
+}
+
+// grownAvatar is avatar with its shape grown by k and its initial as at size: an
+// initial that grows and shrinks, as in every frame of a ring of those that wait,
+// would be a font of its own at every size (see atlas.node).
+func (s *painting) grownAvatar(sdk string, c point, size, k float32, turned float64, alpha float32) {
 	// Text of no opacity at all would take the colour of the theme instead.
 	if size < 1 || alpha < 0.02 {
 		return
 	}
 	background, foreground := kit.AvatarColors(s.cs, sdk)
-	shapeAt(s.p, kit.DecorativeShape(sdk).Cubics, c.x, c.y, size, turned, background.Alpha(alpha))
+	scaled(s.p, c, k, func() { shapeAt(s.p, kit.DecorativeShape(sdk).Cubics, c.x, c.y, size, turned, background.Alpha(alpha)) })
 	label(s.p, kit.Initial(sdk), c.x, c.y, size*(kit.InitialScale(sdk)+0.03), 800, foreground.Alpha(alpha))
 }
 

@@ -78,7 +78,7 @@ func main() {
 		Environment:   environment,
 		TaskLockPath:  filepath.Join(settingsDir, "tasks.lock"),
 		TaskLogDir:    taskLogDir,
-		Profiles:      profile.NewRegistry(profile.CurrentPlatform(), builtin.Documents()),
+		Profiles:      profile.NewLazyRegistry(profile.CurrentPlatform(), builtin.Names(), builtin.Document),
 		ProfilesDir:   profile.ProfilesDir(settingsPath),
 		Catalog:       onlineProfiles(),
 		Discover:      discoverEnvironments(environment),

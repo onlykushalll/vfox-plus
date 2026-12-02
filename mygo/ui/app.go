@@ -196,7 +196,7 @@ func readCatalogue(language i18n.SupportedLanguage) (i18n.ArbCatalogue, error) {
 	if err != nil {
 		return nil, err
 	}
-	return i18n.ParseCatalogue(content)
+	return i18n.ParseMessages(content)
 }
 
 // window is the window of the application, or nil when there is none.
@@ -355,6 +355,9 @@ func (a *App) releaseWindow() {
 	a.pages = pageStates{}
 	// The icon in the tray is the way back to the window.
 	a.showTray()
+	// The pages read the profiles of the plugins that they showed; they are read
+	// again when something asks.
+	a.workspace.ForgetProfiles()
 	// What the window held is garbage now; the runtime would return it to the
 	// system in its own time, and the lightweight mode is about not waiting for that.
 	go debug.FreeOSMemory()

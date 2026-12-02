@@ -693,8 +693,8 @@ jobs:
         env:
           VFOX_PLUS_MEASURE_OUTPUT: ${{ runner.temp }}/memory-lightweight/memory.txt
           VFOX_PLUS_MEASURE_PRIVATE_OUTPUT: ${{ runner.temp }}/memory-lightweight-private/memory.txt
-          # A Go heap profile is written after the memory readings, for diagnosis without changing them.
-          VFOX_PLUS_E2E_HEAP_PROFILE: ${{ runner.temp }}/memory-lightweight-heap/loaded.pprof
+          # The mappings of the application at each point, read after it, for a look at where memory goes.
+          VFOX_PLUS_MEASURE_SMAPS: ${{ runner.temp }}/memory-lightweight-smaps
         run: |
           xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- \
             "$RUNNER_TEMP/vfxtool" measure-lightweight --settle 10 "$RUNNER_TEMP/vfox-plus-e2e"
@@ -714,8 +714,8 @@ jobs:
           overwrite: true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: memory-lightweight-heap-profile
-          path: ${{ runner.temp }}/memory-lightweight-heap/
+          name: memory-lightweight-smaps
+          path: ${{ runner.temp }}/memory-lightweight-smaps/
           if-no-files-found: warn
           overwrite: true
           retention-days: 7

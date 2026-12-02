@@ -55,6 +55,38 @@ func placeholders(t *testing.T, source string) map[string]bool {
 	return names
 }
 
+// TestParseMessagesKeepsTheMessagesAndNoMetadata is what an interface keeps in memory of a catalogue.
+func TestParseMessagesKeepsTheMessagesAndNoMetadata(t *testing.T) {
+	for _, name := range []string{"app_en.arb", "app_zh.arb"} {
+		content, err := os.ReadFile(filepath.Join(testsupport.SharedDir(), "i18n", name)) //nolint:gosec // A catalogue of the repository.
+		if err != nil {
+			t.Fatal(err)
+		}
+		whole, err := i18n.ParseCatalogue(content)
+		if err != nil {
+			t.Fatal(err)
+		}
+		messages, err := i18n.ParseMessages(content)
+		if err != nil {
+			t.Fatal(err)
+		}
+		keys := i18n.MessageKeys(whole)
+		if len(messages) != len(keys) {
+			t.Errorf("%s: %d messages, want %d", name, len(messages), len(keys))
+		}
+		for _, key := range keys {
+			if messages[key] != whole[key] {
+				t.Errorf("%s: %s is %q, want %q", name, key, messages[key], whole[key])
+			}
+		}
+	}
+	for _, content := range []string{"", "[]", `{"a": 1}`, `{"a": "b"`, `{"a": "b"} {}`} {
+		if messages, err := i18n.ParseMessages([]byte(content)); err == nil {
+			t.Errorf("%q reads as %v", content, messages)
+		}
+	}
+}
+
 func TestCatalogues(t *testing.T) {
 	entries, err := os.ReadDir(filepath.Join(testsupport.SharedDir(), "i18n"))
 	if err != nil {

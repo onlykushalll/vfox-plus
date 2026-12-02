@@ -36,7 +36,6 @@ import (
 // are in shared/tooling; the application has no code for them.
 func (a *App) startE2E() {
 	a.closeOnSignal()
-	a.profileHeapOnSignal()
 	a.followControlFile()
 	a.writeLink()
 	if a.environment["MYGO_AUTOMATION"] == "" {

@@ -45,8 +45,11 @@ type Install struct {
 }
 
 // versionName is a version that vfox could name a link after: what it takes for
-// names, with a digit.
-var versionName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$`)
+// names, with a digit, of at most maxVersionName bytes.
+var versionName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+-]*$`)
+
+// maxVersionName is the longest name of a version.
+const maxVersionName = 128
 
 // Results are the installs of what Find found for queries on the machine m,
 // without those of vfox, by plugin name and the newest first.
@@ -157,7 +160,7 @@ func captured(pattern *regexp.Regexp, text string) (string, bool) {
 }
 
 func valid(version string) (string, bool) {
-	return version, versionName.MatchString(version) && strings.ContainsAny(version, "0123456789")
+	return version, len(version) <= maxVersionName && versionName.MatchString(version) && strings.ContainsAny(version, "0123456789")
 }
 
 // upstreamVersion is the version of the program of a version of a package of

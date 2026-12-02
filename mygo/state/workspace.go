@@ -166,6 +166,10 @@ func NewWorkspace(options WorkspaceOptions) *Workspace {
 	return w
 }
 
+// ForgetProfiles lets go of the profiles of the application that were read,
+// which are read again when asked for (see profile.Registry.Forget).
+func (w *Workspace) ForgetProfiles() { w.profiles.Forget() }
+
 // Start loads the settings and points the vfox client of the machine of the
 // application at them, without probing vfox: the first page that needs vfox
 // triggers the probe through Vfox.EnsureChecked, and every settings change that

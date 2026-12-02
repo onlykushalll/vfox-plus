@@ -72,6 +72,13 @@ const (
 	atlasCaption    = 11
 	atlasRuneWidth  = 6.4
 	atlasLabelRunes = 16
+	// The names and the pills have the weight of the labels of the type scale of
+	// the interface, and the initials of the plugins are set as those of its
+	// avatars: every other size and weight is a font of its own, whose metrics
+	// and glyphs stay in memory (docs/en/dev/memory.md#motion-and-memory).
+	captionWeight = 500
+	pillWeight    = 500
+	initialWeight = 700
 	// pillPadding is the room of a pill of a version beyond its text, and
 	// nameGap the room between two names.
 	pillPadding = 18
@@ -954,61 +961,110 @@ func (a *atlas) name(n scene.Node) string {
 }
 
 // node draws a node: its shape, with its name under it, or for a version its
-// pill. It grows as it appears and as it is pointed at; the nodes of a crowded map
-// only fade in, as a shape that grows is a new mask in the glyph atlas in every
-// frame, and with many of them the atlas of a phone grows to hold them.
+// pill. Its shape grows as it appears and as it is pointed at, and its words move
+// with it but keep their size: text drawn under a scale is a font of its own at
+// every size on the way, whose glyphs stay in memory
+// (docs/en/dev/memory.md#motion-and-memory). A name and an initial fade in once
+// the shape is half grown, and a pill, whose text is in it, fades in whole and
+// grows only as it is pointed at. The nodes of a crowded map only fade in, as a
+// shape that grows is a new mask in the glyph atlas in every frame, and with many
+// of them the atlas of a phone grows to hold them.
 func (a *atlas) node(p *ui.Painter, cs *kit.Palette, n scene.Node, at point, runes int) {
 	shown := a.looks[n.ID]
 	grown := a.appear(n)
 	if grown <= 0 {
 		return
 	}
-	tint := func(c ui.Color) ui.Color { return c.Alpha((1 - 0.6*shown.fade) * min(grown, 1)) }
-	size := (1 + 0.18*shown.grow) * grown
+	alpha := (1 - 0.6*shown.fade) * min(grown, 1)
+	fade := func(by float32) func(ui.Color) ui.Color {
+		// Text of no opacity at all would take the colour of the theme instead.
+		if by < 0.02 {
+			return nil
+		}
+		return func(c ui.Color) ui.Color { return c.Alpha(by) }
+	}
+	grow := growth{
+		tint:  func(c ui.Color) ui.Color { return c.Alpha(alpha) },
+		words: fade(alpha * min(max(grown*2-1, 0), 1)),
+		pill:  fade(alpha),
+		k:     (1 + 0.18*shown.grow) * grown,
+		wide:  1 + 0.18*shown.grow,
+	}
 	if a.crowd != nil {
-		size = 1 + 0.18*shown.grow
+		grow.k = grow.wide
 		at = onGrid(p, at)
 	}
-	scaled(p, at, size, func() { a.shape(p, cs, n, at, runes, tint) })
+	a.shape(p, cs, n, at, runes, grow)
 }
 
-// shape draws a node at its place, at the size that it has once it has appeared.
-func (a *atlas) shape(p *ui.Painter, cs *kit.Palette, n scene.Node, at point, runes int, tint func(ui.Color) ui.Color) {
+// growth is how a node shows as it appears and as it is pointed at.
+type growth struct {
+	// tint colours what is filled; words and pill colour a name or an initial and
+	// the text of a pill, and are nil while it does not show.
+	tint, words, pill func(ui.Color) ui.Color
+	// k is how large its shape has grown, 1 at rest, and wide how large its pill
+	// is.
+	k, wide float32
+}
+
+// from is where a point of a node at rest, centred at c, lies once the node has
+// grown.
+func (g growth) from(c, p point) point { return point{c.x + (p.x-c.x)*g.k, c.y + (p.y-c.y)*g.k} }
+
+// shape draws a node at its place.
+func (a *atlas) shape(p *ui.Painter, cs *kit.Palette, n scene.Node, at point, runes int, g growth) {
 	size := float32(nodeSize)
 	switch n.Kind {
 	case scene.KindGlobal:
-		p.Shadow(square(at, size*0.9), size*0.45, 0, 2, 6, 0, tint(black.Alpha(0.16)))
-		shapeAt(p, shapes.ShapeCookie9.Cubics, at.x, at.y, size*1.3, 0, tint(cs.Primary))
-		icon(p, "globalScope", at.x, at.y, size*0.66, tint(cs.OnPrimary))
+		scaled(p, at, g.k, func() {
+			p.Shadow(square(at, size*0.9), size*0.45, 0, 2, 6, 0, g.tint(black.Alpha(0.16)))
+			shapeAt(p, shapes.ShapeCookie9.Cubics, at.x, at.y, size*1.3, 0, g.tint(cs.Primary))
+			icon(p, "globalScope", at.x, at.y, size*0.66, g.tint(cs.OnPrimary))
+		})
 	case scene.KindProject:
-		p.Shadow(square(at, size), size*0.3, 0, 2, 6, 0, tint(black.Alpha(0.16)))
-		p.Fill(square(at, size), tint(cs.PrimaryContainer), size*0.3)
-		icon(p, "projects", at.x, at.y, size*0.62, tint(cs.OnPrimaryContainer))
-		if n.State == scene.StateMissing {
-			badge := point{at.x + size*0.45, at.y - size*0.45}
-			p.Fill(square(badge, 15), tint(cs.Error), 7.5)
-			icon(p, "warning", badge.x, badge.y, 11, tint(cs.OnError))
-		}
+		scaled(p, at, g.k, func() {
+			p.Shadow(square(at, size), size*0.3, 0, 2, 6, 0, g.tint(black.Alpha(0.16)))
+			p.Fill(square(at, size), g.tint(cs.PrimaryContainer), size*0.3)
+			icon(p, "projects", at.x, at.y, size*0.62, g.tint(cs.OnPrimaryContainer))
+			if n.State == scene.StateMissing {
+				badge := point{at.x + size*0.45, at.y - size*0.45}
+				p.Fill(square(badge, 15), g.tint(cs.Error), 7.5)
+				icon(p, "warning", badge.x, badge.y, 11, g.tint(cs.OnError))
+			}
+		})
 	case scene.KindVersion:
-		a.version(p, cs, n, at, size, runes, tint)
+		a.version(p, cs, n, at, runes, g)
 		return
 	case scene.KindPlugin:
 		if a.crowd != nil {
-			a.tool(p, cs, n, at, runes, tint)
+			a.tool(p, cs, n, at, runes, g)
 			return
 		}
 		background, foreground := kit.AvatarColors(cs, n.Sdk)
 		if n.State == scene.StateMissing {
 			background, foreground = cs.ErrorContainer, cs.OnErrorContainer
 		}
-		p.Shadow(square(at, size*0.8), size*0.4, 0, 2, 6, 0, tint(black.Alpha(0.14)))
-		shapeAt(p, kit.DecorativeShape(n.Sdk).Cubics, at.x, at.y, size, 0, tint(background))
-		label(p, kit.Initial(n.Sdk), at.x, at.y, size*kit.InitialScale(n.Sdk), 800, tint(foreground))
+		scaled(p, at, g.k, func() {
+			p.Shadow(square(at, size*0.8), size*0.4, 0, 2, 6, 0, g.tint(black.Alpha(0.14)))
+			shapeAt(p, kit.DecorativeShape(n.Sdk).Cubics, at.x, at.y, size, 0, g.tint(background))
+		})
+		if g.words != nil {
+			initial(p, n.Sdk, at, size, g.words(foreground))
+		}
 	}
 	if a.ring == n.ID {
-		p.Stroke(square(at, size*1.45), cs.Secondary, size*0.5, 3)
+		scaled(p, at, g.k, func() { p.Stroke(square(at, size*1.45), cs.Secondary, size*0.5, 3) })
 	}
-	caption(p, cs, shorten(a.name(n), runes), at.x, at.y+size*0.62+8*a.text, atlasCaption*a.text, tint)
+	if g.words != nil {
+		under := g.from(at, point{at.x, at.y + size*0.62 + 8*a.text})
+		caption(p, cs, shorten(a.name(n), runes), under.x, under.y, atlasCaption*a.text, g.words)
+	}
+}
+
+// initial draws the initial, or the two letters, of a plugin on its shape, size
+// across, at the size that the avatars of the interface give it.
+func initial(p *ui.Painter, sdk string, at point, size float32, col ui.Color) {
+	label(p, kit.Initial(sdk), at.x, at.y, kit.ScaleSize(size*kit.InitialScale(sdk)), initialWeight, col)
 }
 
 // square is the square of side dp centred at a point.
@@ -1017,15 +1073,17 @@ func square(at point, side float32) ui.Rect {
 }
 
 // version is a pill with the name of a version.
-func (a *atlas) version(p *ui.Painter, cs *kit.Palette, n scene.Node, at point, size float32, runes int, tint func(ui.Color) ui.Color) {
-	box := a.pill(p, cs, n.State, shorten(n.Label, runes), at, atlasCaption*a.text*size/nodeSize, tint)
+func (a *atlas) version(p *ui.Painter, cs *kit.Palette, n scene.Node, at point, runes int, g growth) {
+	box := a.pill(p, cs, n.State, shorten(n.Label, runes), at, atlasCaption*a.text, g)
 	if a.ring == n.ID {
 		p.Stroke(ui.Rect{X: box.X - 4, Y: box.Y - 4, W: box.W + 8, H: box.H + 8}, cs.Secondary, box.H/2+4, 3)
 	}
 }
 
-// pill is a pill with text, in the colours of state; it returns where it is.
-func (a *atlas) pill(p *ui.Painter, cs *kit.Palette, state scene.NodeState, text string, at point, size float32, tint func(ui.Color) ui.Color) ui.Rect {
+// pill is a pill with text, in the colours of state, as wide as g says; it
+// returns where it is.
+func (a *atlas) pill(p *ui.Painter, cs *kit.Palette, state scene.NodeState, text string, at point, size float32, g growth) ui.Rect {
+	tint := g.tint
 	background, foreground := cs.SecondaryContainer, cs.OnSecondaryContainer
 	switch state {
 	case scene.StateMissing:
@@ -1033,9 +1091,10 @@ func (a *atlas) pill(p *ui.Painter, cs *kit.Palette, state scene.NodeState, text
 	case scene.StateInstalling:
 		background, foreground = cs.TertiaryContainer, cs.OnTertiaryContainer
 	}
-	span := ui.Span{Text: text, Font: kit.UIFamilies, Size: size, Weight: 700, Color: tint(foreground)}
+	span := ui.Span{Text: text, Font: kit.UIFamilies, Size: size, Weight: pillWeight}
 	w, h := p.MeasureText(0, span)
 	box := a.pillBox(w, h, at)
+	box = ui.Rect{X: at.x + (box.X-at.x)*g.wide, Y: at.y + (box.Y-at.y)*g.wide, W: box.W * g.wide, H: box.H * g.wide}
 	if a.crowd == nil {
 		p.Shadow(box, box.H/2, 0, 1, 4, 0, tint(black.Alpha(0.14)))
 	}
@@ -1046,11 +1105,14 @@ func (a *atlas) pill(p *ui.Painter, cs *kit.Palette, state scene.NodeState, text
 	case scene.StateInstalling:
 		// The wavy progress indicator of Material 3 Expressive, turning on a disc
 		// at the corner.
-		corner := point{box.X + box.W - 1, box.Y + 1}
-		p.Fill(square(corner, 18), tint(cs.Tertiary), 9)
-		wavyArc(p, corner, 4.8, 0.9, a.flow*5, 4.6, 1.8, tint(cs.OnTertiary))
+		disc := point{box.X + box.W - 1, box.Y + 1}
+		p.Fill(square(disc, 18), tint(cs.Tertiary), 9)
+		wavyArc(p, disc, 4.8, 0.9, a.flow*5, 4.6, 1.8, tint(cs.OnTertiary))
 	}
-	p.RichText(at.x-w/2, at.y-h/2, 0, span)
+	if g.pill != nil {
+		span.Color = g.pill(foreground)
+		p.RichText(at.x-w/2, at.y-h/2, 0, span)
+	}
 	return box
 }
 
@@ -1083,7 +1145,7 @@ func wavyArc(p *ui.Painter, c point, r, amplitude float32, start, sweep float64,
 // caption is the name under a node, on a ground that keeps it readable over what
 // is behind it.
 func caption(p *ui.Painter, cs *kit.Palette, text string, x, y, size float32, tint func(ui.Color) ui.Color) {
-	span := ui.Span{Text: text, Font: kit.UIFamilies, Size: size, Weight: 600, Color: tint(cs.OnSurface)}
+	span := ui.Span{Text: text, Font: kit.UIFamilies, Size: size, Weight: captionWeight, Color: tint(cs.OnSurface)}
 	w, h := p.MeasureText(0, span)
 	p.Fill(captionBox(w, h, x, y), tint(cs.Surface.Alpha(0.84)), h/2)
 	p.RichText(x-w/2, y-h/2, 0, span)

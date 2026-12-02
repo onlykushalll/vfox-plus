@@ -67,8 +67,9 @@ func NodeAt(s AtlasSpec, x, y, w, h float32) string {
 func ToolText(p *ui.Painter, cs *kit.Palette, scale float32) (name, top, bottom, next float32) {
 	a := &atlas{text: scale, crowd: &arrangement{}}
 	at := point{100, 100}
-	_, h := p.MeasureText(0, ui.Span{Text: "gjpqy", Font: kit.UIFamilies, Size: atlasCaption * scale, Weight: 600})
-	box := a.pill(p, cs, scene.StateReady, "1.2.3", a.pillAt(at), atlasCaption*scale, func(c ui.Color) ui.Color { return c })
+	_, h := p.MeasureText(0, ui.Span{Text: "gjpqy", Font: kit.UIFamilies, Size: atlasCaption * scale, Weight: captionWeight})
+	same := func(c ui.Color) ui.Color { return c }
+	box := a.pill(p, cs, scene.StateReady, "1.2.3", a.pillAt(at), atlasCaption*scale, growth{tint: same, words: same, pill: same, k: 1, wide: 1})
 	return a.nameAt(at).y + h/2 - at.y, box.Y - at.y, box.Y + box.H - at.y, crowdRow*scale - crowdSize/2
 }
 
@@ -110,17 +111,17 @@ func Collisions(p *ui.Painter, s AtlasSpec, narrow bool, w, scale float32) []str
 	for _, n := range a.spec.Map.Nodes {
 		at := a.place(cam, n)
 		if n.Kind != scene.KindPlugin {
-			w, h := measure(shorten(a.name(n), runes[n.ID]), 600)
+			w, h := measure(shorten(a.name(n), runes[n.ID]), captionWeight)
 			parts = append(parts, part{n.ID, "shape", square(at, nodeSize)},
 				part{n.ID, "name", captionBox(w, h, at.x, at.y+nodeSize*0.62+8*scale)})
 			continue
 		}
 		parts = append(parts, part{n.ID, "shape", square(at, crowdSize)})
 		name := a.nameAt(at)
-		nw, nh := measure(shorten(n.Label, runes[n.ID]), 600)
+		nw, nh := measure(shorten(n.Label, runes[n.ID]), captionWeight)
 		parts = append(parts, part{n.ID, "name", captionBox(nw, nh, name.x, name.y)})
 		if text := toolVersion(n, runes[n.ID]); text != "" {
-			pw, ph := measure(text, 700)
+			pw, ph := measure(text, pillWeight)
 			parts = append(parts, part{n.ID, "pill", a.pillBox(pw, ph, a.pillAt(at))})
 		}
 	}

@@ -87,8 +87,11 @@ const (
 )
 
 var (
-	sourcePattern  = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
-	packagePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9+.-]{0,127}$`)
+	// The names of sources and of packages, whose longest are the limits of
+	// their fields: a count in a pattern, as {0,127}, compiles into that many
+	// copies of its class, which stay in memory.
+	sourcePattern  = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+	packagePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9+.-]*$`)
 	// pathStart is how an install path begins: an absolute path, one of the home
 	// folder or one that a variable gives.
 	pathStart = regexp.MustCompile(`^(/|~/|[A-Za-z]:/|\$\{[A-Za-z_][A-Za-z0-9_]*(\(x86\))?[}:])`)

@@ -262,7 +262,7 @@ func toolVersion(n scene.Node, runes int) string {
 
 // tool draws a plugin of a crowded map: its shape, with its name under it, and
 // under that the pill of the version that it shows.
-func (a *atlas) tool(p *ui.Painter, cs *kit.Palette, n scene.Node, at point, runes int, tint func(ui.Color) ui.Color) {
+func (a *atlas) tool(p *ui.Painter, cs *kit.Palette, n scene.Node, at point, runes int, g growth) {
 	size := float32(crowdSize)
 	background, foreground := kit.AvatarColors(cs, n.Sdk)
 	if n.State == scene.StateMissing && len(n.InUse) == 0 {
@@ -270,15 +270,19 @@ func (a *atlas) tool(p *ui.Painter, cs *kit.Palette, n scene.Node, at point, run
 	}
 	// No shape or pill of a crowded map has a shadow, which would be a mask of its
 	// own (see onGrid).
-	shapeAt(p, kit.DecorativeShape(n.Sdk).Cubics, at.x, at.y, size, 0, tint(background))
-	label(p, kit.Initial(n.Sdk), at.x, at.y, size*kit.InitialScale(n.Sdk), 800, tint(foreground))
-	if a.ring == n.ID {
-		p.Stroke(square(at, size*1.5), cs.Secondary, size*0.5, 3)
+	scaled(p, at, g.k, func() { shapeAt(p, kit.DecorativeShape(n.Sdk).Cubics, at.x, at.y, size, 0, g.tint(background)) })
+	if g.words != nil {
+		initial(p, n.Sdk, at, size, g.words(foreground))
 	}
-	name := a.nameAt(at)
-	caption(p, cs, shorten(n.Label, runes), name.x, name.y, atlasCaption*a.text, tint)
+	if a.ring == n.ID {
+		scaled(p, at, g.k, func() { p.Stroke(square(at, size*1.5), cs.Secondary, size*0.5, 3) })
+	}
+	if g.words != nil {
+		name := g.from(at, a.nameAt(at))
+		caption(p, cs, shorten(n.Label, runes), name.x, name.y, atlasCaption*a.text, g.words)
+	}
 	if text := toolVersion(n, runes); text != "" {
-		a.pill(p, cs, n.State, text, a.pillAt(at), atlasCaption*a.text, tint)
+		a.pill(p, cs, n.State, text, g.from(at, a.pillAt(at)), atlasCaption*a.text, g)
 	}
 }
 

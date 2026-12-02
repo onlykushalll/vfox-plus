@@ -29,5 +29,5 @@ func onlineProfiles() *profile.Catalog {
 	if err != nil {
 		return nil
 	}
-	return &profile.Catalog{Directory: directory, Shipped: builtin.Files()}
+	return &profile.Catalog{Directory: directory, Shipped: builtin.Sums()}
 }

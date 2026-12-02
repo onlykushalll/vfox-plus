@@ -15,7 +15,11 @@
 package i18n
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -104,6 +108,47 @@ func ParseCatalogue(content []byte) (ArbCatalogue, error) {
 	var catalogue ArbCatalogue
 	if err := json.Unmarshal(content, &catalogue); err != nil {
 		return nil, err
+	}
+	return catalogue, nil
+}
+
+// ParseMessages parses the content of an ARB file into the catalogue that an
+// interface formats from: its messages without their `@` metadata, whose
+// descriptions and placeholders only the checks of the catalogues read, and
+// which would stay in memory as long as the interface runs.
+func ParseMessages(content []byte) (ArbCatalogue, error) {
+	decoder := json.NewDecoder(bytes.NewReader(content))
+	if token, err := decoder.Token(); err != nil {
+		return nil, err
+	} else if token != json.Delim('{') {
+		return nil, errors.New("an ARB catalogue is a JSON object")
+	}
+	catalogue := make(ArbCatalogue)
+	// The metadata is read into one buffer, which each overwrites.
+	var skipped json.RawMessage
+	for decoder.More() {
+		token, err := decoder.Token()
+		if err != nil {
+			return nil, err
+		}
+		key, _ := token.(string)
+		if strings.HasPrefix(key, "@") {
+			if err := decoder.Decode(&skipped); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		var message string
+		if err := decoder.Decode(&message); err != nil {
+			return nil, fmt.Errorf("the message %q: %w", key, err)
+		}
+		catalogue[key] = message
+	}
+	if _, err := decoder.Token(); err != nil {
+		return nil, err
+	}
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		return nil, errors.New("an ARB catalogue is one JSON object")
 	}
 	return catalogue, nil
 }

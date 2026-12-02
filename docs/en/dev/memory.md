@@ -11,17 +11,20 @@ the Memory section of the [mygo README](implementation-mygo.md#memory).
 ## Results
 
 In MB, for the application and all of its child processes together, in Docker on
-Ubuntu 26.04 with Xvfb (1280 × 800, no GPU). "Home" is the
+Ubuntu 26.04 with Xvfb (1280 × 800, no GPU), on 2026-12-02. "Home" is the
 [overview](ui-spec.md#overview), which the application opens with, and "Versions" is
 the page of Node.js in the toolchain with its 877 versions to download listed.
 
 | Implementation                   | Technology                                                        | Processes | Home PSS | Home RSS | Versions PSS | Versions RSS | The list adds (PSS) |
 | -------------------------------- | ----------------------------------------------------------------- | --------: | -------: | -------: | -----------: | -----------: | ------------------: |
-| [mygo](../../../mygo/README.md) | mygo 0.10.0, Go 1.27.4, GTK 3 (purego), CPU renderer | 1 | 54 | 69 | 57 | 72 | +3 |
+| [mygo](../../../mygo/README.md) | mygo 0.11.1, Go 1.27.4, GTK 3 (purego), CPU renderer | 1 | 65 | 77 | 62 | 76 | −3 |
 
-mygo (54 MB of PSS on the Home page, in one process) draws on the processor from a
-Go executable of 22 MB and loads GTK 3 from the system. Showing the list of versions
-adds 3 MB of PSS because only the rows in view are built.
+mygo (65 MB of PSS on the Home page, in one process) draws on the processor from a
+Go executable of about 24 MB and loads GTK 3 from the system. The Home page is read three
+seconds after it appears, while the water of its map still flows and the heap that its
+frames grew is not freed yet (see [Motion and memory](#motion-and-memory)). The list of
+versions, where nothing moves, reads 3 MB less with its 877 versions, because only the rows
+in view are built.
 
 The build that is measured is the end-to-end build: the release build with the inspector
 of the native user interface and the automation plugin of mygo, which the measuring drives
@@ -36,10 +39,14 @@ method, so they are compared only with each other.
 
 From version 0.8.0 the toolkit of the desktop, egoist/mygo, draws the children of a
 transition in a layer of its own, and composites a page that changes as a full-window
-image in every frame. The layers stay allocated after the transition. In CI, measured
+image in every frame. Until 0.11.0 the layers stayed allocated after the transition
+([egoist/mygo#2522](https://github.com/egoist/mygo/issues/2522)). In CI, measured
 with one process, the Home page took 51 MB of PSS and the Versions page 59 MB with
 toolkit 0.7.3, and 77 MB and 89 MB with toolkit 0.9.0 and its transitions. So the
-desktop draws no transitions, whatever its animation setting says. Its springs move
+desktop draws no transitions, whatever its animation setting says: besides the memory of
+their layers while they run, each frame of one composites the window anew, which takes the
+processor of a computer without a GPU 10 to 40 ms
+([the design system](design-system.md#refresh-rate)). Its springs move
 by default; its **Reduced** setting moves nothing, and so does **System** where the
 desktop asks for less motion (see [the design system](design-system.md#motion)). The
 table above and CI measure the default, in which the springs move.
@@ -51,7 +58,8 @@ The springs cost memory in two ways, which the application undoes:
   fontconfig, which draw the text on Linux, and the glyph atlas of the toolkit keep
   what every size needs: a dialog with a field, opened a few times, left about 8 MB of
   C memory and 4 MB of Go heap behind. The label now moves in its two sizes, drawn at
-  the larger one and scaled in between (see [the design system](design-system.md#motion)).
+  the larger one and scaled in between, which mygo draws at a few sizes on the way
+  (see [the design system](design-system.md#motion)).
 - **The heap that the frames grew.** The collector of Go runs when the heap grows,
   which a window at rest does not make it do. Two seconds after the last frame, as long
   as the toolkit waits to give back its own, the application frees it
@@ -101,6 +109,12 @@ more if they were drawn the obvious way:
   and with nothing to install, the pointer on the map asks for no frame.
 - **The modes of the activity** draw what turns or grows through transforms, which takes
   no new masks of the atlas.
+- **The words that move** keep their size: mygo draws text under a scale at the size that
+  it shows at, at eight sizes to an octave while the scale changes, each a font that Cairo
+  keeps with its glyphs. As the nodes of the map grew out of nothing, their names, pills and
+  initials were drawn at about twenty sizes each; now only what is filled grows, and the
+  words fade in. The letters of the installations that wait around the orbit keep their
+  size while their shapes swell ([the lightweight mode](#what-the-lightweight-mode-holds)).
 - **On phones and on a GPU** the atlas is held by the application and again as a
   texture (on an emulator too, which draws the phone app on the processor through the
   same renderer). There the conveyor draws its solids, the liquid of the parcel and the
@@ -112,8 +126,10 @@ more if they were drawn the obvious way:
   conveyor took four times as long (16 ms instead of 4 ms at 1x). A test holds the
   pictures drawn without masks to those drawn with paths, and another the heap of a
   window of a phone with the map and each mode of the activity to 6 MB more than an empty
-  window (5.3 MB at most when it was written); CI runs it without the race detector, which
-  draws many times slower. On the emulator that CI uses (on the host
+  window (5.5 MB at most on 2026-12-02, with mygo 0.11.1); before each window it lets the
+  collector take back the one before, whose text system, atlas and all, a `Tester` of
+  mygo 0.11 hands to a later one. CI runs it without the race detector, which draws many
+  times slower. On the emulator that CI uses (on the host
   above, 2026-11-30), paired with the computer of the pictures of the documentation and
   without an installation, the phone app held 58 MB of PSS, as much as before it had
   the pictures (58 MB), where with paths it held 65 MB (the medians of three runs each,
@@ -124,8 +140,8 @@ Measured on 2026-11-29 on the same host and display, alternating between a build
 the map and one without it, five runs each, the medians: the overview took 54 MB of PSS
 with the map and 53 MB without it, and the list of versions 57 MB and 58 MB.
 
-On 2026-11-30 on the same host under Xvfb (X11), alternating between this build and the one before the
-watershed map, three runs each, the medians: 12 s after it appeared the overview held 59 MB of PSS, where
+On 2026-11-30 on the same host under Xvfb (X11), alternating between the build with the watershed map and
+the one before it, three runs each, the medians: 12 s after it appeared the overview held 59 MB of PSS, where
 the earlier build held 55 MB; 3 s after it appeared, while the water of the map flows, it held 66 MB,
 where the earlier build held 55 MB.
 
@@ -134,38 +150,61 @@ where the earlier build held 55 MB.
 With other devices allowed and the lightweight mode on, closing the window leaves the
 application running without it (see [the architecture](architecture.md#the-window-and-the-lightweight-mode)).
 `vfxtool measure-lightweight` measures it the same way as the table above — one process,
-smaps_rollup, a fresh home directory with the fake vfox, settled after start — on the
-same WSL2 host, on 2026-11-04:
+smaps_rollup, a fresh home directory with the fake vfox, settled after start. On the same WSL2
+host, under Xvfb with the end-to-end build in English, on 2026-12-02, the medians of three runs
+(the row with the window open, which the tool does not print, was read by a copy of it before it
+closed the window):
 
 | State | RSS | PSS |
 | --- | ---: | ---: |
-| Window open, overview, other devices allowed | 62 MB | 48 MB |
-| Window closed (`lightweight-idle`) | 46 MB | 33 MB |
-| Window closed, a browser paired and past its first inventory (`lightweight-loaded`) | 50 MB | 37 MB |
+| Window open, overview, other devices allowed | 79 MB | 64 MB |
+| Window closed (`lightweight-idle`) | 55 MB | 40 MB |
+| Window closed, a browser paired and past its first inventory (`lightweight-loaded`) | 59 MB | 43 MB |
 
-Each row is one run. The likely cause of the swing in resident memory is how far the window had got when it was
-closed: the lightweight measurement closed the window at once, and CI read the same build at 42 MB for the idle
-state on eight of eleven runs and at 48 or 49 MB on the other three, while the tray measurement, which waits five
-seconds for the window to load before it closes it, read 48 or 49 MB on all eleven. The measurement now waits in the
-same way (see [Beyond the desktop](#beyond-the-desktop)). The private memory (the heap and the stacks, which `measure`
-keeps as `Private`) is what the report judges. Before the wait, between runs of one build on the devcontainer it moved by about 1 MB,
-where the resident memory moved by 6 MB; with the wait, three runs of one build moved by 0.1 MB of private memory.
-
-Before the application told the system what it does not want, which is described below, the same two
-rows were 57 and 58 MB of RSS and 44 and 45 MB of PSS on the same host, as three runs of each build
-agree to the megabyte.
+How far the window had got when it was closed once swung the resident memory: while the
+lightweight measurement closed it at once, CI read the same build at 42 MB for the idle state on
+eight of eleven runs and at 48 or 49 MB on the other three, and the tray measurement, which waits
+five seconds for the window to load before it closes it, read 48 or 49 MB on all eleven. The
+measurement now waits in the same way (see [Beyond the desktop](#beyond-the-desktop)). The private
+memory (the heap and the stacks, which `measure` keeps as `Private`) is what the report judges.
+Before the wait, between runs of one build on the devcontainer it moved by about 1 MB, where the
+resident memory moved by 6 MB; with the wait, three runs of one build moved by 0.1 MB of private
+memory.
 
 Closing the window frees what the window held: its widgets, the shared-memory buffer
 that it drew into, the page, the lists and the listeners (about 5 MB). It does not unload
-the toolkit, and most of what stays resident is not memory that the application holds. Of the
-57 MB that the window closed left resident, 15.6 MB is private memory, the heap and the stacks.
-The rest is clean pages of files, which the system can take back whenever it needs the memory: the code
-of the executable that was touched (17 MB: a Go executable is mapped whole, and the system maps
-sixteen pages around every one that runs), the fonts that the toolkit mapped (10 MB), GTK 3 and the
-libraries it loads. A desktop application keeps them for as long as it runs, so the lightweight mode
-saved a few MB, and its point is not memory: it is that the server for other devices, its sessions and the tasks that
-run go on without a window, and that the window comes back from the icon in the tray or by starting the
-application again.
+the toolkit, and most of what stays resident is not memory that the application holds. On
+2026-11-04, before the application told the system which pages of files it does not want (below),
+a closed window left 57 MB resident on this host, of which 15.6 MB was private memory, the heap and
+the stacks. The rest was clean pages of files, which the system can take back whenever it needs the
+memory: the code of the executable that was touched (17 MB: a Go executable is mapped whole, and the
+system maps sixteen pages around every one that runs), the fonts that the toolkit mapped (10 MB),
+GTK 3 and the libraries it loads. A desktop application keeps them for as long as it runs, so the
+lightweight mode saved a few MB, and its point is not memory: it is that the server for other devices,
+its sessions and the tasks that run go on without a window, and that the window comes back from the
+icon in the tray or by starting the application again.
+
+### What the lightweight mode holds
+
+The report judges the private memory: the heap of Go, the heap of C, and the pages of the
+executable that were written. On 2026-12-02 on the same host, under Xvfb with the end-to-end
+build in English, the medians of three runs: with its window closed, the application before
+the rework of its interface (`29ebaf0`) held 14.4 MB, the rework 19.5 MB at first, and
+15.8 MB after the changes below. Where the memory went was found with the mappings (`smaps`, where the
+heap of C is `[heap]`), the classes of memory of the runtime of Go, a heap profile of every
+allocation, and a trace of the live allocations of C.
+
+| What held it | Now | Saved |
+| --- | --- | ---: |
+| Every plugin profile was read at the start and kept, with its compiled patterns, and so were the files as read, for the online directory; the message catalogue kept its `@` metadata; and patterns with large counts, such as `{0,127}`, compiled into as many copies of their classes | A profile is read when first asked for (`profile.NewLazyRegistry`); a look at every profile keeps none, and closing the window lets go of those read (`Workspace.ForgetProfiles`); the online directory keeps the SHA-256 of the files; a catalogue keeps its messages (`i18n.ParseMessages`); lengths are checked apart | about 1.7 MB |
+| The words of the map were drawn under the scale of their nodes as it appeared, each size a font of C of its own ([motion and memory](#motion-and-memory)) | Only the shapes grow, and the words fade in | about 1.1 MB |
+| The map wrote in weights and sizes of its own, each a font of its own | It writes in the weight of the labels of the type scale, and its initials as the avatars | about 0.7 MB |
+
+Of the 1.4 MB that it holds more than that build, about 1 MB is the heap of Go: the room
+that the spans which still hold something leave, metadata of the collector and stacks, for
+its live objects are the same within 0.1 MB; about 0.25 MB are the written pages of the
+larger executable, and 0.15 MB the heap of C. `GOGC=50` took about 0.4 MB more off,
+for twice the collections; it is not set.
 
 ### What the application does about the pages of files
 
@@ -181,8 +220,10 @@ idleness took 14 ms in one measurement and under 1 ms in the next, where it took
 opened from the icon in the tray took 0.15 to 0.25 s, as it did (0.19 s). Sampled for three minutes the
 resident set does not creep back.
 
-The table above is what it comes to: 11 or 12 MB of RSS and PSS less at rest, 8 MB less after a browser has used
-the application. Private memory does not change by it beyond what runs of the same build differ by: the reading of
+On 2026-11-04 on this host it came to 11 MB of RSS and PSS less at rest and 8 MB less after a browser had used
+the application: with the window closed, from 57 MB of RSS and 44 MB of PSS to 46 and 33 MB, and with a browser
+paired, from 58 and 45 MB to 50 and 37 MB, as three runs of each build agreed to the megabyte. Private memory does
+not change by it beyond what runs of the same build differ by: the reading of
 `/proc/self/smaps` that finds the mappings leaves no garbage that the collection after it does not return
 (it is read line by line and taken apart where it lies), and the measurements show 0.2 MB more of private
 memory with it. Where the system does not have the call, or the program is not on Linux, nothing happens.
@@ -234,8 +275,8 @@ the icon on its runner, with the same tool (below).
 
 With the library, where there is one, the icon cost little. Measured on the same host before the pages of files were paged
 out, with a stand-in StatusNotifier host that registers as `org.kde.StatusNotifierWatcher` (package
-`trayhost` of the tooling), the same build, the window closed, as the mean of five runs. That session reads about
-6 MB above the table above for the same state, so only the differences between its rows count:
+`trayhost` of the tooling), the same build, the window closed, as the mean of five runs. That session read about
+6 MB above what the same build read outside it for the same state, so only the differences between its rows count:
 
 | State | RSS | Private memory |
 | --- | ---: | ---: |
@@ -255,8 +296,8 @@ out, with a stand-in StatusNotifier host that registers as `org.kde.StatusNotifi
   a host instead of falling back to that icon.
 
 With the pages of files paged out and the processors limited, the icon is far inside what the application
-saved. With the icon in the tray, in the session of the stand-in host, the application holds 15.2 MB of private
-memory on this host where it held 15.6 MB without the icon before, and its resident set is 11 MB smaller.
+saved. With the icon in the tray, in the session of the stand-in host, the application then held 15.2 MB of private
+memory on this host where it had held 15.6 MB without the icon before, and its resident set was 11 MB smaller.
 
 CI keeps the cost where it is. `vfxtool measure-lightweight --tray` (the last step of the `measure-remote` job)
 runs the application twice in the same way, where nothing shows an icon and against the stand-in host, and fails the job
@@ -271,9 +312,9 @@ is, among other things, the text engine of mygo (its paragraph cache, its glyph 
 the application has no way to release.
 
 With the library, the runner of CI, Ubuntu 26.04 on GitHub, agreed with these numbers, as two runs of the job on
-the same code showed: the lightweight mode settles at 45 MB of RSS and 31 to 32 MB of PSS, and at 47 to 48 MB and 34 to 35 MB
-with a browser paired, where the table has 46 and 33, and 50 and 37; and the icon in the tray costs 0.5 MB of RSS and
-0.06 to 0.18 MB of private memory there, where it cost 0.4 MB and 0.08 MB here.
+the same code showed: the lightweight mode settled at 45 MB of RSS and 31 to 32 MB of PSS, and at 47 to 48 MB and 34 to 35 MB
+with a browser paired, where this host read 46 and 33, and 50 and 37, on 2026-11-04; and the icon in the tray cost 0.5 MB of
+RSS and 0.06 to 0.18 MB of private memory there, where it cost 0.4 MB and 0.08 MB here.
 
 ## Beyond the desktop
 
@@ -290,11 +331,11 @@ above.
   pairing link is written, once the window has loaded what it loads when it starts, and prints
   the RSS, PSS and private memory of the process tree at two settled points: `lightweight-idle`
   with the window closed and no browser, and `lightweight-loaded` with a paired browser past its
-  first inventory over server-sent events. After recording those readings, it writes a Go heap
-  profile (`memory-lightweight-heap-profile`, `loaded.pprof`) and the mapping details of the app
-  process at both measuring points (`idle.smaps`, `loaded.smaps`) for diagnosis; they are not part of the memory
-  report and expire after seven days. Inspect live Go allocations with `go tool pprof -top loaded.pprof`;
-  use the `smaps` files for native GTK/C allocations and file-backed mappings. Only the private
+  first inventory over server-sent events. With `VFOX_PLUS_MEASURE_SMAPS` naming a directory, it
+  also keeps there the mappings of the application at each point, read after its reading
+  (`idle.smaps` and `loaded.smaps`; CI uploads them as `memory-lightweight-smaps` for seven
+  days): they tell the heap of C (`[heap]`) from that of Go and from the pages of files, and are
+  no part of the report. Only the private
   memory is judged (see
   [Memory in pull requests](#memory-in-pull-requests)). With `--tray` it measures instead what the
   icon in the tray costs (see [The tray icon](#the-tray-icon)).
@@ -305,7 +346,7 @@ above.
   counts only past 5 MB and 10%.
 
 In CI the `measure-remote` job of `mygo.yml` uploads `memory-lightweight`,
-`memory-lightweight-private` and `memory-lightweight-heap-profile`; the `emulator` job of `phone.yml` uploads `memory-android`,
+`memory-lightweight-private` and `memory-lightweight-smaps`; the `emulator` job of `phone.yml` uploads `memory-android`,
 and `memory.yml` reports when either workflow ends, waiting for a still
 running phone run like for the rest. The sections render below the desktop
 table with the numbers of the pull request next to `main`.
@@ -422,7 +463,8 @@ known. And the emulator is x86_64 and draws with software, where a phone is arm6
    the fake vfox of [`shared/fixtures`](../../../shared/fixtures), which replays
    captured output (so no real vfox runs).
 2. It waits for the Home page and for 3 seconds more, so that the application has
-   settled, and adds up `Rss` and `Pss` from `/proc/<pid>/smaps_rollup` for the
+   loaded what it loads when it starts (the water of the map of the overview still flows
+   then), and adds up `Rss` and `Pss` from `/proc/<pid>/smaps_rollup` for the
    application and every process below it.
 3. It opens the available versions of Node.js through the elements of the window
    (the automation plugin of mygo), waits for the 877 versions and for 3 seconds, and

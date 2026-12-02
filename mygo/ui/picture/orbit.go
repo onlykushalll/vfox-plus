@@ -153,7 +153,7 @@ func (s *painting) satellites(c point, radius float32, before bool) {
 		rx := max(min(radius*1.85, s.r.W/2-28), radius+20)
 		at := point{c.x + float32(cos)*rx, c.y + float32(sin)*radius*0.42}
 		// Nearer ones are larger.
-		scaled(s.p, at, float32(20+4*sin)/24, func() { s.avatar(waiting[i].Sdk, at, 24*f.text, 0, 1) })
+		s.grownAvatar(waiting[i].Sdk, at, 24*f.text, float32(20+4*sin)/24, 0, 1)
 	}
 }
 

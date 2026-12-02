@@ -89,11 +89,12 @@ func SHA256(content []byte) string {
 type Catalog struct {
 	// Directory holds the cache.
 	Directory string
-	// Shipped are the files of the profiles that the application ships, by
-	// plugin name: the cache keeps only the files that differ from them, and is
-	// dropped when they change, since an older file of the directory would
-	// otherwise count before the newer one that the application ships.
-	Shipped map[string][]byte
+	// Shipped are the SHA-256 (see SHA256) of the files of the profiles that the
+	// application ships, by plugin name: the cache keeps only the files that
+	// differ from them, and is dropped when they change, since an older file of
+	// the directory would otherwise count before the newer one that the
+	// application ships.
+	Shipped map[string]string
 	// URL is the online directory; empty means CatalogURL.
 	URL string
 	// Client fetches the files; nil means a client with a timeout.
@@ -105,7 +106,7 @@ type Catalog struct {
 func (c *Catalog) shippedDigest() string {
 	var lines strings.Builder
 	for _, name := range slices.Sorted(maps.Keys(c.Shipped)) {
-		fmt.Fprintf(&lines, "%s %s\n", name, SHA256(c.Shipped[name]))
+		fmt.Fprintf(&lines, "%s %s\n", name, c.Shipped[name])
 	}
 	return SHA256([]byte(lines.String()))
 }
@@ -138,7 +139,7 @@ func (c *Catalog) Load() (map[string]Document, []Problem) {
 	var problems []Problem
 	for _, name := range slices.Sorted(maps.Keys(index.Plugins)) {
 		sum := index.Plugins[name]
-		if shipped, ok := c.Shipped[name]; ok && SHA256(shipped) == sum {
+		if shipped, ok := c.Shipped[name]; ok && shipped == sum {
 			continue
 		}
 		content, err := readFile(filepath.Join(c.Directory, pluginsDir, name+".json"))
@@ -208,7 +209,7 @@ func (c *Catalog) Refresh(ctx context.Context, mirror string) (changed bool, err
 	wanted := make(map[string]string)
 	for _, name := range slices.Sorted(maps.Keys(index.Plugins)) {
 		sum := index.Plugins[name]
-		if shipped, ok := c.Shipped[name]; ok && SHA256(shipped) == sum {
+		if shipped, ok := c.Shipped[name]; ok && shipped == sum {
 			continue
 		}
 		wanted[name] = sum
@@ -230,7 +231,7 @@ func (c *Catalog) Refresh(ctx context.Context, mirror string) (changed bool, err
 	}
 	before := make(map[string]string)
 	for name, sum := range previous.Plugins {
-		if shipped, ok := c.Shipped[name]; !ok || SHA256(shipped) != sum {
+		if shipped, ok := c.Shipped[name]; !ok || shipped != sum {
 			before[name] = sum
 		}
 	}
