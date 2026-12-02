@@ -170,7 +170,7 @@ func TestSSHHosts(t *testing.T) {
 				t.Fatalf("connection %+v", connection)
 			}
 			if authOnly[spec.Destination] {
-				output, err := connection.Runner.Run(connection.Executable, nil, core.ProcessOptions{Environment: connection.Environment})
+				output, err := connection.Runner.Run(connection.Executable, []string{"--version"}, core.ProcessOptions{Environment: connection.Environment})
 				if err != nil || output.ExitCode != 0 || !strings.Contains(output.Stdout, "vfox version 1.1.0") {
 					t.Fatalf("authenticated vfox: %+v %v", output, err)
 				}

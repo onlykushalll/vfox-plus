@@ -47,6 +47,9 @@ environments. Windows machines are not supported.
   or phone app; if the window was closed in lightweight mode, vfox+ opens it to
   show the prompt. The answer is used only for that sign-in; vfox+ never saves it
   or sends it to the browser or phone.
+- OpenSSH may ask again for each new command if no authenticated connection is
+  reused. On clients that support multiplexing, configure
+  `ControlMaster`/`ControlPersist` in `~/.ssh/config` to reuse a connection.
 - It trusts only the host keys that you accepted: connect once to a new host in a
   terminal, and compare the fingerprint that ssh shows with the host's.
 - Nothing connects until you press **Connect**, and a host stays connected until you

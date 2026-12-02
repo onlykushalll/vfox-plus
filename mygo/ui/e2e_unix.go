@@ -52,7 +52,7 @@ func (a *App) profileHeapOnSignal() {
 		for range signals {
 			runtime.GC()
 			temporary := path + ".tmp"
-			file, err := os.OpenFile(temporary, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+			file, err := os.OpenFile(temporary, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600) //nolint:gosec // The path comes from the opt-in e2e profiling output.
 			if err != nil {
 				log.Printf("e2e: cannot write heap profile to %s: %v", path, err)
 				continue

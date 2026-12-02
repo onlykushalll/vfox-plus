@@ -39,8 +39,8 @@ import (
 )
 
 const (
-	sshAskpassModeEnv     = "VFOX_PLUS_INTERNAL_SSH_ASKPASS"
-	sshAskpassInfoFileEnv = "VFOX_PLUS_INTERNAL_SSH_ASKPASS_FILE"
+	sshAskpassModeEnv     = "VFOX_PLUS_INTERNAL_SSH_ASKPASS"      //nolint:gosec // This is an internal mode flag, not a credential.
+	sshAskpassInfoFileEnv = "VFOX_PLUS_INTERNAL_SSH_ASKPASS_FILE" //nolint:gosec // This names a short-lived broker file, not a credential.
 	sshAskpassMaxPrompt   = 4096
 	sshAskpassMaxAnswer   = 4096
 	sshAskpassMaxPrompts  = 8
@@ -104,7 +104,7 @@ func RunSSHAskpass() int {
 	if infoPath == "" || len(prompt) > sshAskpassMaxPrompt {
 		return 1
 	}
-	data, err := os.ReadFile(infoPath)
+	data, err := os.ReadFile(infoPath) //nolint:gosec // The helper reads the short-lived info file named for its own SSH process.
 	if err != nil || len(data) > 1024 {
 		return 1
 	}
@@ -121,7 +121,7 @@ func RunSSHAskpass() int {
 	if err != nil {
 		return 1
 	}
-	defer connection.Close()
+	defer func() { _ = connection.Close() }()
 	_ = connection.SetDeadline(time.Now().Add(sshAskpassPromptLimit))
 	if err := json.NewEncoder(connection).Encode(sshAskpassRequest{Token: info.Token, Prompt: prompt}); err != nil {
 		return 1
