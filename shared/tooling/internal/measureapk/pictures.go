@@ -37,6 +37,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"time"
 )
 
@@ -352,7 +353,7 @@ func (s *session) morePictures(c config) error {
 	if err := s.closeDialog(); err != nil {
 		return err
 	}
-	if err := s.goBack(); err != nil {
+	if err := s.goBack(c); err != nil {
 		return err
 	}
 
@@ -370,7 +371,7 @@ func (s *session) morePictures(c config) error {
 	// updates it: the plugin is updated once more.
 	if listed, err := s.dump(); err == nil && !hasLabel(listed.elements, updateTask.label) {
 		fmt.Fprintf(s.log, "no %s in the list of tasks: updating the plugin once more\n", updateTask.what)
-		if err := s.goBack(); err != nil {
+		if err := s.goBack(c); err != nil {
 			return err
 		}
 		if err := s.updatePlugin(c, nil); err != nil {
@@ -411,7 +412,7 @@ func (s *session) updatePlugin(c config, show func() error) error {
 	}
 	// The message that the task ended is not in the pictures that follow.
 	s.sleep(messageStays)
-	return s.goBack()
+	return s.goBack(c)
 }
 
 // installMissing installs the versions that a project misses, with its button on the overview, and waits until the
@@ -486,10 +487,12 @@ func (s *session) showTasks(c config) error {
 // the rows into, and returns the element. A swipe that goes too far is made back, one that takes the element out of the
 // screen too: the app gives what is off the screen no size, so the way back is the other way of that swipe. A screen
 // with the strip that says that the computer did not answer is waited on (see tapOnPage). The screen that does not
-// bring the element there in scrollSwipes swipes is kept as name-not-found.
+// bring the element there in scrollSwipes swipes is kept as name-not-found, and the error says of each swipe where the
+// element was before it, which tells a page that did not move from one that swung past the rows.
 func (s *session) scrollTo(c config, target control, into rows) (element, error) {
 	var last screen
 	var unread error
+	var trail []string
 	deadline := s.now().Add(tabTimeout)
 	// toward is the way of the swipes for an element that the screen does not hold: 1, up, which shows what is under the
 	// screen, until a swipe takes the element out of it. held says that the screen held it before the last swipe, which
@@ -523,6 +526,11 @@ func (s *session) scrollTo(c config, target control, into rows) (element, error)
 		if ok {
 			distance = max(min(y-(into.top+into.bottom)/2, longestSwipe), -longestSwipe)
 		}
+		if ok {
+			trail = append(trail, fmt.Sprintf("%+d at %d", distance, y))
+		} else {
+			trail = append(trail, fmt.Sprintf("%+d unseen", distance))
+		}
 		if err := s.swipeBy(distance); err != nil {
 			return element{}, err
 		}
@@ -535,8 +543,8 @@ func (s *session) scrollTo(c config, target control, into rows) (element, error)
 		deadline = s.now().Add(tabTimeout)
 	}
 	s.keepDump(c.shots, target.name+"-not-found", last)
-	err := fmt.Errorf("no %s in the rows %d to %d of the screen after %d swipes at most: the screen has %s",
-		target.what, into.top, into.bottom, scrollSwipes, labelsOf(last.elements))
+	err := fmt.Errorf("no %s in the rows %d to %d of the screen after %d swipes at most (%s): the screen has %s",
+		target.what, into.top, into.bottom, scrollSwipes, strings.Join(trail, ", "), labelsOf(last.elements))
 	if unread != nil {
 		// The screen that it has is the last one that could be read, which may be that of before a swipe.
 		err = fmt.Errorf("%w; it cannot be read since: %w", err, unread)
@@ -617,13 +625,52 @@ func (s *session) open(c config, from, to control) error {
 	}
 }
 
-// goBack goes back with the key of Android, as a person does, and waits for the page that it goes back to.
-func (s *session) goBack() error {
-	if _, err := s.adb("shell", "input", "keyevent", keyBack); err != nil {
+// goBack goes back with the key of Android, as a person does, from a page above the tabs to the page of a tab, and
+// returns when the screen has the bar of the tabs. A dialog of the system that comes over the app takes the key, as the
+// one that says that System UI does not answer did on a slow emulator of CI, and the page stays: when staleLooks dumps
+// in a row, begun openAgain or later after the key, still show a screen without the bar, the key is pressed again, up to
+// openAttempts times in all. A screen that does not get the bar is kept as back-not-found beside the screenshots.
+func (s *session) goBack(c config) error {
+	press := func() error {
+		_, err := s.adb("shell", "input", "keyevent", keyBack)
+		s.sleep(tabSettle)
 		return err
 	}
-	s.sleep(tabSettle)
-	return nil
+	if err := press(); err != nil {
+		return err
+	}
+	pressed, presses, stayed := s.now(), 1, 0
+	var last screen
+	for {
+		began := s.now()
+		shot, err := s.dump()
+		if err != nil {
+			stayed = 0
+		} else {
+			last = shot
+			if _, ok := lowestClickable(shot.elements, tabs[0].label); ok {
+				return nil
+			}
+			if began.Sub(pressed) >= openAgain {
+				stayed++
+			} else {
+				stayed = 0
+			}
+			if stayed == staleLooks && presses < openAttempts {
+				fmt.Fprintf(s.log, "no bar of the tabs after the key back (attempt %d of %d): pressing it again\n", presses, openAttempts)
+				if err := press(); err != nil {
+					return err
+				}
+				pressed, presses, stayed = s.now(), presses+1, 0
+				continue
+			}
+		}
+		if s.now().Sub(pressed) >= tabTimeout && (stayed == 0 || presses == openAttempts) {
+			s.keepDump(c.shots, "back-not-found", last)
+			return fmt.Errorf("no bar of the tabs within %s of the key back: the screen has %s", tabTimeout, labelsOf(last.elements))
+		}
+		s.sleep(pollInterval)
+	}
 }
 
 // tapBelow swipes the page up until the screen shows, above the bar of the tabs, a clickable element whose label matches

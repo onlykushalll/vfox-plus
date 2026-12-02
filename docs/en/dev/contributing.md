@@ -586,7 +586,9 @@ that is lost, as one on a slow emulator of CI was, is made again: the button tha
 installation shows, and the plugin is updated once more when the list of the tasks has no update. A tap that opens
 a page or a dialog is made again only while two looks at the screen, both ten seconds or more after it, still show
 what was tapped: a slow emulator can show the screen of before a tap, and a second tap on its word would land on
-what the first one opened. And when the system covers the screen with the dialog of a process that does not answer
+what the first one opened. The key BACK that leaves a page above the tabs is pressed again on the same terms, while the
+screen has no bar of the tabs: a dialog of the system that comes over the app takes the key, and the page stays. And
+when the system covers the screen with the dialog of a process that does not answer
 (*System UI isn't responding*, which a loaded machine makes it show), it taps *Wait* as a person does, wherever it is looking at
 the screen.
 

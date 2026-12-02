@@ -422,8 +422,10 @@ type screenMachine struct {
 	late    map[string]int
 	pending string
 	wait    int
-	// lost is how many taps at some coordinates lead nowhere, as when the strip moves the page under them.
-	lost map[string]int
+	// lost is how many taps at some coordinates lead nowhere, as when the strip moves the page under them, and
+	// takenBacks how many keys of Android that go back, as a dialog of the system takes them.
+	lost       map[string]int
+	takenBacks int
 	// tapped, when it is set, hears of each tap that is not lost.
 	tapped func(string)
 	// strips is how many more dumps have the strip that says that the computer did not answer, over the page, as
@@ -533,6 +535,10 @@ func (d *fakeDevice) adb(args ...string) ([]byte, error) {
 				return nil, nil
 			}
 			d.machine.backs = append(d.machine.backs, d.machine.now)
+			if d.machine.takenBacks > 0 {
+				d.machine.takenBacks--
+				return nil, nil
+			}
 			if d.machine.leavesOnBack[d.machine.now] {
 				d.machine.front = launcherActivity
 			}
@@ -1640,6 +1646,41 @@ func TestTheDialogOfAProcessThatDoesNotAnswerIsWaitedOn(t *testing.T) {
 	}
 }
 
+// TestAKeyBackThatIsTakenIsPressedAgain is a dialog of the system that comes over the app as the tool goes back, and
+// takes the key: the page above the tabs stays, and the key is pressed again once the screen has stayed for a while. A
+// page that stays after openAttempts keys is an error that keeps the screen.
+func TestAKeyBackThatIsTakenIsPressedAgain(t *testing.T) {
+	for _, tc := range []struct {
+		taken, presses int
+		fails          bool
+	}{
+		{0, 1, false},
+		{1, 2, false},
+		{openAttempts, openAttempts, true},
+	} {
+		t.Run(fmt.Sprintf("%d taken", tc.taken), func(t *testing.T) {
+			m := guideMachine()
+			m.now, m.takenBacks = "sdk", tc.taken
+			d := &fakeDevice{machine: m}
+			shots := t.TempDir()
+			err := d.session().goBack(config{shots: shots})
+			if tc.fails {
+				if err == nil || !strings.Contains(err.Error(), "no bar of the tabs") || !strings.Contains(err.Error(), "Update") {
+					t.Fatalf("goBack = %v, want no bar of the tabs, with what the screen has", err)
+				}
+			} else if err != nil || m.now != "toolchain-end" {
+				t.Fatalf("goBack = %v on the screen %q, want the toolchain", err, m.now)
+			}
+			if len(m.backs) != tc.presses {
+				t.Errorf("the key back was pressed %d times, want %d", len(m.backs), tc.presses)
+			}
+			if _, statErr := os.Stat(filepath.Join(shots, "back-not-found.xml")); (statErr == nil) != tc.fails {
+				t.Errorf("the screen that was kept: %v", statErr)
+			}
+		})
+	}
+}
+
 // TestAPictureWhoseElementIsMissingFailsAndKeepsTheScreen is an app whose labels changed: the run fails at the first
 // element of the pictures that is not there, says which one, and keeps the screen for the diagnosis.
 func TestAPictureWhoseElementIsMissingFailsAndKeepsTheScreen(t *testing.T) {
@@ -1987,6 +2028,10 @@ func TestScrollToGivesUpAfterItsSwipes(t *testing.T) {
 			}
 			if swipes != scrollSwipes {
 				t.Errorf("the screen was swiped %d times, want %d", swipes, scrollSwipes)
+			}
+			// The error tells where the element was before each swipe.
+			if trail := map[control]string{sdkRow: "(+1200 at 3000, +1200 at 3000,", inUse: "(+800 unseen, +800 unseen,"}[test.target]; !strings.Contains(err.Error(), trail) {
+				t.Errorf("scrollTo = %v, want the swipes %q", err, trail)
 			}
 			if _, err := os.Stat(filepath.Join(shots, test.target.name+"-not-found.xml")); err != nil {
 				t.Errorf("the screen was not kept: %v", err)
