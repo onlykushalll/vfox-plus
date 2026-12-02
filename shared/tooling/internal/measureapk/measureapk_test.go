@@ -324,6 +324,26 @@ func TestAppErrors(t *testing.T) {
 	if got := appErrors(cleanLog+dumps+native, pkg); len(got) != 1 {
 		t.Errorf("a native crash of the app next to a dump that failed: %v", got)
 	}
+	// A process that started before the log, as the search of Google on a slow emulator, is named only as it crashes:
+	// by libc, with the end of its name, and by the report that crash_dump writes in a process of its own. A crash of the
+	// app named so still counts.
+	search := "11-20 10:00:07.000  2112  2462 F earchbox:search: thread.cc:4917] Failed to abort in culprit thread\n" +
+		"11-20 10:00:07.500  2112  2278 F libc    : Fatal signal 6 (SIGABRT), code -6 (SI_TKILL) in tid 2278 (Lite Thread #0), pid 2112 (earchbox:search)\n" +
+		"11-20 10:00:08.000  2112  2462 F earchbox:search: runtime.cc:709] Runtime aborting --- recursively\n" +
+		"11-20 10:00:09.000  3539  3539 F DEBUG   : *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***\n" +
+		"11-20 10:00:09.000  3539  3539 F DEBUG   : pid: 2112, tid: 2278, name: Lite Thread #0  >>> com.google.android.googlequicksearchbox:search <<<\n" +
+		"11-20 10:00:09.000  3539  3539 F DEBUG   : backtrace:\n"
+	if got := appErrors(cleanLog+search, pkg); len(got) != 0 {
+		t.Errorf("errors of the search of Google counted as the app's: %v", got)
+	}
+	signalled := "11-20 10:00:08.000  2551  2560 F libc    : Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0 in tid 2560 (RenderThread), pid 2551 (v.vfox.vfoxplus)\n"
+	if got := appErrors(cleanLog+search+signalled, pkg); len(got) != 1 {
+		t.Errorf("a signal that ends the app next to errors of the search: %v", got)
+	}
+	reported := "11-20 10:00:09.500  3600  3600 F DEBUG   : pid: 2551, tid: 2551, name: v.vfox.vfoxplus  >>> dev.vfox.vfoxplus <<<\n"
+	if got := appErrors(cleanLog+search+reported, pkg); len(got) != 1 {
+		t.Errorf("a report of a crash of the app next to one of the search: %v", got)
+	}
 	// A crash of the app counts, whatever others did, in a process of its own too.
 	own := "11-20 10:00:09.000   624   684 I ActivityManager: Start proc 2551:dev.vfox.vfoxplus/u0a216 for next-top-activity {dev.vfox.vfoxplus/dev.mygo.MyGoActivity}\n" +
 		app + "11-20 10:00:09.000  3000  3000 E AndroidRuntime: Process: dev.vfox.vfoxplus:remote, PID: 3000\n"

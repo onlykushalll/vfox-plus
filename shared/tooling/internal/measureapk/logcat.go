@@ -48,31 +48,47 @@ var failedDump = regexp.MustCompile(`^(crash_dump(32|64)?/.*failed to attach to 
 	`libc/Unwind request: crash_dump helper failed to exec, or was killed)$`)
 
 // processStart is in the line that Android writes when it starts a process, with its number and its
-// name, and crashProcess starts the line of a crash of Java that names the process that crashed.
+// name, crashProcess starts the line of a crash of Java that names the process that crashed,
+// fatalSignal is the line of libc as a signal ends a process, which names it, with only the last 15
+// bytes of a longer name, and tombstone is the line of the report of a native crash, which
+// crash_dump writes in a process of its own, that names the process that crashed.
 var (
 	processStart = regexp.MustCompile(`Start proc (\d+):([^/\s]+)/`)
 	crashProcess = regexp.MustCompile(`^Process: ([^,\s]+), PID: (\d+)`)
+	fatalSignal  = regexp.MustCompile(`^Fatal signal \d+ .*\bpid (\d+) \((.+)\)$`)
+	tombstone    = regexp.MustCompile(`^pid: (\d+), tid: \d+, name: .* >>> (\S+) <<<$`)
 )
 
 // otherProcesses returns the numbers of the processes that the log shows to be of other
-// applications than the package pkg: a slow emulator crashes its launcher or its dialer now and
-// then, and their errors are not the app's. A process that the log names for the package, or one of
-// its processes (pkg:name), or does not name at all, is not among them.
+// applications than the package pkg: a slow emulator crashes its launcher, its dialer or its
+// search now and then, and their errors are not the app's. A process that the log names for the
+// package, or one of its processes (pkg:name), or does not name at all, is not among them.
 func otherProcesses(entries []logEntry, pkg string) map[string]bool {
 	own, other := map[string]bool{}, map[string]bool{}
-	note := func(process, name string) {
-		if name == pkg || strings.HasPrefix(name, pkg+":") {
+	mark := func(process string, ours bool) {
+		if ours {
 			own[process] = true
 		} else {
 			other[process] = true
 		}
 	}
+	note := func(process, name string) { mark(process, name == pkg || strings.HasPrefix(name, pkg+":")) }
 	for _, e := range entries {
 		if match := processStart.FindStringSubmatch(e.message); match != nil && e.tag == "ActivityManager" {
 			note(match[1], match[2])
 		}
 		if match := crashProcess.FindStringSubmatch(e.message); match != nil && e.tag == "AndroidRuntime" {
 			note(match[2], match[1])
+		}
+		// A process that started before the log is named only as it crashes.
+		if match := fatalSignal.FindStringSubmatch(e.message); match != nil && e.tag == "libc" {
+			name, _, _ := strings.Cut(match[2], ":")
+			mark(match[1], strings.HasSuffix(pkg, name))
+		}
+		if match := tombstone.FindStringSubmatch(e.message); match != nil && e.tag == "DEBUG" {
+			note(match[1], match[2])
+			// The process that writes the report writes nothing else.
+			note(e.process, match[2])
 		}
 	}
 	for process := range own {
