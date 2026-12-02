@@ -38,8 +38,7 @@ const (
 // button; the tabs are in page_sdk_versions.go, page_sdk_options.go and
 // page_sdk_dialogs.go, and what the plugin finds on the computer is in
 // page_sdk_detect.go. The name and the way back are the bar of the page (pageScreen
-// in pages.go), which the window draws, or the system draws in its own stack of
-// screens.
+// in pages.go).
 func (r *Root) sdkPage(k kit.Ctx, page app.Page) {
 	column := ui.Column(k.Context).Fill()
 	tab := ui.Local(column, "sdkTab", func() string { return sdkTabVersions })

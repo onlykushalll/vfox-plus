@@ -129,11 +129,12 @@ func New() (*Root, error) {
 	if err != nil {
 		return nil, err
 	}
+	// The window draws the bars of its pages itself, and does not ask for the system's
+	// stack of screens (ui.Router.SystemStack): on Android that adds only Material's
+	// toolbar over the pages, which it keeps over the tabs too, empty and 64 dp high,
+	// though they draw their own heading. The back key and the predictive back gesture
+	// of the system go back a page through the router either way.
 	router := ui.NewRouter(app.RootPath)
-	// On a phone the system shows the pages that open above the tabs as its own
-	// stack of screens, with its bar, its back button and its back gesture;
-	// elsewhere SystemStack changes nothing. The tabs themselves draw their heading.
-	router.SystemStack = true
 	theme := kit.NewTheme(seedColor, false, false, 1)
 	root := &Root{router: router, env: kit.NewEnv(theme), uiTheme: theme.UI(), service: service, pickFile: pickPluginFile}
 	root.app = app.New(routerHistory{router: router})
@@ -330,20 +331,12 @@ func noticeText(kind app.Kind) string {
 func (r *Root) route(k kit.Ctx, route *ui.Route) {
 	page, ok := app.ParsePage(route.Path())
 	if !ok {
-		// The tabs draw their own heading, in every window, and give the bar of the system no title. On
-		// Android the bar is a toolbar, and with no way back beside it (the root has none) it is as high as
-		// its title is, with the room that the font gives the line but not what its letters need: the tail of
-		// the g of Settings was cut. It also kept the colour that its title had in the light theme when the
-		// system went dark while the app ran. The bar is then no more than the place of the status bar.
-		route.Title("")
 		r.tabShell(k)
 		return
 	}
-	// Where the system shows the bar of the window, with the title and the way
-	// back of each page above the tabs, the window draws none of its own.
-	bar := !r.router.InSystemStack(k.Context)
+	// The router announces the title to a screen reader as the page shows.
 	route.Title(pageTitle(page))
-	r.pageScreen(k, page, bar)
+	r.pageScreen(k, page)
 }
 
 // tabView is what the tabs show: a tab, of an environment. Switching either shows it
@@ -354,8 +347,8 @@ type tabView struct {
 }
 
 // tabShell is the root of the router: the page of the tab shown, above the dock of
-// the tasks and the bar of the tabs. The page has its name, which is the tab's, for a
-// screen reader: the title of the route is empty (see route).
+// the tasks and the bar of the tabs. The route of the tabs has no title, so the page
+// has its name, which is the tab's, for a screen reader.
 func (r *Root) tabShell(k kit.Ctx) {
 	tab := r.app.Tab()
 	ui.Column(k.Context).Fill().Label(tabTitle(tab)).Children(func() {

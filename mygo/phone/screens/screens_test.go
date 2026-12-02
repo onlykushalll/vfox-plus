@@ -281,28 +281,35 @@ func TestEveryKindOfPageHasItsBody(t *testing.T) {
 	}
 }
 
-// On a phone the system draws the bar of a page, with its title and its way back, so
-// the page draws none, and puts its actions in a row at its top.
-func TestUnderTheBarOfTheSystemAPagePutsItsActionsAtItsTop(t *testing.T) {
-	root := newRoot(t)
-	root.App().SetSession(app.Paired)
+// A page above the tabs draws its bar, with its way back and its actions, which
+// the system draws none of: the way back goes back to the tabs.
+func TestAPageAboveTheTabsDrawsItsWayBackAndItsActions(t *testing.T) {
 	for page, actions := range map[app.Page][]string{
 		{Kind: app.PageTasks}:   {"Clear finished"},
 		{Kind: app.PagePlugins}: {"Refresh", "Add from source"},
 		{Kind: app.PagePair}:    nil,
 	} {
-		tt := ui.NewTester(func(c *ui.Context) {
-			root.applyTheme(c)
-			root.pageScreen(root.env.Begin(c), page, false)
-		}, 480, 900)
-		if hasText(tt, "Back") {
-			t.Errorf("the page %v draws the way back of the system's bar", page)
+		root := newRoot(t)
+		root.App().SetSession(app.Paired)
+		tt := ui.NewTester(root.View, 480, 900)
+		root.App().Push(page)
+		settle(tt)
+		back, ok := tt.Find("Back")
+		if !ok || back.Y > 80 {
+			t.Errorf("the page %v has no way back at its top (%v, %v); the frame shows %q", page, back, ok, tt.Texts())
 		}
 		for _, action := range actions {
 			box, ok := tt.Find(action)
-			if !ok || box.Y > 80 {
-				t.Errorf("the action %q of %v is not at the top of the page (%v, %v); the frame shows %q", action, page, box, ok, tt.Texts())
+			if !ok || box.Y > 160 {
+				t.Errorf("the action %q of %v is not in the bar of the page (%v, %v); the frame shows %q", action, page, box, ok, tt.Texts())
 			}
+		}
+		if err := tt.Click("Back"); err != nil {
+			t.Fatalf("Click(Back) on %v: %v", page, err)
+		}
+		settle(tt)
+		if pages := root.App().Pages(); len(pages) != 0 {
+			t.Errorf("the way back of %v leaves the pages %v above the tabs", page, pages)
 		}
 	}
 }

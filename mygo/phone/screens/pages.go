@@ -23,24 +23,13 @@ import (
 )
 
 // pageScreen builds a page above the tabs: the bar with its title, its way back and
-// its actions, where the window draws the bar, the body of the page under it, and
-// the dock of the tasks at the bottom of a page that has it. Where the system draws
-// the bar, the actions are in a row at the top of the page.
-func (r *Root) pageScreen(k kit.Ctx, page app.Page, bar bool) {
+// its actions, the body of the page under it, and the dock of the tasks at the bottom
+// of a page that has it.
+func (r *Root) pageScreen(k kit.Ctx, page app.Page) {
 	ui.Column(k.Context).Fill().Children(func() {
-		actions := r.pageActions(k, page)
-		switch {
-		case bar:
-			kit.PageHeader(k, pageTitle(page), "", func() {
-				r.backButton(k)
-			}, actions...)
-		case len(actions) > 0:
-			ui.Row(k.Context).Padding(8, 16, 0, 16).Gap(8).GapY(8).Wrap().Justify(ui.End).Children(func() {
-				for _, action := range actions {
-					action()
-				}
-			})
-		}
+		kit.PageHeader(k, pageTitle(page), "", func() {
+			r.backButton(k)
+		}, r.pageActions(k, page)...)
 		ui.Column(k.Context).Grow(1).Shrink(1).Children(func() {
 			r.pageBody(k, page)
 		})

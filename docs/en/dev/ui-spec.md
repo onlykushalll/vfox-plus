@@ -776,6 +776,10 @@ The destinations show one [environment](#environments) of the computer at a time
 dialog above; a destination about a vfox that cannot run there says why, and the list of the tasks names the
 environment of each task on a computer with more than one.
 
+The app draws its bars itself, and none of the system's screens: the page of a destination heads itself
+with its title under the status bar, and a page above the tabs has a bar with its title, a back button and
+its actions. The system's back key and its predictive back gesture go back a page.
+
 The pages above the tabs are the detail of an SDK, a task with its output, the full log of a task, and
 the pairing page. A paired phone shows nothing above the tabs, except while it checks the saved computer
 (*Connecting to the computer…*, with a progress indicator). When the computer does not answer, a bar above
