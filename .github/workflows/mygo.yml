@@ -765,13 +765,30 @@ jobs:
         with:
           path: ~/.cache/vfox-plus/icons
           key: icons-${{ hashFiles('shared/icons.json') }}
-      - name: Build both versions of vfxtool and the application
+      - name: Build vfxtool and the PR end-to-end application
         run: |
           go -C shared/tooling build -o "$RUNNER_TEMP/vfxtool-pr" ./cmd/vfxtool
           "$RUNNER_TEMP/vfxtool-pr" prepare --root mygo
           "$RUNNER_TEMP/vfxtool-pr" build --e2e --root mygo "$RUNNER_TEMP/vfox-plus-pr-e2e"
           go -C main/shared/tooling build -o "$RUNNER_TEMP/vfxtool-main" ./cmd/vfxtool
           "$RUNNER_TEMP/vfxtool-main" prepare --root main/mygo
+      - name: Enable the heap profile hook in the temporary main checkout
+        # Main predates this diagnostic hook; the copy exists only in this isolated runner checkout.
+        run: |
+          cp mygo/ui/e2e_unix.go main/mygo/ui/e2e_unix.go
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("main/mygo/ui/e2e.go")
+          source = path.read_text()
+          before = "func (a *App) startE2E() {\n\ta.closeOnSignal()\n"
+          after = before + "\ta.profileHeapOnSignal()\n"
+          if source.count(before) != 1:
+              raise SystemExit("could not find the baseline e2e startup hook")
+          path.write_text(source.replace(before, after, 1))
+          PY
+      - name: Build the instrumented main end-to-end application
+        run: |
           "$RUNNER_TEMP/vfxtool-main" build --e2e --root main/mygo "$RUNNER_TEMP/vfox-plus-main-e2e"
       - name: Measure both versions
         run: |
