@@ -86,7 +86,9 @@ keyboard-interactive response, the desktop shows the masked native prompt and th
 request waits for it (up to two minutes). If lightweight mode closed the window,
 the desktop opens it to show the prompt. The answer is entered on the computer,
 not sent in this HTTP request or saved. The same applies to the web interface and
-phone app; cancelling the prompt makes the start fail.
+phone app; cancelling the prompt makes the start fail. A connected host whose
+[shared connection](environments.md#sharing-a-connection) was lost may ask again
+when a request needs it, which waits for the answer likewise.
 
 An environment is
 `{id, kind, name, detail?, project?, running, starting?, vfox?, failure?}`, such as
