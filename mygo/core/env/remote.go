@@ -81,8 +81,12 @@ type transport struct {
 	// slots, when set, holds a token for each command that connects to the
 	// environment, so that no more than its capacity connect at once.
 	slots chan struct{}
-	// before, when set, is asked before each command whether it may run.
+	// before, when set, is asked before each command whether it may run, and
+	// readies what it needs to.
 	before func(ctx context.Context) error
+	// holds, when set, reports that a command that connects keeps its slot until
+	// it ends, as where each one takes a session of a shared connection.
+	holds func() bool
 }
 
 // allowed asks before whether a command may run.
@@ -90,8 +94,6 @@ func (t transport) allowed(ctx context.Context) error {
 	if t.before == nil {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(ctx, connectTimeout)
-	defer cancel()
 	return t.before(ctx)
 }
 
@@ -407,7 +409,9 @@ func (p *remoteProcess) Stderr(chunk []byte) {
 	signal := p.killed && p.process > 0
 	p.mu.Unlock()
 	// The command is connected.
-	p.leave()
+	if p.transport.holds == nil || !p.transport.holds() {
+		p.leave()
+	}
 	if signal {
 		p.signal(process)
 	}

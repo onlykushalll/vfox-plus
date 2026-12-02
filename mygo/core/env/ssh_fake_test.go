@@ -18,7 +18,9 @@ package env
 
 // A stand-in for the OpenSSH client, which the test binary becomes: it reads the
 // options as ssh does, and has a login shell of this machine run the command, as
-// an SSH server has the login shell of the user run it.
+// an SSH server has the login shell of the user run it. It shares a connection as
+// ssh does: the one that holds it listens on the socket of its ControlPath, which
+// the others connect to, and which sign in no more.
 
 import (
 	"encoding/json"
@@ -26,10 +28,13 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"net"
 	"os"
 	"os/exec"
 	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 
@@ -45,6 +50,8 @@ const (
 	fakeSSHShell = "VFOX_PLUS_FAKE_SSH_SHELL"
 	// fakeSSHLog, when set, is a file that gets the arguments of each call.
 	fakeSSHLog = "VFOX_PLUS_FAKE_SSH_LOG"
+	// fakeSSHVersion, when set, is the version that the stand-in says it is.
+	fakeSSHVersion = "VFOX_PLUS_FAKE_SSH_VERSION"
 )
 
 func TestMain(m *testing.M) {
@@ -60,7 +67,7 @@ func TestMain(m *testing.M) {
 }
 
 // fakeSSHRunner runs ssh as the stand-in, and every other program as it is.
-type fakeSSHRunner struct{ shell, log string }
+type fakeSSHRunner struct{ shell, log, version string }
 
 func (r fakeSSHRunner) rewrite(executable string, options core.ProcessOptions) (string, core.ProcessOptions) {
 	if executable != "ssh" {
@@ -68,6 +75,7 @@ func (r fakeSSHRunner) rewrite(executable string, options core.ProcessOptions) (
 	}
 	environment := maps.Clone(options.Environment)
 	environment[fakeSSHVariable], environment[fakeSSHShell], environment[fakeSSHLog] = "1", r.shell, r.log
+	environment[fakeSSHVersion] = r.version
 	// The application executable stands in for ssh here. It must not mistake
 	// that process for the askpass child; fakeSSHAskpass sets the marker on its
 	// own child environment below.
@@ -104,10 +112,27 @@ func fakeSSH(args []string) int {
 	}
 	destination := ""
 	var command []string
+	configured := false
+	options := map[string]string{}
 	for i := 0; i < len(args) && destination == ""; i++ {
 		switch args[i] {
 		case "-T", "-x", "-a":
-		case "-o", "-p", "-i":
+		case "-G":
+			configured = true
+		case "-V":
+			version := os.Getenv(fakeSSHVersion)
+			if version == "" {
+				version = "OpenSSH_9.9p1"
+			}
+			fmt.Fprintf(os.Stderr, "%s, OpenSSL 3\n", version)
+			return 0
+		case "-o":
+			i++
+			name, value, _ := strings.Cut(args[i], "=")
+			if _, set := options[name]; !set {
+				options[name] = value
+			}
+		case "-p", "-i":
 			i++
 		case "--":
 			destination, command = args[i+1], args[i+2:]
@@ -122,13 +147,31 @@ func fakeSSH(args []string) int {
 	}
 	line := strings.Join(command, " ")
 	host := destination[strings.LastIndexByte(destination, '@')+1:]
+	// A host whose name starts so is shared by the configuration.
+	name, own := strings.CutPrefix(host, "own.")
+	if configured {
+		fmt.Printf("hostname %s\ncontrolmaster false\ncontrolpersist no\n", host)
+		if own {
+			fmt.Println("controlpath /home/me/.ssh/control-%C")
+		}
+		return 0
+	}
 	fail := func(code int, lines ...string) int {
 		for _, one := range lines {
 			fmt.Fprintf(os.Stderr, "%s\r\n", one)
 		}
 		return code
 	}
-	switch host {
+	// A command over a shared connection ends with it, as ssh ends one.
+	var shared net.Conn
+	if socket := options["ControlPath"]; socket != "" && options["ControlMaster"] == "no" {
+		if connection, err := net.Dial("unix", socket); err == nil {
+			// Closed when the process ends, which ends it for the holder.
+			shared = connection
+			name = ""
+		}
+	}
+	switch name {
 	case "auth.test":
 		return fail(255, destination+": Permission denied (publickey,password).")
 	case "unknown.test":
@@ -174,6 +217,13 @@ func fakeSSH(args []string) int {
 			return fail(1, "login shell: "+err.Error())
 		}
 	}
+	if socket := options["ControlPath"]; socket != "" && options["ControlMaster"] == "yes" {
+		held, err := holdFakeConnection(socket)
+		if err != nil {
+			return fail(255, "unix_listener: "+err.Error())
+		}
+		defer held()
+	}
 	child := exec.Command(words[0], words[1:]...) //nolint:gosec // The commands of the tests.
 	child.Env = slices.DeleteFunc(os.Environ(), func(entry string) bool {
 		return strings.HasPrefix(entry, "VFOX_PLUS_FAKE_SSH") || strings.HasPrefix(entry, "SSH_ASKPASS") ||
@@ -187,7 +237,17 @@ func fakeSSH(args []string) int {
 	child.Stdin = struct{ io.Reader }{os.Stdin}
 	child.Stdout = struct{ io.Writer }{os.Stdout}
 	child.Stderr = struct{ io.Writer }{os.Stderr}
-	err := child.Run()
+	err := child.Start()
+	if err == nil {
+		if shared != nil {
+			go func() {
+				_, _ = io.Copy(io.Discard, shared)
+				_ = child.Process.Kill()
+				syscall.Exit(255)
+			}()
+		}
+		err = child.Wait()
+	}
 	var exit *exec.ExitError
 	switch {
 	case err == nil:
@@ -200,6 +260,37 @@ func fakeSSH(args []string) int {
 		return exit.ExitCode()
 	}
 	return fail(127, err.Error())
+}
+
+// holdFakeConnection listens on socket for the commands that share the
+// connection, and writes the process that holds it next to it. The result ends
+// the connection once the commands that use it have ended.
+func holdFakeConnection(socket string) (func(), error) {
+	listener, err := net.Listen("unix", socket)
+	if err != nil {
+		return nil, err
+	}
+	if err := os.WriteFile(socket+".pid", []byte(strconv.Itoa(os.Getpid())), 0o600); err != nil {
+		return nil, err
+	}
+	var users sync.WaitGroup
+	go func() {
+		for {
+			connection, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			users.Go(func() {
+				_, _ = io.Copy(io.Discard, connection)
+				_ = connection.Close()
+			})
+		}
+	}()
+	return func() {
+		users.Wait()
+		_ = listener.Close()
+		_ = os.Remove(socket + ".pid")
+	}, nil
 }
 
 func fakeSSHAskpass(prompt string) (string, error) {

@@ -154,14 +154,14 @@ list them and connect to them. The dialog that adds one suggests the names of th
 
 Discovery does not look for them, and nothing connects to one before the person asks to
 (*Connect*): until then, the host is `stopped`. A host stays connected until the application ends,
-also after it is renamed. Removing it, or changing its destination, port or identity file, forgets
+also after it is renamed, or until it refuses to sign the application in again (see
+[Sharing a connection](#sharing-a-connection)). Removing it, or changing its destination, port or identity file, forgets
 the connection (`env.ErrForgotten`); removing it forgets its settings too.
 
 ### Connecting
 
 The application runs the OpenSSH client of the computer — on Windows
-`%SystemRoot%\System32\OpenSSH\ssh.exe` where it is installed, else `ssh.exe` of `PATH` —, with a
-connection of its own for each command (a `ControlMaster` of the configuration is shared):
+`%SystemRoot%\System32\OpenSSH\ssh.exe` where it is installed, else `ssh.exe` of `PATH` —, with:
 
 ```text
 ssh -T -x -a -o BatchMode=no -o ConnectTimeout=10 -o ServerAliveInterval=15
@@ -175,9 +175,15 @@ ssh -T -x -a -o BatchMode=no -o ConnectTimeout=10 -o ServerAliveInterval=15
   keyboard-interactive challenges (including one-time codes). The helper reaches the application
   over a loopback listener with a short-lived random token; the answer is transient and never enters
   settings, logs, command arguments or the environment. The desktop shows a masked native prompt,
-  even when a connection was requested from the web interface or phone app; the remote request waits
-  for that answer. Closing the prompt cancels authentication. The SSH connection gets up to two
-  minutes to finish, including time for the person to respond.
+  even when a connection was requested from the web interface or phone app, which say meanwhile that
+  it is answered on the computer; the remote request waits for that answer. The SSH connection gets
+  up to two minutes to finish, including time for the person to respond.
+- A prompt that nobody answers, closed or left for 90 seconds, ends the `ssh` that asked, which
+  would else send an empty answer and ask for a password twice more, and the prompts of the host
+  that wait for their turn are refused without asking.
+- OpenSSH older than 8.4 knows no `SSH_ASKPASS_REQUIRE`. The application sets `DISPLAY` where its
+  environment has none, with which such an `ssh` without a terminal asks the helper too, and a
+  sign-in that fails with one says its version.
 - It never trusts a host that it does not know: a key that is unknown or changed is refused, and the
   person is told to connect once in a terminal and check its fingerprint, with the command to do so.
   Authentication prompts never accept an unknown host key, and the application never turns host-key
@@ -189,7 +195,7 @@ ssh -T -x -a -o BatchMode=no -o ConnectTimeout=10 -o ServerAliveInterval=15
   its own, a terminal) is turned off; the rest of it applies, such as `ProxyJump`.
 - At most 8 commands of a host connect at once, below the 10 unauthenticated connections after which
   a server drops more (`MaxStartups`); a command that runs for long holds its place only until it has
-  connected.
+  connected, unless the host [shares a connection](#sharing-a-connection).
 
 The command is `sh -c 'eval "$(printf %b "$@")"' vfox-plus '…'`, which the login shell of the user —
 sh, Bash, Zsh, fish, csh or tcsh — passes on as it is: the script is in single-quoted words of at
@@ -202,7 +208,7 @@ the computer and what ssh said (`env.SSHError`):
 
 | Failure | When | What the person is told |
 | --- | --- | --- |
-| `authentication` | the host refused the password, second factor or key | to check the answer, or configure a key or agent |
+| `authentication` | the host refused the password, second factor or key, or its prompt was not answered | to check the answer, or configure a key or agent |
 | `unknownHostKey` | the key of the host is not known yet | to connect once in a terminal to check and accept it |
 | `changedHostKey` | the key changed, or was revoked | to verify it, as someone may be in the way |
 | `unreachable` | there is no connection, or it broke | to check the address, the network and the SSH server |
@@ -212,6 +218,30 @@ the computer and what ssh said (`env.SSHError`):
 
 A server of Windows runs the command with `cmd` or PowerShell, which know no `sh`; a command that
 fails there is followed by `cmd /c ver`, which says that it is Windows.
+
+### Sharing a connection
+
+On Linux and macOS the commands of a connected host share one connection, as OpenSSH shares one with
+`ControlMaster`, so that a host that asks for a password or a code is asked once, not before every
+command. The application holds it with an `ssh` of its own
+(`-o ControlMaster=yes -o ControlPersist=no -o ControlPath=<socket>`) that runs `cat` on the host
+with its input held open: it ends when the application ends, however it ends, so no signed-in
+connection outlives it. Every command uses it with `-o ControlMaster=no`. The socket is in a new
+directory for the user only, in `XDG_RUNTIME_DIR` where its path stays short enough for a socket,
+else in `/tmp`; the directory goes with the connection.
+
+- Before it opens one, the application asks `ssh -G` for the configuration of the host: one with a
+  `ControlPath` of its own is shared as the configuration says, and the application leaves it so.
+- One command opens it, and those that need it meanwhile wait, so the person is asked once. A
+  connection that was lost, as where the network broke (`ServerAliveInterval` notices it), is opened
+  anew for the next command. Where the host then refuses to sign in, or its prompt is not answered,
+  the host is no longer connected, and nothing asks again until the person connects.
+- Over a shared connection each command holds its place until it ends: a server opens at most 10
+  sessions on a connection (`MaxSessions`), one of which runs `cat`. Where a server allows fewer, a
+  command beyond them connects on its own, and asks anew.
+- A command whose connection ends under it fails as `unreachable`.
+- The `ssh` of Windows shares no connection: each command signs in on its own, so a host that asks
+  for a password or a code asks for each; a key or an agent avoids that.
 
 ## Looking inside
 
@@ -256,7 +286,7 @@ So the arguments reach vfox as they are. What comes before the line of the wrapp
 failed before anything ran inside (`env.UnreachableError`, with what it said), and the exit codes
 126 and 127 mean that the program could not be started (`core.ProcessStartError`). Cancelling a
 command sends it `SIGTERM` inside the environment (`kill -TERM <pid>`, over ssh with another
-connection), since neither `wsl.exe`, `docker exec` nor ssh passes signals on
+command), since neither `wsl.exe`, `docker exec` nor ssh passes signals on
 ([moby#9098](https://github.com/moby/moby/issues/9098)), and ends the program that reaches in too if
 the command still runs 10 seconds later.
 
@@ -325,7 +355,8 @@ a project of the computer and is cancelled:
   VFOX_PLUS_TEST_SSH_KNOWN_HOSTS=<file> go test -run TestSSHHosts -v ./core/env/`, for hosts made for
   the test, with vfox on their `PATH`; optional `VFOX_PLUS_TEST_SSH_PASSWORD_HOST` and
   `VFOX_PLUS_TEST_SSH_MFA_HOST` add password-only and public-key-plus-password hosts, with
-  `VFOX_PLUS_TEST_SSH_PASSWORD` set for the test. The test reads no configuration of ssh but its own,
+  `VFOX_PLUS_TEST_SSH_PASSWORD` set for the test, which must be asked once for the connection that
+  their commands share, and once where the prompt is refused. The test reads no configuration of ssh but its own,
   and also checks how an unknown and a changed host key, refused authentication and a closed port are
   told apart.
 

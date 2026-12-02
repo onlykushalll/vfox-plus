@@ -85,6 +85,23 @@ func TestAnSSHHostConnectsOnlyOnRequest(t *testing.T) {
 	}
 }
 
+// While the computer connects, the phone says that a password or a code is
+// entered there.
+func TestAConnectingSSHHostSaysWhereToAnswer(t *testing.T) {
+	fd := newPairDesktop(t).withSSHHosts()
+	fd.holdStart = make(chan struct{})
+	tt := overviewPaired(t, fd)
+	pairWaitFor(t, tt, "go")
+	chooseEnvironment(t, tt, "staging")
+	pairWaitFor(t, tt, "staging is not connected")
+	settle(tt) // The dialog closes.
+	envClick(t, tt, "Connect")
+	pairWaitFor(t, tt, i18n.TextIn(i18n.English, "sshConnectingBody"))
+	pairSavePicture(t, tt, "ssh-connecting")
+	close(fd.holdStart)
+	pairWaitFor(t, tt, "deno")
+}
+
 // A connection that fails says why in place of the tab, with the command that
 // connects in a terminal of the computer, which can be copied, and what ssh said.
 func TestAFailedSSHConnectionSaysWhy(t *testing.T) {

@@ -97,11 +97,11 @@ flowchart LR
 
 用户在桌面应用的设置中添加电脑经 SSH 访问的机器（[`sshHosts`](architecture.md#设置)）：目标（`~/.ssh/config` 里的名字、主机名或 `user@host`）、名称（默认取目标中的主机名），以及可选的端口和身份文件。支持 Linux 和 macOS 主机，不支持 Windows 等其他系统。只有电脑上能添加、编辑和移除主机，[网页端和手机应用](remote-protocol.md#运行环境)只能列出并连接它们。添加主机的对话框会推荐 `~/.ssh/config` 及其 `Include` 的文件中 `Host` 行里的名字，不含通配符和否定模式（`env.SSHConfigAliases`）；不读取系统的配置。
 
-发现不会查找 SSH 主机，用户要求（*连接*）之前不会连接任何主机，在此之前主机处于 `stopped` 状态。连接过的主机一直保持连接直到应用退出，改名后也一样。移除主机或改动它的目标、端口或身份文件会忘掉这个连接（`env.ErrForgotten`）；移除主机时它的设置也一并删除。
+发现不会查找 SSH 主机，用户要求（*连接*）之前不会连接任何主机，在此之前主机处于 `stopped` 状态。连接过的主机一直保持连接直到应用退出，改名后也一样，除非它拒绝让应用重新登录（见[共享连接](#共享连接)）。移除主机或改动它的目标、端口或身份文件会忘掉这个连接（`env.ErrForgotten`）；移除主机时它的设置也一并删除。
 
 ### 连接
 
-应用运行电脑上的 OpenSSH 客户端（Windows 上装有 `%SystemRoot%\System32\OpenSSH\ssh.exe` 时用它，否则用 `PATH` 中的 `ssh.exe`），每条命令单独建立连接（配置里共享连接的 `ControlMaster` 照常生效）：
+应用运行电脑上的 OpenSSH 客户端（Windows 上装有 `%SystemRoot%\System32\OpenSSH\ssh.exe` 时用它，否则用 `PATH` 中的 `ssh.exe`），参数为：
 
 ```text
 ssh -T -x -a -o BatchMode=no -o ConnectTimeout=10 -o ServerAliveInterval=15
@@ -110,11 +110,13 @@ ssh -T -x -a -o BatchMode=no -o ConnectTimeout=10 -o ServerAliveInterval=15
     [-p <端口>] [-i <文件> -o IdentitiesOnly=yes] -- <目标> <命令>
 ```
 
-- 登录沿用 OpenSSH 的密钥、代理和配置。`BatchMode=no` 与 `SSH_ASKPASS_REQUIRE=force` 让每个 SSH 进程的临时 askpass helper 可以回答密码、密钥口令和键盘交互式挑战（包括一次性验证码）。helper 通过仅监听 loopback、带短时随机 token 的连接访问应用；回答仅暂存于内存，不进入设置、日志、命令参数或环境变量。桌面应用会显示遮蔽输入的原生提示，即使连接由网页或手机发起；远程请求会等待回答。关闭提示即取消登录。SSH 连接最多等待两分钟，包含用户输入时间。
+- 登录沿用 OpenSSH 的密钥、代理和配置。`BatchMode=no` 与 `SSH_ASKPASS_REQUIRE=force` 让每个 SSH 进程的临时 askpass helper 可以回答密码、密钥口令和键盘交互式挑战（包括一次性验证码）。helper 通过仅监听 loopback、带短时随机 token 的连接访问应用；回答仅暂存于内存，不进入设置、日志、命令参数或环境变量。桌面应用会显示遮蔽输入的原生提示，即使连接由网页或手机发起（它们同时提示到电脑上回答）；远程请求会等待回答。SSH 连接最多等待两分钟，包含用户输入时间。
+- 没有人回答的提示（被关闭，或放置 90 秒）会结束发问的 `ssh`（否则它会发送空回答，输密码时还会再问两次），该主机排队等待的提示也不再弹出，直接拒绝。
+- 早于 8.4 的 OpenSSH 不认识 `SSH_ASKPASS_REQUIRE`。应用的环境中没有 `DISPLAY` 时应用会设置它，使这种没有终端的 `ssh` 也向 helper 提问；用这种 `ssh` 登录失败时会指出它的版本。
 - 从不信任不认识的主机：主机密钥未知或已变更时拒绝连接，并告诉用户先在终端里连接一次（ssh 会在那里询问），同时给出命令。应用从不关闭主机密钥检查。
 - 目标不会被当作选项，也无法借它执行任何东西：只含字母、数字以及用户名和主机名里的符号，不以 `-` 开头，且放在 `--` 之后。端口范围是 1–65535；身份文件不含 ssh 会替换的 `%` 或 `${`。
 - ssh 配置里除了运行命令之外的行为（端口转发、它自己的命令、终端）被关闭；其余配置（如 `ProxyJump`）照常生效。
-- 同一主机最多 8 条命令同时建立连接，低于服务器开始丢弃连接的 10 个未认证连接上限（`MaxStartups`）；长时间运行的命令只在连接建立前占用名额。
+- 同一主机最多 8 条命令同时建立连接，低于服务器开始丢弃连接的 10 个未认证连接上限（`MaxStartups`）；长时间运行的命令只在连接建立前占用名额，除非主机[共享连接](#共享连接)。
 
 命令是 `sh -c 'eval "$(printf %b "$@")"' vfox-plus '…'`，用户的登录 shell（sh、Bash、Zsh、fish、csh 或 tcsh）会原样传递它：脚本放在每个最多 512 字符的单引号词里，引号、反斜杠、`!`、换行以及可打印 ASCII 之外的一切都写成八进制转义。脚本在登录 shell 启动文件打印的内容之后向标准输出写一行 `vfox-plus-output`，然后变成[包装脚本](#运行命令)。
 
@@ -122,7 +124,7 @@ ssh -T -x -a -o BatchMode=no -o ConnectTimeout=10 -o ServerAliveInterval=15
 
 | 失败类型 | 何时 | 告诉用户 |
 | --- | --- | --- |
-| `authentication` | 主机拒绝密码、二次验证或密钥 | 检查回答，或配置密钥/代理 |
+| `authentication` | 主机拒绝密码、二次验证或密钥，或其提示无人回答 | 检查回答，或配置密钥/代理 |
 | `unknownHostKey` | 主机密钥尚未知 | 在终端里连接一次，核对并接受它 |
 | `changedHostKey` | 密钥已变更或被吊销 | 核实它：可能有人在中间截获 |
 | `unreachable` | 无法建立连接，或连接中断 | 检查地址、网络和 SSH 服务器 |
@@ -131,6 +133,16 @@ ssh -T -x -a -o BatchMode=no -o ConnectTimeout=10 -o ServerAliveInterval=15
 | `failed` | ssh 以其他方式失败 | ssh 的原话 |
 
 Windows 服务器用 `cmd` 或 PowerShell 运行命令，它们没有 `sh`；在其上失败的命令之后会再运行 `cmd /c ver`，由它表明那是 Windows。
+
+### 共享连接
+
+在 Linux 和 macOS 上，已连接主机的命令共享一个连接，即 OpenSSH 的 `ControlMaster` 共享方式，所以要求密码或验证码的主机只问一次，而不是每条命令都问。应用用自己的一个 `ssh`（`-o ControlMaster=yes -o ControlPersist=no -o ControlPath=<套接字>`）持有这个连接，它在主机上运行 `cat` 并保持其输入打开：应用结束时（无论怎样结束）它随之结束，不会有已登录的连接比应用活得更久。每条命令以 `-o ControlMaster=no` 使用它。套接字放在一个新建的、仅用户可访问的目录里：路径足够短时在 `XDG_RUNTIME_DIR` 中，否则在 `/tmp`；目录随连接一起删除。
+
+- 打开之前，应用用 `ssh -G` 查询主机的配置：配置了自己 `ControlPath` 的主机按配置共享，应用不另作处理。
+- 由一条命令打开连接，同时需要它的命令等待，所以只问一次。丢失的连接（例如网络中断，由 `ServerAliveInterval` 发现）在下一条命令时重新打开。此时主机拒绝登录或提示无人回答的话，主机不再算已连接，用户重新连接之前不会再询问。
+- 在共享连接上，每条命令一直占用名额直到结束：服务器在一个连接上最多开 10 个会话（`MaxSessions`），其中一个运行 `cat`。服务器允许得更少时，超出的命令单独建立连接，会重新询问。
+- 连接在命令运行中断开时，该命令以 `unreachable` 失败。
+- Windows 的 `ssh` 不能共享连接：每条命令单独登录，要求密码或验证码的主机每条都问；使用密钥或代理可以避免。
 
 ## 查看内部
 
@@ -156,7 +168,7 @@ sh -c '<包装脚本>' vfox-plus <目录> <yes|no> <程序> <参数>…
 3. 从输入读取环境变量的改动，每行一个 `NAME=value` 或 `-NAME`，到空行为止，因此令牌之类的值不会出现在本机其他用户可见的命令行上，也无需引号转义；
 4. 用目标程序替换自身，若有剩余输入则交给它读取。
 
-于是参数原样传给 vfox。包装脚本那一行之前的内容来自 `wsl.exe`、`docker` 或 ssh（例如警告），会丢弃。没有这一行说明进入环境的程序在内部运行任何东西之前就失败了（`env.UnreachableError`，附它的信息）；退出码 126、127 表示目标程序无法启动（`core.ProcessStartError`）。取消命令时在环境内向它发送 `SIGTERM`（`kill -TERM <pid>`，经 SSH 时另开一个连接发送），因为 `wsl.exe`、`docker exec` 和 ssh 都不转发信号（[moby#9098](https://github.com/moby/moby/issues/9098)）；若 10 秒后命令仍在运行，再结束进入环境的程序。
+于是参数原样传给 vfox。包装脚本那一行之前的内容来自 `wsl.exe`、`docker` 或 ssh（例如警告），会丢弃。没有这一行说明进入环境的程序在内部运行任何东西之前就失败了（`env.UnreachableError`，附它的信息）；退出码 126、127 表示目标程序无法启动（`core.ProcessStartError`）。取消命令时在环境内向它发送 `SIGTERM`（`kill -TERM <pid>`，经 SSH 时另用一条命令发送），因为 `wsl.exe`、`docker exec` 和 ssh 都不转发信号（[moby#9098](https://github.com/moby/moby/issues/9098)）；若 10 秒后命令仍在运行，再结束进入环境的程序。
 
 ## 文件
 
@@ -190,6 +202,6 @@ SSH 主机不推荐项目文件夹，它的 shell 以登录 shell 启动。
 
 - Docker（Linux 上）：`VFOX_PLUS_TEST_DOCKER_VFOX=<Linux 版 vfox 1.1.0> go test -run TestDevelopmentContainersOfDocker -v ./core/env/`。为 `VFOX_PLUS_TEST_DOCKER_IMAGES` 中的每个镜像创建一个带 `dev.vfox.vfox-plus.test` 标签的容器，测试后删除。
 - WSL（Windows 上）：`VFOX_PLUS_TEST_WSL_DISTRIBUTION=<名称> go test -run TestDistributionsOfWSL -v ./core/env/`，需要一个专为测试准备、在 `/usr/local/bin/vfox` 装有 vfox 的发行版，测试会终止它。
-- 本机的 OpenSSH 服务器（Linux 上）：`VFOX_PLUS_TEST_SSH_HOSTS=<user@127.0.0.1,…> VFOX_PLUS_TEST_SSH_PORT=<端口> VFOX_PLUS_TEST_SSH_KEY=<密钥> VFOX_PLUS_TEST_SSH_KNOWN_HOSTS=<文件> go test -run TestSSHHosts -v ./core/env/`，需要专为测试准备、`PATH` 上有 vfox 的主机；可选的 `VFOX_PLUS_TEST_SSH_PASSWORD_HOST` 与 `VFOX_PLUS_TEST_SSH_MFA_HOST` 再测试仅密码登录和“公钥+密码”。`VFOX_PLUS_TEST_SSH_PASSWORD` 是测试密码。测试只读取它自己写的 ssh 配置，还会区分未知/已变更主机密钥、认证失败和关闭的端口。
+- 本机的 OpenSSH 服务器（Linux 上）：`VFOX_PLUS_TEST_SSH_HOSTS=<user@127.0.0.1,…> VFOX_PLUS_TEST_SSH_PORT=<端口> VFOX_PLUS_TEST_SSH_KEY=<密钥> VFOX_PLUS_TEST_SSH_KNOWN_HOSTS=<文件> go test -run TestSSHHosts -v ./core/env/`，需要专为测试准备、`PATH` 上有 vfox 的主机；可选的 `VFOX_PLUS_TEST_SSH_PASSWORD_HOST` 与 `VFOX_PLUS_TEST_SSH_MFA_HOST` 再测试仅密码登录和“公钥+密码”。`VFOX_PLUS_TEST_SSH_PASSWORD` 是测试密码；这些主机的命令必须共享一个只询问一次的连接，被拒绝的提示也只问一次。测试只读取它自己写的 ssh 配置，还会区分未知/已变更主机密钥、认证失败和关闭的端口。
 
 CI 三项都运行（[`mygo.yml`](../../../.github/workflows/mygo.yml)）：Linux 上用 Alpine 和 Debian 容器；Windows Server 2025 上用 Alpine 根文件系统导入的发行版，WSL 测试还会在已安装的 [MSIX 包](packaging-windows.md)上下文中再跑一遍，与应用在 Windows 上的运行方式一样；在 Linux 上还启动一个只监听 localhost 的 SSH 服务器，分别为以 Bash、fish 和 tcsh 为登录 shell的用户（它们的启动文件在每条命令前打印内容），以及只用密码登录、需要公钥和密码两步认证的用户。

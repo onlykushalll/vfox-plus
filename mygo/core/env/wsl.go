@@ -72,6 +72,8 @@ func (d *distribution) stillRuns(ctx context.Context) error {
 	if time.Since(d.seen) < trustRunning {
 		return nil
 	}
+	ctx, cancel := context.WithTimeout(ctx, connectTimeout)
+	defer cancel()
 	running, err := d.wsl.running(ctx)
 	if err != nil {
 		return err

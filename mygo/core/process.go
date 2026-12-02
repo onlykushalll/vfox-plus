@@ -18,6 +18,7 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"os"
 	"os/exec"
 	"strings"
 	"sync"
@@ -44,6 +45,10 @@ type ProcessOptions struct {
 	// Input is written to the standard input of the child, which is closed
 	// after it; nil closes it at once.
 	Input []byte
+	// Stdin, when set, is the standard input of a started child instead of
+	// Input: the read end of a pipe whose write end the caller holds, and closes
+	// to end the input. The caller closes Stdin itself once Start returned.
+	Stdin *os.File
 }
 
 // ProcessListener receives the output of a started process while it runs.
@@ -69,7 +74,8 @@ type RunningProcess interface {
 // client testable with a fake runner and lets the commands run elsewhere (see
 // package env). Standard input is closed after the Input of the options, at
 // once without any: nothing else is ever written to the child, and an open
-// stdin would make an unexpected interactive prompt wait forever.
+// stdin would make an unexpected interactive prompt wait forever. Only a
+// caller that gives a Stdin of its own holds it open.
 type ProcessRunner interface {
 	// Run executes `executable` to completion and collects its output.
 	//
@@ -105,7 +111,10 @@ func command(executable string, args []string, options ProcessOptions) *exec.Cmd
 		cmd.Env = append(cmd.Env, key+"="+value)
 	}
 	// Only the Input is ever written to the child; see ProcessRunner.
-	if options.Input != nil {
+	switch {
+	case options.Stdin != nil:
+		cmd.Stdin = options.Stdin
+	case options.Input != nil:
 		cmd.Stdin = bytes.NewReader(options.Input)
 	}
 	HideConsole(cmd)

@@ -21,8 +21,10 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -103,6 +105,9 @@ func (e *SSHError) Unwrap() error { return &UnreachableError{Message: e.Error()}
 
 // sshSlots is how many commands connect to a host at once: an SSH server drops
 // some of more than 10 connections that have not signed in yet (MaxStartups).
+// Over a shared connection each command holds its slot until it ends, as a
+// server opens at most 10 sessions on a connection (MaxSessions), one of which
+// holds the connection.
 const sshSlots = 8
 
 // sshConnectTimeout leaves time for a person to answer a password or
@@ -115,18 +120,32 @@ type sshHost struct {
 	host    Host
 	program string
 	askpass string
+	// link is what the application holds of the connection to the host, which an
+	// environment of the same machine takes over (see the function Take).
+	link *sshLink
+	// forgotten is set once the user removed or changed the host.
+	forgotten atomic.Bool
+}
+
+// sshLink is what the application holds of the connection to an SSH host.
+type sshLink struct {
 	// slots are those of the transport of every connection to the host.
 	slots chan struct{}
 	// connected is set once the user connected to the host, until the
-	// application ends, and forgotten once the user removed or changed it.
-	connected, forgotten atomic.Bool
+	// application ends; signedOut once the host refused to sign the application in
+	// again, until the user connects anew.
+	connected, signedOut atomic.Bool
+	// asking are the prompts of the host.
+	asking sshAsking
+	// shared is the connection that the commands share.
+	shared sshShare
 }
 
 // NewSSHHost is the environment of an SSH host of spec, which host reaches with
 // its ssh. Nothing connects to it before Start, which the user asks for.
 func NewSSHHost(host Host, spec settings.SSHHost) Environment {
 	askpass, _ := os.Executable()
-	return &sshHost{spec: spec, host: host, program: sshProgram(host), askpass: askpass, slots: make(chan struct{}, sshSlots)}
+	return &sshHost{spec: spec, host: host, program: sshProgram(host), askpass: askpass, link: &sshLink{slots: make(chan struct{}, sshSlots)}}
 }
 
 // sshProgram is the OpenSSH client of the machine of host: on Windows, that of
@@ -157,17 +176,31 @@ func fileExists(path string) bool {
 func (h *sshHost) Info() Info {
 	return Info{
 		ID: h.spec.ID, Kind: KindSSH, Name: h.spec.Name, Detail: h.spec.Address(),
-		Running:  h.connected.Load() && !h.forgotten.Load(),
+		Running:  h.link.connected.Load() && !h.forgotten.Load(),
 		Instance: strings.Join([]string{h.spec.Destination, strconv.Itoa(h.spec.Port), h.spec.IdentityFile}, "\n"),
 	}
 }
 
 // Keep marks the host as connected (see the function Keep).
-func (h *sshHost) Keep() { h.connected.Store(true) }
+func (h *sshHost) Keep() {
+	h.link.signedOut.Store(false)
+	h.link.connected.Store(true)
+}
+
+// Take takes over the connection of previous, the host as it was before the user
+// renamed it (see the function Take).
+func (h *sshHost) Take(previous Environment) {
+	if before, ok := previous.(*sshHost); ok {
+		h.link = before.link
+	}
+}
 
 // Forget marks the host as one that the user removed or changed (see the
 // function Forget).
-func (h *sshHost) Forget() { h.forgotten.Store(true) }
+func (h *sshHost) Forget() {
+	h.forgotten.Store(true)
+	h.unshare()
+}
 
 // Start implements Environment: it connects to the host, on the request of the
 // user, and looks that vfox-plus can work with it.
@@ -177,10 +210,17 @@ func (h *sshHost) Start(ctx context.Context) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, sshConnectTimeout)
 	defer cancel()
-	if _, _, err := h.reach(ctx); err != nil {
+	h.link.signedOut.Store(false)
+	if err := h.share(ctx); err != nil {
+		return h.explain(ctx, err)
+	}
+	if _, _, err := h.reach(ctx, h.runnerBefore(h.allowed)); err != nil {
+		if !h.link.connected.Load() {
+			h.unshare()
+		}
 		return err
 	}
-	h.connected.Store(true)
+	h.link.connected.Store(true)
 	return nil
 }
 
@@ -190,12 +230,12 @@ func (h *sshHost) Connect(ctx context.Context) (*Connection, error) {
 	switch {
 	case h.forgotten.Load():
 		return nil, ErrForgotten
-	case !h.connected.Load():
+	case !h.link.connected.Load():
 		return nil, ErrNotRunning
 	}
 	ctx, cancel := context.WithTimeout(ctx, sshConnectTimeout)
 	defer cancel()
-	runner, found, err := h.reach(ctx)
+	runner, found, err := h.reach(ctx, h.runner())
 	if err != nil {
 		return nil, err
 	}
@@ -206,9 +246,8 @@ func (h *sshHost) Connect(ctx context.Context) (*Connection, error) {
 	return connection, nil
 }
 
-// reach looks at the system of the host, which vfox-plus has to know.
-func (h *sshHost) reach(ctx context.Context) (*remoteRunner, look, error) {
-	runner := h.runner()
+// reach looks with runner at the system of the host, which vfox-plus has to know.
+func (h *sshHost) reach(ctx context.Context, runner *remoteRunner) (*remoteRunner, look, error) {
 	found, err := probe(ctx, runner)
 	if err != nil {
 		return nil, look{}, h.explain(ctx, err)
@@ -227,17 +266,49 @@ func (h *sshHost) allowed(context.Context) error {
 	return nil
 }
 
-// runner runs commands on the host, each with ssh of its own: a connection that
-// the configuration of ssh shares (ControlMaster) is shared.
-func (h *sshHost) runner() *remoteRunner {
-	return &remoteRunner{transport: h.transport()}
+// ready readies the commands of a connection to the host: it refuses those of a
+// host that the user removed or changed, or that refused to sign the application
+// in again, and opens the connection that they share anew where it was lost.
+func (h *sshHost) ready(ctx context.Context) error {
+	switch {
+	case h.forgotten.Load():
+		return ErrForgotten
+	case h.link.signedOut.Load():
+		return ErrNotRunning
+	case !h.link.connected.Load():
+		return nil
+	}
+	if err := h.share(ctx); err != nil {
+		return h.explain(ctx, err)
+	}
+	return nil
+}
+
+// runner runs the commands of a connection to the host: over the connection that
+// they share (see share), or each with an ssh of its own.
+func (h *sshHost) runner() *remoteRunner { return h.runnerBefore(h.ready) }
+
+// runnerBefore is a runner of commands on the host that before readies.
+func (h *sshHost) runnerBefore(before func(context.Context) error) *remoteRunner {
+	t := h.transport()
+	t.before = before
+	return &remoteRunner{transport: t}
+}
+
+// authRunner runs ssh, whose prompts the application answers.
+func (h *sshHost) authRunner() sshAuthRunner {
+	return sshAuthRunner{
+		base: h.host.Runner, program: h.program, askpass: h.askpass, host: h.spec.Name, prompts: h.host.SSHAuth,
+		asking: &h.link.asking,
+	}
 }
 
 func (h *sshHost) transport() transport {
 	return transport{
-		runner:      sshAuthRunner{base: h.host.Runner, program: h.program, askpass: h.askpass, host: h.spec.Name, prompts: h.host.SSHAuth},
+		runner:      sshSharedRunner{base: h.authRunner(), host: h},
 		environment: h.environment(), directory: hostDirectory(h.host.OS, h.host.Environment),
-		program: h.program, compose: h.compose, framed: true, failure: h.failure, slots: h.slots, before: h.allowed,
+		program: h.program, compose: h.compose, framed: true, failure: h.failure, slots: h.link.slots, before: h.ready,
+		holds: func() bool { return h.current() != nil },
 	}
 }
 
@@ -356,8 +427,31 @@ func (h *sshHost) failure(output core.ProcessOutput, ran bool) error {
 	}
 	err := h.failed(failure, said(output))
 	err.exit = output.ExitCode
+	if failure == SSHAuthentication && (h.link.connected.Load() || h.link.signedOut.Load()) {
+		return h.signOut(err)
+	}
 	return err
 }
+
+// signOut marks the host as not connected, since it refused to sign the
+// application in again, or the person refused to: nothing asks them again until
+// they connect.
+func (h *sshHost) signOut(err *SSHError) error {
+	h.link.signedOut.Store(true)
+	h.link.connected.Store(false)
+	h.unshare()
+	return signedOutError{err}
+}
+
+// signedOutError is why a command of a host failed that then no longer counts as
+// connected: an SSHError, and ErrNotRunning.
+type signedOutError struct{ *SSHError }
+
+// Is makes it ErrNotRunning.
+func (e signedOutError) Is(target error) bool { return target == ErrNotRunning }
+
+// Unwrap makes it its SSHError.
+func (e signedOutError) Unwrap() error { return e.SSHError }
 
 // failed is the SSHError of the host.
 func (h *sshHost) failed(failure SSHFailure, message string) *SSHError {
@@ -377,12 +471,13 @@ var sshMessages = []struct {
 	{SSHUnknownHostKey, []string{"Host key verification failed", "host key is known for"}},
 	{SSHAuthentication, []string{
 		"Permission denied (", "Too many authentication failures", "Authentication failed", "no mutual signature algorithm",
+		"SSH authentication was cancelled",
 	}},
 	{SSHUnreachable, []string{
 		"Could not resolve hostname", "connect to host", "Connection timed out", "Operation timed out", "Connection refused",
 		"No route to host", "Network is unreachable", "Network is down", "Host is down", "Connection closed by",
 		"Connection reset by", "kex_exchange_identification", "ssh_exchange_identification", "Timeout, server", "timed out",
-		"Broken pipe", "closed by remote host",
+		"Broken pipe", "closed by remote host", "shared SSH connection to the host closed",
 	}},
 }
 
@@ -390,6 +485,7 @@ var sshMessages = []struct {
 // while a command ran.
 var lostConnection = []string{
 	"closed by remote host", "Connection reset by", "Broken pipe", "not responding", "ssh_dispatch_run_fatal", "Connection closed by",
+	"shared SSH connection to the host closed",
 }
 
 // classifySSH is why ssh failed, from what it said.
@@ -447,7 +543,10 @@ func (h *sshHost) explain(ctx context.Context, err error) error {
 		if failure.Failure == SSHFailed && failure.exit != 255 && h.isWindows(ctx) {
 			failure.Failure = SSHUnsupported
 		}
-		return failure
+		if failure.Failure == SSHAuthentication {
+			h.noteOldClient(ctx, failure)
+		}
+		return err
 	case errors.As(err, &start) && start.Executable == h.program:
 		return h.failed(SSHNoClient, start.Error())
 	case errors.As(err, &unknown):
@@ -456,6 +555,35 @@ func (h *sshHost) explain(ctx context.Context, err error) error {
 		return h.failed(SSHUnreachable, "ssh did not answer within "+sshConnectTimeout.String()+".")
 	}
 	return err
+}
+
+// askpassVersion is the version of OpenSSH that first lets the application ask
+// for passwords and codes wherever it runs (SSH_ASKPASS_REQUIRE).
+const askpassMajor, askpassMinor = 8, 4
+
+var sshVersion = regexp.MustCompile(`OpenSSH(?:_for_Windows)?_([0-9]+)\.([0-9]+)`)
+
+// noteOldClient says in failure, a sign-in that failed, when the ssh of the
+// computer is too old to ask the application for passwords wherever it runs.
+func (h *sshHost) noteOldClient(ctx context.Context, failure *SSHError) {
+	const note = "vfox-plus: the ssh of this computer is OpenSSH %d.%d, older than %d.%d, whose passwords and codes may not reach vfox+. Use a key or an agent, or update OpenSSH."
+	if strings.Contains(failure.Message, "vfox-plus: the ssh of this computer") {
+		return
+	}
+	t := h.transport()
+	output, err := collect(ctx, h.host.Runner, h.program, []string{"-V"}, t.options(nil))
+	if err != nil {
+		return
+	}
+	found := sshVersion.FindStringSubmatch(string(output.stderr) + string(output.stdout))
+	if found == nil {
+		return
+	}
+	major, _ := strconv.Atoi(found[1])
+	minor, _ := strconv.Atoi(found[2])
+	if major < askpassMajor || major == askpassMajor && minor < askpassMinor {
+		failure.Message = strings.TrimSpace(failure.Message + "\n" + fmt.Sprintf(note, major, minor, askpassMajor, askpassMinor))
+	}
 }
 
 // isWindows reports whether the host says that it runs Windows, as cmd and

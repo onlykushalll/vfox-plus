@@ -151,6 +151,10 @@ function sshDetails(failure: SshFailure) {
 function sshBlock(e: Environment, availability: string) {
   const name = environmentName(e);
   const stopped = availability === "stopped" && !e.running;
+  // While it connects, the computer may ask there for a password or a code.
+  if (stopped && isStarting(e)) {
+    return stateBlock({ icon: "dns", title: tf("envNotConnectedTitle", { name }), body: t("sshConnectingBody"), actions: connectButton(e) });
+  }
   if (stopped && !e.failure) {
     return stateBlock({ icon: "dns", title: tf("envNotConnectedTitle", { name }), body: t("envNotConnectedBody"), actions: connectButton(e) });
   }

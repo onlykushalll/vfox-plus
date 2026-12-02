@@ -134,7 +134,9 @@ interface and the phone app list them and connect to them.
   connection was started by the web interface or phone app; it opens the window if lightweight mode
   had closed it, and the answer stays on the computer.
 - In place of the pages about vfox, a host that is not connected shows `environmentNotConnectedTitle`
-  / `environmentNotConnectedBody` with `environmentConnect`; one that cannot be connected to, or
+  / `environmentNotConnectedBody` with `environmentConnect`, and while the web interface or the phone
+  app connects it, `sshConnectingBody`, which says that a password or a code is entered on the
+  computer; one that cannot be connected to, or
   reached once connected, shows `sshFailureTitle` and what to do (`sshFailureAuthentication`,
   `sshFailureUnknownHostKey`, `sshFailureChangedHostKey`, `sshFailureUnreachable`,
   `sshFailureUnsupported`, `sshFailureNoClient` or `sshFailureFailed`), the command that connects to

@@ -35,8 +35,12 @@ type sshAuthAnswer struct {
 // phone starts the connection, the same desktop prompt answers it; credentials
 // are not sent to that device or stored in settings.
 func (a *App) sshAuthPrompt(ctx context.Context, host, prompt string) (string, error) {
-	a.sshAuthMu.Lock()
-	defer a.sshAuthMu.Unlock()
+	select {
+	case a.sshAuthTurn <- struct{}{}:
+		defer func() { <-a.sshAuthTurn }()
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
 
 	answers := make(chan sshAuthAnswer, 1)
 	var finished sync.Once

@@ -126,6 +126,15 @@ func Keep(e Environment) {
 	}
 }
 
+// Take has next, an environment of the same machine as previous, such as an SSH
+// host that was renamed, take over what previous holds, such as its connection.
+// It calls the Take method of an environment that has one.
+func Take(next, previous Environment) {
+	if taker, ok := next.(interface{ Take(Environment) }); ok {
+		taker.Take(previous)
+	}
+}
+
 // Forget marks an environment that the application forgot, such as an SSH host
 // that the user removed or changed, so that nothing reaches it any more: it and
 // its connections fail with ErrForgotten. It calls the Forget method of an

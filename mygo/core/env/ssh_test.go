@@ -80,6 +80,7 @@ type sshMachine struct {
 	home    string
 	log     string
 	shell   string
+	version string
 	prompts *SSHAuthPrompts
 }
 
@@ -98,7 +99,7 @@ func newSSHMachine(t *testing.T) *sshMachine {
 
 func (m *sshMachine) host() Host {
 	environment := map[string]string{"HOME": m.home, "PATH": filepath.Join(m.home, ".local", "bin") + ":/usr/bin:/bin"}
-	return Host{Runner: fakeSSHRunner{shell: m.shell, log: m.log}, OS: "linux", Environment: environment, SSHAuth: m.prompts}
+	return Host{Runner: fakeSSHRunner{shell: m.shell, log: m.log, version: m.version}, OS: "linux", Environment: environment, SSHAuth: m.prompts}
 }
 
 func (m *sshMachine) add(destination string, change ...func(*settings.SSHHost)) Environment {
@@ -171,6 +172,8 @@ func TestAnSSHHostIsReachedOnlyOnceTheUserConnects(t *testing.T) {
 	}
 	// Every call can ask the local UI for authentication, checks the key of the
 	// host, runs the command only and ends the options before the destination.
+	// After a look at the configuration, one holds the connection that the others
+	// use.
 	options := []string{
 		"-T", "-x", "-a", "-o", "BatchMode=no", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15",
 		"-o", "ServerAliveCountMax=3", "-o", "StrictHostKeyChecking=yes", "-o", "LogLevel=INFO", "-o", "RemoteCommand=none",
@@ -178,11 +181,20 @@ func TestAnSSHHostIsReachedOnlyOnceTheUserConnects(t *testing.T) {
 		"--", "me@ok.test",
 	}
 	calls := m.calls()
-	if len(calls) == 0 {
-		t.Fatal("no call")
+	if len(calls) < 3 || !slices.Equal(calls[0], append([]string{"-G"}, options...)) {
+		t.Fatalf("calls %q", calls)
 	}
-	for _, call := range calls {
-		if len(call) != len(options)+1 || !slices.Equal(call[:len(options)], options) || !strings.HasPrefix(call[len(options)], "sh -c ") {
+	socket, found := strings.CutPrefix(calls[1][5], "ControlPath=")
+	if !found || !slices.Equal(calls[1][:5], []string{"-o", "ControlMaster=yes", "-o", "ControlPersist=no", "-o"}) {
+		t.Fatalf("the call that holds the connection %q", calls[1])
+	}
+	shared := append([]string{"-o", "ControlMaster=no", "-o", "ControlPath=" + socket}, options...)
+	for i, call := range calls[1:] {
+		before := shared
+		if i == 0 {
+			before = append(slices.Clone(calls[1][:6]), options...)
+		}
+		if len(call) != len(before)+1 || !slices.Equal(call[:len(before)], before) || !strings.HasPrefix(call[len(before)], "sh -c ") {
 			t.Errorf("call %q", call)
 		}
 		for _, argument := range call {
@@ -191,6 +203,11 @@ func TestAnSSHHostIsReachedOnlyOnceTheUserConnects(t *testing.T) {
 			}
 		}
 	}
+	// The socket is in a directory of the user only.
+	if info, err := os.Stat(filepath.Dir(socket)); err != nil || info.Mode().Perm() != 0o700 || len(socket) > maxSocketPath {
+		t.Errorf("the socket %q: %v %v", socket, info, err)
+	}
+	Forget(host)
 }
 
 func TestAnSSHHostCanAnswerAPasswordAndASecondFactor(t *testing.T) {
@@ -212,10 +229,25 @@ func TestAnSSHHostCanAnswerAPasswordAndASecondFactor(t *testing.T) {
 	})
 
 	host := m.add("me@mfa.test")
+	t.Cleanup(func() { Forget(host) })
 	if err := host.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if len(prompts) < 2 || prompts[0] != "Password:" || prompts[1] != "Verification code:" {
+	// The commands that follow use the connection, which asks no more.
+	connection, err := host.Connect(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wait sync.WaitGroup
+	for range 2 * sshSlots {
+		wait.Go(func() {
+			if output, err := connection.Runner.Run(connection.Executable, nil, core.ProcessOptions{}); err != nil || output.ExitCode != 0 {
+				t.Errorf("%+v %v", output, err)
+			}
+		})
+	}
+	wait.Wait()
+	if len(prompts) != 2 || prompts[0] != "Password:" || prompts[1] != "Verification code:" {
 		t.Fatalf("prompts = %q", prompts)
 	}
 	if calls := fmt.Sprint(m.calls()); strings.Contains(calls, "test-password") || strings.Contains(calls, "123456") {
@@ -591,8 +623,8 @@ func TestACommandThatRunsFreesItsSlot(t *testing.T) {
 	for _, process := range processes {
 		process.Wait()
 	}
-	if len(host.slots) != 0 {
-		t.Errorf("%d slots are held", len(host.slots))
+	if len(host.link.slots) != 0 {
+		t.Errorf("%d slots are held", len(host.link.slots))
 	}
 }
 

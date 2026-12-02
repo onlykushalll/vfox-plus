@@ -126,9 +126,10 @@ type App struct {
 
 	mu      sync.Mutex
 	pending []func()
-	// sshAuthMu presents one native authentication dialog at a time.
-	sshAuthMu sync.Mutex
-	sshAuthID atomic.Uint64
+	// sshAuthTurn is held by the native authentication dialog, of which one is
+	// shown at a time.
+	sshAuthTurn chan struct{}
+	sshAuthID   atomic.Uint64
 	// trim is the timer that pages the files out once the window has stayed closed.
 	trim *time.Timer
 	// rest is the timer that frees the memory of the frames once none has been built for a while.
@@ -172,7 +173,7 @@ func New(options Options) (*App, error) {
 	a := &App{
 		workspace: options.Workspace, web: options.Web, environment: options.Environment,
 		locales: i18n.SystemLocales(options.Environment), english: english,
-		watched: make(map[*state.VfoxTask]func()),
+		watched: make(map[*state.VfoxTask]func()), sshAuthTurn: make(chan struct{}, 1),
 	}
 	if options.SSHAuth != nil {
 		options.SSHAuth.SetPrompt(a.sshAuthPrompt)

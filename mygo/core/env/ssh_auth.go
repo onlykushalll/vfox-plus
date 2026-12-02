@@ -38,6 +38,10 @@ import (
 	core "github.com/version-fox/vfox-plus/mygo/core"
 )
 
+// sshRefused is what vfox-plus adds to the standard error of an ssh that it ended
+// because one of its prompts was not answered.
+const sshRefused = "vfox-plus: SSH authentication was cancelled."
+
 const (
 	sshAskpassModeEnv     = "VFOX_PLUS_INTERNAL_SSH_ASKPASS"      //nolint:gosec // This is an internal mode flag, not a credential.
 	sshAskpassInfoFileEnv = "VFOX_PLUS_INTERNAL_SSH_ASKPASS_FILE" //nolint:gosec // This names a short-lived broker file, not a credential.
@@ -159,6 +163,41 @@ type sshAskpassInfo struct {
 	Token   string `json:"token"`
 }
 
+// sshAsking are the prompts of a host, which once one of them is refused refuses
+// those that wait too, without asking: the person said no, or is not there.
+type sshAsking struct {
+	mu     sync.Mutex
+	ctx    context.Context
+	cancel context.CancelFunc
+}
+
+// current is done once a prompt that is asked from now on is refused.
+func (a *sshAsking) current() context.Context {
+	if a == nil {
+		return context.Background()
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.ctx == nil {
+		a.ctx, a.cancel = context.WithCancel(context.Background())
+	}
+	return a.ctx
+}
+
+// refuse refuses the prompts that wait since current returned since, one of which
+// was refused.
+func (a *sshAsking) refuse(since context.Context) {
+	if a == nil {
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.ctx == since {
+		a.cancel()
+		a.ctx, a.cancel = nil, nil
+	}
+}
+
 // sshAuthRunner puts a one-use askpass broker around each local OpenSSH process.
 // It wraps only ssh; the commands that the remote runner represents are still
 // run on the host as before.
@@ -168,13 +207,20 @@ type sshAuthRunner struct {
 	askpass string
 	host    string
 	prompts *SSHAuthPrompts
+	// asking are the prompts of the host; nil refuses each on its own.
+	asking *sshAsking
+}
+
+// asks reports whether the application answers the prompts of executable.
+func (r sshAuthRunner) asks(executable string) bool {
+	return executable == r.program && r.askpass != "" && r.prompts != nil
 }
 
 func (r sshAuthRunner) withAskpass(executable string, options core.ProcessOptions) (*sshAskpassBroker, core.ProcessOptions, error) {
-	if executable != r.program || r.askpass == "" || r.prompts == nil {
+	if !r.asks(executable) {
 		return nil, options, nil
 	}
-	broker, err := newSSHAskpassBroker(r.host, r.prompts)
+	broker, err := newSSHAskpassBroker(r.host, r.prompts, r.asking)
 	if err != nil {
 		return nil, options, fmt.Errorf("start SSH authentication prompt broker: %w", err)
 	}
@@ -183,21 +229,37 @@ func (r sshAuthRunner) withAskpass(executable string, options core.ProcessOption
 	setProcessEnvironment(environment, "SSH_ASKPASS_REQUIRE", "force")
 	setProcessEnvironment(environment, sshAskpassModeEnv, "1")
 	setProcessEnvironment(environment, sshAskpassInfoFileEnv, broker.infoFile)
+	// ssh older than 8.4 knows no SSH_ASKPASS_REQUIRE, and asks the helper only
+	// where there is a display and no terminal to ask in.
+	if !hasProcessEnvironment(environment, "DISPLAY") {
+		environment["DISPLAY"] = "vfox-plus"
+	}
 	options.Environment = environment
 	return broker, options, nil
 }
 
+// Run implements core.ProcessRunner. An ssh that asks runs as one that is
+// started, which a refused prompt can end.
 func (r sshAuthRunner) Run(executable string, args []string, options core.ProcessOptions) (core.ProcessOutput, error) {
-	broker, options, err := r.withAskpass(executable, options)
+	if !r.asks(executable) {
+		return r.base.Run(executable, args, options)
+	}
+	var output buffers
+	process, err := r.Start(executable, args, options, &output)
 	if err != nil {
 		return core.ProcessOutput{}, err
 	}
-	if broker != nil {
-		defer broker.Close()
-	}
-	return r.base.Run(executable, args, options)
+	code := process.Wait()
+	output.mu.Lock()
+	defer output.mu.Unlock()
+	return core.ProcessOutput{
+		ExitCode: code,
+		Stdout:   strings.ToValidUTF8(output.stdout.String(), "\uFFFD"),
+		Stderr:   strings.ToValidUTF8(output.stderr.String(), "\uFFFD"),
+	}, nil
 }
 
+// Start implements core.ProcessRunner.
 func (r sshAuthRunner) Start(executable string, args []string, options core.ProcessOptions, listener core.ProcessListener) (core.RunningProcess, error) {
 	broker, options, err := r.withAskpass(executable, options)
 	if err != nil {
@@ -213,19 +275,28 @@ func (r sshAuthRunner) Start(executable string, args []string, options core.Proc
 	if broker == nil {
 		return process, nil
 	}
-	return &sshAskpassProcess{RunningProcess: process, broker: broker}, nil
+	broker.own(process)
+	return &sshAskpassProcess{RunningProcess: process, broker: broker, listener: listener}, nil
 }
 
 type sshAskpassProcess struct {
 	core.RunningProcess
-	broker *sshAskpassBroker
-	once   sync.Once
+	broker   *sshAskpassBroker
+	listener core.ProcessListener
+	once     sync.Once
+	told     sync.Once
 }
 
+// Wait implements core.RunningProcess. An ssh that a refused prompt ended fails
+// as one that could not sign in.
 func (p *sshAskpassProcess) Wait() int {
 	code := p.RunningProcess.Wait()
 	p.close()
-	return code
+	if code == 0 || !p.broker.wasRefused() {
+		return code
+	}
+	p.told.Do(func() { p.listener.Stderr([]byte(sshRefused + "\n")) })
+	return 255
 }
 
 func (p *sshAskpassProcess) Kill() {
@@ -242,6 +313,9 @@ type sshAskpassBroker struct {
 	infoFile string
 	host     string
 	prompts  *SSHAuthPrompts
+	asking   *sshAsking
+	// since is the context of the prompts of the host when the broker was made.
+	since    context.Context
 	ctx      context.Context
 	cancel   context.CancelFunc
 	done     chan struct{}
@@ -251,9 +325,50 @@ type sshAskpassBroker struct {
 	workers  sync.WaitGroup
 	requests int
 	close    sync.Once
+	// process is the ssh that asks, once it runs, and refused is set once one of
+	// its prompts was not answered.
+	process core.RunningProcess
+	refused bool
 }
 
-func newSSHAskpassBroker(host string, prompts *SSHAuthPrompts) (*sshAskpassBroker, error) {
+// own gives the broker the ssh that asks, which it ends once a prompt of it is
+// refused.
+func (b *sshAskpassBroker) own(process core.RunningProcess) {
+	b.mu.Lock()
+	b.process = process
+	refused := b.refused
+	b.mu.Unlock()
+	if refused {
+		process.Kill()
+	}
+}
+
+// refuse ends the ssh of the broker, a prompt of which was not answered, and
+// refuses the prompts of the host that wait: ssh would send an empty answer, and
+// ask for a password twice more.
+func (b *sshAskpassBroker) refuse() {
+	b.mu.Lock()
+	if b.closed || b.refused {
+		b.mu.Unlock()
+		return
+	}
+	b.refused = true
+	process := b.process
+	b.mu.Unlock()
+	b.asking.refuse(b.since)
+	if process != nil {
+		process.Kill()
+	}
+}
+
+// wasRefused reports whether a prompt of the broker was refused.
+func (b *sshAskpassBroker) wasRefused() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.refused
+}
+
+func newSSHAskpassBroker(host string, prompts *SSHAuthPrompts, asking *sshAsking) (*sshAskpassBroker, error) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return nil, err
@@ -281,10 +396,12 @@ func newSSHAskpassBroker(host string, prompts *SSHAuthPrompts) (*sshAskpassBroke
 		_ = listener.Close()
 		return nil, err
 	}
-	ctx, cancel := context.WithCancel(context.Background())
+	since := asking.current()
+	ctx, cancel := context.WithCancel(since)
 	broker := &sshAskpassBroker{
 		listener: listener, address: listener.Addr().String(), token: token, infoFile: file.Name(),
-		host: host, prompts: prompts, ctx: ctx, cancel: cancel, done: make(chan struct{}), active: map[net.Conn]struct{}{},
+		host: host, prompts: prompts, asking: asking, since: since, ctx: ctx, cancel: cancel,
+		done: make(chan struct{}), active: map[net.Conn]struct{}{},
 	}
 	go broker.serve()
 	return broker, nil
@@ -327,10 +444,10 @@ func (b *sshAskpassBroker) handle(connection net.Conn) {
 
 	b.mu.Lock()
 	b.requests++
-	tooMany := b.requests > sshAskpassMaxPrompts
+	allowed := b.requests <= sshAskpassMaxPrompts && !b.refused
 	b.mu.Unlock()
 	response := sshAskpassResponse{}
-	if !tooMany {
+	if allowed {
 		ctx, cancel := context.WithTimeout(b.ctx, sshAskpassPromptLimit)
 		answer, err := b.prompts.Prompt(ctx, b.host, request.Prompt)
 		cancel()
@@ -338,14 +455,21 @@ func (b *sshAskpassBroker) handle(connection net.Conn) {
 			response.OK, response.Answer = true, answer
 		}
 	}
+	if !response.OK {
+		b.refuse()
+	}
 	_ = json.NewEncoder(connection).Encode(response)
 }
 
 func (b *sshAskpassBroker) Close() {
 	b.close.Do(func() {
-		b.cancel()
+		// Closed before the prompts are cancelled, which then refuse nothing: the
+		// ssh that asked has ended.
 		b.mu.Lock()
 		b.closed = true
+		b.mu.Unlock()
+		b.cancel()
+		b.mu.Lock()
 		_ = b.listener.Close()
 		for connection := range b.active {
 			_ = connection.Close()
@@ -367,6 +491,15 @@ func cloneProcessEnvironment(environment map[string]string) map[string]string {
 		cloned[key] = value
 	}
 	return cloned
+}
+
+func hasProcessEnvironment(environment map[string]string, name string) bool {
+	for key := range environment {
+		if strings.EqualFold(key, name) {
+			return true
+		}
+	}
+	return false
 }
 
 func setProcessEnvironment(environment map[string]string, name, value string) {

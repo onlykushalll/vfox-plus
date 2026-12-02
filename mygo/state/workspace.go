@@ -342,6 +342,7 @@ func (w *Workspace) syncHosts() {
 		switch {
 		case !existed:
 		case before.spec.SameMachine(spec):
+			env.Take(place, before.place)
 			if before.place.Info().Running {
 				env.Keep(place)
 			}

@@ -48,6 +48,13 @@ func (fd *pairDesktop) serveEnvironments(w http.ResponseWriter, _ *http.Request)
 // serveEnvironment answers the routes of an environment: its start, its inventory
 // and its doctor.
 func (fd *pairDesktop) serveEnvironment(w http.ResponseWriter, r *http.Request) {
+	if fd.holdStart != nil && strings.HasSuffix(r.URL.Path, "/start") {
+		select {
+		case <-fd.holdStart:
+		case <-r.Context().Done():
+			return
+		}
+	}
 	fd.mu.Lock()
 	defer fd.mu.Unlock()
 	id, rest, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/api/environments/"), "/")

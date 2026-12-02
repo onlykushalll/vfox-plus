@@ -90,6 +90,12 @@ func (r *Root) sshMessage(k kit.Ctx, view environmentView, show func(kit.StatusS
 	}
 	failure := e.Failure
 	switch {
+	case stopped && r.environmentStarting(e):
+		// While it connects, the computer may ask there for a password or a code.
+		show(kit.StatusSpec{
+			Icon: environmentIcon(e), Title: named.Replace(i18n.Text("envNotConnectedTitle")), Body: i18n.Text("sshConnectingBody"),
+			Actions: []func(){connect},
+		})
 	case stopped && failure == nil:
 		show(kit.StatusSpec{
 			Icon: environmentIcon(e), Title: named.Replace(i18n.Text("envNotConnectedTitle")), Body: i18n.Text("envNotConnectedBody"),

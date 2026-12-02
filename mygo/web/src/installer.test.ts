@@ -17,7 +17,7 @@
 import { nothing, render } from "lit-html";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, ApiError, showError, type Environment, type Installer, type InstallPlan, type VfoxStatus } from "./api";
-import { chosenVfox, renderEnvironments } from "./environments";
+import { chosenVfox, renderEnvironments, startEnvironment } from "./environments";
 import { setLang } from "./i18n";
 import { computerBlock, installButton, installerChanged, installOffered, openInstaller, reconcileInstaller, reconnectInstaller, wantsInstall } from "./installer";
 import { closeSheet } from "./overlay";
@@ -627,6 +627,19 @@ describe("what the pages offer", () => {
   const inventoryOf = (status: VfoxStatus) => {
     state.inventory = { vfox: status, installed: { value: [] }, registry: { value: [] }, config: { value: [] } };
   };
+
+  it("says, while the computer connects to an SSH host, that it is answered there", async () => {
+    const build: Environment = { id: "ssh:0123456789ab", kind: "ssh", name: "Build box", running: false };
+    shown = build;
+    state.environment = build.id;
+    state.environments = { discovering: false, environments: [computer, build] };
+    expect(drawPages().into("envBlock")).toContain("The computer connects only when you ask");
+    const asked = requests();
+    const connecting = startEnvironment(build.id);
+    expect(drawPages().into("envBlock")).toContain("enter it on the computer");
+    asked[0].resolve({ discovering: false, environments: [computer, { ...build, running: true }] });
+    await connecting;
+  });
 
   it("takes the place of the pages of a computer without vfox, which installs it", () => {
     inventoryOf(vfox());

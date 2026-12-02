@@ -22,10 +22,11 @@ package env_test
 // (.github/workflows/mygo.yml). Their server, on this machine, listens on the
 // port VFOX_PLUS_TEST_SSH_PORT, accepts the key of VFOX_PLUS_TEST_SSH_KEY and,
 // when configured, the password of VFOX_PLUS_TEST_SSH_PASSWORD, and has the key
-// that VFOX_PLUS_TEST_SSH_KNOWN_HOSTS lists. The test reads no configuration of
-// ssh but the one that it writes, installs a version in the home of each key
-// host, and writes a project in a directory of /tmp, so it is for hosts made for
-// it.
+// that VFOX_PLUS_TEST_SSH_KNOWN_HOSTS lists. The hosts that ask for a password
+// are asked once each, for the connection that their commands share. The test
+// reads no configuration of ssh but the one that it writes, installs a version
+// in the home of each key host, and writes a project in a directory of /tmp, so
+// it is for hosts made for it.
 
 import (
 	"context"
@@ -37,6 +38,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 
 	core "github.com/version-fox/vfox-plus/mygo/core"
@@ -103,8 +106,18 @@ func TestSSHHosts(t *testing.T) {
 		t.Fatalf("set VFOX_PLUS_TEST_SSH_PORT, VFOX_PLUS_TEST_SSH_KEY and VFOX_PLUS_TEST_SSH_KNOWN_HOSTS: port %v", err)
 	}
 	config := sshConfig(t, knownHosts)
+	var mu sync.Mutex
+	asked := map[string]int{}
 	prompts := env.NewSSHAuthPrompts()
-	prompts.SetPrompt(func(_ context.Context, _, prompt string) (string, error) {
+	prompts.SetPrompt(func(_ context.Context, host, prompt string) (string, error) {
+		mu.Lock()
+		asked[host]++
+		again := (host == "password" || host == "mfa") && asked[host] > 1
+		mu.Unlock()
+		if again {
+			// A code that is good once, as many are.
+			return "", fmt.Errorf("%s asked again: %q", host, prompt)
+		}
 		lower := strings.ToLower(prompt)
 		switch {
 		case strings.Contains(lower, "verification") || strings.Contains(lower, "code"):
@@ -152,6 +165,7 @@ func TestSSHHosts(t *testing.T) {
 		t.Run(spec.Destination, func(t *testing.T) {
 			ctx := context.Background()
 			host := env.NewSSHHost(machine(config), spec)
+			t.Cleanup(func() { env.Forget(host) })
 			if _, err := host.Connect(ctx); !errors.Is(err, env.ErrNotRunning) {
 				t.Errorf("before the user connected: %v", err)
 			}
@@ -170,9 +184,21 @@ func TestSSHHosts(t *testing.T) {
 				t.Fatalf("connection %+v", connection)
 			}
 			if authOnly[spec.Destination] {
-				output, err := connection.Runner.Run(connection.Executable, []string{"--version"}, core.ProcessOptions{Environment: connection.Environment})
-				if err != nil || output.ExitCode != 0 || !strings.Contains(output.Stdout, "vfox version 1.1.0") {
-					t.Fatalf("authenticated vfox: %+v %v", output, err)
+				// More commands than sign in at once, over the one connection.
+				var wait sync.WaitGroup
+				for range 12 {
+					wait.Go(func() {
+						output, err := connection.Runner.Run(connection.Executable, []string{"--version"}, core.ProcessOptions{Environment: connection.Environment})
+						if err != nil || output.ExitCode != 0 || !strings.Contains(output.Stdout, "vfox version 1.1.0") {
+							t.Errorf("authenticated vfox: %+v %v", output, err)
+						}
+					})
+				}
+				wait.Wait()
+				mu.Lock()
+				defer mu.Unlock()
+				if asked[spec.Name] != 1 {
+					t.Errorf("asked %d times, want once", asked[spec.Name])
 				}
 				return
 			}
@@ -207,6 +233,30 @@ func TestSSHHosts(t *testing.T) {
 			})
 		})
 	}
+
+	// A person who closes the prompt is asked once: ssh, which asks for a
+	// password up to three times, is ended.
+	t.Run("a refused prompt", func(t *testing.T) {
+		destination := os.Getenv("VFOX_PLUS_TEST_SSH_PASSWORD_HOST")
+		if destination == "" {
+			t.Skip("no host with a password")
+		}
+		var count atomic.Int32
+		refusing := env.NewSSHAuthPrompts()
+		refusing.SetPrompt(func(context.Context, string, string) (string, error) {
+			count.Add(1)
+			return "", context.Canceled
+		})
+		on := machine(config)
+		on.SSHAuth = refusing
+		host := env.NewSSHHost(on, settings.SSHHost{ID: "ssh:refused", Name: "refused", Destination: destination, Port: port})
+		t.Cleanup(func() { env.Forget(host) })
+		err := host.Start(context.Background())
+		var failure *env.SSHError
+		if !errors.As(err, &failure) || failure.Failure != env.SSHAuthentication || count.Load() != 1 {
+			t.Errorf("asked %d times: %v", count.Load(), err)
+		}
+	})
 
 	// Why the computer cannot connect to a host is told apart from what the real
 	// ssh says.

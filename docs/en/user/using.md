@@ -47,13 +47,18 @@ environments. Windows machines are not supported.
   or phone app; if the window was closed in lightweight mode, vfox+ opens it to
   show the prompt. The answer is used only for that sign-in; vfox+ never saves it
   or sends it to the browser or phone.
-- OpenSSH may ask again for each new command if no authenticated connection is
-  reused. On clients that support multiplexing, configure
-  `ControlMaster`/`ControlPersist` in `~/.ssh/config` to reuse a connection.
+- On Linux and macOS you are asked once when you connect: vfox-plus keeps one
+  connection, which its commands share, until you quit it or remove the host. If it
+  breaks, the next command signs in again; close the prompt, and the host counts as
+  not connected until you press **Connect**. A host whose `~/.ssh/config` has a
+  `ControlPath` is shared as you configured it. The OpenSSH of Windows cannot share a
+  connection, so there a password or code is asked for each command: use a key or an
+  agent. Older OpenSSH than 8.4 may not be able to ask at all.
+- A web interface or phone app that connects waits until you answer on the computer.
 - It trusts only the host keys that you accepted: connect once to a new host in a
   terminal, and compare the fingerprint that ssh shows with the host's.
 - Nothing connects until you press **Connect**, and a host stays connected until you
-  quit vfox-plus. When it cannot connect, the page says why and what to do, with the
+  quit vfox-plus, or it asks you to sign in again and you close the prompt. When it cannot connect, the page says why and what to do, with the
   command to copy.
 - Install vfox 1.1.0 or newer on the host to manage it, as in any environment.
 - The web interface and the phone app list your hosts and connect to them; only the

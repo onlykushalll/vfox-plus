@@ -129,6 +129,10 @@ func init() {
 			"The computer connects only when you ask, with its SSH configuration, keys and agent. It asks for a password or verification code there when needed.",
 			"只有你要求时，电脑才会用它的 SSH 配置、密钥和代理连接；需要时会在电脑上询问密码或验证码。",
 		},
+		"sshConnectingBody": {
+			"If the host asks for a password or a verification code, enter it on the computer.",
+			"如果主机要求密码或验证码，请在电脑上输入。",
+		},
 		"sshShortAuthentication": {
 			"Sign-in failed",
 			"登录失败",
