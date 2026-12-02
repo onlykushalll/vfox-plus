@@ -7,7 +7,7 @@ require (
 	// same library (MIT; see docs/en/dev/architecture.md#dependencies).
 	github.com/BurntSushi/toml v1.6.0
 	github.com/ebitengine/purego v0.11.3
-	github.com/egoist/mygo v0.10.0
+	github.com/egoist/mygo v0.11.1
 	github.com/godbus/dbus/v5 v5.2.4
 	// Reads the QR code of a picture for the phone app to pair with (MIT; see
 	// docs/en/dev/architecture.md#dependencies).

@@ -233,7 +233,7 @@ it together with its sources.
 ## Android
 
 The phone app is built with the mygo CLI, which runs Gradle for the Android project. It
-needs a JDK 17 (CI uses Temurin: Gradle 8.14.3 does not run on JDK 25), the Android SDK
+needs a JDK 17 or newer (CI uses Temurin 17; Gradle 9.1.0 runs on 17 through 25), the Android SDK
 with platform 36 and build-tools 36.0.0 and 35.0.0 (the Android Gradle plugin asks for the
 second), and the NDK 28.2.13676358, which compiles the Go code of the app.
 [`mygo/phone/versions.env`](../../../mygo/phone/versions.env) pins them.

@@ -419,11 +419,11 @@ func TestDialogsAreModalAndGoWhenClosed(t *testing.T) {
 	}
 }
 
-// TestTheKeyBackClosesADialog is the key of Android that goes back, which closes a dialog as Escape does. It is the window that takes
-// it, from inside the dialog: the surface of a phone takes the app out of the front on a Back that no shortcut of the window claims,
-// and the Escape of the dialog does not count (egoist/mygo#2088). That a window's shortcut takes the key, and the dialog goes, is
-// what a test can see of it; that the app stays in front is for the emulator (vfxtool measure-apk --check-back-key).
-func TestTheKeyBackClosesADialog(t *testing.T) {
+// TestAPressOfBackOnAPhoneClosesADialogOnce is the key of Android that goes back, which reaches the window as Escape and then Back:
+// the dialog closes, as it does for Escape, and a second press with no dialog opens nothing. That the app stays in front on the
+// press that closes a dialog is the toolkit's (egoist/mygo#2088, fixed in 0.11.0), which only an emulator sees
+// (vfxtool measure-apk --check-back-key).
+func TestAPressOfBackOnAPhoneClosesADialogOnce(t *testing.T) {
 	h := newTested(t, 700, 500, func(c Ctx) {
 		Column(c).Fill().Padding(16).Children(func() {
 			Button(c, ButtonSpec{ID: "open", Label: "Open", OnClick: func() {
@@ -439,16 +439,18 @@ func TestTheKeyBackClosesADialog(t *testing.T) {
 	})
 	h.click("Open")
 	h.mustText("Hello")
+	h.tester.Key(0, ui.KeyEscape)
 	h.tester.Key(0, ui.KeyBack)
 	h.tester.Advance(time.Second)
 	if h.tester.HasText("Hello") || h.env.HasDialog() {
-		t.Fatalf("the key back does not close the dialog; the frame shows %q", h.tester.Texts())
+		t.Fatalf("a press of back does not close the dialog; the frame shows %q", h.tester.Texts())
 	}
-	// With no dialog open, the key is nobody's: nothing opens, nothing is taken.
+	// With no dialog open, the keys are nobody's: nothing opens.
+	h.tester.Key(0, ui.KeyEscape)
 	h.tester.Key(0, ui.KeyBack)
 	h.tester.Advance(time.Second)
 	if h.env.HasDialog() {
-		t.Error("a key back opened a dialog")
+		t.Error("a press of back opened a dialog")
 	}
 }
 
@@ -473,7 +475,7 @@ func TestADialogSaysOnceThatItCloses(t *testing.T) {
 	for i, way := range []func(){
 		func() { h.click("Close") },
 		func() { h.tester.Key(0, ui.KeyEscape) },
-		func() { h.tester.Key(0, ui.KeyBack) },
+		func() { h.tester.Key(0, ui.KeyEscape); h.tester.Key(0, ui.KeyBack) },
 		func() { closeDialog() },
 	} {
 		h.click("Open")

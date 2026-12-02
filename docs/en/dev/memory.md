@@ -343,8 +343,9 @@ dialog says that the computer did not answer, it closes the dialog and opens the
 tries three times in all), waits for the app to log the pairing, takes a screenshot and a dump of each tab, and
 fails when the log of the app has an error. With `--check-back-key` it first presses the key back with
 the dialog of the trust open: the dialog must close and the app must stay in front, which no test of
-the screens can see (mygo takes a back that nothing of the window claims as the end of the app, and a
-dialog does not claim it: [egoist/mygo#2088](https://github.com/egoist/mygo/issues/2088)). With
+the screens can see (mygo 0.10.0 took a back that nothing of the window claims as the end of the app,
+and a dialog did not claim it, [egoist/mygo#2088](https://github.com/egoist/mygo/issues/2088); since 0.11.0
+a back that a dialog takes is reported taken, and this check keeps it so). With
 `--check-input-type` it then focuses the field of the pairing link and reads, from the input method
 service, what the app asked the keyboard for: the keyboard of addresses, with no capitalization and
 suggestions off, which the fields of the web interface have (a plain field of mygo gets the capitalization

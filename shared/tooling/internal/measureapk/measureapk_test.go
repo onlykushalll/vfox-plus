@@ -2169,9 +2169,9 @@ func backRun(t *testing.T, m *screenMachine) (*fakeDevice, string, string, error
 	return pairedRun(t, m, func(c *config) { c.checkBack = true })
 }
 
-// TestTheKeyBackWithTheDialogOfThePairingOpenLeavesTheAppInFront is the check that the app answers egoist/mygo#2088: the
-// key goes back with the dialog of the trust open, the dialog closes, and the app is in front still. The pairing then
-// opens the link again, as it does after a dialog that was closed, and goes on.
+// TestTheKeyBackWithTheDialogOfThePairingOpenLeavesTheAppInFront is the check that the app does not leave with a dialog
+// (egoist/mygo#2088, fixed in 0.11.0): the key goes back with the dialog of the trust open, the dialog closes, and the app
+// is in front still. The pairing then opens the link again, as it does after a dialog that was closed, and goes on.
 func TestTheKeyBackWithTheDialogOfThePairingOpenLeavesTheAppInFront(t *testing.T) {
 	m := guideMachine()
 	d, output, _, err := backRun(t, m)
@@ -2206,8 +2206,8 @@ func TestTheKeyBackWithTheDialogOfThePairingOpenLeavesTheAppInFront(t *testing.T
 	}
 }
 
-// TestAKeyBackThatTakesTheAppOutOfTheFrontFailsTheRun is the app as it was in 0.10.0 of mygo: the dialog closes and the app
-// goes to the launcher with it. The run fails, says which activity is in front, keeps the screen, and does not try the pairing.
+// TestAKeyBackThatTakesTheAppOutOfTheFrontFailsTheRun is the app as it was with 0.10.0 of mygo: the dialog closes and the
+// app goes to the launcher with it. The run fails, says which activity is in front, keeps the screen, and does not try the pairing.
 func TestAKeyBackThatTakesTheAppOutOfTheFrontFailsTheRun(t *testing.T) {
 	m := guideMachine()
 	m.leavesOnBack = map[string]bool{"confirm": true}

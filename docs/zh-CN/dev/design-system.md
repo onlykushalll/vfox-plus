@@ -272,7 +272,7 @@ mygo：`mygo/ui/kit/motion.go` 的弹簧与 `AnimateTo`，只在动时绘制，�
   执行、不占页面主线程；不要动画 `left`、`top`、`height`。长列表设置
   `content-visibility: auto`，打开页面时只布局屏幕上的部分（插件卡片在比桌面慢六倍的
   手机上布局要 58 ms，设置后 16 ms）。
-- Android：很多手机让普通窗口停在 60 Hz，所以 mygo 的安卓宿主（`SurfaceWindow.kt`，mygo v0.10.0）在 Android 11 及以后
+- Android：很多手机让普通窗口停在 60 Hz，所以 mygo 的安卓宿主（`SurfaceWindow.kt`）在 Android 11 及以后
   用 `Surface.setFrameRate` 请求显示器的最高刷新率，手机端应用运行在这个宿主里。
 
 ## 图画

@@ -51,7 +51,7 @@ mygo build -platform android
 | 变量 | 钉住的内容 |
 | --- | --- |
 | `MYGO_VERSION` | mygo CLI，用 `go install github.com/egoist/mygo/cmd/mygo@v<版本>` 安装。它必须与 `mygo/go.mod` 中 `mygo` 模块的版本一致。 |
-| `JAVA_VERSION` | JDK，17：mygo 运行的 Gradle 8.14.3 不能在 JDK 25 上运行。CI 用 Temurin 17，开发容器用 Ubuntu 软件源里的 OpenJDK 17。 |
+| `JAVA_VERSION` | JDK，17：mygo 0.11 为安卓工程运行的 Gradle 9.1.0 与 Android Gradle 插件 8.13 至少要它（mygo 用 17 到 25 都能构建）。CI 用 Temurin 17，开发容器用 Ubuntu 软件源里的 OpenJDK 17。 |
 | `ANDROID_CMDLINE_TOOLS_BUILD`、`ANDROID_CMDLINE_TOOLS_SHA256` | 开发容器安装的 SDK 命令行工具：dl.google.com 发布的 zip 文件名中的构建号，及其校验和。 |
 | `ANDROID_SDK_PLATFORM`、`ANDROID_SDK_BUILD_TOOLS` | 平台 `android-36` 与构建工具 36.0.0，后者含 `aapt2` 与 `apksigner`。 |
 | `ANDROID_GRADLE_BUILD_TOOLS` | 构建工具 35.0.0：Android Gradle 插件除上面那些之外还要它，缺了它会在构建中途下载，而在 SDK 不可写的地方（如开发容器）下载会失败。 |
