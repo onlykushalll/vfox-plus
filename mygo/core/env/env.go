@@ -135,6 +135,15 @@ func Take(next, previous Environment) {
 	}
 }
 
+// Release ends what the application holds of an environment, such as the
+// connection that the commands of an SSH host share, as it quits. It calls the
+// Release method of an environment that has one.
+func Release(e Environment) {
+	if released, ok := e.(interface{ Release() }); ok {
+		released.Release()
+	}
+}
+
 // Forget marks an environment that the application forgot, such as an SSH host
 // that the user removed or changed, so that nothing reaches it any more: it and
 // its connections fail with ErrForgotten. It calls the Forget method of an

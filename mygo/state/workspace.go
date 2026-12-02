@@ -543,9 +543,22 @@ func logProfileProblems(problems []profile.Problem) {
 	}
 }
 
+// ReleaseConnections ends the connections that the application holds to the
+// environments, such as those that the commands of SSH hosts share, as it quits
+// (see env.Release).
+func (w *Workspace) ReleaseConnections() {
+	w.mu.Lock()
+	hosts := slices.Clone(w.hosts)
+	w.mu.Unlock()
+	for _, h := range hosts {
+		env.Release(h.place)
+	}
+}
+
 // Dispose releases every resource.
 func (w *Workspace) Dispose() {
 	w.cancel()
+	w.ReleaseConnections()
 	// The queue runs the finalizers of the tasks that never finished, which
 	// deletes the private copies of the plugin files they own.
 	w.Tasks.Dispose()

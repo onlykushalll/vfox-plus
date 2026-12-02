@@ -202,6 +202,9 @@ func (h *sshHost) Forget() {
 	h.unshare()
 }
 
+// Release ends the shared connection of the host (see the function Release).
+func (h *sshHost) Release() { h.unshare() }
+
 // Start implements Environment: it connects to the host, on the request of the
 // user, and looks that vfox-plus can work with it.
 func (h *sshHost) Start(ctx context.Context) error {

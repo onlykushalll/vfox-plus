@@ -259,7 +259,10 @@ func (a *App) Run() {
 	mygo.App.OnWindowAllClosed(a.windowsClosed)
 	mygo.App.OnSecondInstance(func([]string, string) { a.showWindow() })
 	// However the application is ended, the icon goes before it does.
-	mygo.App.OnWillQuit(func(*mygo.QuitEvent) { a.removeTray() })
+	mygo.App.OnWillQuit(func(*mygo.QuitEvent) {
+		a.removeTray()
+		a.workspace.ReleaseConnections()
+	})
 	mygo.App.WhenReady(func() {
 		a.useSystemLanguages(mygo.App.PreferredLanguages())
 		a.openWindow()

@@ -167,6 +167,10 @@ func TestDistributionsOfWSL(t *testing.T) {
 	if !distribution.Info().Running {
 		t.Fatal("the distribution did not start")
 	}
+	// As the application keeps a distribution that the user started: WSL stops
+	// one that nothing runs in for a while, as while the server of the test is
+	// built.
+	env.Keep(distribution)
 	connection, err := distribution.Connect(ctx)
 	if err != nil {
 		t.Fatal(err)

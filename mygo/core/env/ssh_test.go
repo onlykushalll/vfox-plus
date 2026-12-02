@@ -107,7 +107,9 @@ func (m *sshMachine) add(destination string, change ...func(*settings.SSHHost)) 
 	for _, c := range change {
 		c(&spec)
 	}
-	return NewSSHHost(m.host(), spec)
+	host := NewSSHHost(m.host(), spec)
+	m.t.Cleanup(func() { Release(host) })
+	return host
 }
 
 // calls are the arguments of the calls of ssh so far.

@@ -61,6 +61,7 @@ type sshOpening struct {
 
 // sshMaster is the ssh that holds a shared connection.
 type sshMaster struct {
+	// socket is in a directory of its own.
 	socket string
 	// input is the write end of its standard input.
 	input *os.File
@@ -70,7 +71,12 @@ type sshMaster struct {
 
 // close ends the connection once the commands that use it have ended: the cat
 // that holds it reads the end of its input, and ssh ends with its last session.
-func (m *sshMaster) close() { _ = m.input.Close() }
+// The socket goes at once, so that nothing connects to it anymore, and with it
+// what the application would leave behind if it quit meanwhile.
+func (m *sshMaster) close() {
+	_ = m.input.Close()
+	_ = os.RemoveAll(filepath.Dir(m.socket))
+}
 
 // ended reports whether the ssh of the connection has ended.
 func (m *sshMaster) ended() bool {
@@ -217,6 +223,11 @@ func (h *sshHost) open(ctx context.Context) (*sshMaster, error) {
 	}()
 	select {
 	case <-output.ready:
+		// Signed in, it asks no more: the broker of its prompts goes, which would
+		// else stay as long as the connection.
+		if asked, ok := process.(*sshAskpassProcess); ok {
+			asked.close()
+		}
 		if info, err := os.Lstat(socket); err != nil || info.Mode()&os.ModeSocket == 0 {
 			// ssh could not make the socket, and holds a connection that no command
 			// would use.

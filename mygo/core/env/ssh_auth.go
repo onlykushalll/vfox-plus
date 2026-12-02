@@ -169,6 +169,33 @@ type sshAsking struct {
 	mu     sync.Mutex
 	ctx    context.Context
 	cancel context.CancelFunc
+	// turn is held while a prompt of the host is asked, and until a refusal of
+	// it has ended those that wait for the turn.
+	turn chan struct{}
+}
+
+// take waits for the turn of a prompt of the host until ctx is done, and returns
+// what gives it back.
+func (a *sshAsking) take(ctx context.Context) (func(), error) {
+	if a == nil {
+		return func() {}, ctx.Err()
+	}
+	a.mu.Lock()
+	if a.turn == nil {
+		a.turn = make(chan struct{}, 1)
+	}
+	turn := a.turn
+	a.mu.Unlock()
+	select {
+	case turn <- struct{}{}:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	if err := ctx.Err(); err != nil {
+		<-turn
+		return nil, err
+	}
+	return func() { <-turn }, nil
 }
 
 // current is done once a prompt that is asked from now on is refused.
@@ -447,17 +474,23 @@ func (b *sshAskpassBroker) handle(connection net.Conn) {
 	allowed := b.requests <= sshAskpassMaxPrompts && !b.refused
 	b.mu.Unlock()
 	response := sshAskpassResponse{}
+	release := func() {}
 	if allowed {
-		ctx, cancel := context.WithTimeout(b.ctx, sshAskpassPromptLimit)
-		answer, err := b.prompts.Prompt(ctx, b.host, request.Prompt)
-		cancel()
-		if err == nil && len(answer) <= sshAskpassMaxAnswer && !strings.ContainsAny(answer, "\r\n\x00") {
-			response.OK, response.Answer = true, answer
+		if done, err := b.asking.take(b.ctx); err == nil {
+			release = done
+			ctx, cancel := context.WithTimeout(b.ctx, sshAskpassPromptLimit)
+			answer, err := b.prompts.Prompt(ctx, b.host, request.Prompt)
+			cancel()
+			if err == nil && len(answer) <= sshAskpassMaxAnswer && !strings.ContainsAny(answer, "\r\n\x00") {
+				response.OK, response.Answer = true, answer
+			}
 		}
 	}
 	if !response.OK {
 		b.refuse()
 	}
+	// Only now, after a refusal, is the next prompt of the host asked.
+	release()
 	_ = json.NewEncoder(connection).Encode(response)
 }
 

@@ -92,6 +92,15 @@ func kill(t *testing.T, host *sshHost) {
 	}
 }
 
+// callsOf is how many times the stand-in has run, as its log says.
+func callsOf(log string) int {
+	content, err := os.ReadFile(log) //nolint:gosec // The log of the test.
+	if err != nil {
+		return 0
+	}
+	return strings.Count(string(content), "\n")
+}
+
 func runVfox(connection *Connection) error {
 	output, err := connection.Runner.Run(connection.Executable, nil, core.ProcessOptions{})
 	if err == nil && output.ExitCode != 0 {
@@ -175,22 +184,15 @@ func TestARefusedPromptAsksNoMore(t *testing.T) {
 // command asks as ssh has it, and one refused prompt refuses those that wait.
 func TestTheConfigurationSharesAHostItself(t *testing.T) {
 	m := newSSHMachine(t)
-	var turn sync.Mutex
-	var asked, waiting atomic.Int32
+	var asked, started atomic.Int32
 	var refusing atomic.Bool
 	m.prompts.SetPrompt(func(ctx context.Context, host, prompt string) (string, error) {
 		if !refusing.Load() {
 			return (&answers{}).prompt(ctx, host, prompt)
 		}
-		// One dialog at a time, as the application shows them.
-		waiting.Add(1)
-		turn.Lock()
-		defer turn.Unlock()
-		if err := ctx.Err(); err != nil {
-			return "", err
-		}
 		asked.Add(1)
-		for deadline := time.Now().Add(10 * time.Second); waiting.Load() < 4 && time.Now().Before(deadline); {
+		// Refused once the four commands run, whose prompts wait.
+		for deadline := time.Now().Add(10 * time.Second); callsOf(m.log)-int(started.Load()) < 4 && time.Now().Before(deadline); {
 			time.Sleep(10 * time.Millisecond)
 		}
 		return "", context.Canceled
@@ -204,6 +206,7 @@ func TestTheConfigurationSharesAHostItself(t *testing.T) {
 			t.Fatalf("a connection of the application: %q", call)
 		}
 	}
+	started.Store(int32(callsOf(m.log))) //nolint:gosec // A few calls.
 	refusing.Store(true)
 	var wait sync.WaitGroup
 	for range 4 {
@@ -224,25 +227,12 @@ func TestTheConfigurationSharesAHostItself(t *testing.T) {
 func TestAnEndedCommandRefusesNoPrompts(t *testing.T) {
 	m := newSSHMachine(t)
 	var holding atomic.Bool
-	held, waiting := make(chan struct{}), make(chan struct{}, 1)
-	released := make(chan struct{})
+	held := make(chan struct{})
 	m.prompts.SetPrompt(func(ctx context.Context, host, prompt string) (string, error) {
 		if holding.CompareAndSwap(true, false) {
 			close(held)
 			<-ctx.Done()
 			return "", ctx.Err()
-		}
-		select {
-		case <-held:
-			select {
-			case waiting <- struct{}{}:
-			default:
-			}
-			<-released
-			if err := ctx.Err(); err != nil {
-				return "", err
-			}
-		default:
 		}
 		return (&answers{}).prompt(ctx, host, prompt)
 	})
@@ -258,12 +248,15 @@ func TestAnEndedCommandRefusesNoPrompts(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-held
+	before := callsOf(m.log)
 	other := make(chan error, 1)
 	go func() { other <- runVfox(connection) }()
-	<-waiting
+	// The other command runs, and its prompt waits for the one held.
+	for deadline := time.Now().Add(10 * time.Second); callsOf(m.log) == before && time.Now().Before(deadline); {
+		time.Sleep(10 * time.Millisecond)
+	}
 	process.Kill()
 	process.Wait()
-	close(released)
 	if err := <-other; err != nil || !host.Info().Running {
 		t.Errorf("the other command: %v, running %v", err, host.Info().Running)
 	}
@@ -320,6 +313,32 @@ func TestTheSharedConnectionOfARenamedAndARemovedHost(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Dir(master.socket)); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("its directory stays: %v", err)
+	}
+}
+
+// A host that signed in leaves nothing of the sign-in behind, and quitting ends
+// its shared connection and removes the directory of its socket.
+func TestAReleasedHostLeavesNothingBehind(t *testing.T) {
+	temporary := t.TempDir()
+	t.Setenv("TMPDIR", temporary)
+	m := newSSHMachine(t)
+	m.prompts.SetPrompt((&answers{}).prompt)
+	host, _ := connected(t, m, "me@mfa.test")
+	if left, err := filepath.Glob(filepath.Join(temporary, "vfox-plus-ssh-askpass-*")); err != nil || len(left) != 0 {
+		t.Errorf("files of the sign-in stay: %q %v", left, err)
+	}
+	master := host.current()
+	if master == nil {
+		t.Fatal("no shared connection")
+	}
+	Release(host)
+	if _, err := os.Stat(filepath.Dir(master.socket)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the directory of the socket stays: %v", err)
+	}
+	select {
+	case <-master.done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the connection goes on")
 	}
 }
 
