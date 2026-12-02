@@ -41,10 +41,11 @@ const uiautomatorFrame = "com.android.commands.uiautomator."
 var emulatorGLNoise = regexp.MustCompile(`s_glBindAttribLocation: bind attrib`)
 
 // failedDump matches, as tag/message, what Android writes at the fatal level when it cannot take the stacks of one of
-// its own processes, as it does for the report of one that does not answer: SELinux does not let crash_dump attach to
-// keystore (Android's b/376065666), and keystore says that the helper failed. Nothing crashed: a process that crashes
-// writes its fatal signal.
-var failedDump = regexp.MustCompile(`^(crash_dump(32|64)?/.*failed to attach to thread \d+: Permission denied|` +
+// its processes, as it does for the report of one that does not answer: SELinux does not let crash_dump attach to
+// keystore (Android's b/376065666), and keystore says that the helper failed; and a process that the system kills for
+// not answering while crash_dump takes its stacks is gone before crash_dump attaches to it, as the search of Google was
+// on a slow emulator of CI. Nothing crashed: a process that crashes writes its fatal signal.
+var failedDump = regexp.MustCompile(`^(crash_dump(32|64)?/.*failed to attach to thread \d+: (Permission denied|No such process)|` +
 	`libc/Unwind request: crash_dump helper failed to exec, or was killed)$`)
 
 // processStart is in the line that Android writes when it starts a process, with its number and its

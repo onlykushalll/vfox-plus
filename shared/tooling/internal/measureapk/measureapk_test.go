@@ -313,10 +313,11 @@ func TestAppErrors(t *testing.T) {
 	if got := appErrors(cleanLog+others, pkg); len(got) != 0 {
 		t.Errorf("errors of other applications counted as the app's: %v", got)
 	}
-	// What Android writes when it cannot take the stacks of a process of its own, for the report of one that does not
-	// answer, is not a crash; a native crash of the app next to it is.
+	// What Android writes when it cannot take the stacks of a process, for the report of one that does not answer, is not
+	// a crash, nor is a dump of a process that the system killed meanwhile; a native crash of the app next to them is.
 	dumps := "11-20 10:00:08.000  3811  3811 F crash_dump64: crash_dump.cpp:656] failed to attach to thread 234: Permission denied\n" +
-		"11-20 10:00:08.000   234   234 F libc    : Unwind request: crash_dump helper failed to exec, or was killed\n"
+		"11-20 10:00:08.000   234   234 F libc    : Unwind request: crash_dump helper failed to exec, or was killed\n" +
+		"11-20 10:00:08.000  2394  2394 F crash_dump64: crash_dump.cpp:726] failed to seize pseudothread: failed to attach to thread 2362: No such process\n"
 	if got := appErrors(cleanLog+dumps, pkg); len(got) != 0 {
 		t.Errorf("a dump of stacks that failed counted as the app's: %v", got)
 	}
