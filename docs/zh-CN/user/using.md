@@ -6,7 +6,7 @@
 
 ## 运行环境
 
-![vfox 的运行环境：这台电脑、WSL 发行版、开发容器与 SSH 主机](https://iili.io/oC55JB2.png)
+![vfox 的运行环境：这台电脑、WSL 发行版、开发容器与 SSH 主机](https://iili.io/onC5n8g.png)
 
 除了电脑上的 vfox，vfox-plus 还管理它找到的每个 WSL 发行版和开发容器里的 vfox：包括 VS Code 与 dev container 工具用电脑上的 Docker，或运行中发行版里的 Docker 创建的容器。它还管理你添加的 [SSH 主机](#ssh-主机)上的 vfox。每个运行环境有自己的插件、SDK、设置和任务。
 

@@ -8,15 +8,15 @@ cross-platform version manager. It follows the
 English and Simplified Chinese, and follows your desktop theme and accent
 colour.
 
-![vfox+ overview: what needs attention, and the map of what is in use](https://iili.io/oC55lQR.png)
+![vfox+ overview: what needs attention, and the map of what is in use](https://iili.io/onCRM41.png)
 
 | Projects, with what their `.vfox.toml` asks for | The overview in the dark theme |
 | --- | --- |
-| ![The projects, and the versions that one of them asks for](https://iili.io/oC55G4I.png) | ![The overview in the dark theme](https://iili.io/oC559Ll.png) |
+| ![The projects, and the versions that one of them asks for](https://iili.io/oC55G4I.png) | ![The overview in the dark theme](https://iili.io/onCRNTv.png) |
 
 | WSL distributions and development containers | The conveyor of the installations |
 | --- | --- |
-| ![The environments of vfox: the computer, distributions of WSL, a development container and an SSH host](https://iili.io/oC55JB2.png) | ![An installation on the conveyor, with another one waiting](https://iili.io/oC5RpIf.png) |
+| ![The environments of vfox: the computer, distributions of WSL, a development container and an SSH host](https://iili.io/onC5n8g.png) | ![An installation on the conveyor, with another one waiting](https://iili.io/onC5TtR.png) |
 
 | Installed versions of an SDK | Available versions, dark theme |
 | --- | --- |
@@ -32,7 +32,7 @@ colour.
 
 | The overview in a compact window | An SDK in a compact window |
 | --- | --- |
-| ![The overview in a compact window](https://iili.io/oC5RDes.png) | ![An SDK in a compact window](https://iili.io/oC5RLgt.png) |
+| ![The overview in a compact window](https://iili.io/onCRLZl.png) | ![An SDK in a compact window](https://iili.io/oC5RLgt.png) |
 
 | The distribution of Java to list | Temurin, with the chip for long-term support |
 | --- | --- |

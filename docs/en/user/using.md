@@ -9,7 +9,7 @@ says what they do.
 
 ## Environments
 
-![The environments of vfox: the computer, distributions of WSL, a development container and an SSH host](https://iili.io/oC55JB2.png)
+![The environments of vfox: the computer, distributions of WSL, a development container and an SSH host](https://iili.io/onC5n8g.png)
 
 vfox-plus manages vfox on your computer and, besides it, in every distribution of
 the Windows Subsystem for Linux and every development container that it finds:

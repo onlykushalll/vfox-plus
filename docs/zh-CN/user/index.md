@@ -6,15 +6,15 @@ vfox-plus 是 [vfox](https://vfox.dev)（跨平台版本管理器）的图形化
 [Material 3 Expressive](https://m3.material.io/) 设计语言，支持英文与简体中文，
 跟随桌面主题与强调色。
 
-![vfox+ 总览：需要处理的事项与在用版本地图](https://iili.io/oC57RP2.png)
+![vfox+ 总览：需要处理的事项与在用版本地图](https://iili.io/onCRhva.png)
 
 | 项目与它的 `.vfox.toml` 要求的版本 | 深色主题的总览 |
 | --- | --- |
-| ![项目列表与其中一个项目要求的版本](https://iili.io/oC57Yc7.png) | ![深色主题的总览](https://iili.io/oC559Ll.png) |
+| ![项目列表与其中一个项目要求的版本](https://iili.io/oC57Yc7.png) | ![深色主题的总览](https://iili.io/onCRNTv.png) |
 
 | WSL 发行版与开发容器 | 安装的传送带 |
 | --- | --- |
-| ![vfox 的运行环境：这台电脑、WSL 发行版、开发容器与 SSH 主机](https://iili.io/oC55JB2.png) | ![传送带上正在安装的版本与排队的另一个](https://iili.io/oC5RpIf.png) |
+| ![vfox 的运行环境：这台电脑、WSL 发行版、开发容器与 SSH 主机](https://iili.io/onC5n8g.png) | ![传送带上正在安装的版本与排队的另一个](https://iili.io/onC5TtR.png) |
 
 | 某 SDK 的已安装版本 | 可安装版本（深色主题） |
 | --- | --- |
@@ -30,7 +30,7 @@ vfox-plus 是 [vfox](https://vfox.dev)（跨平台版本管理器）的图形化
 
 | 窄窗口的总览 | 窄窗口 SDK 页 |
 | --- | --- |
-| ![窄窗口的总览](https://iili.io/oC5RDes.png) | ![窄窗口 SDK 页](https://iili.io/oC5RLgt.png) |
+| ![窄窗口的总览](https://iili.io/onCRLZl.png) | ![窄窗口 SDK 页](https://iili.io/oC5RLgt.png) |
 
 | 选择要列出的 Java 发行版 | Temurin，用 Chip 筛选长期支持版 |
 | --- | --- |
