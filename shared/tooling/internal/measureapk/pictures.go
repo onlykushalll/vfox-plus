@@ -37,6 +37,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -152,6 +153,9 @@ const (
 	unseenSwipe       = 800
 	swipeMillisPerRow = 7
 	scrollSwipes      = 12
+	// endSwipes is how many swipes in a row that leave the screen as it was say that the page is at its end that way:
+	// one alone can be a dump of a slow emulator that shows the screen of before the swipe.
+	endSwipes = 2
 )
 
 // theme sets the theme of the system, which the app follows: dark or light. It returns when the screen has followed.
@@ -501,11 +505,13 @@ func (s *session) showTasks(c config) error {
 
 // scrollTo swipes the page until the middle of the highest element of the screen that has the label of target is within
 // the rows into, and returns the element. A swipe that goes too far is made back, one that takes the element out of the
-// screen too: the app gives what is off the screen no size, so the way back is the other way of that swipe. A screen
-// with the strip that says that the computer did not answer is waited on (see tapOnPage), and so is one that the dialog
-// of a process that does not answer covers, for coveredTimeout at most, as a swipe would go to the dialog. The screen
-// that does not bring the element there in scrollSwipes swipes is kept as name-not-found, and the error says of each
-// swipe where the element was before it, which tells a page that did not move from one that swung past the rows.
+// screen too: the app gives what is off the screen no size, so the way back is the other way of that swipe. A swipe back
+// can go too far as well, to the end of the page, where the element is not on the screen either: after endSwipes swipes
+// that left the screen as it was, the element is looked for the other way. A screen with the strip that says that the
+// computer did not answer is waited on (see tapOnPage), and so is one that the dialog of a process that does not answer
+// covers, for coveredTimeout at most, as a swipe would go to the dialog. The screen that does not bring the element
+// there in scrollSwipes swipes is kept as name-not-found, and the error says of each swipe where the element was before
+// it, which tells a page that did not move from one that swung past the rows.
 func (s *session) scrollTo(c config, target control, into rows) (element, error) {
 	var last screen
 	var unread error
@@ -516,6 +522,9 @@ func (s *session) scrollTo(c config, target control, into rows) (element, error)
 	// screen, until a swipe takes the element out of it. held says that the screen held it before the last swipe, which
 	// went the way swiped.
 	toward, held, swiped := 1, false, 1
+	// seen is the screen that the last swipe was made on, and still the swipes in a row that left it as it was.
+	var seen []element
+	still := 0
 	for swipes := 0; ; {
 		shot, err := s.dump()
 		unread = err
@@ -549,8 +558,17 @@ func (s *session) scrollTo(c config, target control, into rows) (element, error)
 		if swipes == scrollSwipes {
 			break
 		}
-		if held && !ok {
+		if swipes > 0 && slices.Equal(shot.elements, seen) {
+			still++
+		} else {
+			still = 0
+		}
+		seen = shot.elements
+		switch {
+		case held && !ok:
 			toward = -swiped
+		case !ok && still >= endSwipes:
+			toward, still = -toward, 0
 		}
 		distance := toward * unseenSwipe
 		if ok {

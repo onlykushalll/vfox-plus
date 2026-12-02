@@ -2006,15 +2006,49 @@ func TestScrollToComesBackForAnElementThatASwipeFlungOffTheScreen(t *testing.T) 
 	}
 }
 
+// TestScrollToTurnsAtTheEndOfThePage is a slow emulator whose swipes fling the page past the element and back to its
+// top, where the element is under the screen: once two swipes leave the top as it is, they go the other way.
+func TestScrollToTurnsAtTheEndOfThePage(t *testing.T) {
+	row := func(top, bottom int, extra string) string {
+		return pageScreen("Toolchain", fmt.Sprintf(`  <node index="9" text="nodejs" class="android.view.View" clickable="true" bounds="[40,%d][1040,%d]" />`, top, bottom)+extra)
+	}
+	m := &screenMachine{
+		now: "first",
+		screens: map[string]string{
+			"first": row(2000, 2100, ""),
+			"gone":  row(0, 0, ""),
+			"top":   row(0, 0, "\n"+`  <node index="10" text="Needs attention" class="android.view.View" clickable="false" bounds="[40,400][600,460]" />`),
+			"there": row(1000, 1200, ""),
+		},
+		next: map[string]map[string]string{"first": {scroll: "gone"}, "gone": {scrollDown: "top"}, "top": {scroll: "there"}},
+	}
+	d := &fakeDevice{machine: m}
+	if _, err := d.session().scrollTo(config{shots: t.TempDir()}, sdkRow, sdkRows); err != nil {
+		t.Fatal(err)
+	}
+	var swipes []string
+	for _, command := range d.commands {
+		if strings.HasPrefix(command, "shell input swipe ") {
+			swipes = append(swipes, strings.TrimPrefix(command, "shell input swipe "))
+		}
+	}
+	down := "540 900 540 1700 5600"
+	if want := []string{"540 1800 540 1125 4725", down, down, down, "540 1800 540 1000 5600"}; !slices.Equal(swipes, want) {
+		t.Errorf("the swipes were %v, want %v", swipes, want)
+	}
+}
+
 // TestScrollToGivesUpAfterItsSwipes is an element that stays out of its rows, and one that the screen never holds: the
-// screen is swiped scrollSwipes times, by unseenSwipe rows for what is not there, and the screen is kept.
+// screen is swiped scrollSwipes times, by unseenSwipe rows for what is not there, turning after two swipes that leave
+// the screen as it is, and the screen is kept.
 func TestScrollToGivesUpAfterItsSwipes(t *testing.T) {
+	up, down := "540 1800 540 1000 5600", "540 900 540 1700 5600"
 	for _, test := range []struct {
 		target control
-		swipe  string
+		want   []string
 	}{
-		{sdkRow, "540 1800 540 600 8400"},
-		{inUse, "540 1800 540 1000 5600"},
+		{sdkRow, slices.Repeat([]string{"540 1800 540 600 8400"}, scrollSwipes)},
+		{inUse, []string{up, up, down, down, up, up, down, down, up, up, down, down}},
 	} {
 		t.Run(test.target.what, func(t *testing.T) {
 			m := scrollMachine()
@@ -2025,17 +2059,14 @@ func TestScrollToGivesUpAfterItsSwipes(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), "no "+test.target.what) {
 				t.Fatalf("scrollTo = %v, want no %s", err, test.target.what)
 			}
-			swipes := 0
+			var swipes []string
 			for _, command := range d.commands {
 				if strings.HasPrefix(command, "shell input swipe ") {
-					swipes++
-					if command != "shell input swipe "+test.swipe {
-						t.Errorf("the swipe was %q, want %q", command, test.swipe)
-					}
+					swipes = append(swipes, strings.TrimPrefix(command, "shell input swipe "))
 				}
 			}
-			if swipes != scrollSwipes {
-				t.Errorf("the screen was swiped %d times, want %d", swipes, scrollSwipes)
+			if !slices.Equal(swipes, test.want) {
+				t.Errorf("the swipes were %v, want %v", swipes, test.want)
 			}
 			// The error tells where the element was before each swipe.
 			if trail := map[control]string{sdkRow: "(+1200 at 3000, +1200 at 3000,", inUse: "(+800 unseen, +800 unseen,"}[test.target]; !strings.Contains(err.Error(), trail) {

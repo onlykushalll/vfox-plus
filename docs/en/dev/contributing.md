@@ -579,7 +579,8 @@ and has then stayed as it is for four looks in a row, not for a time that a slow
 that is longer than the screen is swiped, slowly, until what the picture needs is at its place on the screen: the
 title of what is in use at the head of the overview, the row of `nodejs` in the toolchain, and the button that
 installs. A swipe that takes it out of the screen, as one that flings the page on a slow emulator does, is made
-back. It closes the soft keyboard
+back, and where the way back flings the page to its end, two swipes that leave the screen as it is turn the search
+the other way. It closes the soft keyboard
 that an emulator without a hardware keyboard shows over the dialog that adds a plugin: the key of Android that goes back closes the
 keyboard and keeps the dialog. It takes a picture again, up to three times, while the app shows the strip that says that the computer
 did not answer, which a change of theme on a slow emulator can make it show when the connection stays broken for a few seconds. A tap
