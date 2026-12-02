@@ -40,6 +40,12 @@ on:
       - shared/**
       - .github/workflows/mygo.yml
   workflow_dispatch:
+    inputs:
+      compare_lightweight_memory:
+        description: Compare this ref with main on one runner; run no other jobs
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -64,7 +70,7 @@ jobs:
     name: Check and test with the race detector
     # The checks of the code and its unit tests, with the race detector, which the job that builds the application does not wait
     # for: the two take about as long as each other. Forks do not run CI.
-    if: github.repository == 'version-fox/vfox-plus'
+    if: github.repository == 'version-fox/vfox-plus' && (github.event_name != 'workflow_dispatch' || inputs.compare_lightweight_memory != true)
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:
@@ -147,7 +153,7 @@ jobs:
   build:
     name: Take the census, test end to end and package
     # Forks do not run CI.
-    if: github.repository == 'version-fox/vfox-plus'
+    if: github.repository == 'version-fox/vfox-plus' && (github.event_name != 'workflow_dispatch' || inputs.compare_lightweight_memory != true)
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:
@@ -355,7 +361,7 @@ jobs:
     # it and cancels it (see mygo/core/env/wsl_integration_test.go), from outside of a package and in
     # the installed package of the release, as the application runs on Windows. Linux machines cannot
     # run it. Forks do not run CI.
-    if: github.repository == 'version-fox/vfox-plus'
+    if: github.repository == 'version-fox/vfox-plus' && (github.event_name != 'workflow_dispatch' || inputs.compare_lightweight_memory != true)
     runs-on: windows-2025-vs2026
     timeout-minutes: 30
     # The packages of the release.
@@ -470,7 +476,7 @@ jobs:
     # before every command: the application connects to each, looks into it, runs vfox in it and cancels it, and
     # says why it cannot connect to a host whose key is unknown or changed, that refuses the key or that does not
     # answer (see mygo/core/env/ssh_integration_test.go). Forks do not run CI.
-    if: github.repository == 'version-fox/vfox-plus'
+    if: github.repository == 'version-fox/vfox-plus' && (github.event_name != 'workflow_dispatch' || inputs.compare_lightweight_memory != true)
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
@@ -562,7 +568,7 @@ jobs:
     # Then the application finds the shells of the runner, which have to be those that it has, and activates vfox in
     # those whose startup files are in a home of the test (see mygo/core/shells/integration_test.go).
     # Forks do not run CI.
-    if: github.repository == 'version-fox/vfox-plus'
+    if: github.repository == 'version-fox/vfox-plus' && (github.event_name != 'workflow_dispatch' || inputs.compare_lightweight_memory != true)
     strategy:
       fail-fast: false
       matrix:
@@ -657,7 +663,7 @@ jobs:
   measure-remote:
     name: Measure the lightweight mode
     # Forks do not run CI.
-    if: github.repository == 'version-fox/vfox-plus'
+    if: github.repository == 'version-fox/vfox-plus' && (github.event_name != 'workflow_dispatch' || inputs.compare_lightweight_memory != true)
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
@@ -729,10 +735,72 @@ jobs:
         run: |
           xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- \
             "$RUNNER_TEMP/vfxtool" measure-lightweight --tray --settle 10 "$RUNNER_TEMP/vfox-plus-e2e"
+  compare-lightweight-memory:
+    name: Compare lightweight memory with main
+    # This manual diagnostic builds main and this ref in the same runner, using the same measurement tool.
+    if: github.repository == 'version-fox/vfox-plus' && github.event_name == 'workflow_dispatch' && inputs.compare_lightweight_memory == true
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          path: main
+      - name: Read the pinned versions
+        run: grep -hE '^[A-Z0-9_]+=' mygo/versions.env >> "$GITHUB_ENV"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: |
+            mygo/go.sum
+            shared/tooling/go.sum
+            main/mygo/go.sum
+            main/shared/tooling/go.sum
+      - name: Install the Linux packages
+        uses: ./.github/actions/install-linux-packages
+        with:
+          packages: libgtk-3-0t64 fontconfig fonts-ubuntu fonts-noto-cjk xvfb xauth dbus-x11
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/vfox-plus/icons
+          key: icons-${{ hashFiles('shared/icons.json') }}
+      - name: Build both versions of vfxtool and the application
+        run: |
+          go -C shared/tooling build -o "$RUNNER_TEMP/vfxtool-pr" ./cmd/vfxtool
+          "$RUNNER_TEMP/vfxtool-pr" prepare --root mygo
+          "$RUNNER_TEMP/vfxtool-pr" build --e2e --root mygo "$RUNNER_TEMP/vfox-plus-pr-e2e"
+          go -C main/shared/tooling build -o "$RUNNER_TEMP/vfxtool-main" ./cmd/vfxtool
+          "$RUNNER_TEMP/vfxtool-main" prepare --root main/mygo
+          "$RUNNER_TEMP/vfxtool-main" build --e2e --root main/mygo "$RUNNER_TEMP/vfox-plus-main-e2e"
+      - name: Measure both versions
+        run: |
+          mkdir -p "$RUNNER_TEMP/lightweight-comparison/pr" "$RUNNER_TEMP/lightweight-comparison/main"
+          VFOX_PLUS_MEASURE_OUTPUT="$RUNNER_TEMP/lightweight-comparison/pr/memory.txt" \
+          VFOX_PLUS_MEASURE_PRIVATE_OUTPUT="$RUNNER_TEMP/lightweight-comparison/pr/private.txt" \
+          VFOX_PLUS_E2E_HEAP_PROFILE="$RUNNER_TEMP/lightweight-comparison/pr/loaded.pprof" \
+            xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- \
+              "$RUNNER_TEMP/vfxtool-pr" measure-lightweight --settle 10 "$RUNNER_TEMP/vfox-plus-pr-e2e"
+          VFOX_PLUS_MEASURE_OUTPUT="$RUNNER_TEMP/lightweight-comparison/main/memory.txt" \
+          VFOX_PLUS_MEASURE_PRIVATE_OUTPUT="$RUNNER_TEMP/lightweight-comparison/main/private.txt" \
+          VFOX_PLUS_E2E_HEAP_PROFILE="$RUNNER_TEMP/lightweight-comparison/main/loaded.pprof" \
+            xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- \
+              "$RUNNER_TEMP/vfxtool-pr" measure-lightweight --settle 10 \
+                --fixtures-root "$PWD/main/shared/fixtures" --fake-vfox "$RUNNER_TEMP/vfxtool-main" \
+                "$RUNNER_TEMP/vfox-plus-main-e2e"
+          cat "$RUNNER_TEMP/lightweight-comparison/pr/private.txt"
+          cat "$RUNNER_TEMP/lightweight-comparison/main/private.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lightweight-memory-comparison
+          path: ${{ runner.temp }}/lightweight-comparison/
+          if-no-files-found: error
+          retention-days: 7
+
   validate-windows:
     name: Validate and install the MSIX on Windows (${{ matrix.os }})
     # Forks do not run CI.
-    if: github.repository == 'version-fox/vfox-plus'
+    if: github.repository == 'version-fox/vfox-plus' && (github.event_name != 'workflow_dispatch' || inputs.compare_lightweight_memory != true)
     strategy:
       fail-fast: false
       matrix:
@@ -777,7 +845,7 @@ jobs:
   tray-gnome:
     name: Run the icon in the tray on GNOME
     # Forks do not run CI.
-    if: github.repository == 'version-fox/vfox-plus'
+    if: github.repository == 'version-fox/vfox-plus' && (github.event_name != 'workflow_dispatch' || inputs.compare_lightweight_memory != true)
     runs-on: ubuntu-26.04
     timeout-minutes: 40
     steps:
@@ -826,7 +894,7 @@ jobs:
   gateway:
     name: Run the image of the gateway against the application
     # Forks do not run CI.
-    if: github.repository == 'version-fox/vfox-plus'
+    if: github.repository == 'version-fox/vfox-plus' && (github.event_name != 'workflow_dispatch' || inputs.compare_lightweight_memory != true)
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
@@ -875,7 +943,7 @@ jobs:
   run-windows:
     name: Run the application on Windows (${{ matrix.os }})
     # Forks do not run CI.
-    if: github.repository == 'version-fox/vfox-plus'
+    if: github.repository == 'version-fox/vfox-plus' && (github.event_name != 'workflow_dispatch' || inputs.compare_lightweight_memory != true)
     strategy:
       fail-fast: false
       matrix:
@@ -945,7 +1013,7 @@ jobs:
     # 1280 dp, which take half of the sweep, and the others. A machine runs them at once, and a run of the census is as long as the
     # longest of them, not as long as their sum.
     # Forks do not run CI.
-    if: github.repository == 'version-fox/vfox-plus'
+    if: github.repository == 'version-fox/vfox-plus' && (github.event_name != 'workflow_dispatch' || inputs.compare_lightweight_memory != true)
     strategy:
       fail-fast: false
       matrix:
