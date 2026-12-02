@@ -327,7 +327,7 @@ vfxtool measure-apk --apk APK --output DIR --screenshot DIR/first.png \
 - 实现的工作流（[`mygo.yml`](../../../.github/workflows/mygo.yml)）
   跑 `vfxtool measure`（[如何测量](#如何测量)），把打印的行作为构件 `memory-mygo` 上传。
   `vfxtool measure` 也把它们写入 `VFOX_PLUS_MEASURE_OUTPUT` 指定文件。同一工作流的
-  `measure-remote` 任务上传 `memory-lightweight`、`memory-lightweight-private` 与 `memory-lightweight-heap-profile`，
+  `measure-remote` 任务上传 `memory-lightweight` 与 `memory-lightweight-private`，
   [`phone.yml`](../../../.github/workflows/phone.yml) 的 `emulator` 任务上传
   `memory-android`；评论把它们渲染为表格下方的[桌面之外](#桌面之外)章节。
 - [`memory.yml`](../../../.github/workflows/memory.yml) 在 `mygo` 或 `phone` 工作流结束时启动，跑
