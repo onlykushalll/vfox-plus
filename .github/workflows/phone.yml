@@ -242,8 +242,9 @@ jobs:
         # that of the Google APIs, the work of its apps after the first boot, beside that slower drawing, once
         # kept a thread of system_server from being suspended in time, and Android restarted under the app.
         # The drawing stays so slow that a run can still fail, where the system says that processes do not
-        # answer, and is then started again; so a pull request is not held to it.
-        if: github.event_name == 'workflow_dispatch'
+        # answer, and is then started again; so a pull request is not held to it. The pictures are taken
+        # also after a memory run that failed, whose emulator is another one.
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ env.ANDROID_EMULATOR_API }}

@@ -434,7 +434,10 @@ type screenMachine struct {
 	strips, clean int
 	// anr, when it is set, is the dialog of the system that says that a process does not answer, which is over every screen
 	// and covers it: the dump is of the dialog. A tap on Wait takes it away, unless the process never answers (anrStays).
+	// anrDumps, when it is set, takes it away after as many more dumps of it, as the dialogs of a slow emulator that come
+	// one after another for a while.
 	anr, anrStays bool
+	anrDumps      int
 	// seen is the screens that were dumped, in order.
 	seen []string
 	// afterDump, when it is set, runs once a screen has been read, before the tool has the answer: a slow emulator takes
@@ -579,6 +582,10 @@ func (d *fakeDevice) adb(args ...string) ([]byte, error) {
 	case strings.HasPrefix(command, "shell cat "+screenFile) && d.machine != nil && d.machine.dead:
 		return nil, errors.New("adb shell: exit status 1: error: closed")
 	case strings.HasPrefix(command, "shell cat "+screenFile) && d.machine != nil && d.machine.anr:
+		if m := d.machine; m.anrDumps > 0 {
+			m.anrDumps--
+			m.anr = m.anrDumps > 0
+		}
 		return []byte(notRespondingScreen), nil
 	case strings.HasPrefix(command, "shell cat "+screenFile) && d.machine != nil:
 		if m := d.machine; m.pending != "" {
@@ -2063,6 +2070,51 @@ func TestScrollToWaitsForTheStripToGo(t *testing.T) {
 				t.Errorf("the screen was swiped %d times, want %d", got, test.swipes)
 			}
 		})
+	}
+}
+
+// TestScrollToWaitsOnTheDialogsOfASlowEmulator is the dialogs of processes that do not answer, one after another: no
+// swipe goes to them, and the page is scrolled once they have gone. A dialog that stays is an error after
+// coveredTimeout.
+func TestScrollToWaitsOnTheDialogsOfASlowEmulator(t *testing.T) {
+	for _, test := range []struct {
+		dumps, swipes int
+		err           string
+	}{
+		{40, 2, ""},
+		{0, 0, "isn't responding"},
+	} {
+		t.Run(fmt.Sprintf("%d dumps", test.dumps), func(t *testing.T) {
+			m := scrollMachine()
+			m.anr, m.anrStays, m.anrDumps = true, true, test.dumps
+			d := &fakeDevice{machine: m}
+			s := d.session()
+			started := s.now()
+			_, err := s.scrollTo(config{shots: t.TempDir()}, sdkRow, sdkRows)
+			if test.err == "" && err != nil || test.err != "" && (err == nil || !strings.Contains(err.Error(), test.err)) {
+				t.Fatalf("scrollTo = %v, want %q", err, test.err)
+			}
+			if test.err != "" && s.now().Sub(started) < coveredTimeout {
+				t.Errorf("the scroll gave up after %s, before %s", s.now().Sub(started), coveredTimeout)
+			}
+			if got := strings.Count(strings.Join(d.commands, "\n"), "shell input swipe "); got != test.swipes {
+				t.Errorf("the screen was swiped %d times, want %d", got, test.swipes)
+			}
+		})
+	}
+}
+
+// TestAPictureUnderTheDialogOfAProcessIsNotKept is a dialog of the system that stays over the page while the picture
+// is taken: the picture is taken again, and a dialog that stays fails the run rather than be in the guide.
+func TestAPictureUnderTheDialogOfAProcessIsNotKept(t *testing.T) {
+	d, s, log, c := pictureOfHome(t, 0)
+	d.machine.anr, d.machine.anrStays = true, true
+	err := s.picture(c, "android-overview")
+	if err == nil || !strings.Contains(err.Error(), "shows the dialog of a process that does not answer") {
+		t.Fatalf("picture = %v, want the dialog over it to fail it", err)
+	}
+	if !strings.Contains(log.String(), "taking it again") {
+		t.Errorf("the picture was not taken again: %q", log.String())
 	}
 }
 

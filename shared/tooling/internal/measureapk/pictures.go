@@ -136,6 +136,9 @@ const (
 	// messageStays is how long the tool waits for the message of a task that ended to leave the screen: the app
 	// shows it for 4 seconds.
 	messageStays = 10 * time.Second
+	// coveredTimeout is how long a scroll waits for a screen that the dialog of a process that does not answer no
+	// longer covers: on a slow emulator of CI such dialogs came one after another for about five minutes.
+	coveredTimeout = 6 * time.Minute
 	// swipeUp swipes the page of the app up, which shows what is under it, on the 1080 by 2400 of the pictures.
 	swipeUp = "input swipe 540 1800 540 800 300"
 	// A swipe that brings an element into its rows starts in swipeFromBelow when it moves up and in swipeFromAbove
@@ -229,9 +232,9 @@ func (s *session) settle(before []byte) {
 // of a screen change.
 //
 // When the computer does not answer, the app says so in a strip above the page (see hasStrip), and the picture must not
-// show it.
+// show it, nor the dialog of the system over a process that does not answer (see covered).
 // On a slow emulator the app says it for a moment, after a change of theme for one. The screen is looked at
-// before the screenshot and after it, and the picture is taken again while either has the strip.
+// before the screenshot and after it, and the picture is taken again while either has one of them.
 func (s *session) picture(c config, name string) error {
 	if c.pictures == "" {
 		return nil
@@ -248,14 +251,21 @@ func (s *session) picture(c config, name string) error {
 		if err == nil {
 			kept = after
 		}
-		if !hasStrip(before) && !hasStrip(after) {
+		var shows string
+		switch {
+		case hasStrip(before) || hasStrip(after):
+			shows = "that the computer did not answer"
+		case covered(before) || covered(after):
+			shows = "the dialog of a process that does not answer"
+		}
+		if shows == "" {
 			break
 		}
 		if attempt == pictureAttempts {
 			s.keepDump(c.shots, "picture-"+name, kept)
-			return fmt.Errorf("the picture %s shows that the computer did not answer, in each of %d attempts", name, pictureAttempts)
+			return fmt.Errorf("the picture %s shows %s, in each of %d attempts", name, shows, pictureAttempts)
 		}
-		fmt.Fprintf(s.log, "the picture %s shows that the computer did not answer (attempt %d of %d): taking it again\n", name, attempt, pictureAttempts)
+		fmt.Fprintf(s.log, "the picture %s shows %s (attempt %d of %d): taking it again\n", name, shows, attempt, pictureAttempts)
 		s.sleep(tabSettle)
 	}
 	s.keepDump(c.shots, "picture-"+name, kept)
@@ -267,6 +277,12 @@ func (s *session) picture(c config, name string) error {
 // answer.
 func hasStrip(shot screen) bool {
 	return hasLabel(shot.elements, unreachableLabel)
+}
+
+// covered reports whether the dialog of the system of a process that does not answer is over the screen, which dump
+// taps away a few times and then leaves there.
+func covered(shot screen) bool {
+	return hasLabel(shot.elements, notRespondingLabel)
 }
 
 // unpairedPictures takes the pictures of the pairing page, in the light theme and in the dark one, of the
@@ -486,13 +502,15 @@ func (s *session) showTasks(c config) error {
 // scrollTo swipes the page until the middle of the highest element of the screen that has the label of target is within
 // the rows into, and returns the element. A swipe that goes too far is made back, one that takes the element out of the
 // screen too: the app gives what is off the screen no size, so the way back is the other way of that swipe. A screen
-// with the strip that says that the computer did not answer is waited on (see tapOnPage). The screen that does not
-// bring the element there in scrollSwipes swipes is kept as name-not-found, and the error says of each swipe where the
-// element was before it, which tells a page that did not move from one that swung past the rows.
+// with the strip that says that the computer did not answer is waited on (see tapOnPage), and so is one that the dialog
+// of a process that does not answer covers, for coveredTimeout at most, as a swipe would go to the dialog. The screen
+// that does not bring the element there in scrollSwipes swipes is kept as name-not-found, and the error says of each
+// swipe where the element was before it, which tells a page that did not move from one that swung past the rows.
 func (s *session) scrollTo(c config, target control, into rows) (element, error) {
 	var last screen
 	var unread error
 	var trail []string
+	var coveredSince time.Time
 	deadline := s.now().Add(tabTimeout)
 	// toward is the way of the swipes for an element that the screen does not hold: 1, up, which shows what is under the
 	// screen, until a swipe takes the element out of it. held says that the screen held it before the last swipe, which
@@ -504,6 +522,17 @@ func (s *session) scrollTo(c config, target control, into rows) (element, error)
 		if err == nil {
 			last = shot
 		}
+		if err == nil && covered(shot) {
+			if coveredSince.IsZero() {
+				coveredSince = s.now()
+			}
+			if s.now().Sub(coveredSince) >= coveredTimeout {
+				break
+			}
+			s.sleep(pollInterval)
+			deadline = s.now().Add(tabTimeout)
+			continue
+		}
 		if err != nil || hasStrip(shot) {
 			if !s.now().Before(deadline) {
 				break
@@ -511,6 +540,7 @@ func (s *session) scrollTo(c config, target control, into rows) (element, error)
 			s.sleep(pollInterval)
 			continue
 		}
+		coveredSince = time.Time{}
 		found, ok := highest(shot.elements, target.label)
 		_, y := found.center()
 		if ok && y >= into.top && y <= into.bottom {

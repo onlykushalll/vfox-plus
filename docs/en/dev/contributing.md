@@ -546,7 +546,8 @@ which the app uses, is drawn by ANGLE on SwiftShader's Vulkan, and Vulkan by Mes
 SwiftShader's own OpenGL ES renderer the process of the emulator ended, or froze, while the map of the 20
 plugins was on screen. It runs AOSP's system image (`default`), which has none of Google's apps to compete with
 that slower drawing after the first boot, with navigation by gestures. The drawing is still slow enough that
-such a run can fail where the system says that processes do not answer: start it again. When an emulator fails,
+such a run can fail where the system says that processes do not answer: start it again. The guide's pictures are
+taken also after a memory run that failed. When an emulator fails,
 the job prints what the core dumps and the kernel of the runner say of it. Each run runs
 `vfxtool phone-link` (which allows other devices and writes a pairing link for `10.0.2.2`), and then
 `vfxtool measure-apk`, the second one with `--pictures DIR`. The tool installs the APK, starts the app cold, and
@@ -590,7 +591,8 @@ what the first one opened. The key BACK that leaves a page above the tabs is pre
 screen has no bar of the tabs: a dialog of the system that comes over the app takes the key, and the page stays. And
 when the system covers the screen with the dialog of a process that does not answer
 (*System UI isn't responding*, which a loaded machine makes it show), it taps *Wait* as a person does, wherever it is looking at
-the screen.
+the screen. Where such dialogs come one after another, a swipe waits for them to go, for six minutes at most, and a picture that
+shows one is taken again.
 
 The artifact `phone-pictures` has each of them twice: in `raw/` as it came, 1080 by 2400, with the status bar of
 the emulator, and in `framed/`. `vfxtool frame-phone --top 118 NAME.png OUT.png` makes the framed one. It cuts off the
