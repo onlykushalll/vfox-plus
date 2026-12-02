@@ -496,7 +496,7 @@ jobs:
           tar -xzf "$RUNNER_TEMP/$archive.tar.gz" -C "$RUNNER_TEMP"
           sudo install -m 755 "$RUNNER_TEMP/$archive/vfox" /usr/local/bin/vfox
       - name: Make the users and start an SSH server on localhost
-        # A server of its own, not the one of the system, which only the key that the job makes signs in to.
+        # A server of its own, not the one of the system: keys, password login and a key-plus-password second factor.
         run: |
           ssh="$RUNNER_TEMP/ssh"
           mkdir -p "$ssh"
@@ -511,6 +511,12 @@ jobs:
             sudo install -d -m 700 -o "$user" -g "$user" "/home/$user/.ssh"
             sudo install -m 600 -o "$user" -g "$user" "$ssh/key.pub" "/home/$user/.ssh/authorized_keys"
           done
+          sudo useradd --create-home --shell "$(command -v bash)" vfox-plus-password
+          printf '%s\n' 'vfox-plus-password:vfox-plus-ci-password' | sudo chpasswd
+          sudo useradd --create-home --shell "$(command -v bash)" vfox-plus-mfa
+          printf '%s\n' 'vfox-plus-mfa:vfox-plus-ci-password' | sudo chpasswd
+          sudo install -d -m 700 -o vfox-plus-mfa -g vfox-plus-mfa /home/vfox-plus-mfa/.ssh
+          sudo install -m 600 -o vfox-plus-mfa -g vfox-plus-mfa "$ssh/key.pub" /home/vfox-plus-mfa/.ssh/authorized_keys
           # The startup files print before every command, which the application must tell apart from its output.
           greeting='echo "Welcome to the host"'
           sudo sed -i "1i $greeting" /home/vfox-plus-bash/.bashrc
@@ -518,8 +524,9 @@ jobs:
           echo "$greeting" | sudo -u vfox-plus-fish tee /home/vfox-plus-fish/.config/fish/config.fish > /dev/null
           echo "$greeting" | sudo -u vfox-plus-tcsh tee /home/vfox-plus-tcsh/.tcshrc > /dev/null
           printf '%s\n' 'Port 2222' 'ListenAddress 127.0.0.1' "HostKey $ssh/host_key" "PidFile $ssh/sshd.pid" \
-            'UsePAM no' 'PasswordAuthentication no' 'KbdInteractiveAuthentication no' 'Subsystem sftp internal-sftp' \
+            'UsePAM no' 'PasswordAuthentication yes' 'KbdInteractiveAuthentication no' 'Subsystem sftp internal-sftp' \
             > "$ssh/sshd_config"
+          printf '%s\n' 'Match User vfox-plus-mfa' '  AuthenticationMethods publickey,password' 'Match all' >> "$ssh/sshd_config"
           # The directory that the server needs to separate its privileges, which the service of the system makes.
           sudo mkdir -p /run/sshd
           sudo /usr/sbin/sshd -f "$ssh/sshd_config" -E "$ssh/sshd.log"
@@ -533,6 +540,9 @@ jobs:
         working-directory: mygo
         env:
           VFOX_PLUS_TEST_SSH_HOSTS: vfox-plus-bash@127.0.0.1,vfox-plus-fish@127.0.0.1,vfox-plus-tcsh@127.0.0.1
+          VFOX_PLUS_TEST_SSH_PASSWORD_HOST: vfox-plus-password@127.0.0.1
+          VFOX_PLUS_TEST_SSH_MFA_HOST: vfox-plus-mfa@127.0.0.1
+          VFOX_PLUS_TEST_SSH_PASSWORD: vfox-plus-ci-password
           VFOX_PLUS_TEST_SSH_PORT: "2222"
         run: |
           VFOX_PLUS_TEST_SSH_KEY="$RUNNER_TEMP/ssh/key" VFOX_PLUS_TEST_SSH_KNOWN_HOSTS="$RUNNER_TEMP/ssh/known_hosts" \
@@ -683,6 +693,8 @@ jobs:
         env:
           VFOX_PLUS_MEASURE_OUTPUT: ${{ runner.temp }}/memory-lightweight/memory.txt
           VFOX_PLUS_MEASURE_PRIVATE_OUTPUT: ${{ runner.temp }}/memory-lightweight-private/memory.txt
+          # A Go heap profile is written after the memory readings, for diagnosis without changing them.
+          VFOX_PLUS_E2E_HEAP_PROFILE: ${{ runner.temp }}/memory-lightweight-heap/loaded.pprof
         run: |
           xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- \
             "$RUNNER_TEMP/vfxtool" measure-lightweight --settle 10 "$RUNNER_TEMP/vfox-plus-e2e"
@@ -700,6 +712,13 @@ jobs:
           path: ${{ runner.temp }}/memory-lightweight-private/memory.txt
           if-no-files-found: error
           overwrite: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: memory-lightweight-heap-profile
+          path: ${{ runner.temp }}/memory-lightweight-heap/
+          if-no-files-found: warn
+          overwrite: true
+          retention-days: 7
       - name: Check what the icon in the tray costs
         # After the numbers are uploaded, so that a failure here leaves the report whole. A runner has no
         # panel, so vfxtool stands in for the host of the tray icons, as it does in the scenario of the

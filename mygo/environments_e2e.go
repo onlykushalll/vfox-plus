@@ -55,7 +55,7 @@ func discoverEnvironments(environment map[string]string) func(context.Context) (
 // sshHosts plays the SSH hosts of the settings as discoverEnvironments plays
 // environments: each connects, without ssh, to the vfox of the end-to-end
 // scenarios on this machine.
-func sshHosts(environment map[string]string) func(settings.SSHHost) env.Environment {
+func sshHosts(environment map[string]string, _ ...*env.SSHAuthPrompts) func(settings.SSHHost) env.Environment {
 	return func(spec settings.SSHHost) env.Environment {
 		return &fakeEnvironment{
 			Kind: string(env.KindSSH), Name: spec.Name, Detail: spec.Address(), id: spec.ID, application: environment,

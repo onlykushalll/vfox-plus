@@ -19,3 +19,7 @@ package ui
 // closeOnSignal does nothing on Windows: the tools that close the window by a signal
 // measure memory through /proc, which Windows has not.
 func (a *App) closeOnSignal() {}
+
+// profileHeapOnSignal is not supported on Windows; the memory measurement that
+// requests it runs on Linux.
+func (a *App) profileHeapOnSignal() {}

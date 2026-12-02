@@ -76,15 +76,16 @@ func sshTransports(t *testing.T, environment map[string]string) map[string]trans
 // sshMachine is the machine of the application with the stand-in for ssh, and the
 // home of the user of the hosts.
 type sshMachine struct {
-	t     *testing.T
-	home  string
-	log   string
-	shell string
+	t       *testing.T
+	home    string
+	log     string
+	shell   string
+	prompts *SSHAuthPrompts
 }
 
 func newSSHMachine(t *testing.T) *sshMachine {
 	t.Helper()
-	m := &sshMachine{t: t, home: t.TempDir(), log: filepath.Join(t.TempDir(), "calls")}
+	m := &sshMachine{t: t, home: t.TempDir(), log: filepath.Join(t.TempDir(), "calls"), prompts: NewSSHAuthPrompts()}
 	bin := filepath.Join(m.home, ".local", "bin")
 	if err := os.MkdirAll(bin, 0o700); err != nil {
 		t.Fatal(err)
@@ -96,10 +97,8 @@ func newSSHMachine(t *testing.T) *sshMachine {
 }
 
 func (m *sshMachine) host() Host {
-	// SSH_ASKPASS names a program that would ask for a password, which is no credential.
 	environment := map[string]string{"HOME": m.home, "PATH": filepath.Join(m.home, ".local", "bin") + ":/usr/bin:/bin"}
-	environment["SSH_ASKPASS"] = "/usr/bin/ssh-askpass"
-	return Host{Runner: fakeSSHRunner{shell: m.shell, log: m.log}, OS: "linux", Environment: environment}
+	return Host{Runner: fakeSSHRunner{shell: m.shell, log: m.log}, OS: "linux", Environment: environment, SSHAuth: m.prompts}
 }
 
 func (m *sshMachine) add(destination string, change ...func(*settings.SSHHost)) Environment {
@@ -161,20 +160,19 @@ func TestAnSSHHostIsReachedOnlyOnceTheUserConnects(t *testing.T) {
 		connection.Directory != m.home || connection.TargetPath != nil || connection.Foreign != nil {
 		t.Errorf("connection %+v", connection)
 	}
-	// The environment of the machine reaches ssh, which asks no program for a
-	// password.
-	output, err := connection.Runner.Run("sh", []string{"-c", `echo "${SSH_ASKPASS-none} $SSH_ASKPASS_REQUIRE"`}, core.ProcessOptions{})
-	if err != nil || output.Stdout != "none never\n" {
+	// The remote command sees none of the local askpass-helper configuration.
+	output, err := connection.Runner.Run("sh", []string{"-c", `echo "${SSH_ASKPASS-none} ${SSH_ASKPASS_REQUIRE-unset}"`}, core.ProcessOptions{})
+	if err != nil || output.Stdout != "none unset\n" {
 		t.Errorf("%q %v", output.Stdout, err)
 	}
 	output, err = connection.Runner.Run(connection.Executable, nil, core.ProcessOptions{Environment: connection.Environment})
 	if err != nil || output.Stdout != "vfox version 1.1.0\n" || output.Stderr != "" {
 		t.Errorf("%+v %v", output, err)
 	}
-	// Every call refuses to ask anything, checks the key of the host, runs the
-	// command only and ends the options before the destination.
+	// Every call can ask the local UI for authentication, checks the key of the
+	// host, runs the command only and ends the options before the destination.
 	options := []string{
-		"-T", "-x", "-a", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15",
+		"-T", "-x", "-a", "-o", "BatchMode=no", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15",
 		"-o", "ServerAliveCountMax=3", "-o", "StrictHostKeyChecking=yes", "-o", "LogLevel=INFO", "-o", "RemoteCommand=none",
 		"-o", "ClearAllForwardings=yes", "-o", "PermitLocalCommand=no", "-p", "2222", "-i", "/keys/my key", "-o", "IdentitiesOnly=yes",
 		"--", "me@ok.test",
@@ -192,6 +190,36 @@ func TestAnSSHHostIsReachedOnlyOnceTheUserConnects(t *testing.T) {
 				t.Errorf("host keys are checked: %q", call)
 			}
 		}
+	}
+}
+
+func TestAnSSHHostCanAnswerAPasswordAndASecondFactor(t *testing.T) {
+	m := newSSHMachine(t)
+	var prompts []string
+	m.prompts.SetPrompt(func(_ context.Context, host, prompt string) (string, error) {
+		if host != "Build box" {
+			t.Errorf("the UI prompt names %q", host)
+		}
+		prompts = append(prompts, prompt)
+		switch prompt {
+		case "Password:":
+			return "test-password", nil
+		case "Verification code:":
+			return "123456", nil
+		default:
+			return "", fmt.Errorf("unexpected authentication prompt %q", prompt)
+		}
+	})
+
+	host := m.add("me@mfa.test")
+	if err := host.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(prompts) < 2 || prompts[0] != "Password:" || prompts[1] != "Verification code:" {
+		t.Fatalf("prompts = %q", prompts)
+	}
+	if calls := fmt.Sprint(m.calls()); strings.Contains(calls, "test-password") || strings.Contains(calls, "123456") {
+		t.Errorf("authentication answers appear in SSH arguments: %s", calls)
 	}
 }
 

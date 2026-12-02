@@ -21,3 +21,6 @@ import "os"
 // closeSignal is what the tool sends to the application on Windows, where it
 // cannot measure anything (it reads /proc) and only has to compile.
 var closeSignal os.Signal = os.Interrupt
+
+// heapProfileSignal is unavailable on Windows, where this tool does not measure.
+var heapProfileSignal os.Signal

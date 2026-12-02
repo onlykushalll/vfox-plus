@@ -105,6 +105,29 @@ func TestScreenReadersAreToldWhatIsChosen(t *testing.T) {
 	}
 }
 
+func TestPasswordFieldsMaskWhatTheRegistryExposes(t *testing.T) {
+	secret := ""
+	h := newTested(t, 480, 240, func(c Ctx) {
+		Column(c).Padding(16).Children(func() {
+			TextField(c, TextFieldSpec{ID: "password", Label: "Password or verification code", Text: &secret, Password: true})
+		})
+	})
+	field, ok := h.node(RoleTextField, "Password or verification code")
+	if !ok || field.Fill == nil {
+		t.Fatal("the password field is present and accepts input")
+	}
+	field.Fill("not-for-logs", false)
+	h.tester.Advance(time.Second)
+	for _, node := range h.env.Reg.Nodes() {
+		if node.Name == "Password or verification code" && (node.Text == "not-for-logs" || node.Value != nil && node.Value() == "not-for-logs") {
+			t.Errorf("the password registry exposes the typed value: %+v", node)
+		}
+	}
+	if h.tester.HasText("not-for-logs") {
+		t.Error("the password is drawn as ordinary text")
+	}
+}
+
 func TestButtonsRunTheirActionOnAClickAndNotWhenDisabled(t *testing.T) {
 	var runs []string
 	h := newTested(t, 600, 200, func(c Ctx) {

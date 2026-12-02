@@ -58,6 +58,8 @@ vfox 运行在电脑上，以及电脑能进入的[运行环境](environments.md
 | `POST /api/environments/<id>/start` | 启动未运行的环境，或连接 SSH 主机（需同源），运行后返回列表。失败返回 `502` 与 `{"error": "…"}`；电脑本身和未知 ID 返回 `404`。 |
 | `/api/environments/<id>/inventory`、`…/sdks/<name>/…`、`…/projects`、`…/projects/install`、`…/scene`、`…/system`、`…/shells`、`…/doctor`、`…/tasks`、`…/tasks/…`、`…/plugins`、`…/settings`、`…/config` | 该环境中与下文同名路由相同的路由。未知 ID 返回 `404`。 |
 
+`start` 连接需要密码、密钥口令或键盘交互式回答的 SSH 主机时，桌面会显示遮蔽输入的原生提示，请求等待回答，最长两分钟。轻量模式下窗口已关闭时，桌面会重新打开窗口来显示提示。回答在电脑上输入，不放进此 HTTP 请求，也不会保存。网页和手机连接同样如此；取消提示会使启动失败。
+
 一个运行环境为 `{id, kind, name, detail?, project?, running, starting?, vfox?, failure?}`，例如 `{"id": "wsl:Ubuntu", "kind": "wsl", "name": "Ubuntu", "running": true, "vfox": {…}}`：`kind` 为 `local`、`wsl`、`container` 或 `ssh`；电脑本身的 `name` 为空，客户端称之为*这台电脑*；`detail` 是容器的镜像（前面带运行它的 Docker 所在发行版），或 SSH 主机带端口的目标；`project` 是其项目文件夹；SSH 主机的 `running` 表示已连接，`starting` 表示正在连接；`vfox` 与[总览](#总览)中的相同，在有请求问过该环境的 vfox 后才出现。
 
 `failure`（`{reason, command?, message?}`）说明电脑为何无法访问某个 SSH 主机：未连接时是最近一次连接失败的原因，连接后是此后无法检查 vfox 的原因。`reason` 是一种 [SSH 失败类型](environments.md#连接)（`authentication`、`unknownHostKey`、`changedHostKey`、`unreachable`、`unsupported`、`noClient` 或 `failed`；客户端把不认识的值当作 `failed`），`command` 在电脑的终端里连接该主机，`message` 是 ssh 或主机的原话。SSH 主机启动失败时返回的 `error` 用英文说明同样的内容，供不认识 `failure` 的客户端使用。

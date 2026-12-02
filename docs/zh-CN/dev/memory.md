@@ -203,14 +203,18 @@ Pull Request 评论还跟踪桌面表格没有的两处：轻量模式与手机�
   用全新家目录、假 vfox，以及允许其他设备并开启轻量模式的设置。端到端构建把配对链接写进
   `VFOX_PLUS_E2E_LINK` 指定的文件，并在 `SIGUSR1` 时关闭窗口，release 构建没有这些代码。链接写好五秒后，窗口已加载完
   启动时要加载的东西，工具才关闭它，然后在两个静置点打印进程树的 RSS、PSS 与私有内存：`lightweight-idle` 窗口已关、无浏览器，
-  `lightweight-loaded` 配对浏览器走完首次清单（SSE）。只有私有内存参与判定（见[Pull Request 中的内存](#pull-request-中的内存)）。
+  `lightweight-loaded` 配对浏览器走完首次清单（SSE）。记录数字后，工具还会写 Go heap profile
+  （构件 `memory-lightweight-heap-profile`，文件 `loaded.pprof`），以及应用进程在两个测量点的映射明细（`idle.smaps`、`loaded.smaps`），供诊断用；它们不参与报告，保留七天。
+  可用 `go tool pprof -top loaded.pprof` 查看存活的 Go 分配；`smaps` 文件可查 GTK/C 原生分配和文件映射。
+  只有私有内存参与判定（见[Pull Request 中的内存](#pull-request-中的内存)）。
   加 `--tray` 则改为测量托盘图标的开销（见[托盘图标](#托盘图标)）。
 - **手机端应用。**`phone.yml` 的 `emulator` 任务把 APK 装到模拟器
   （API 36，x86_64），冷启动五次，每次启动后静置，再读 `dumpsys meminfo`：
   `memory (apk-cold)` 是五次的中位数，单位 MB（见[手机端应用](#手机端应用)）。模拟器启动波动大于 GitHub runner，超过 5 MB 且 10%
   才算变化。
 
-CI 中 `mygo.yml` 的 `measure-remote` 任务上传 `memory-lightweight` 与 `memory-lightweight-private`，
+CI 中 `mygo.yml` 的 `measure-remote` 任务上传 `memory-lightweight`、`memory-lightweight-private` 与诊断用的
+`memory-lightweight-heap-profile`，
 `phone.yml` 的 `emulator` 任务上传 `memory-android`，`memory.yml`
 在任一工作流结束时报告，手机端仍在跑时与其余一样等待。章节渲染在桌面表格
 下方，Pull Request 数字与 `main` 并列。
@@ -300,7 +304,7 @@ vfxtool measure-apk --apk APK --output DIR --screenshot DIR/first.png \
 - 实现的工作流（[`mygo.yml`](../../../.github/workflows/mygo.yml)）
   跑 `vfxtool measure`（[如何测量](#如何测量)），把打印的行作为构件 `memory-mygo` 上传。
   `vfxtool measure` 也把它们写入 `VFOX_PLUS_MEASURE_OUTPUT` 指定文件。同一工作流的
-  `measure-remote` 任务上传 `memory-lightweight` 与 `memory-lightweight-private`，
+  `measure-remote` 任务上传 `memory-lightweight`、`memory-lightweight-private` 与 `memory-lightweight-heap-profile`，
   [`phone.yml`](../../../.github/workflows/phone.yml) 的 `emulator` 任务上传
   `memory-android`；评论把它们渲染为表格下方的[桌面之外](#桌面之外)章节。
 - [`memory.yml`](../../../.github/workflows/memory.yml) 在 `mygo` 或 `phone` 工作流结束时启动，跑
@@ -319,7 +323,7 @@ vfxtool measure-apk --apk APK --output DIR --screenshot DIR/first.png \
 - 桌面表格：超过 5 MB 且超过 `main` 上数字 5% 的差异才算变化并加粗。比较相同代码的运行，Home 与 Versions PSS 相差
   从未超过 1 MB（Home 最低值的 2.4%；Versions 列表 0 MB）。
 - 轻量模式：只判定私有内存，超过 2 MB 与 `main` 上数字 5% 中较大者才算变化。常驻内存与 PSS 只显示差值，不加粗。
-  2 MB 是开发容器上的初步估计（等待之前，同一份构建的私有内存只差约 1 MB），CI 上还没有多次运行的数据。
+  2 MB 是开发容器上的初步估计（等待稳定后，同一份构建的私有内存只差约 1 MB）。同一提交在 CI 最近两次运行中，`main` 的私有内存最多相差 0.11 MB，PR 最多相差 0.04 MB；样本仍小，暂保留较保守的 2 MB 容差。
 - 手机端应用：那一行是五次冷启动的中位数，差异超过 5 MB 与 `main` 上数字 10% 中较大者才算变化。在代码改动不大的分支上，九次每次一次启动的运行里，首屏 PSS 在 29 到 49 MB 之间（见[上表](#首屏与它取代的客户端相比)）；每次运行五次启动的读数在构件 `phone-e2e-android` 里。
 
 进程数不同也算变化。样本小：若提交明显带不动报告的变化，重新测量相同代码的波动，并调整 `vfxtool memory-report`

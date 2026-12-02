@@ -26,6 +26,7 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	core "github.com/version-fox/vfox-plus/mygo/core"
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
@@ -36,8 +37,8 @@ type SSHFailure string
 
 // The failures of SSH hosts, which the interfaces say what to do about.
 const (
-	// SSHAuthentication: the host refused to sign the user in, with the keys of
-	// the configuration and the agent of ssh. vfox-plus never asks for a password.
+	// SSHAuthentication: the host refused the configured keys, agent or answers
+	// to a password or keyboard-interactive prompt.
 	SSHAuthentication SSHFailure = "authentication"
 	// SSHUnknownHostKey: the key of the host is not known yet, which the user
 	// verifies by connecting once in a terminal.
@@ -62,8 +63,8 @@ type SSHError struct {
 	// Host is the destination of the host, with its port (see Info.Detail).
 	Host string
 	// Command connects to the host in a terminal of the machine of the
-	// application, where ssh asks what vfox-plus never does, such as whether to
-	// trust the key of the host.
+	// application, for a person to retry or inspect a failure. The application
+	// never asks whether to trust an unknown host key.
 	Command string
 	// Message is what ssh, or the host, said.
 	Message string
@@ -76,7 +77,7 @@ func (e *SSHError) Error() string {
 	var text string
 	switch e.Failure {
 	case SSHAuthentication:
-		text = "SSH could not sign in to " + e.Host + ". Set up an SSH key or agent (vfox+ never asks for a password), and try it with: " + e.Command
+		text = "SSH could not sign in to " + e.Host + ". Check the password or verification response, or set up an SSH key or agent, and try it with: " + e.Command
 	case SSHUnknownHostKey:
 		text = "The SSH host key of " + e.Host + " is not known yet. Connect once in a terminal to verify it: " + e.Command
 	case SSHChangedHostKey:
@@ -104,11 +105,16 @@ func (e *SSHError) Unwrap() error { return &UnreachableError{Message: e.Error()}
 // some of more than 10 connections that have not signed in yet (MaxStartups).
 const sshSlots = 8
 
+// sshConnectTimeout leaves time for a person to answer a password or
+// keyboard-interactive prompt, while still bounding a host that does not answer.
+const sshConnectTimeout = 2 * time.Minute
+
 // sshHost is an SSH host that the user added.
 type sshHost struct {
 	spec    settings.SSHHost
 	host    Host
 	program string
+	askpass string
 	// slots are those of the transport of every connection to the host.
 	slots chan struct{}
 	// connected is set once the user connected to the host, until the
@@ -119,7 +125,8 @@ type sshHost struct {
 // NewSSHHost is the environment of an SSH host of spec, which host reaches with
 // its ssh. Nothing connects to it before Start, which the user asks for.
 func NewSSHHost(host Host, spec settings.SSHHost) Environment {
-	return &sshHost{spec: spec, host: host, program: sshProgram(host), slots: make(chan struct{}, sshSlots)}
+	askpass, _ := os.Executable()
+	return &sshHost{spec: spec, host: host, program: sshProgram(host), askpass: askpass, slots: make(chan struct{}, sshSlots)}
 }
 
 // sshProgram is the OpenSSH client of the machine of host: on Windows, that of
@@ -168,7 +175,7 @@ func (h *sshHost) Start(ctx context.Context) error {
 	if h.forgotten.Load() {
 		return ErrForgotten
 	}
-	ctx, cancel := context.WithTimeout(ctx, connectTimeout)
+	ctx, cancel := context.WithTimeout(ctx, sshConnectTimeout)
 	defer cancel()
 	if _, _, err := h.reach(ctx); err != nil {
 		return err
@@ -186,7 +193,7 @@ func (h *sshHost) Connect(ctx context.Context) (*Connection, error) {
 	case !h.connected.Load():
 		return nil, ErrNotRunning
 	}
-	ctx, cancel := context.WithTimeout(ctx, connectTimeout)
+	ctx, cancel := context.WithTimeout(ctx, sshConnectTimeout)
 	defer cancel()
 	runner, found, err := h.reach(ctx)
 	if err != nil {
@@ -228,32 +235,39 @@ func (h *sshHost) runner() *remoteRunner {
 
 func (h *sshHost) transport() transport {
 	return transport{
-		runner: h.host.Runner, environment: h.environment(), directory: hostDirectory(h.host.OS, h.host.Environment),
+		runner:      sshAuthRunner{base: h.host.Runner, program: h.program, askpass: h.askpass, host: h.spec.Name, prompts: h.host.SSHAuth},
+		environment: h.environment(), directory: hostDirectory(h.host.OS, h.host.Environment),
 		program: h.program, compose: h.compose, framed: true, failure: h.failure, slots: h.slots, before: h.allowed,
 	}
 }
 
-// environment is that of ssh: that of the application, without a program that
-// would ask for a password in a window.
+// environment is that of ssh: that of the application, without an external
+// askpass program. The per-process helper overrides Require when it is set.
 func (h *sshHost) environment() map[string]string {
 	environment := maps.Clone(h.host.Environment)
 	if environment == nil {
 		environment = map[string]string{}
 	}
-	delete(environment, "SSH_ASKPASS")
+	for _, name := range []string{"SSH_ASKPASS", "SSH_ASKPASS_REQUIRE", sshAskpassModeEnv, sshAskpassInfoFileEnv} {
+		for key := range environment {
+			if strings.EqualFold(key, name) {
+				delete(environment, key)
+			}
+		}
+	}
 	environment["SSH_ASKPASS_REQUIRE"] = "never"
 	return environment
 }
 
-// options are the arguments of ssh before the command: nothing asks the user
-// anything, a host whose key is not known or changed is refused, and what the
-// configuration of ssh would do besides running the command, such as forwarding
-// ports or running a command of its own, is off. The destination follows `--`,
-// so that ssh never takes it for an option.
+// options are the arguments of ssh before the command: authentication prompts
+// use the application's askpass helper; a host whose key is not known or changed
+// is refused, and what the configuration of ssh would do besides running the
+// command, such as forwarding ports or running a command of its own, is off. The
+// destination follows `--`, so that ssh never takes it for an option.
 func (h *sshHost) options() []string {
 	options := []string{
 		"-T", "-x", "-a",
-		"-o", "BatchMode=yes",
+		"-o", "BatchMode=no",
 		"-o", "ConnectTimeout=10",
 		"-o", "ServerAliveInterval=15",
 		"-o", "ServerAliveCountMax=3",
@@ -439,7 +453,7 @@ func (h *sshHost) explain(ctx context.Context, err error) error {
 	case errors.As(err, &unknown):
 		return h.failed(SSHUnsupported, unknown.Error())
 	case errors.Is(err, context.DeadlineExceeded):
-		return h.failed(SSHUnreachable, "ssh did not answer within "+connectTimeout.String()+".")
+		return h.failed(SSHUnreachable, "ssh did not answer within "+sshConnectTimeout.String()+".")
 	}
 	return err
 }

@@ -15,6 +15,7 @@
 package ui
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -328,7 +329,7 @@ func TestEachFailureOfSSHSaysWhatToDo(t *testing.T) {
 		text    string
 		command bool
 	}{
-		env.SSHAuthentication: {"Sign-in failed", "The host refused to sign you in. Set up an SSH key or agent, and try it in a terminal:", true},
+		env.SSHAuthentication: {"Sign-in failed", "The host refused the sign-in. Check the password or verification response, or configure an SSH key or agent, then retry:", true},
 		env.SSHChangedHostKey: {"Host key changed", "Its host key changed: someone may be in the way, or it was reinstalled. Check it in a terminal:", true},
 		env.SSHUnsupported:    {"Unsupported system", "vfox+ manages Linux and macOS over SSH, not Windows or other systems.", false},
 		env.SSHNoClient:       {"ssh not found", "Install the OpenSSH client on this computer, then try again.", false},
@@ -346,6 +347,38 @@ func TestEachFailureOfSSHSaysWhatToDo(t *testing.T) {
 		if text, health := ta.app.environmentState(ta.app.environmentInfo(ta.app.model()), ta.app.model()); text != want.short || health != kit.HealthError {
 			t.Errorf("%s: %q %v", failure, text, health)
 		}
+	}
+}
+
+func TestSSHAuthenticationDialogMasksAndDoesNotSaveTheAnswer(t *testing.T) {
+	ta := sshApp(t, windowWidth, windowHeight, testBuild)
+	response := ""
+	answer := ""
+	submitted := false
+	ta.app.env.ShowDialog("ssh-auth-test", func(k kit.Ctx, closeDialog func()) kit.DialogSpec {
+		spec := ta.app.sshAuthDialog(k, testBuild.Name, "Verification code:", &response, func(value string) {
+			answer, submitted = value, true
+		}, closeDialog)
+		spec.OnClose = func() {
+			if !submitted {
+				answer = "cancelled"
+			}
+		}
+		return spec
+	})
+	ta.frame()
+	ta.mustText("Verification code:")
+	ta.fill(ta.field("Password or verification code"), "123456", false)
+	field := ta.field("Password or verification code")
+	if field.Value() == "123456" || field.Text == "123456" || ta.text("123456") {
+		t.Fatal("the response is masked from the field registry and screen text")
+	}
+	ta.button("Continue")
+	if answer != "123456" || !submitted {
+		t.Fatalf("submitted %t, answer %q", submitted, answer)
+	}
+	if strings.Contains(fmt.Sprint(ta.app.workspace.Settings.Settings()), "123456") {
+		t.Fatal("the response is not kept in settings")
 	}
 }
 

@@ -126,8 +126,8 @@ func init() {
 			"尚未连接 {name}",
 		},
 		"envNotConnectedBody": {
-			"The computer connects only when you ask, with its SSH keys or agent.",
-			"只有你要求时，电脑才会用它的 SSH 密钥或代理连接。",
+			"The computer connects only when you ask, with its SSH configuration, keys and agent. It asks for a password or verification code there when needed.",
+			"只有你要求时，电脑才会用它的 SSH 配置、密钥和代理连接；需要时会在电脑上询问密码或验证码。",
 		},
 		"sshShortAuthentication": {
 			"Sign-in failed",
@@ -162,8 +162,8 @@ func init() {
 			"无法连接 {name}",
 		},
 		"sshFailureAuthentication": {
-			"The host refused to sign in. Set up an SSH key or agent on the computer, and try it in a terminal there:",
-			"主机拒绝了登录。请在电脑上配置 SSH 密钥或代理，并在电脑的终端中试一试：",
+			"The host refused the sign-in. Check the password or verification code entered on the computer, or configure an SSH key or agent there, then retry:",
+			"主机拒绝了登录。请检查在电脑上输入的密码或验证码，或在电脑上配置 SSH 密钥/代理后重试：",
 		},
 		"sshFailureUnknownHostKey": {
 			"Its host key is not known yet. Connect once in a terminal on the computer to check and accept it:",

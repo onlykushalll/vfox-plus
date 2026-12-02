@@ -58,6 +58,8 @@ type TextFieldSpec struct {
 	MaxLines int
 	// Monospace draws the text in the monospaced font.
 	Monospace bool
+	// Password masks the text in the field and the test/accessibility registry.
+	Password bool
 	// Dense makes the field lower.
 	Dense bool
 	// Disabled makes the field inert.
@@ -179,8 +181,8 @@ func TextField(c Ctx, f TextFieldSpec) ui.Element {
 		padding = []float32{16, 16}
 	}
 	node := c.Env.Reg.Add(Node{
-		Role: RoleTextField, Name: firstNonEmpty(f.Label, f.Hint), Enabled: !f.Disabled, Text: *buf,
-		Value: func() string { return *buf },
+		Role: RoleTextField, Name: firstNonEmpty(f.Label, f.Hint), Enabled: !f.Disabled, Text: fieldText(f.Password, *buf),
+		Value: func() string { return fieldText(f.Password, *buf) },
 		Click: func() {},
 		Fill: func(text string, submit bool) {
 			*buf = text
@@ -234,11 +236,14 @@ func TextField(c Ctx, f TextFieldSpec) ui.Element {
 				}
 				input.MinWidth(0).Label(firstNonEmpty(f.Label, f.Hint))
 				keyboardTraits(input).Keyboard(f.Keyboard)
+				if f.Password {
+					input.Password()
+				}
 				input.Draw(func(_ *ui.Painter, r ui.Rect) { st.width = r.W })
 				if c.Env.Reg.CollectText {
 					// The line of text is what the label must stay clear of, and the census asks where it is. A field that is empty
 					// has no text for the label to be drawn over, and the hint is the text that the line shows in its place.
-					shown := *buf
+					shown := fieldText(f.Password, *buf)
 					if shown == "" && f.Hint != "" && (!hasLabel || focused) {
 						shown = f.Hint
 					}
@@ -309,6 +314,15 @@ func TextField(c Ctx, f TextFieldSpec) ui.Element {
 			Label(c, note, Type(BodySmall), noteColor).Margin(0, 16, 0, 16)
 		}
 	})
+}
+
+// fieldText is what the registry exposes for a field: a password's value must
+// never appear in tests, screenshots or the accessibility text collected there.
+func fieldText(password bool, text string) string {
+	if password && text != "" {
+		return "••••"
+	}
+	return text
 }
 
 // keyboardTraits tells the on-screen keyboards of phones not to capitalize what a field holds, nor to correct it, and returns the

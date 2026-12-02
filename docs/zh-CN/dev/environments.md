@@ -104,13 +104,13 @@ flowchart LR
 应用运行电脑上的 OpenSSH 客户端（Windows 上装有 `%SystemRoot%\System32\OpenSSH\ssh.exe` 时用它，否则用 `PATH` 中的 `ssh.exe`），每条命令单独建立连接（配置里共享连接的 `ControlMaster` 照常生效）：
 
 ```text
-ssh -T -x -a -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15
+ssh -T -x -a -o BatchMode=no -o ConnectTimeout=10 -o ServerAliveInterval=15
     -o ServerAliveCountMax=3 -o StrictHostKeyChecking=yes -o LogLevel=INFO
     -o RemoteCommand=none -o ClearAllForwardings=yes -o PermitLocalCommand=no
     [-p <端口>] [-i <文件> -o IdentitiesOnly=yes] -- <目标> <命令>
 ```
 
-- 从不提问：`BatchMode=yes`、`SSH_ASKPASS_REQUIRE=never` 且不设 `SSH_ASKPASS`，因此要么用配置或代理中的密钥登录，要么失败。
+- 登录沿用 OpenSSH 的密钥、代理和配置。`BatchMode=no` 与 `SSH_ASKPASS_REQUIRE=force` 让每个 SSH 进程的临时 askpass helper 可以回答密码、密钥口令和键盘交互式挑战（包括一次性验证码）。helper 通过仅监听 loopback、带短时随机 token 的连接访问应用；回答仅暂存于内存，不进入设置、日志、命令参数或环境变量。桌面应用会显示遮蔽输入的原生提示，即使连接由网页或手机发起；远程请求会等待回答。关闭提示即取消登录。SSH 连接最多等待两分钟，包含用户输入时间。
 - 从不信任不认识的主机：主机密钥未知或已变更时拒绝连接，并告诉用户先在终端里连接一次（ssh 会在那里询问），同时给出命令。应用从不关闭主机密钥检查。
 - 目标不会被当作选项，也无法借它执行任何东西：只含字母、数字以及用户名和主机名里的符号，不以 `-` 开头，且放在 `--` 之后。端口范围是 1–65535；身份文件不含 ssh 会替换的 `%` 或 `${`。
 - ssh 配置里除了运行命令之外的行为（端口转发、它自己的命令、终端）被关闭；其余配置（如 `ProxyJump`）照常生效。
@@ -122,7 +122,7 @@ ssh -T -x -a -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15
 
 | 失败类型 | 何时 | 告诉用户 |
 | --- | --- | --- |
-| `authentication` | 主机拒绝登录 | 配置密钥或代理 |
+| `authentication` | 主机拒绝密码、二次验证或密钥 | 检查回答，或配置密钥/代理 |
 | `unknownHostKey` | 主机密钥尚未知 | 在终端里连接一次，核对并接受它 |
 | `changedHostKey` | 密钥已变更或被吊销 | 核实它：可能有人在中间截获 |
 | `unreachable` | 无法建立连接，或连接中断 | 检查地址、网络和 SSH 服务器 |
@@ -134,7 +134,7 @@ Windows 服务器用 `cmd` 或 PowerShell 运行命令，它们没有 `sh`；在
 
 ## 查看内部
 
-`Environment.Connect` 查看运行中的环境，不做改动，最长 30 秒：
+`Environment.Connect` 查看运行中的环境，不做改动：电脑、WSL 与容器最长 30 秒；SSH 最长两分钟，以便用户回答认证提示：
 
 1. 一段脚本打印系统和机器类型（`uname`）、用户在密码数据库中的条目，以及进程的环境变量（`/proc/self/environ`；没有它时，如 macOS，取 `awk` 看到的变量）。系统须为 Linux、macOS 或 FreeBSD，经 SSH 时须为 Linux 或 macOS。环境变量里缺少 `HOME` 和 `SHELL` 时取自密码数据库。
 2. 按[在电脑上查找 vfox](architecture.md#查找-vfox) 的位置查找 vfox，使用该环境的 `PATH`。用户也可以为每个环境单独指定 vfox 路径。
@@ -190,6 +190,6 @@ SSH 主机不推荐项目文件夹，它的 shell 以登录 shell 启动。
 
 - Docker（Linux 上）：`VFOX_PLUS_TEST_DOCKER_VFOX=<Linux 版 vfox 1.1.0> go test -run TestDevelopmentContainersOfDocker -v ./core/env/`。为 `VFOX_PLUS_TEST_DOCKER_IMAGES` 中的每个镜像创建一个带 `dev.vfox.vfox-plus.test` 标签的容器，测试后删除。
 - WSL（Windows 上）：`VFOX_PLUS_TEST_WSL_DISTRIBUTION=<名称> go test -run TestDistributionsOfWSL -v ./core/env/`，需要一个专为测试准备、在 `/usr/local/bin/vfox` 装有 vfox 的发行版，测试会终止它。
-- 本机的 OpenSSH 服务器（Linux 上）：`VFOX_PLUS_TEST_SSH_HOSTS=<user@127.0.0.1,…> VFOX_PLUS_TEST_SSH_PORT=<端口> VFOX_PLUS_TEST_SSH_KEY=<密钥> VFOX_PLUS_TEST_SSH_KNOWN_HOSTS=<文件> go test -run TestSSHHosts -v ./core/env/`，需要专为测试准备、`PATH` 上有 vfox 的主机；测试只读取它自己写的 ssh 配置，还会检查能否区分未知和已变更的主机密钥、被拒绝的密钥和关闭的端口。
+- 本机的 OpenSSH 服务器（Linux 上）：`VFOX_PLUS_TEST_SSH_HOSTS=<user@127.0.0.1,…> VFOX_PLUS_TEST_SSH_PORT=<端口> VFOX_PLUS_TEST_SSH_KEY=<密钥> VFOX_PLUS_TEST_SSH_KNOWN_HOSTS=<文件> go test -run TestSSHHosts -v ./core/env/`，需要专为测试准备、`PATH` 上有 vfox 的主机；可选的 `VFOX_PLUS_TEST_SSH_PASSWORD_HOST` 与 `VFOX_PLUS_TEST_SSH_MFA_HOST` 再测试仅密码登录和“公钥+密码”。`VFOX_PLUS_TEST_SSH_PASSWORD` 是测试密码。测试只读取它自己写的 ssh 配置，还会区分未知/已变更主机密钥、认证失败和关闭的端口。
 
-CI 三项都运行（[`mygo.yml`](../../../.github/workflows/mygo.yml)）：Linux 上用 Alpine 和 Debian 容器；Windows Server 2025 上用 Alpine 根文件系统导入的发行版，WSL 测试还会在已安装的 [MSIX 包](packaging-windows.md)上下文中再跑一遍，与应用在 Windows 上的运行方式一样；在 Linux 上还启动一个只监听 localhost 的 SSH 服务器，分别为以 Bash、fish 和 tcsh 为登录 shell 的用户，它们的启动文件在每条命令前打印内容。
+CI 三项都运行（[`mygo.yml`](../../../.github/workflows/mygo.yml)）：Linux 上用 Alpine 和 Debian 容器；Windows Server 2025 上用 Alpine 根文件系统导入的发行版，WSL 测试还会在已安装的 [MSIX 包](packaging-windows.md)上下文中再跑一遍，与应用在 Windows 上的运行方式一样；在 Linux 上还启动一个只监听 localhost 的 SSH 服务器，分别为以 Bash、fish 和 tcsh 为登录 shell的用户（它们的启动文件在每条命令前打印内容），以及只用密码登录、需要公钥和密码两步认证的用户。

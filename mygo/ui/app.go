@@ -34,6 +34,7 @@ import (
 	mui "github.com/egoist/mygo/ui"
 
 	"github.com/version-fox/vfox-plus/mygo/assets"
+	"github.com/version-fox/vfox-plus/mygo/core/env"
 	"github.com/version-fox/vfox-plus/mygo/core/i18n"
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
 	"github.com/version-fox/vfox-plus/mygo/state"
@@ -51,6 +52,8 @@ const Version = "0.1.0"
 type Options struct {
 	// Workspace is the state of the application.
 	Workspace *state.Workspace
+	// SSHAuth answers authentication prompts made by the SSH hosts of the workspace.
+	SSHAuth *env.SSHAuthPrompts
 	// Environment is the environment variables of the process.
 	Environment map[string]string
 	// Web is the server for other devices, which the settings switch on and off.
@@ -123,6 +126,9 @@ type App struct {
 
 	mu      sync.Mutex
 	pending []func()
+	// sshAuthMu presents one native authentication dialog at a time.
+	sshAuthMu sync.Mutex
+	sshAuthID atomic.Uint64
 	// trim is the timer that pages the files out once the window has stayed closed.
 	trim *time.Timer
 	// rest is the timer that frees the memory of the frames once none has been built for a while.
@@ -167,6 +173,9 @@ func New(options Options) (*App, error) {
 		workspace: options.Workspace, web: options.Web, environment: options.Environment,
 		locales: i18n.SystemLocales(options.Environment), english: english,
 		watched: make(map[*state.VfoxTask]func()),
+	}
+	if options.SSHAuth != nil {
+		options.SSHAuth.SetPrompt(a.sshAuthPrompt)
 	}
 	a.desktop = desktop{
 		openURL: openURL, copy: copyText, choose: a.chooseFile,

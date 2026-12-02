@@ -41,8 +41,12 @@ environments. Windows machines are not supported.
 - The **destination** is a name of your `~/.ssh/config` (offered as you type), a host
   or `user@host`; the name, the port and the identity file are optional.
 - vfox-plus signs in with the OpenSSH client of your computer, and its keys, agent
-  and configuration. It never asks for a password: set up a key or an agent, and
-  check that `ssh <destination>` signs in without asking.
+  and configuration. When OpenSSH needs a password, key passphrase or
+  keyboard-interactive answer such as a verification code, the desktop shows a
+  masked prompt for it. This also happens when you connect from the web interface
+  or phone app; if the window was closed in lightweight mode, vfox+ opens it to
+  show the prompt. The answer is used only for that sign-in; vfox+ never saves it
+  or sends it to the browser or phone.
 - It trusts only the host keys that you accepted: connect once to a new host in a
   terminal, and compare the fingerprint that ssh shows with the host's.
 - Nothing connects until you press **Connect**, and a host stays connected until you

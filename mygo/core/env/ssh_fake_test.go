@@ -48,6 +48,9 @@ const (
 )
 
 func TestMain(m *testing.M) {
+	if SSHAskpassMode() {
+		syscall.Exit(RunSSHAskpass())
+	}
 	if os.Getenv(fakeSSHVariable) != "" {
 		// Not os.Exit, which has a binary of a run that measures coverage say, on the
 		// standard error that the tests read, that it has nowhere to write it.
@@ -65,6 +68,10 @@ func (r fakeSSHRunner) rewrite(executable string, options core.ProcessOptions) (
 	}
 	environment := maps.Clone(options.Environment)
 	environment[fakeSSHVariable], environment[fakeSSHShell], environment[fakeSSHLog] = "1", r.shell, r.log
+	// The application executable stands in for ssh here. It must not mistake
+	// that process for the askpass child; fakeSSHAskpass sets the marker on its
+	// own child environment below.
+	delete(environment, sshAskpassModeEnv)
 	// A stand-in that the race detector watches ends at once.
 	environment["GORACE"] = "atexit_sleep_ms=0"
 	options.Environment = environment
@@ -136,6 +143,15 @@ func fakeSSH(args []string) int {
 		return fail(255, "ssh: connect to host unreachable.test port 22: Connection refused")
 	case "silent.test":
 		return 255
+	case "mfa.test":
+		for _, challenge := range []struct{ prompt, answer string }{
+			{"Password:", "test-password"}, {"Verification code:", "123456"},
+		} {
+			answer, err := fakeSSHAskpass(challenge.prompt)
+			if err != nil || answer != challenge.answer {
+				return fail(255, "Permission denied (keyboard-interactive).")
+			}
+		}
 	case "windows.test":
 		if line == "cmd /c ver" {
 			fmt.Print("\r\nMicrosoft Windows [Version 10.0.26100.1]\r\n")
@@ -159,7 +175,10 @@ func fakeSSH(args []string) int {
 		}
 	}
 	child := exec.Command(words[0], words[1:]...) //nolint:gosec // The commands of the tests.
-	child.Env = slices.DeleteFunc(os.Environ(), func(entry string) bool { return strings.HasPrefix(entry, "VFOX_PLUS_FAKE_SSH") })
+	child.Env = slices.DeleteFunc(os.Environ(), func(entry string) bool {
+		return strings.HasPrefix(entry, "VFOX_PLUS_FAKE_SSH") || strings.HasPrefix(entry, "SSH_ASKPASS") ||
+			strings.HasPrefix(entry, sshAskpassModeEnv) || strings.HasPrefix(entry, sshAskpassInfoFileEnv)
+	})
 	if home := os.Getenv("HOME"); home != "" {
 		child.Dir = home
 	}
@@ -181,6 +200,14 @@ func fakeSSH(args []string) int {
 		return exit.ExitCode()
 	}
 	return fail(127, err.Error())
+}
+
+func fakeSSHAskpass(prompt string) (string, error) {
+	command := exec.Command(os.Getenv("SSH_ASKPASS"), prompt) //nolint:gosec // The helper is the executable configured for this test.
+	command.Env = slices.DeleteFunc(os.Environ(), func(entry string) bool { return strings.HasPrefix(entry, fakeSSHVariable) })
+	command.Env = append(command.Env, sshAskpassModeEnv+"=1")
+	answer, err := command.Output()
+	return strings.TrimSuffix(string(answer), "\n"), err
 }
 
 // strictShell splits command as every login shell does: sh, bash, zsh, fish and

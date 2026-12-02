@@ -29,6 +29,7 @@ import (
 	"github.com/egoist/mygo"
 
 	"github.com/version-fox/vfox-plus/mygo/core"
+	"github.com/version-fox/vfox-plus/mygo/core/env"
 	"github.com/version-fox/vfox-plus/mygo/core/profile"
 	"github.com/version-fox/vfox-plus/mygo/core/profile/builtin"
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
@@ -56,6 +57,9 @@ func limitProcessors() {
 }
 
 func main() {
+	if env.SSHAskpassMode() {
+		os.Exit(env.RunSSHAskpass())
+	}
 	limitProcessors()
 	environment := make(map[string]string)
 	for _, entry := range os.Environ() {
@@ -67,6 +71,7 @@ func main() {
 	settingsPath := settings.SettingsPath(environment, home)
 	settingsDir := filepath.Dir(settingsPath)
 	taskLogDir, _ := core.UserCacheSubdir("vfox-plus", "tasks")
+	sshAuth := env.NewSSHAuthPrompts()
 	workspace := state.NewWorkspace(state.WorkspaceOptions{
 		Runner:        core.OsProcessRunner{},
 		SettingsStore: settings.JSONFileSettingsStore{Path: settingsPath},
@@ -77,7 +82,7 @@ func main() {
 		ProfilesDir:   profile.ProfilesDir(settingsPath),
 		Catalog:       onlineProfiles(),
 		Discover:      discoverEnvironments(environment),
-		SSH:           sshHosts(environment),
+		SSH:           sshHosts(environment, sshAuth),
 		FindCommands:  findCommands(environment),
 		FindInstalls:  findInstalls(environment),
 		VfoxReleases:  vfoxReleases(environment),
@@ -88,7 +93,7 @@ func main() {
 	// it starts, so that it starts as they say.
 	workspace.Settings.Load()
 	web := pair.NewHost(workspace, pair.HostOptions{SettingsDir: settingsDir, Quit: mygo.App.Quit})
-	application, err := ui.New(ui.Options{Workspace: workspace, Environment: environment, Web: web})
+	application, err := ui.New(ui.Options{Workspace: workspace, Environment: environment, Web: web, SSHAuth: sshAuth})
 	if err != nil {
 		log.Fatal(err)
 	}

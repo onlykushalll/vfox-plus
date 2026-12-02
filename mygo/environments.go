@@ -35,7 +35,11 @@ func discoverEnvironments(environment map[string]string) func(context.Context) (
 
 // sshHosts makes the environments of the SSH hosts that the user added, which the
 // ssh of this machine reaches once the user connects to them.
-func sshHosts(environment map[string]string) func(settings.SSHHost) env.Environment {
-	host := env.Host{Runner: core.OsProcessRunner{}, Environment: environment, OS: runtime.GOOS}
+func sshHosts(environment map[string]string, auth ...*env.SSHAuthPrompts) func(settings.SSHHost) env.Environment {
+	var prompts *env.SSHAuthPrompts
+	if len(auth) > 0 {
+		prompts = auth[0]
+	}
+	host := env.Host{Runner: core.OsProcessRunner{}, Environment: environment, OS: runtime.GOOS, SSHAuth: prompts}
 	return func(spec settings.SSHHost) env.Environment { return env.NewSSHHost(host, spec) }
 }

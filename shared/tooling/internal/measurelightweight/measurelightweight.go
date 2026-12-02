@@ -21,6 +21,9 @@
 // with a paired browser (lightweight-loaded).
 //
 // With --tray it measures instead what the icon in the tray costs (see tray.go).
+// When VFOX_PLUS_E2E_HEAP_PROFILE names a file, it asks the e2e build for a Go
+// heap profile after both measurements, so capturing it cannot change their
+// readings.
 //
 // It needs the end-to-end build of the application, which closes its window on
 // SIGUSR1 and writes a pairing link to the file that VFOX_PLUS_E2E_LINK names, and a
@@ -61,6 +64,8 @@ func sessionCookieValue(header string) (string, bool) {
 // settings are the settings of the measured application: other devices may connect, and
 // the lightweight mode keeps the application running when its window is closed.
 const settings = `{"webRemote":true,"lightweight":true}`
+
+const heapProfileEnvironment = "VFOX_PLUS_E2E_HEAP_PROFILE"
 
 // Run implements `measure-lightweight [--output FILE] [--settle SECONDS] [--fixtures-root DIR] [--fake-vfox FILE] <application command...>`.
 // The application command usually is the end-to-end build of the application.
@@ -110,6 +115,17 @@ func Run(args []string) error {
 	}
 	if *trayFlag {
 		return measureTray(rest, fixturesDir, *fakeVfoxFlag, settle)
+	}
+	heapProfile := os.Getenv(heapProfileEnvironment)
+	if heapProfile != "" {
+		if heapProfileSignal == nil {
+			return errors.New("heap profiles are not supported on this system")
+		}
+		if err := os.MkdirAll(filepath.Dir(heapProfile), 0o700); err != nil {
+			return err
+		}
+		_ = os.Remove(heapProfile)
+		_ = os.Remove(heapProfile + ".tmp")
 	}
 	homeDir, err := os.MkdirTemp("", "vfox-plus-measure-lightweight-")
 	if err != nil {
@@ -180,6 +196,11 @@ func Run(args []string) error {
 		stop()
 		return err
 	}
+	if heapProfile != "" {
+		if err := captureSmaps(command.Process.Pid, filepath.Join(filepath.Dir(heapProfile), "idle.smaps")); err != nil {
+			fmt.Fprintf(os.Stderr, "cannot collect idle smaps: %v\n", err)
+		}
+	}
 	events, err := pairAndLoad(pairingURL)
 	if err != nil {
 		stop()
@@ -187,12 +208,57 @@ func Run(args []string) error {
 	}
 	defer func() { _ = events.Close() }()
 	loaded, loadedPrivate, err := report("lightweight-loaded")
+	if err != nil {
+		_ = events.Close()
+		stop()
+		return err
+	}
+	if err := record(loaded, loadedPrivate); err != nil {
+		stop()
+		return err
+	}
+	if heapProfile != "" {
+		if err := captureSmaps(command.Process.Pid, filepath.Join(filepath.Dir(heapProfile), "loaded.smaps")); err != nil {
+			fmt.Fprintf(os.Stderr, "cannot collect loaded smaps: %v\n", err)
+		}
+		if err := captureHeapProfile(command, heapProfile); err != nil {
+			fmt.Fprintf(os.Stderr, "cannot collect the optional Go heap profile: %v\n", err)
+		}
+	}
 	_ = events.Close()
 	stop()
+	return nil
+}
+
+// captureSmaps copies the mapping-level memory accounting of the measured app,
+// after its summary has been recorded, to help distinguish Go heap from native
+// allocations and file-backed pages.
+func captureSmaps(pid int, path string) error {
+	content, err := os.ReadFile(fmt.Sprintf("/proc/%d/smaps", pid))
 	if err != nil {
 		return err
 	}
-	return record(loaded, loadedPrivate)
+	return os.WriteFile(path, content, 0o600)
+}
+
+// captureHeapProfile asks the e2e application for a post-GC heap profile after
+// both reported readings have been taken. The diagnostic must not affect those
+// memory numbers.
+func captureHeapProfile(command *exec.Cmd, path string) error {
+	if command == nil || command.Process == nil || heapProfileSignal == nil {
+		return errors.New("the application cannot write a heap profile")
+	}
+	if err := command.Process.Signal(heapProfileSignal); err != nil {
+		return fmt.Errorf("signal the application: %w", err)
+	}
+	deadline := time.Now().Add(15 * time.Second)
+	for time.Now().Before(deadline) {
+		if info, err := os.Stat(path); err == nil && info.Size() > 0 {
+			return nil
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	return errors.New("timed out waiting for the heap profile")
 }
 
 // application is the application that is running, and the way to end it.

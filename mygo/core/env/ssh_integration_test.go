@@ -20,15 +20,17 @@ package env_test
 // reaches: with VFOX_PLUS_TEST_SSH_HOSTS set to destinations separated by commas,
 // each of which has the vfox of the tests, as CI sets them up on localhost
 // (.github/workflows/mygo.yml). Their server, on this machine, listens on the
-// port VFOX_PLUS_TEST_SSH_PORT, accepts the key of VFOX_PLUS_TEST_SSH_KEY, and
-// has the key that the file VFOX_PLUS_TEST_SSH_KNOWN_HOSTS lists. The test reads
-// no configuration of ssh but the one that it writes, installs a version in the
-// home of each host and writes a project in a directory of /tmp, so it is for
-// hosts made for it.
+// port VFOX_PLUS_TEST_SSH_PORT, accepts the key of VFOX_PLUS_TEST_SSH_KEY and,
+// when configured, the password of VFOX_PLUS_TEST_SSH_PASSWORD, and has the key
+// that VFOX_PLUS_TEST_SSH_KNOWN_HOSTS lists. The test reads no configuration of
+// ssh but the one that it writes, installs a version in the home of each key
+// host, and writes a project in a directory of /tmp, so it is for hosts made for
+// it.
 
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"os"
 	"os/exec"
@@ -101,14 +103,49 @@ func TestSSHHosts(t *testing.T) {
 		t.Fatalf("set VFOX_PLUS_TEST_SSH_PORT, VFOX_PLUS_TEST_SSH_KEY and VFOX_PLUS_TEST_SSH_KNOWN_HOSTS: port %v", err)
 	}
 	config := sshConfig(t, knownHosts)
+	prompts := env.NewSSHAuthPrompts()
+	prompts.SetPrompt(func(_ context.Context, _, prompt string) (string, error) {
+		lower := strings.ToLower(prompt)
+		switch {
+		case strings.Contains(lower, "verification") || strings.Contains(lower, "code"):
+			return os.Getenv("VFOX_PLUS_TEST_SSH_CODE"), nil
+		case strings.Contains(lower, "password"):
+			return os.Getenv("VFOX_PLUS_TEST_SSH_PASSWORD"), nil
+		default:
+			return "", fmt.Errorf("unexpected SSH authentication prompt %q", prompt)
+		}
+	})
 	machine := func(config string) env.Host {
-		return env.Host{Runner: sshWithConfig{config}, Environment: hostEnvironment(), OS: "linux"}
+		return env.Host{Runner: sshWithConfig{config}, Environment: hostEnvironment(), OS: "linux", SSHAuth: prompts}
 	}
 	specs := []settings.SSHHost{}
+	authOnly := map[string]bool{}
 	for i, destination := range strings.Split(destinations, ",") {
 		specs = append(specs, settings.SSHHost{
 			ID: "ssh:" + strconv.Itoa(i), Name: destination, Destination: destination, Port: port, IdentityFile: key,
 		})
+	}
+	for _, auth := range []struct {
+		variable string
+		name     string
+		identity bool
+	}{
+		{"VFOX_PLUS_TEST_SSH_PASSWORD_HOST", "password", false},
+		{"VFOX_PLUS_TEST_SSH_MFA_HOST", "mfa", true},
+	} {
+		destination := os.Getenv(auth.variable)
+		if destination == "" {
+			continue
+		}
+		identity := ""
+		if auth.identity {
+			identity = key
+		}
+		spec := settings.SSHHost{
+			ID: "ssh:" + auth.name, Name: auth.name, Destination: destination, Port: port, IdentityFile: identity,
+		}
+		specs = append(specs, spec)
+		authOnly[destination] = true
 	}
 
 	for _, spec := range specs {
@@ -131,6 +168,13 @@ func TestSSHHosts(t *testing.T) {
 			home := connection.Environment["HOME"]
 			if connection.Platform.OS != "linux" || connection.Executable == "" || home == "" || connection.Directory != home {
 				t.Fatalf("connection %+v", connection)
+			}
+			if authOnly[spec.Destination] {
+				output, err := connection.Runner.Run(connection.Executable, nil, core.ProcessOptions{Environment: connection.Environment})
+				if err != nil || output.ExitCode != 0 || !strings.Contains(output.Stdout, "vfox version 1.1.0") {
+					t.Fatalf("authenticated vfox: %+v %v", output, err)
+				}
+				return
 			}
 
 			// The project is a directory with a space, which the user of the host may

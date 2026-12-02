@@ -157,6 +157,9 @@ func (e *UnreachableError) Error() string { return e.Message }
 type Host struct {
 	// Runner spawns the programs of the machine of the application.
 	Runner core.ProcessRunner
+	// SSHAuth answers password, passphrase and keyboard-interactive prompts
+	// from OpenSSH. The answers are used only for that authentication attempt.
+	SSHAuth *SSHAuthPrompts
 	// Environment is the environment of the application.
 	Environment map[string]string
 	// OS is the operating system of the machine, as runtime.GOOS names it.
@@ -169,8 +172,8 @@ type Host struct {
 	Exists func(path string) bool
 }
 
-// The longest that discovery and a look into an environment may take: an engine
-// that does not answer must not keep the application waiting for ever.
+// The longest that discovery and a look into a non-SSH environment may take: an
+// engine that does not answer must not keep the application waiting for ever.
 const (
 	discoveryTimeout = 30 * time.Second
 	connectTimeout   = 30 * time.Second

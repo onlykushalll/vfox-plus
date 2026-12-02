@@ -290,7 +290,12 @@ above.
   pairing link is written, once the window has loaded what it loads when it starts, and prints
   the RSS, PSS and private memory of the process tree at two settled points: `lightweight-idle`
   with the window closed and no browser, and `lightweight-loaded` with a paired browser past its
-  first inventory over server-sent events. Only the private memory is judged (see
+  first inventory over server-sent events. After recording those readings, it writes a Go heap
+  profile (`memory-lightweight-heap-profile`, `loaded.pprof`) and the mapping details of the app
+  process at both measuring points (`idle.smaps`, `loaded.smaps`) for diagnosis; they are not part of the memory
+  report and expire after seven days. Inspect live Go allocations with `go tool pprof -top loaded.pprof`;
+  use the `smaps` files for native GTK/C allocations and file-backed mappings. Only the private
+  memory is judged (see
   [Memory in pull requests](#memory-in-pull-requests)). With `--tray` it measures instead what the
   icon in the tray costs (see [The tray icon](#the-tray-icon)).
 - **Phone app.** The `emulator` job of `phone.yml` installs the APK on an emulator
@@ -299,8 +304,8 @@ above.
   [The phone app](#the-phone-app)). Emulator boots vary more than GitHub runners, so a change
   counts only past 5 MB and 10%.
 
-In CI the `measure-remote` job of `mygo.yml` uploads `memory-lightweight` and `memory-lightweight-private`,
-the `emulator` job of `phone.yml` uploads `memory-android`,
+In CI the `measure-remote` job of `mygo.yml` uploads `memory-lightweight`,
+`memory-lightweight-private` and `memory-lightweight-heap-profile`; the `emulator` job of `phone.yml` uploads `memory-android`,
 and `memory.yml` reports when either workflow ends, waiting for a still
 running phone run like for the rest. The sections render below the desktop
 table with the numbers of the pull request next to `main`.
@@ -493,7 +498,9 @@ judges them as follows:
 - The lightweight mode: only the private memory is judged, and a difference counts as a change only when it is more
   than the larger of 2 MB and 5 % of the number on `main`. The resident and the proportional memory are shown with
   their difference, without bold. The 2 MB is a first estimate from runs on the devcontainer, where the private
-  memory of one build moved by about 1 MB before the wait; CI has not measured it over several runs yet.
+  memory of one build moved by about 1 MB before the wait. In two recent CI runs of the same commits, private memory
+  differed by at most 0.11 MB on `main` and 0.04 MB on the pull request; this small sample keeps the 2 MB tolerance
+  conservative.
 - The phone app: the line is the median of five cold starts, and a difference counts as a change
   only when it is more than the larger of 5 MB and 10 % of the number on `main`. In nine runs of
   one start each, on a branch whose code changed little in between, the first screen read from 29 to

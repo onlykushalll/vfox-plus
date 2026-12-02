@@ -128,6 +128,11 @@ interface and the phone app list them and connect to them.
   (`sshDestinationInvalid`, `sshNameInvalid`, `sshPortInvalid`, `sshIdentityInvalid`). After one is
   added, a snack bar says so (`sshAdded`), with an action that shows it and connects to it.
 - Removing a host asks first (`sshRemoveTitle`, `sshRemoveBody`).
+- When OpenSSH requests a password, key passphrase or keyboard-interactive answer, the desktop shows
+  a masked native dialog (`sshAuthTitle`, `sshAuthResponse`, `sshAuthContinue`) with the prompt and
+  a note that the answer is not saved (`sshAuthNotStored`). This dialog also appears when the
+  connection was started by the web interface or phone app; it opens the window if lightweight mode
+  had closed it, and the answer stays on the computer.
 - In place of the pages about vfox, a host that is not connected shows `environmentNotConnectedTitle`
   / `environmentNotConnectedBody` with `environmentConnect`; one that cannot be connected to, or
   reached once connected, shows `sshFailureTitle` and what to do (`sshFailureAuthentication`,

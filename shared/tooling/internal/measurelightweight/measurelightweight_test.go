@@ -51,6 +51,8 @@ func TestTheEnvironmentIsAHomeOfItsOwnWithTheSettingsOfTheLightweightMode(t *tes
 	t.Setenv("XDG_RUNTIME_DIR", "/elsewhere/run")
 	t.Setenv("VFOX_PLUS_E2E_LINK", "/elsewhere/link")
 	home, fixtures := t.TempDir(), t.TempDir()
+	profile := filepath.Join(home, "loaded.pprof")
+	t.Setenv(heapProfileEnvironment, profile)
 	fake := filepath.Join(t.TempDir(), "fake-vfox")
 	if err := os.WriteFile(fake, []byte("#!/bin/sh\n"), 0o755); err != nil { //nolint:gosec // A script for the test.
 		t.Fatal(err)
@@ -68,7 +70,8 @@ func TestTheEnvironmentIsAHomeOfItsOwnWithTheSettingsOfTheLightweightMode(t *tes
 		have[key] = value
 	}
 	if have["HOME"] != home || have["XDG_RUNTIME_DIR"] != filepath.Join(home, "run") || have["VFOX_PLUS_FIXTURES"] != fixtures ||
-		have["NO_COLOR"] != "1" || have["VFOX_PLUS_E2E_LINK"] != link || link != filepath.Join(home, "link.txt") {
+		have["NO_COLOR"] != "1" || have["VFOX_PLUS_E2E_LINK"] != link || link != filepath.Join(home, "link.txt") ||
+		have[heapProfileEnvironment] != profile {
 		t.Errorf("got %v", have)
 	}
 	if _, kept := have["XDG_CONFIG_HOME"]; kept {

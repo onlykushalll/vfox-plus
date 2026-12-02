@@ -164,17 +164,24 @@ The application runs the OpenSSH client of the computer — on Windows
 connection of its own for each command (a `ControlMaster` of the configuration is shared):
 
 ```text
-ssh -T -x -a -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15
+ssh -T -x -a -o BatchMode=no -o ConnectTimeout=10 -o ServerAliveInterval=15
     -o ServerAliveCountMax=3 -o StrictHostKeyChecking=yes -o LogLevel=INFO
     -o RemoteCommand=none -o ClearAllForwardings=yes -o PermitLocalCommand=no
     [-p <port>] [-i <file> -o IdentitiesOnly=yes] -- <destination> <command>
 ```
 
-- It never asks anything: `BatchMode=yes`, `SSH_ASKPASS_REQUIRE=never` and no `SSH_ASKPASS`, so
-  that it signs in with a key of the configuration or of the agent, or fails.
+- Authentication uses the keys, agent and configuration of OpenSSH. `BatchMode=no` and
+  `SSH_ASKPASS_REQUIRE=force` let the per-process askpass helper answer password, key-passphrase and
+  keyboard-interactive challenges (including one-time codes). The helper reaches the application
+  over a loopback listener with a short-lived random token; the answer is transient and never enters
+  settings, logs, command arguments or the environment. The desktop shows a masked native prompt,
+  even when a connection was requested from the web interface or phone app; the remote request waits
+  for that answer. Closing the prompt cancels authentication. The SSH connection gets up to two
+  minutes to finish, including time for the person to respond.
 - It never trusts a host that it does not know: a key that is unknown or changed is refused, and the
-  person is told to connect once in a terminal, where ssh asks, with the command to do so. The
-  application never turns host key checking off.
+  person is told to connect once in a terminal and check its fingerprint, with the command to do so.
+  Authentication prompts never accept an unknown host key, and the application never turns host-key
+  checking off.
 - The destination cannot be taken for an option or run anything: it holds only letters, digits and
   the marks of a user and a host, it does not start with `-`, and it follows `--`. A port is in
   1–65535, and an identity file holds no `%` or `${`, which ssh would replace.
@@ -195,7 +202,7 @@ the computer and what ssh said (`env.SSHError`):
 
 | Failure | When | What the person is told |
 | --- | --- | --- |
-| `authentication` | the host refused to sign in | to set up a key or an agent |
+| `authentication` | the host refused the password, second factor or key | to check the answer, or configure a key or agent |
 | `unknownHostKey` | the key of the host is not known yet | to connect once in a terminal to check and accept it |
 | `changedHostKey` | the key changed, or was revoked | to verify it, as someone may be in the way |
 | `unreachable` | there is no connection, or it broke | to check the address, the network and the SSH server |
@@ -208,7 +215,9 @@ fails there is followed by `cmd /c ver`, which says that it is Windows.
 
 ## Looking inside
 
-`Environment.Connect` looks into a running environment, changing nothing, in at most 30 seconds:
+`Environment.Connect` looks into a running environment, changing nothing: at most 30 seconds for the
+computer, WSL and containers, and up to two minutes for SSH so a person can answer an authentication
+prompt:
 
 1. A script prints the system and the machine (`uname`), the entry of the user in the password
    database and the environment of a process (`/proc/self/environ`, or, where there is none, as on
@@ -314,11 +323,15 @@ a project of the computer and is cancelled:
 - with an OpenSSH server on this machine, on Linux:
   `VFOX_PLUS_TEST_SSH_HOSTS=<user@127.0.0.1,…> VFOX_PLUS_TEST_SSH_PORT=<port> VFOX_PLUS_TEST_SSH_KEY=<key>
   VFOX_PLUS_TEST_SSH_KNOWN_HOSTS=<file> go test -run TestSSHHosts -v ./core/env/`, for hosts made for
-  the test, with vfox on their `PATH`; the test reads no configuration of ssh but its own, and also
-  checks how an unknown and a changed host key, a refused key and a closed port are told apart.
+  the test, with vfox on their `PATH`; optional `VFOX_PLUS_TEST_SSH_PASSWORD_HOST` and
+  `VFOX_PLUS_TEST_SSH_MFA_HOST` add password-only and public-key-plus-password hosts, with
+  `VFOX_PLUS_TEST_SSH_PASSWORD` set for the test. The test reads no configuration of ssh but its own,
+  and also checks how an unknown and a changed host key, refused authentication and a closed port are
+  told apart.
 
 CI runs all three ([`mygo.yml`](../../../.github/workflows/mygo.yml)): containers of Alpine and Debian
 on Linux; distributions imported from the root file system of Alpine on Windows Server 2025, where the
 test of WSL runs a second time in the context of the installed [MSIX package](packaging-windows.md), as
 the application runs on Windows; and, on Linux, an SSH server of its own on localhost, with a user for
-each of Bash, fish and tcsh as its login shell, whose startup files print before every command.
+each of Bash, fish and tcsh as its login shell, whose startup files print before every command, plus
+users that require a password and a key followed by a password.

@@ -76,6 +76,7 @@ vfox 运行在电脑上和它的[运行环境](environments.md)中。页面一�
 - 桌面应用的设置在**其他设备**下面有 **SSH 主机**分区（`sshTitle`）：分段列表列出各主机，带名称首字母头像、名称、带端口的目标和菜单（`sshMore`：`sshEdit` 与 `sshRemove`），其后是 `sshAdd`，没有主机时说明可以添加什么（`sshAddHelp`）。
 - 添加（`sshAdd`）或编辑（`sshEditTitle`）主机的对话框填写目标（`sshDestination`，提示 `user@host`），其下是 `~/.ssh/config` 中包含已输入内容的名字筹码（`sshDestinationSuggestions`，最多 8 个）；名称（`sshName`，留空时为目标中的主机名）；端口（`sshPort`，默认 22）；身份文件（`sshIdentityFile`，带浏览按钮）。字段有误时在该字段说明（`sshDestinationInvalid`、`sshNameInvalid`、`sshPortInvalid`、`sshIdentityInvalid`）。添加后用 snackbar 说明（`sshAdded`），其操作显示并连接该主机。
 - 移除主机前先确认（`sshRemoveTitle`、`sshRemoveBody`）。
+- OpenSSH 需要密码、密钥口令或键盘交互式回答时，桌面端显示遮蔽输入的原生对话框（`sshAuthTitle`、`sshAuthResponse`、`sshAuthContinue`），展示 OpenSSH 的提示，并说明回答不会保存（`sshAuthNotStored`）。网页或手机发起连接时也会显示这个桌面对话框；轻量模式关闭的窗口会重新打开；回答只留在电脑上。
 - 未连接的主机在原本显示 vfox 内容的页面处显示 `environmentNotConnectedTitle` / `environmentNotConnectedBody`，配 `environmentConnect`；无法连接、或连接后无法访问的主机显示 `sshFailureTitle` 和该怎么办（`sshFailureAuthentication`、`sshFailureUnknownHostKey`、`sshFailureChangedHostKey`、`sshFailureUnreachable`、`sshFailureUnsupported`、`sshFailureNoClient` 或 `sshFailureFailed`）、有用时在终端中连接它的命令（带复制按钮；无法访问、系统不受支持或没有 ssh 时不显示）、显示 ssh 原话的 `sshDetails`，以及 `environmentConnect`，已连接时是重试按钮。桌面端两种页面都有 `sshEdit`。网页界面与手机应用用各自的文字说同样的内容，密钥和终端指电脑上的。
 - 没有这类页面说明原因时连接失败（例如连接的不是正在显示的主机，或从设置页发起），用 snackbar 告知（`environmentConnectFailed`，附几个字的失败原因 `sshShort…`）。
 

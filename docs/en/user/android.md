@@ -190,7 +190,9 @@ fingerprint in the settings of the PC, as in step 5.
 - **Projects** are added on the computer, but for the folders of its development containers, and the
   phone cannot copy an install path.
 - **Terminals** are activated on the computer: the phone copies what activates them.
-- **SSH hosts** are added, edited and removed on the PC; the phone connects to them.
+- **SSH hosts** are added, edited and removed on the PC; the phone connects to them. If OpenSSH
+  needs a password or verification code, the prompt appears on the PC; the answer is not sent to
+  the phone.
 - **The certificate, the public address and the public tunnel** are set on the PC only.
 - **Disconnect** forgets the PC on this phone only. The PC keeps the session until it
   expires, after 24 hours; the PC does not revoke it.

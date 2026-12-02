@@ -81,6 +81,13 @@ other environment has them under `/api/environments/<id>/`, with its ID URL-enco
 | `POST /api/environments/<id>/start` | Start an environment that does not run, or connect to an SSH host (same-origin), and answer the list once it runs. A failure answers `502` with `{"error": "…"}`; the computer and an unknown ID `404`. |
 | `/api/environments/<id>/inventory`, `…/sdks/<name>/…`, `…/projects`, `…/projects/install`, `…/scene`, `…/system`, `…/shells`, `…/doctor`, `…/tasks`, `…/tasks/…`, `…/plugins`, `…/settings`, `…/config` | The route of that name below, of the environment. An unknown ID answers `404`. |
 
+When `start` connects to an SSH host that asks for a password, passphrase or
+keyboard-interactive response, the desktop shows the masked native prompt and the
+request waits for it (up to two minutes). If lightweight mode closed the window,
+the desktop opens it to show the prompt. The answer is entered on the computer,
+not sent in this HTTP request or saved. The same applies to the web interface and
+phone app; cancelling the prompt makes the start fail.
+
 An environment is
 `{id, kind, name, detail?, project?, running, starting?, vfox?, failure?}`, such as
 `{"id": "wsl:Ubuntu", "kind": "wsl", "name": "Ubuntu", "running": true, "vfox": {…}}`: `kind` is

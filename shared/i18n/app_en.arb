@@ -2444,7 +2444,7 @@
       }
     }
   },
-  "environmentNotConnectedBody": "vfox+ connects only when you ask, with your SSH keys or agent.",
+  "environmentNotConnectedBody": "vfox+ connects only when you ask, with this computer's SSH configuration, keys and agent. It asks for a password or verification code when needed.",
   "@environmentNotConnectedBody": {
     "description": "Explanation on the page of an SSH host that the user did not connect to."
   },
@@ -2486,9 +2486,35 @@
       }
     }
   },
-  "sshFailureAuthentication": "The host refused to sign you in. Set up an SSH key or agent, and try it in a terminal:",
+  "sshFailureAuthentication": "The host refused the sign-in. Check the password or verification response, or configure an SSH key or agent, then retry:",
   "@sshFailureAuthentication": {
-    "description": "Why an SSH host refused to sign the user in, before the command to try it."
+    "description": "Why an SSH host refused the user's password, second factor or key, before the command to try it."
+  },
+  "sshAuthTitle": "Sign in to {name}",
+  "@sshAuthTitle": {
+    "description": "Title of the native dialog for a password, passphrase or keyboard-interactive SSH prompt.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "build box"
+      }
+    }
+  },
+  "sshAuthPromptFallback": "Enter the SSH password, passphrase or verification code.",
+  "@sshAuthPromptFallback": {
+    "description": "Fallback prompt when OpenSSH asks for an empty challenge."
+  },
+  "sshAuthNotStored": "This response is used only for this sign-in and is not saved.",
+  "@sshAuthNotStored": {
+    "description": "Privacy note below the native SSH authentication prompt."
+  },
+  "sshAuthResponse": "Password or verification code",
+  "@sshAuthResponse": {
+    "description": "Label of the masked SSH password, passphrase or verification-code field."
+  },
+  "sshAuthContinue": "Continue",
+  "@sshAuthContinue": {
+    "description": "Submits one answer to an SSH authentication prompt."
   },
   "sshFailureUnknownHostKey": "Its host key is not known yet. Connect once in a terminal to check and accept it:",
   "@sshFailureUnknownHostKey": {
