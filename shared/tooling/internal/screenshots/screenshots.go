@@ -45,8 +45,18 @@ type shooter struct {
 	dir string
 }
 
-// shot waits for the page to settle, and captures the screen around the window (see around).
+// parkPointer moves the pointer to the corner of the window. The pointer of the display rests in the middle of the
+// screen, and the window that opens under it takes it as over it: what lies there would light up, and the scroll bar of
+// its page show, which a page that is chosen next can keep.
+func (c shooter) parkPointer(s *appsession.Session) {
+	if err := s.Client().Input(automation.Event{Type: "pointerMove", X: 1, Y: 1}); err != nil {
+		s.Fail("move the pointer to the corner of the window: %v", err)
+	}
+}
+
+// shot parks the pointer, waits for the page to settle, and captures the screen around the window (see around).
 func (c shooter) shot(s *appsession.Session, name string) {
+	c.parkPointer(s)
 	s.Settle()
 	s.Pause(1500 * time.Millisecond)
 	windows, err := s.Client().Windows()
@@ -320,7 +330,9 @@ func Run(args []string) error {
 			// wait for it, or the overview is still dimmed.
 			s.WaitForText(cmp.Or(r.opens, "In use"))
 			s.WaitUntil("the startup overlay to go away", 30*time.Second, func(t automation.Tree) bool { return !t.Shows("Looking for vfox…") })
-			r.scenario(s, shooter{outputDir})
+			c := shooter{outputDir}
+			c.parkPointer(s)
+			r.scenario(s, c)
 		})
 		if err != nil {
 			return err
