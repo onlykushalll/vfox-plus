@@ -560,9 +560,11 @@ the job prints what the core dumps and the kernel of the runner say of it. Each 
 tool first pairs with the computer over its loopback server, allows other devices, and then asks it for a new
 pairing link for `10.0.2.2` each time it opens one. With `--mobile-network` the device keeps to its mobile network
 from the paired session on: the WiFi that the emulator plays drops every few seconds on some emulators, and each
-switch between the two networks breaks the connections of the app. It installs the APK, starts the app cold, and
-pairs it through the deep link `vfoxplus://pair?link=…`: it taps *Trust and pair*, visits the four tabs, and
-keeps a screenshot and a dump of the accessibility tree of each. Once the pairing succeeds, the app writes the
+switch between the two networks breaks the connections of the app. The commands that switch the networks are given
+again where they fail, as one did while the system started the telephony process of an emulator again; where the
+device cannot be switched, or does not reach the computer so, the WiFi stays. It installs the APK, starts the app
+cold, and pairs it through the deep link `vfoxplus://pair?link=…`: it taps *Trust and pair*, visits the four tabs,
+and keeps a screenshot and a dump of the accessibility tree of each. Once the pairing succeeds, the app writes the
 line `vfoxplus: paired host=… fingerprint=…` to its log, and `measure-apk` waits for that line. The first
 screen is the artifact `screenshot-android`. The screenshots and dumps of the tabs of the first run, those of
 the second one (in `shots-of-the-pictures`), the logs of the desktop application, the log of the app and the

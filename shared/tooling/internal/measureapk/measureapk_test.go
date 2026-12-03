@@ -1339,6 +1339,61 @@ func TestMeasurePairingKeepsTheDeviceToItsMobileNetwork(t *testing.T) {
 	}
 }
 
+// TestMeasurePairingWaitsForTheTelephonyOfTheDevice is a device whose telephony service is away when --mobile-network
+// turns the mobile data on, as where the system had ended its process, which did not answer, and was starting it
+// again: the command is given again until it works, and where it never does, the run goes on with the WiFi.
+func TestMeasurePairingWaitsForTheTelephonyOfTheDevice(t *testing.T) {
+	const missing = "adb shell: exit status 20: cmd: Can't find service: phone"
+	for _, away := range []int{3, mobileTries} {
+		dir := t.TempDir()
+		link := filepath.Join(dir, "link.txt")
+		if err := os.WriteFile(link, []byte("https://10.0.2.2:8443/auth/connect/tok123\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		d := &fakeDevice{
+			screens: []string{confirmScreen, tabsScreen},
+			logs:    []string{"", pairedLogText("10.0.2.2", "AA:BB"), pairedLogText("10.0.2.2", "AA:BB")},
+		}
+		s := d.session()
+		adb, failed := s.adb, 0
+		s.adb = func(args ...string) ([]byte, error) {
+			out, err := adb(args...)
+			if strings.Join(args, " ") == "shell svc data enable" && failed < away {
+				failed++
+				return nil, errors.New(missing)
+			}
+			return out, err
+		}
+		var output strings.Builder
+		s.log = &output
+		c := config{apk: "phone.apk", outputDir: dir, pairLinkFile: link, shots: filepath.Join(dir, "shots"), aapt2: "aapt2", mobileNetwork: true}
+		if err := s.measure(c); err != nil {
+			t.Fatalf("away %d times: %v", away, err)
+		}
+		count := func(command string) int {
+			n := 0
+			for _, given := range d.commands {
+				if strings.HasPrefix(given, command) {
+					n++
+				}
+			}
+			return n
+		}
+		switched := away < mobileTries
+		// The WiFi is turned off only once the mobile data is on, and then on again only where it was not.
+		wantData, wantOff, wantOn, want := away+1, 1, 0, "the device keeps to its mobile network"
+		if !switched {
+			wantData, wantOff, wantOn, want = mobileTries, 0, 1, "the WiFi stays: "+missing
+		}
+		if data, off, on := count("shell svc data enable"), count("shell svc wifi disable"), count("shell svc wifi enable"); data != wantData || off != wantOff || on != wantOn {
+			t.Errorf("away %d times: the mobile data was turned on %d times, the WiFi off %d and on %d, want %d, %d and %d", away, data, off, on, wantData, wantOff, wantOn)
+		}
+		if !strings.Contains(output.String(), want) {
+			t.Errorf("away %d times: the output does not say %q:\n%s", away, want, output.String())
+		}
+	}
+}
+
 // TestMeasurePairingTriesAgainWhenTheComputerDoesNotAnswer checks the way of a person whose phone was
 // not on the network yet: the dialog says that the computer did not answer, the person closes it and opens
 // the link again, and the app finds the computer. The run does the same, and says that it did.

@@ -645,26 +645,46 @@ func (s *session) paired(c config, pkg string, links *pairingLinks) (err error) 
 // emulators of CI, and each switch between it and the mobile network breaks the connections of the app, as in a run
 // whose pairing lost its connection after the button of the trust. The cold starts come before, on the network that the
 // device starts with, as in the runs of main that the memory report compares them with.
+//
+// The commands that switch the networks are given again where they fail: the telephony service of a slow emulator is
+// away while the system starts its process again, which did not answer, and `svc data` then finds no service "phone".
 func (s *session) keepToMobileNetwork(link string) error {
 	host, _, ok := addressOf(link)
 	if !ok {
 		return errors.New("--mobile-network: the pairing link names no host that the device can be asked to reach")
 	}
-	for _, command := range []string{"svc data enable", "svc wifi disable"} {
+	switched := false
+	var failed error
+	for try := 1; try <= mobileTries; try++ {
+		if !switched {
+			failed = s.shellEach("svc data enable", "svc wifi disable")
+			switched = failed == nil
+		}
+		if switched {
+			if _, err := s.adb("shell", "ping -c 1 -W 2 "+host); err == nil {
+				fmt.Fprintln(s.log, "the device keeps to its mobile network")
+				return nil
+			}
+		}
+		s.sleep(pollInterval)
+	}
+	if switched {
+		fmt.Fprintf(s.log, "the device does not reach %s without its WiFi: the WiFi stays\n", host)
+	} else {
+		fmt.Fprintf(s.log, "the device cannot be switched to its mobile network, so the WiFi stays: %v\n", failed)
+	}
+	_, err := s.adb("shell", "svc wifi enable")
+	return err
+}
+
+// shellEach runs the commands on the device one after another, up to the first that fails.
+func (s *session) shellEach(commands ...string) error {
+	for _, command := range commands {
 		if _, err := s.adb("shell", command); err != nil {
 			return err
 		}
 	}
-	for try := 1; try <= mobileTries; try++ {
-		if _, err := s.adb("shell", "ping -c 1 -W 2 "+host); err == nil {
-			fmt.Fprintln(s.log, "the device keeps to its mobile network")
-			return nil
-		}
-		s.sleep(pollInterval)
-	}
-	fmt.Fprintf(s.log, "the device does not reach %s without its WiFi: the WiFi stays\n", host)
-	_, err := s.adb("shell", "svc wifi enable")
-	return err
+	return nil
 }
 
 // backKeepsTheApp opens the pairing link, and when the dialog of the trust is up (the dialog of an app that has not paired,
