@@ -230,7 +230,7 @@ vfox 配置（代理、仓库、存储目录等）**不是**这些设置的一�
 - macOS（例如 [SSH 主机](environments.md#ssh-主机)）：Linux 的各处以及 `/opt/homebrew/bin`；
 - Windows：`%ProgramFiles%/vfox`、`%LOCALAPPDATA%/Programs/vfox`、
   `%LOCALAPPDATA%/Microsoft/WindowsApps`、`~/scoop/shims` 和 `~/.vfox/bin`，找
-  `vfox.exe`（`PATH` 按 `;` 分隔）。
+  `vfox.exe`（`PATH` 按 `;` 分隔，条目可以带引号）。Windows 的变量名不区分大小写：它把 `PATH` 写作 `Path`。
 
 用户也可自选可执行文件。vfox 缺失或损坏时，GUI 说明如何安装，并保持设置可达。
 [其他运行环境](environments.md#查看内部)用各自的 `PATH` 在同样的位置查找。

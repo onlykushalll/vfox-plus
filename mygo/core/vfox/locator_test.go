@@ -66,6 +66,13 @@ func TestWindowsLocator(t *testing.T) {
 	if got := locator.Locate(); got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
+	// Windows writes PATH as `Path`, and a shell of MSYS writes ProgramFiles in
+	// capitals; an entry may be quoted.
+	env = map[string]string{"Path": `"C:\Program Files (x86)\vfox";D:\bin`, "PROGRAMFILES": `E:\Programs`}
+	got = vfox.NewVfoxLocatorFor("windows", env, func(string) bool { return false }).SearchDirectories()
+	if len(got) < 3 || !slices.Equal(got[:3], []string{`C:\Program Files (x86)\vfox`, `D:\bin`, `E:\Programs\vfox`}) {
+		t.Errorf("got %q", got)
+	}
 	if got := vfox.ExecutableName("windows"); got != "vfox.exe" {
 		t.Errorf("got %q", got)
 	}

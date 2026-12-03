@@ -257,7 +257,7 @@ func hostDirectory(goos string, environment map[string]string) string {
 	if goos != "windows" {
 		return "/"
 	}
-	if drive := environment["SystemDrive"]; drive != "" {
+	if drive := core.Variable(goos, environment, "SystemDrive"); drive != "" {
 		return drive + `\`
 	}
 	return `C:\`

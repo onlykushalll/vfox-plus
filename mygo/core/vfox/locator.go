@@ -23,6 +23,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	core "github.com/version-fox/vfox-plus/mygo/core"
 )
 
 // ExecutableName is the name of the vfox executable of an operating system, as
@@ -100,7 +102,11 @@ func (l *VfoxLocator) SearchDirectories() []string {
 		separator = ";"
 	}
 	var path []string
-	for _, entry := range strings.Split(l.environment["PATH"], separator) {
+	for _, entry := range strings.Split(core.Variable(l.goos, l.environment, "PATH"), separator) {
+		if l.goos == "windows" {
+			// Windows takes an entry that is quoted, as some installers write it.
+			entry = strings.Trim(entry, `"`)
+		}
 		if entry != "" {
 			path = append(path, entry)
 		}
@@ -152,7 +158,7 @@ func (l *VfoxLocator) join(elements ...string) string {
 // of the user of the application on its own machine.
 func (l *VfoxLocator) home(keys ...string) string {
 	for _, key := range keys {
-		if home := l.environment[key]; home != "" {
+		if home := core.Variable(l.goos, l.environment, key); home != "" {
 			return home
 		}
 	}
@@ -187,8 +193,8 @@ func unixDirectories(l *VfoxLocator) []string {
 // PATH.
 func windowsDirectories(l *VfoxLocator) []string {
 	var directories []string
-	localAppData := l.environment["LOCALAPPDATA"]
-	programFiles := l.environment["ProgramFiles"]
+	localAppData := core.Variable(l.goos, l.environment, "LOCALAPPDATA")
+	programFiles := core.Variable(l.goos, l.environment, "ProgramFiles")
 	if programFiles == "" {
 		programFiles = `C:\Program Files`
 	}

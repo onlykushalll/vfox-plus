@@ -21,6 +21,8 @@ import (
 	"os"
 	"runtime"
 	"strings"
+
+	core "github.com/version-fox/vfox-plus/mygo/core"
 )
 
 // CommandPath is where a command is.
@@ -79,7 +81,7 @@ func onPath(locator *VfoxLocator, goos string, environment map[string]string, na
 		extensions = windowsExtensions(environment)
 	}
 	var directories []string
-	for _, entry := range strings.Split(variable(goos, environment, "PATH"), separator) {
+	for _, entry := range strings.Split(core.Variable(goos, environment, "PATH"), separator) {
 		if goos == "windows" {
 			// Windows takes an entry that is quoted, as some installers write it.
 			entry = strings.Trim(entry, `"`)
@@ -125,7 +127,7 @@ func IsCommandOfTheMachine(goos string, environment map[string]string, path stri
 			return false
 		}
 	}
-	if home := strings.TrimRight(strings.ReplaceAll(variable(goos, environment, "VFOX_HOME"), `\`, "/"), "/"); home != "" {
+	if home := strings.TrimRight(strings.ReplaceAll(core.Variable(goos, environment, "VFOX_HOME"), `\`, "/"), "/"); home != "" {
 		if strings.HasPrefix(slashed, home+"/") {
 			return false
 		}
@@ -156,24 +158,10 @@ func hasJDK(home string) bool {
 	return false
 }
 
-// variable is the value of name in environment; Windows takes names whatever
-// their case.
-func variable(goos string, environment map[string]string, name string) string {
-	if value, ok := environment[name]; ok || goos != "windows" {
-		return value
-	}
-	for key, value := range environment {
-		if strings.EqualFold(key, name) {
-			return value
-		}
-	}
-	return ""
-}
-
 // windowsExtensions are the extensions of the programs of Windows, those of
 // PATHEXT, in lower case, in its order.
 func windowsExtensions(environment map[string]string) []string {
-	list := variable("windows", environment, "PATHEXT")
+	list := core.Variable("windows", environment, "PATHEXT")
 	if list == "" {
 		list = ".COM;.EXE;.BAT;.CMD"
 	}

@@ -717,6 +717,23 @@ func TestTheSSHOfTheMachine(t *testing.T) {
 	}
 }
 
+// Windows takes the names of variables whatever their case: a shell of MSYS, such
+// as Git Bash, starts programs with SystemRoot written SYSTEMROOT, which must not
+// have the application run the ssh of Git, or whatever wsl.exe PATH finds.
+func TestTheProgramsOfWindowsAreFoundWhateverTheCaseOfTheNames(t *testing.T) {
+	windows := Host{OS: "windows", Environment: map[string]string{"SYSTEMROOT": `C:\Windows`}}
+	windows.Exists = func(string) bool { return true }
+	if got := sshProgram(windows); got != `C:\Windows\System32\OpenSSH\ssh.exe` {
+		t.Errorf("%q", got)
+	}
+	if got := newWSL(windows).program; got != `C:\Windows\System32\wsl.exe` {
+		t.Errorf("%q", got)
+	}
+	if got := hostDirectory("windows", map[string]string{"SYSTEMDRIVE": "D:"}); got != `D:\` {
+		t.Errorf("%q", got)
+	}
+}
+
 func TestTheCommandThatConnectsInATerminal(t *testing.T) {
 	for _, c := range []struct {
 		goos string

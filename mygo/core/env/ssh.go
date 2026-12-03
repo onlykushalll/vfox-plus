@@ -177,7 +177,7 @@ func sshProgram(host Host) string {
 	if host.OS != "windows" {
 		return "ssh"
 	}
-	if root := host.Environment["SystemRoot"]; root != "" {
+	if root := core.Variable(host.OS, host.Environment, "SystemRoot"); root != "" {
 		program := root + `\System32\OpenSSH\ssh.exe`
 		exists := host.Exists
 		if exists == nil {

@@ -93,7 +93,7 @@ type wsl struct {
 
 func newWSL(host Host) wsl {
 	program := "wsl.exe"
-	if root := host.Environment["SystemRoot"]; root != "" {
+	if root := core.Variable(host.OS, host.Environment, "SystemRoot"); root != "" {
 		// Not whatever `PATH` finds first.
 		program = root + `\System32\wsl.exe`
 	}

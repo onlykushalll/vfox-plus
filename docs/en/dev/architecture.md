@@ -281,7 +281,8 @@ locations that a desktop launcher's `PATH` often lacks:
   `/opt/homebrew/bin`;
 - on Windows: `%ProgramFiles%/vfox`, `%LOCALAPPDATA%/Programs/vfox`,
   `%LOCALAPPDATA%/Microsoft/WindowsApps`, `~/scoop/shims` and `~/.vfox/bin`,
-  looking for `vfox.exe` (`PATH` is split at `;`).
+  looking for `vfox.exe` (`PATH` is split at `;`, and its entries may be quoted).
+  Windows takes the names of variables in any case: it writes `PATH` as `Path`.
 
 The user can also pick the executable. If vfox is missing or broken, the GUI explains how to install it
 and keeps the settings reachable. [Other environments](environments.md#looking-inside) look for it
