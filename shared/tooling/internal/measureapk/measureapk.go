@@ -113,11 +113,12 @@ var (
 	// editorInputType is the input type that the input method service reports for the field in focus, in `dumpsys input_method`:
 	// the line after `curEditorInfo:`. A report of no field in focus has 0.
 	editorInputType = regexp.MustCompile(`curEditorInfo:\s*\n\s*inputType=0x([0-9a-f]+)`)
-	// systemEnded is what Zygote writes to the log when system_server, the process of Android's services, ends, which
-	// restarts Android and ends every application with it. On an emulator that is starved of the processor after its
-	// boot, the runtime gives up on a thread that it cannot suspend in time, in system_server or in the network stack,
-	// without which system_server ends too. shared/scripts/phone-broken.sh looks for the same words.
-	systemEnded = regexp.MustCompile(`Exit zygote because system server \(pid \d+\) has terminated`)
+	// systemEnded is what the log holds when system_server, the process of Android's services, ends, which restarts
+	// Android and ends every application with it: the fatal signal that ends it, and what Zygote writes once it is
+	// gone, which a log read at once may not have yet. On an emulator that is starved of the processor after its boot,
+	// the runtime gives up on a thread that it cannot suspend in time, in system_server or in the network stack, without
+	// which system_server ends too. shared/scripts/phone-broken.sh looks for the same words.
+	systemEnded = regexp.MustCompile(`Exit zygote because system server \(pid \d+\) has terminated|Fatal signal \d+ [^\n]*, pid \d+ \(system_server\)`)
 )
 
 // The parts of the input type of Android (android.text.InputType) that the check of the field of the pairing link reads: the class, the

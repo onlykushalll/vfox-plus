@@ -37,7 +37,9 @@ fi
 
 if ! timeout 60 adb shell true >/dev/null 2>&1; then
   echo "the emulator no longer answers"
-elif grep -qa 'Exit zygote because system server' "$1/logcat.txt" 2>/dev/null; then
+elif grep -qaE 'Exit zygote because system server|Fatal signal [0-9]+ .*, pid [0-9]+ \(system_server\)' "$1/logcat.txt" 2>/dev/null; then
+  # A log read right after the signal that ended system_server may not have
+  # what Zygote writes once it is gone yet.
   echo "Android restarted under the app, as its system_server ended"
 elif grep -qa ' ActivityManager: ANR in com\.android\.systemui' "$1/logcat.txt" 2>/dev/null; then
   echo "System UI of the emulator did not answer"
