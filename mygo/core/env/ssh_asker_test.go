@@ -189,6 +189,19 @@ func TestWithoutAnAnswerSSHEnds(t *testing.T) {
 	ask(t, refusing, "", "me@host's password: ").isEnded(t)
 }
 
+// Quitting ends an ssh whose question waits.
+func TestQuittingEndsSSHThatAsks(t *testing.T) {
+	asked := make(chan struct{}, 1)
+	prompts := answering(func(ctx context.Context, prompt SSHAuthPrompt) (string, error) {
+		asked <- struct{}{}
+		return untilGivenUp(ctx, prompt)
+	})
+	a := ask(t, prompts, "", "me@host's password: ")
+	<-asked
+	prompts.Close()
+	a.isEnded(t)
+}
+
 // A helper that cannot reach the application ends the ssh that asks for a
 // password, and declines the rest.
 func TestAHelperWithoutTheApplication(t *testing.T) {

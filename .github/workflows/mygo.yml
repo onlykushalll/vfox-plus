@@ -555,9 +555,11 @@ jobs:
     name: Sign in over SSH with the ssh of the system (${{ matrix.os }})
     # The tests of the environments, in which the OpenSSH client of each system signs in to SSH servers that they run on
     # 127.0.0.1, as the application runs it: with passwords and codes, through a jump host and, but on Windows whose agent
-    # is a service, with the agent (see mygo/core/env/ssh_signin_test.go). On Linux the job of the unit tests runs them,
-    # with the race detector. Of Windows and of macOS the newest and the oldest that GitHub has, and the other
-    # architecture of each, as in the census. Forks do not run CI.
+    # is a service, with the agent (see mygo/core/env/ssh_signin_test.go). On Windows they sign in with the ssh of Git
+    # too, which the application runs on a computer without the OpenSSH client of Windows, and the tests of the processes
+    # and the settings that only Windows has run as well. On Linux the job of the unit tests runs the sign-ins, with the
+    # race detector. Of Windows and of macOS the newest and the oldest that GitHub has, and the other architecture of
+    # each, as in the census. Forks do not run CI.
     if: github.repository == 'version-fox/vfox-plus'
     strategy:
       fail-fast: false
@@ -582,6 +584,19 @@ jobs:
         working-directory: mygo
         shell: bash
         run: go test -count=1 -v ./core/env/
+      - name: Sign in with the ssh of Git
+        if: runner.os == 'Windows'
+        working-directory: mygo
+        # Git Bash, which runs the step, puts the ssh of Git first on the PATH.
+        shell: bash
+        env:
+          VFOX_PLUS_TEST_SSH_CLIENT: ssh.exe
+        run: go test -count=1 -v -run 'TheSSHOfTheSystem|AClosedQuestion|ThroughAJumpHost|QuestionsThatWait' ./core/env/
+      - name: Test the processes and the settings of Windows
+        if: runner.os == 'Windows'
+        working-directory: mygo
+        shell: bash
+        run: go test -count=1 -v -run 'Windows|Console' ./core/ ./core/settings/
 
   ssh-macos:
     name: Run vfox on a host of macOS over SSH

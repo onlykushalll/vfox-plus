@@ -20,7 +20,10 @@ package env
 // answer. Passwords and verification codes never go in arguments, settings,
 // logs or the environment. Where no answer can be given, the helper ends the ssh
 // that asks, which may be that of a jump host rather than the one that the
-// application started: ssh would else send an empty answer, and ask again.
+// application started: ssh would else send an empty answer, and ask again. On
+// Windows, where the ssh of Git has a process between itself and the helper, and
+// where a child outlives its parent, the application ends the ssh that it
+// started with every process that it started (see core.ProcessOptions.Tree).
 
 import (
 	"context"
@@ -184,8 +187,8 @@ func (p *SSHAuthPrompts) Refuse() {
 	p.quit()
 }
 
-// Close is Refuse, and removes what the sign-ins that still run leave on disk, as
-// the application quits.
+// Close is Refuse, ends the ssh whose questions still wait, and removes what the
+// sign-ins that still run leave on disk, as the application quits.
 func (p *SSHAuthPrompts) Close() {
 	if p == nil {
 		return
@@ -198,6 +201,13 @@ func (p *SSHAuthPrompts) Close() {
 	}
 	p.mu.Unlock()
 	for _, b := range brokers {
+		// Ended before its broker goes: the helper that asks would end only the
+		// process between it and the ssh of Git, which would send an empty answer
+		// to a jump host. An ssh that asks nothing goes on, such as one that ends a
+		// command on its host.
+		if b.pending() {
+			b.refuse()
+		}
 		b.Close()
 	}
 }
@@ -448,6 +458,8 @@ func (r sshAuthRunner) withAskpass(executable string, options core.ProcessOption
 		environment["DISPLAY"] = "vfox-plus"
 	}
 	options.Environment = environment
+	// Refusing a prompt ends the ssh of a jump host with the rest.
+	options.Tree = true
 	return broker, options, nil
 }
 
@@ -573,6 +585,14 @@ func (b *sshAskpassBroker) refuse() {
 	if process != nil {
 		process.Kill()
 	}
+}
+
+// pending reports whether a helper waits for what the application says to its
+// question.
+func (b *sshAskpassBroker) pending() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return len(b.active) > 0
 }
 
 // wasRefused reports whether a prompt of the broker was refused.

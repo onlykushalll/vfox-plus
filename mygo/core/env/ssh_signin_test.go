@@ -17,7 +17,11 @@ package env
 // The OpenSSH client of the system signs in to servers of the tests (see
 // ssh_server_test.go) as the application runs it, wherever ssh is, Windows
 // included: with passwords and codes, through a jump host and with the agent. It
-// reads no configuration of ssh but the one that the test writes.
+// reads no configuration of ssh but the one that the test writes. The ssh is the
+// one that the application runs, or the one that VFOX_PLUS_TEST_SSH_CLIENT
+// names, such as the `ssh.exe` of PATH, which on a runner of Windows is that of
+// Git: the ssh that the application runs on a computer without the OpenSSH
+// client of Windows.
 
 import (
 	"context"
@@ -170,6 +174,14 @@ func (s *signIns) host() *sshHost {
 	}
 	h := NewSSHHost(Host{Runner: configuredSSH{s.config}, Environment: environment, OS: runtime.GOOS, SSHAuth: s.prompts},
 		settings.SSHHost{ID: "ssh:signin", Name: "Sign-in", Destination: "target"}).(*sshHost)
+	if program := os.Getenv("VFOX_PLUS_TEST_SSH_CLIENT"); program != "" {
+		h.program = program
+	}
+	path, err := exec.LookPath(h.program)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	s.t.Logf("ssh: %s", path)
 	s.t.Cleanup(func() { Forget(h) })
 	return h
 }

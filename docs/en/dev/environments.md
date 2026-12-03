@@ -190,7 +190,10 @@ to the one on the way, so such a host gets 120 seconds instead.
   `ssh` that asked, and the prompts of the host that wait for their turn are refused without asking:
   `ssh` would else send an empty answer and ask twice more. Wherever the helper gets no answer, it
   ends the `ssh` that asked itself, which through a jump host is the jump host's own `ssh`; so no
-  empty answer is sent where the application gives up a connection or quits. A question of yes or no
+  empty answer is sent where the application gives up a connection or quits. On Windows the
+  application also ends the `ssh` that it started with every process that this one started: a child
+  there goes on after its parent, and the `ssh` of Git has a process of its own between itself and
+  the helper. A question of yes or no
   that is declined or left is answered "no"; a notice that is left goes away while ssh goes on, and
   one that the person cancels ends the sign-in. In the lightweight mode, closing the window cancels
   the prompt it shows, and the next one opens the window again.
@@ -390,4 +393,5 @@ the application runs on Windows; and, on Linux, an SSH server of its own on loca
 each of Bash, fish and tcsh as its login shell, whose startup files print before every command, plus
 users that require a password and a key followed by a password. On macOS, an SSH server of its own
 signs in the user of the runner. The tests of `core/env`, with the sign-ins to the servers of the
-tests, run on Linux, macOS and Windows (x64 and ARM).
+tests, run on Linux, macOS and Windows (x64 and ARM), on Windows with the OpenSSH client of Windows
+and with that of Git (`VFOX_PLUS_TEST_SSH_CLIENT=ssh.exe` in Git Bash).

@@ -17,6 +17,8 @@
 package core_test
 
 import (
+	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -35,14 +37,30 @@ func TestRunCollectsOutputWindows(t *testing.T) {
 	}
 }
 
-func TestKillTerminatesWindows(t *testing.T) {
+// windowsEnvironment is the environment of the test, whose PATH finds the
+// programs of Windows.
+func windowsEnvironment() map[string]string {
+	environment := map[string]string{}
+	for _, entry := range os.Environ() {
+		if name, value, ok := strings.Cut(entry, "="); ok && name != "" {
+			environment[name] = value
+		}
+	}
+	return environment
+}
+
+// killed starts a command that runs for half a minute, kills it after a while,
+// and waits for it to end.
+func killed(t *testing.T, executable string, args []string, tree bool) {
+	t.Helper()
 	collected := &collector{}
-	process, err := core.OsProcessRunner{}.Start("cmd",
-		[]string{"/c", "ping -n 30 127.0.0.1 >NUL"}, testOptionsWindows, collected)
+	process, err := core.OsProcessRunner{}.Start(executable, args,
+		core.ProcessOptions{WorkingDirectory: `C:\`, Environment: windowsEnvironment(), Tree: tree}, collected)
 	if err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(500 * time.Millisecond)
+	// What it starts runs meanwhile.
+	time.Sleep(2 * time.Second)
 	process.Kill()
 	done := make(chan int, 1)
 	go func() { done <- process.Wait() }()
@@ -52,8 +70,17 @@ func TestKillTerminatesWindows(t *testing.T) {
 			t.Errorf("killed processes fail, got %d", code)
 		}
 	case <-time.After(10 * time.Second):
-		t.Error("the process did not end")
+		stdout, stderr := collected.output()
+		t.Errorf("the process did not end: %q %q", stdout, stderr)
 	}
 }
 
-var testOptionsWindows = core.ProcessOptions{WorkingDirectory: "C:\\", Environment: map[string]string{}}
+func TestKillTerminatesWindows(t *testing.T) {
+	killed(t, "ping", []string{"-n", "30", "127.0.0.1"}, false)
+}
+
+// A process that another started holds its output, which Wait reads to its end:
+// killing the tree ends it too.
+func TestKillEndsTheTreeWindows(t *testing.T) {
+	killed(t, "cmd", []string{"/c", "ping -n 30 127.0.0.1"}, true)
+}

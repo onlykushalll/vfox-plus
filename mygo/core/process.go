@@ -49,6 +49,10 @@ type ProcessOptions struct {
 	// Input: the read end of a pipe whose write end the caller holds, and closes
 	// to end the input. The caller closes Stdin itself once Start returned.
 	Stdin *os.File
+	// Tree, on Windows, has the Kill of a started child end every process that it
+	// started too, such as the ssh of a jump host that ssh starts, which Windows
+	// would else leave running. Elsewhere, and for Run, it changes nothing.
+	Tree bool
 }
 
 // ProcessListener receives the output of a started process while it runs.
@@ -150,16 +154,19 @@ func (OsProcessRunner) Start(executable string, args []string, options ProcessOp
 	if err != nil {
 		return nil, &ProcessStartError{Executable: executable, Err: err}
 	}
-	if err := cmd.Start(); err != nil {
+	tree, err := startProcess(cmd, options.Tree)
+	if err != nil {
 		return nil, &ProcessStartError{Executable: executable, Err: err}
 	}
-	process := &osRunningProcess{cmd: cmd, done: make(chan int, 1)}
+	process := &osRunningProcess{cmd: cmd, tree: tree, done: make(chan int, 1)}
 	go process.pump(stdout, stderr, listener.Stdout, listener.Stderr)
 	return process, nil
 }
 
 type osRunningProcess struct {
-	cmd      *exec.Cmd
+	cmd *exec.Cmd
+	// tree, when set, holds the processes that the child started too.
+	tree     *processTree
 	killOnce sync.Once
 	waitOnce sync.Once
 	code     int
@@ -179,6 +186,7 @@ func (p *osRunningProcess) pump(stdout, stderr io.Reader, deliverStdout, deliver
 	}()
 	wg.Wait()
 	err := p.cmd.Wait()
+	p.tree.close()
 	p.done <- exitCode(err)
 }
 
@@ -207,10 +215,13 @@ func (p *osRunningProcess) Wait() int {
 //
 // On Unix the process is asked to terminate with SIGTERM, so that vfox can
 // clean up; on Windows it is killed, which vfox treats like an interrupted
-// install (see docs/en/dev/vfox-cli-contract.md#cancelling).
+// install (see docs/en/dev/vfox-cli-contract.md#cancelling), with every process
+// that it started where the options count them (see ProcessOptions.Tree).
 func (p *osRunningProcess) Kill() {
 	p.killOnce.Do(func() {
-		killProcess(p.cmd)
+		if !p.tree.kill() {
+			killProcess(p.cmd)
+		}
 	})
 }
 
