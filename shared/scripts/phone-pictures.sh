@@ -18,22 +18,26 @@
 # pushes: against a new computer of the small machine (phone-desktop.sh profiles),
 # with the app installed anew, so that it starts unpaired.
 #
-#   phone-pictures.sh [--report-end]
+#   phone-pictures.sh [--report-broken]
 #
 # It reads $RUNNER_TEMP/vfxtool, $RUNNER_TEMP/vfox-plus-e2e and the APK at $APK,
 # runs in the root of the repository, and writes the pictures to
 # $RUNNER_TEMP/phone-pictures/raw, and the files of the computer and of the run to
 # $RUNNER_TEMP/phone-e2e/pictures.
 #
-# The process of the emulator can end while the pictures are taken, as that of the
-# OpenGL ES renderer of SwiftShader did while the overview with its map was
-# scrolled, which says nothing of the app. With --report-end, a run that fails on
-# an emulator that no longer answers ends well and says emulator-ended=true in the
-# outputs of the step, for a step that takes the pictures again on a new one.
+# The emulator can break while the pictures are taken, which says nothing of the
+# app: its process, with the OpenGL ES renderer of SwiftShader, once ended while
+# the overview with its map was scrolled, and System UI once stopped answering
+# there for minutes, under the dialog that says so, which came back after every
+# Wait. With --report-broken, a run that fails on an emulator that no longer
+# answers, or whose log says that System UI did not answer, ends well and says
+# take-again=true in the outputs of the step, for a step that takes the pictures
+# again on a new one. The screens and the logs of the failed run move to
+# $RUNNER_TEMP/phone-e2e/pictures/shots-of-the-first-try.
 set -euo pipefail
 
-if [ "$#" -gt 1 ] || { [ "$#" -eq 1 ] && [ "$1" != --report-end ]; }; then
-  echo "usage: $0 [--report-end]" >&2
+if [ "$#" -gt 1 ] || { [ "$#" -eq 1 ] && [ "$1" != --report-broken ]; }; then
+  echo "usage: $0 [--report-broken]" >&2
   exit 2
 fi
 
@@ -56,8 +60,22 @@ take() {
 if take; then
   exit 0
 fi
-if [ "$#" -eq 0 ] || timeout 60 adb shell true; then
+if [ "$#" -eq 0 ]; then
   exit 1
 fi
-echo "::warning title=The emulator ended::It no longer answers after the pictures failed: they are taken again on a new one."
-echo "emulator-ended=true" >>"$GITHUB_OUTPUT"
+# measure-apk keeps the log of the device of a paired session that failed. Only
+# System UI counts: on the first boot of the system image of Google's APIs, many
+# processes of Google's apps do not answer for a while, in runs that pass too.
+if ! timeout 60 adb shell true; then
+  why="the emulator no longer answers"
+elif grep -q ' ActivityManager: ANR in com\.android\.systemui' "$dir/shots/logcat.txt" 2>/dev/null; then
+  why="System UI of the emulator did not answer"
+else
+  exit 1
+fi
+echo "::warning title=The pictures are taken again::After they failed, $why: they are taken again on a new emulator."
+if [ -d "$dir/shots" ]; then
+  cp "$dir/desktop.log" "$dir/shots/" 2>/dev/null || true
+  mv "$dir/shots" "$dir/shots-of-the-first-try"
+fi
+echo "take-again=true" >>"$GITHUB_OUTPUT"

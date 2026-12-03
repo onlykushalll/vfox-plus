@@ -32,10 +32,10 @@
 # one takes pictures of the app (the phone-pictures artifact: raw/ as they came, framed/ without the
 # status bar of the emulator; docs/en/dev/contributing.md#screenshots): on a pull request and a push,
 # on the same emulator, against the same kind of machine, and once more on a new emulator where that one
-# ended while it took them. A run started by hand takes those of the user guide instead, against a
-# machine that has every official plugin installed in several versions, with projects that use them, so
-# that the tabs show what a person has, on an emulator of its own (see the step): the software GPUs of CI
-# do not draw its map reliably. The signing job rehearses what
+# ended, or its System UI stopped answering, while it took them. A run started by hand takes those of
+# the user guide instead, against a machine that has every official plugin installed in several versions,
+# with projects that use them, so that the tabs show what a person has, on an emulator of its own (see
+# the step): the software GPUs of CI do not draw its map reliably. The signing job rehearses what
 # release.yml does to the APK after the approval, on a Windows runner as the release does and with
 # the same script (shared/scripts/sign-apk.ps1), with a key that is made for the run and is no one's:
 # the release is started by hand from main, the release key is in an environment that only main and
@@ -205,8 +205,8 @@ jobs:
         # into phone-e2e-android), and the screenshots of the tabs to shots.
         # Then, but on a run started by hand, the pictures are taken against a new computer of the same
         # machine into phone-pictures/raw (shared/scripts/phone-pictures.sh); the memory of that run is not
-        # read by anything. Where the emulator ends while they are taken, the step says so in its output
-        # emulator-ended, and the next one takes them again.
+        # read by anything. Where the emulator ends, or its System UI stops answering, while they are taken,
+        # the step says take-again in its outputs, and the next one takes them again.
         id: emulator
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -222,10 +222,10 @@ jobs:
           # a secret, never printed.
           script: |
             ${{ runner.temp }}/vfxtool phone-link --loopback-link-file ${{ runner.temp }}/phone-e2e/profiles/loopback-link.txt --host 10.0.2.2 --output ${{ runner.temp }}/phone-e2e/profiles/pairing-link.txt --wait 180 && ${{ runner.temp }}/vfxtool measure-apk --apk ${{ env.APK }} --output ${{ runner.temp }}/memory-android --cold-runs 5 --screenshot ${{ runner.temp }}/screenshot-android.png --pair-link-file ${{ runner.temp }}/phone-e2e/profiles/pairing-link.txt --shots ${{ runner.temp }}/phone-e2e/shots --check-back-key --check-input-type --check-dialog-insets
-            if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then shared/scripts/phone-pictures.sh --report-end; fi
+            if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then shared/scripts/phone-pictures.sh --report-broken; fi
       - name: Take the pictures again on a new emulator
         # Once: a run of the pictures that fails on the new emulator fails the job.
-        if: steps.emulator.outputs.emulator-ended == 'true'
+        if: steps.emulator.outputs.take-again == 'true'
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ env.ANDROID_EMULATOR_API }}
@@ -281,7 +281,7 @@ jobs:
       - name: Say how an emulator ended
         # The log of its step says nothing of an emulator whose process ended; the core dumps and the messages
         # of the kernel of the runner do.
-        if: failure() || steps.emulator.outputs.emulator-ended == 'true'
+        if: failure() || steps.emulator.outputs.take-again == 'true'
         run: |
           coredumpctl list --no-pager 2>&1 | tail -n 5 || true
           sudo dmesg 2>/dev/null | grep -iE 'qemu|segfault|out of memory|oom-kill|killed process' | tail -n 20 || true
@@ -321,6 +321,8 @@ jobs:
           for computer in pictures official; do
             cp -r "$RUNNER_TEMP/phone-e2e/$computer/shots" "$RUNNER_TEMP/evidence/shots-of-the-pictures" 2>/dev/null || true
           done
+          # Those of a try of the pictures that was taken again on a new emulator.
+          cp -r "$RUNNER_TEMP/phone-e2e/pictures/shots-of-the-first-try" "$RUNNER_TEMP/evidence/" 2>/dev/null || true
           for computer in profiles pictures official; do
             cp "$RUNNER_TEMP/phone-e2e/$computer/desktop.log" "$RUNNER_TEMP/evidence/desktop-$computer.log" 2>/dev/null || true
           done

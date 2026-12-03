@@ -209,8 +209,10 @@ tooling and to the pinned versions:
   [Screenshots](contributing.md#screenshots)): on a pull request or a push against the small machine again, and
   in a run started by hand, against a machine with every official plugin on an emulator of its own, those of the
   [guide to the phone app](../user/android.md). Where the emulator of a pull request or a push no
-  longer answers after a run of its pictures failed, as where its process ended, the job takes them
-  once more on a new one ([`shared/scripts/phone-pictures.sh`](../../../shared/scripts/phone-pictures.sh)).
+  longer answers after a run of its pictures failed, as where its process ended, or where the log of
+  that run says that System UI did not answer, the job takes them once more on a new one
+  ([`shared/scripts/phone-pictures.sh`](../../../shared/scripts/phone-pictures.sh)). The screens and
+  logs of the failed run are in `phone-e2e-android` as `shots-of-the-first-try`.
 - When the dialog of the
   pairing says that the computer did not answer, which an emulator whose network is not up yet
   can cause, the tool closes it and opens the link again, three attempts in all, and says so in its
