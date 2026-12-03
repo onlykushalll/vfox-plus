@@ -208,7 +208,9 @@ tooling and to the pinned versions:
   run pairs the app in the same way and takes pictures on the way (`--pictures`, see
   [Screenshots](contributing.md#screenshots)): on a pull request or a push against the small machine again, and
   in a run started by hand, against a machine with every official plugin on an emulator of its own, those of the
-  [guide to the phone app](../user/android.md).
+  [guide to the phone app](../user/android.md). Where the emulator of a pull request or a push no
+  longer answers after a run of its pictures failed, as where its process ended, the job takes them
+  once more on a new one ([`shared/scripts/phone-pictures.sh`](../../../shared/scripts/phone-pictures.sh)).
 - When the dialog of the
   pairing says that the computer did not answer, which an emulator whose network is not up yet
   can cause, the tool closes it and opens the link again, three attempts in all, and says so in its

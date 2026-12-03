@@ -31,10 +31,11 @@
 # device says how far they reach). The second
 # one takes pictures of the app (the phone-pictures artifact: raw/ as they came, framed/ without the
 # status bar of the emulator; docs/en/dev/contributing.md#screenshots): on a pull request and a push,
-# on the same emulator, against the same kind of machine. A run started by hand takes those of the user
-# guide instead, against a machine that has every official plugin installed in several versions, with
-# projects that use them, so that the tabs show what a person has, on an emulator of its own (see the
-# step): the software GPUs of CI do not draw its map reliably. The signing job rehearses what
+# on the same emulator, against the same kind of machine, and once more on a new emulator where that one
+# ended while it took them. A run started by hand takes those of the user guide instead, against a
+# machine that has every official plugin installed in several versions, with projects that use them, so
+# that the tabs show what a person has, on an emulator of its own (see the step): the software GPUs of CI
+# do not draw its map reliably. The signing job rehearses what
 # release.yml does to the APK after the approval, on a Windows runner as the release does and with
 # the same script (shared/scripts/sign-apk.ps1), with a key that is made for the run and is no one's:
 # the release is started by hand from main, the release key is in an environment that only main and
@@ -202,9 +203,11 @@ jobs:
         # emulator reads anything from 29 to 49 MB of PSS, and the five readings and the whole report of each
         # are beside it), the paired one to memory-paired.txt beside memory.txt (the evidence step copies it
         # into phone-e2e-android), and the screenshots of the tabs to shots.
-        # Then, but on a run started by hand, the app is uninstalled, a new computer of the same machine takes
-        # the place of the first one, and the pictures are taken against it into phone-pictures/raw; the memory
-        # of that run is not read by anything.
+        # Then, but on a run started by hand, the pictures are taken against a new computer of the same
+        # machine into phone-pictures/raw (shared/scripts/phone-pictures.sh); the memory of that run is not
+        # read by anything. Where the emulator ends while they are taken, the step says so in its output
+        # emulator-ended, and the next one takes them again.
+        id: emulator
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ env.ANDROID_EMULATOR_API }}
@@ -219,7 +222,19 @@ jobs:
           # a secret, never printed.
           script: |
             ${{ runner.temp }}/vfxtool phone-link --loopback-link-file ${{ runner.temp }}/phone-e2e/profiles/loopback-link.txt --host 10.0.2.2 --output ${{ runner.temp }}/phone-e2e/profiles/pairing-link.txt --wait 180 && ${{ runner.temp }}/vfxtool measure-apk --apk ${{ env.APK }} --output ${{ runner.temp }}/memory-android --cold-runs 5 --screenshot ${{ runner.temp }}/screenshot-android.png --pair-link-file ${{ runner.temp }}/phone-e2e/profiles/pairing-link.txt --shots ${{ runner.temp }}/phone-e2e/shots --check-back-key --check-input-type --check-dialog-insets
-            if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then adb uninstall dev.vfox.vfoxplus && shared/scripts/phone-desktop.sh profiles pictures && ${{ runner.temp }}/vfxtool phone-link --loopback-link-file ${{ runner.temp }}/phone-e2e/pictures/loopback-link.txt --host 10.0.2.2 --output ${{ runner.temp }}/phone-e2e/pictures/pairing-link.txt --wait 180 && ${{ runner.temp }}/vfxtool measure-apk --apk ${{ env.APK }} --output ${{ runner.temp }}/phone-e2e/pictures/memory --pair-link-file ${{ runner.temp }}/phone-e2e/pictures/pairing-link.txt --shots ${{ runner.temp }}/phone-e2e/pictures/shots --pictures ${{ runner.temp }}/phone-pictures/raw; fi
+            if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then shared/scripts/phone-pictures.sh --report-end; fi
+      - name: Take the pictures again on a new emulator
+        # Once: a run of the pictures that fails on the new emulator fails the job.
+        if: steps.emulator.outputs.emulator-ended == 'true'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ env.ANDROID_EMULATOR_API }}
+          target: ${{ env.ANDROID_SYSTEM_IMAGE_TARGET }}
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: shared/scripts/phone-pictures.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         # The memory is reported also when the pictures after it failed.
         if: ${{ !cancelled() }}
@@ -266,7 +281,7 @@ jobs:
       - name: Say how an emulator ended
         # The log of its step says nothing of an emulator whose process ended; the core dumps and the messages
         # of the kernel of the runner do.
-        if: failure()
+        if: failure() || steps.emulator.outputs.emulator-ended == 'true'
         run: |
           coredumpctl list --no-pager 2>&1 | tail -n 5 || true
           sudo dmesg 2>/dev/null | grep -iE 'qemu|segfault|out of memory|oom-kill|killed process' | tail -n 20 || true
