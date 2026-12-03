@@ -495,6 +495,50 @@ const (
 const stripNode = `  <node index="99" text="The computer did not answer. Check the network, and that vfox+ runs on the computer." class="android.view.View" clickable="false" bounds="[0,206][1080,340]" />
 `
 
+// swipeToTheButton is the swipe that brings what is under the page above the bar of the tabs, as the device is asked
+// for it.
+var swipeToTheButton = "shell " + swipeCommand(swipeFromBelow, upToTheButton)
+
+// isSwipe reports whether command swipes a finger on the device.
+func isSwipe(command string) bool {
+	return strings.HasPrefix(command, "shell input motionevent DOWN ")
+}
+
+// parseSwipe reads a swipe, and checks that it is one that no busy device can take for a tap: the finger goes down,
+// moves past the slop, moves to the end, rests there and lifts there. It returns the row that the finger went down at
+// and the rows that the page goes by, from the first move to the release.
+func parseSwipe(command string) (from, distance int, err error) {
+	var first, to, up int
+	var rest float64
+	if _, err := fmt.Sscanf(command, "shell input motionevent DOWN 540 %d; input motionevent MOVE 540 %d; input motionevent MOVE 540 %d; sleep %g; input motionevent UP 540 %d",
+		&from, &first, &to, &rest, &up); err != nil {
+		return 0, 0, fmt.Errorf("the swipe %q is not a press, two moves, a rest and a release: %w", command, err)
+	}
+	distance = first - to
+	if past := from - first; past*distance <= 0 || max(past, -past) < 40 || up != to || rest <= 0 {
+		return 0, 0, fmt.Errorf("the swipe %q does not move past the slop first, or does not rest and lift where it ends", command)
+	}
+	return from, distance, nil
+}
+
+// swipesOf is the swipes that the device was asked for, each as the row that the finger went down at and the rows that
+// the page goes by.
+func swipesOf(t *testing.T, commands []string) []string {
+	t.Helper()
+	var swipes []string
+	for _, command := range commands {
+		if !isSwipe(command) {
+			continue
+		}
+		from, distance, err := parseSwipe(command)
+		if err != nil {
+			t.Fatal(err)
+		}
+		swipes = append(swipes, fmt.Sprintf("%d %+d", from, distance))
+	}
+	return swipes
+}
+
 // move goes to the screen that a tap or a key leads to from the screen that is shown, if there is one.
 func (m *screenMachine) move(table map[string]string, key string) {
 	if to, ok := table[key]; ok {
@@ -629,19 +673,17 @@ func (d *fakeDevice) adb(args ...string) ([]byte, error) {
 		text := d.screens[min(d.screenIndex, len(d.screens)-1)]
 		d.screenIndex++
 		return []byte(text), nil
-	case command == "shell "+swipeUp:
-		if d.machine != nil && !d.machine.ime {
-			d.machine.move(d.machine.next[d.machine.now], swipe)
-		}
-		return nil, nil
-	case strings.HasPrefix(command, "shell input swipe "):
-		var x1, y1, x2, y2, millis int
-		if _, err := fmt.Sscanf(strings.TrimPrefix(command, "shell input swipe "), "%d %d %d %d %d", &x1, &y1, &x2, &y2, &millis); err != nil {
-			return nil, fmt.Errorf("the swipe %q is not x1 y1 x2 y2 and a duration: %w", command, err)
+	case isSwipe(command):
+		_, distance, err := parseSwipe(command)
+		if err != nil {
+			return nil, err
 		}
 		if d.machine != nil && !d.machine.ime {
 			key := scroll
-			if y2 > y1 {
+			switch {
+			case command == swipeToTheButton:
+				key = swipe
+			case distance < 0:
 				key = scrollDown
 			}
 			d.machine.move(d.machine.next[d.machine.now], key)
@@ -1508,13 +1550,13 @@ func TestMeasurePairingTakesThePicturesOfTheGuide(t *testing.T) {
 			read = i
 		}
 	}
-	if scrolled := slices.IndexFunc(d.commands, func(command string) bool { return strings.HasPrefix(command, "shell input swipe") }); scrolled < read {
+	if scrolled := slices.IndexFunc(d.commands, isSwipe); scrolled < read {
 		t.Errorf("a page was swiped at command %d, before the memory of the paired session was read at command %d", scrolled, read)
 	}
 	if want := []string{"sdk", "registry"}; !slices.Equal(m.backs, want) {
 		t.Errorf("the key of Android went back from %v, want %v", m.backs, want)
 	}
-	if got := slices.Index(d.commands, "shell "+swipeUp); got < 0 {
+	if got := slices.Index(d.commands, swipeToTheButton); got < 0 {
 		t.Error("the overview was not swiped up to the button of the tasks")
 	}
 	// What the pictures are of is kept as dumps beside the screenshots, and the memory is still measured.
@@ -2117,7 +2159,7 @@ func TestAButtonThatNeverComesAboveTheBarIsAnError(t *testing.T) {
 	if len(d.taps) != 0 {
 		t.Errorf("the taps were %v, want none: a tap under the bar is on a tab", d.taps)
 	}
-	if !slices.Contains(d.commands, "shell "+swipeUp) {
+	if !slices.Contains(d.commands, swipeToTheButton) {
 		t.Error("the page was not swiped up")
 	}
 	// Without the bar, nothing says where the screen ends.
@@ -2154,15 +2196,26 @@ func TestScrollToBringsAnElementIntoItsRows(t *testing.T) {
 	if x, y := found.center(); x != 540 || y != 1100 {
 		t.Errorf("the element is at %d %d, want 540 1100", x, y)
 	}
-	var swipes []string
-	for _, command := range d.commands {
-		if strings.HasPrefix(command, "shell input swipe ") {
-			swipes = append(swipes, strings.TrimPrefix(command, "shell input swipe "))
-		}
-	}
+	swipes := swipesOf(t, d.commands)
 	// The middle of the rows is 1375: the first swipe is the longest, the second the 1475 rows that the element is above.
-	if want := []string{"540 1800 540 600 8400", "540 900 540 2100 8400"}; !slices.Equal(swipes, want) {
+	if want := []string{"1800 +1200", "900 -1200"}; !slices.Equal(swipes, want) {
 		t.Errorf("the swipes were %v, want %v", swipes, want)
+	}
+}
+
+// TestASwipeMovesBeforeItLifts is the events of a swipe: `input swipe` can send none of the moves between the press and
+// the release on a busy device, whose app then takes it for a tap where the finger lifted.
+func TestASwipeMovesBeforeItLifts(t *testing.T) {
+	for _, test := range []struct {
+		from, distance int
+		want           string
+	}{
+		{1800, 1200, "input motionevent DOWN 540 1800; input motionevent MOVE 540 1740; input motionevent MOVE 540 540; sleep 0.3; input motionevent UP 540 540"},
+		{900, -1200, "input motionevent DOWN 540 900; input motionevent MOVE 540 960; input motionevent MOVE 540 2160; sleep 0.3; input motionevent UP 540 2160"},
+	} {
+		if got := swipeCommand(test.from, test.distance); got != test.want {
+			t.Errorf("swipeCommand(%d, %d) = %q, want %q", test.from, test.distance, got, test.want)
+		}
 	}
 }
 
@@ -2184,13 +2237,13 @@ func TestScrollToComesBackForAnElementThatASwipeFlungOffTheScreen(t *testing.T) 
 			name:         "above the screen",
 			first:        row(2000, 2100),
 			next:         map[string]map[string]string{"first": {scroll: "gone"}, "gone": {scrollDown: "farther"}, "farther": {scrollDown: "there"}},
-			wantedSwipes: []string{"540 1800 540 1125 4725", "540 900 540 1700 5600", "540 900 540 1700 5600"},
+			wantedSwipes: []string{"1800 +675", "900 -800", "900 -800"},
 		},
 		{
 			name:         "under the screen",
 			first:        row(200, 400),
 			next:         map[string]map[string]string{"first": {scrollDown: "gone"}, "gone": {scroll: "there"}},
-			wantedSwipes: []string{"540 900 540 1975 7525", "540 1800 540 1000 5600"},
+			wantedSwipes: []string{"900 -1075", "1800 +800"},
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -2203,12 +2256,7 @@ func TestScrollToComesBackForAnElementThatASwipeFlungOffTheScreen(t *testing.T) 
 			if _, err := d.session().scrollTo(config{shots: t.TempDir()}, sdkRow, sdkRows); err != nil {
 				t.Fatal(err)
 			}
-			var swipes []string
-			for _, command := range d.commands {
-				if strings.HasPrefix(command, "shell input swipe ") {
-					swipes = append(swipes, strings.TrimPrefix(command, "shell input swipe "))
-				}
-			}
+			swipes := swipesOf(t, d.commands)
 			if !slices.Equal(swipes, test.wantedSwipes) {
 				t.Errorf("the swipes were %v, want %v", swipes, test.wantedSwipes)
 			}
@@ -2236,14 +2284,9 @@ func TestScrollToTurnsAtTheEndOfThePage(t *testing.T) {
 	if _, err := d.session().scrollTo(config{shots: t.TempDir()}, sdkRow, sdkRows); err != nil {
 		t.Fatal(err)
 	}
-	var swipes []string
-	for _, command := range d.commands {
-		if strings.HasPrefix(command, "shell input swipe ") {
-			swipes = append(swipes, strings.TrimPrefix(command, "shell input swipe "))
-		}
-	}
-	down := "540 900 540 1700 5600"
-	if want := []string{"540 1800 540 1125 4725", down, down, down, "540 1800 540 1000 5600"}; !slices.Equal(swipes, want) {
+	swipes := swipesOf(t, d.commands)
+	down := "900 -800"
+	if want := []string{"1800 +675", down, down, down, "1800 +800"}; !slices.Equal(swipes, want) {
 		t.Errorf("the swipes were %v, want %v", swipes, want)
 	}
 }
@@ -2252,12 +2295,12 @@ func TestScrollToTurnsAtTheEndOfThePage(t *testing.T) {
 // screen is swiped scrollSwipes times, by unseenSwipe rows for what is not there, turning after two swipes that leave
 // the screen as it is, and the screen is kept.
 func TestScrollToGivesUpAfterItsSwipes(t *testing.T) {
-	up, down := "540 1800 540 1000 5600", "540 900 540 1700 5600"
+	up, down := "1800 +800", "900 -800"
 	for _, test := range []struct {
 		target control
 		want   []string
 	}{
-		{sdkRow, slices.Repeat([]string{"540 1800 540 600 8400"}, scrollSwipes)},
+		{sdkRow, slices.Repeat([]string{"1800 +1200"}, scrollSwipes)},
 		{inUse, []string{up, up, down, down, up, up, down, down, up, up, down, down}},
 	} {
 		t.Run(test.target.what, func(t *testing.T) {
@@ -2269,12 +2312,7 @@ func TestScrollToGivesUpAfterItsSwipes(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), "no "+test.target.what) {
 				t.Fatalf("scrollTo = %v, want no %s", err, test.target.what)
 			}
-			var swipes []string
-			for _, command := range d.commands {
-				if strings.HasPrefix(command, "shell input swipe ") {
-					swipes = append(swipes, strings.TrimPrefix(command, "shell input swipe "))
-				}
-			}
+			swipes := swipesOf(t, d.commands)
 			if !slices.Equal(swipes, test.want) {
 				t.Errorf("the swipes were %v, want %v", swipes, test.want)
 			}
@@ -2307,7 +2345,7 @@ func TestScrollToWaitsForTheStripToGo(t *testing.T) {
 			if test.err == "" && err != nil || test.err != "" && (err == nil || !strings.Contains(err.Error(), test.err)) {
 				t.Fatalf("scrollTo = %v, want %q", err, test.err)
 			}
-			if got := strings.Count(strings.Join(d.commands, "\n"), "shell input swipe "); got != test.swipes {
+			if got := len(swipesOf(t, d.commands)); got != test.swipes {
 				t.Errorf("the screen was swiped %d times, want %d", got, test.swipes)
 			}
 		})
@@ -2338,7 +2376,7 @@ func TestScrollToWaitsOnTheDialogsOfASlowEmulator(t *testing.T) {
 			if test.err != "" && s.now().Sub(started) < coveredTimeout {
 				t.Errorf("the scroll gave up after %s, before %s", s.now().Sub(started), coveredTimeout)
 			}
-			if got := strings.Count(strings.Join(d.commands, "\n"), "shell input swipe "); got != test.swipes {
+			if got := len(swipesOf(t, d.commands)); got != test.swipes {
 				t.Errorf("the screen was swiped %d times, want %d", got, test.swipes)
 			}
 		})
@@ -2371,7 +2409,7 @@ func TestScrollToSaysThatTheScreenCannotBeReadAnyMore(t *testing.T) {
 		if swiped && strings.HasPrefix(command, "shell uiautomator dump ") {
 			return nil, fmt.Errorf("adb shell: %w", errNoAnswer)
 		}
-		swiped = swiped || strings.HasPrefix(command, "shell input swipe ")
+		swiped = swiped || isSwipe(command)
 		return adb(args...)
 	}
 	_, err := s.scrollTo(config{shots: t.TempDir()}, sdkRow, sdkRows)
@@ -2462,7 +2500,7 @@ func TestATapBelowWaitsForTheStripToGo(t *testing.T) {
 	if got := len(d.machine.seen); got != 3 {
 		t.Errorf("the screen was dumped %d times, want 3: two with the strip, then one without it", got)
 	}
-	if slices.Contains(d.commands, "shell "+swipeUp) {
+	if slices.Contains(d.commands, swipeToTheButton) {
 		t.Error("the page was swiped up while the strip was over it")
 	}
 }

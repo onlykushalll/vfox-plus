@@ -582,9 +582,13 @@ paired session, the others after it. There are eleven:
 What makes the pictures alike is the tool's work, because the app and the system draw what they show seconds after they are
 asked, and an emulator is slow. After each change of theme it looks at the screen under the status bar until the screen has changed
 and has then stayed as it is for four looks in a row, not for a time that a slower emulator would overrun. A page
-that is longer than the screen is swiped, slowly, until what the picture needs is at its place on the screen: the
+that is longer than the screen is swiped until what the picture needs is at its place on the screen: the
 title of what is in use at the head of the overview, the row of `nodejs` in the toolchain, and the button that
-installs. A swipe that takes it out of the screen, as one that flings the page on a slow emulator does, is made
+installs. A swipe is the press, the moves and the release, each a motion event of its own (`input motionevent`),
+with a rest before the release so that the page is not flung: `input swipe` waits for the app to take each event,
+and on a busy emulator the press alone has taken longer than the whole swipe, which then had no move, so that the
+app opened what lay where it ended. A swipe that takes it out of the screen, as one that flings the page on a slow
+emulator does, is made
 back, and where the way back flings the page to its end, two swipes that leave the screen as it is turn the search
 the other way. It closes the soft keyboard
 that an emulator without a hardware keyboard shows over the dialog that adds a plugin: the key of Android that goes back closes the

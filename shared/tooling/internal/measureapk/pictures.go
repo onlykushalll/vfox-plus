@@ -140,19 +140,21 @@ const (
 	// coveredTimeout is how long a scroll waits for a screen that the dialog of a process that does not answer no
 	// longer covers: on a slow emulator of CI such dialogs came one after another for about five minutes.
 	coveredTimeout = 6 * time.Minute
-	// swipeUp swipes the page of the app up, which shows what is under it, on the 1080 by 2400 of the pictures.
-	swipeUp = "input swipe 540 1800 540 800 300"
+	// upToTheButton is how far the page of the app is swiped up to bring what is under it above the bar of the tabs.
+	upToTheButton = 1000
 	// A swipe that brings an element into its rows starts in swipeFromBelow when it moves up and in swipeFromAbove
 	// when it moves down, both in what scrolls, and goes over longestSwipe rows at most (unseenSwipe when the screen
-	// does not hold the element). It takes swipeMillisPerRow milliseconds a row, slow enough that the page goes little
-	// further than the finger, unless a slow emulator holds the swipe back and then flings the page. scrollSwipes is
-	// how many swipes the element is given to come into its rows.
-	swipeFromBelow    = 1800
-	swipeFromAbove    = 900
-	longestSwipe      = 1200
-	unseenSwipe       = 800
-	swipeMillisPerRow = 7
-	scrollSwipes      = 12
+	// does not hold the element). scrollSwipes is how many swipes the element is given to come into its rows.
+	swipeFromBelow = 1800
+	swipeFromAbove = 900
+	longestSwipe   = 1200
+	unseenSwipe    = 800
+	scrollSwipes   = 12
+	// swipeSlack is how far the first move of a swipe takes the finger, past the slop at which the app takes a finger
+	// to scroll (8 dp, 21 rows of the pictures): the page goes from there. swipeRest is how long the finger rests at the
+	// end of a swipe before it lifts, so that the page is not flung.
+	swipeSlack = 60
+	swipeRest  = "0.3"
 	// endSwipes is how many swipes in a row that leave the screen as it was say that the page is at its end that way:
 	// one alone can be a dump of a slow emulator that shows the screen of before the swipe.
 	endSwipes = 2
@@ -607,9 +609,24 @@ func (s *session) swipeBy(distance int) error {
 	if distance < 0 {
 		from = swipeFromAbove
 	}
-	_, err := s.adb("shell", fmt.Sprintf("input swipe 540 %d 540 %d %d", from, from-distance,
-		max(distance, -distance)*swipeMillisPerRow))
+	_, err := s.adb("shell", swipeCommand(from, distance))
 	return err
+}
+
+// swipeCommand is the command of the device that swipes a finger from the row from, in the middle of the screen, so
+// that the page goes by distance rows: the press, a move past the slop, the move to the end and, once the finger has
+// rested there, the release, each an event of its own. `input swipe` waits for the app to take each event, and on a
+// busy emulator the press alone can take longer than the whole swipe lasts, which then has no move at all: the app got
+// a press and a release far from it, and opened what it lay on, as a project of the map of the overview.
+func swipeCommand(from, distance int) string {
+	slack := swipeSlack
+	if distance < 0 {
+		slack = -swipeSlack
+	}
+	first := from - slack
+	to := first - distance
+	return fmt.Sprintf("input motionevent DOWN 540 %d; input motionevent MOVE 540 %d; input motionevent MOVE 540 %d; "+
+		"sleep %s; input motionevent UP 540 %d", from, first, to, swipeRest, to)
 }
 
 // tapAndSettle taps the control and waits for what the tap does. A screen that does not show it is kept as
@@ -746,7 +763,7 @@ func (s *session) tapBelow(pattern, bar *regexp.Regexp, timeout time.Duration, w
 		}
 		// A page with the strip is waited on where it is (see tapOnPage).
 		if !strip {
-			if _, err := s.adb("shell", swipeUp); err != nil {
+			if err := s.swipeBy(upToTheButton); err != nil {
 				return last, err
 			}
 		}
