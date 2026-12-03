@@ -32,8 +32,8 @@
 # of the repository, and keeps the files of the machine in
 # $RUNNER_TEMP/phone-e2e/NAME, which is MACHINE where no NAME is given: its home,
 # desktop.log, and loopback-link.txt, the link that the application writes when it
-# starts, which `vfxtool phone-link` pairs with. The link works once, and for five
-# minutes.
+# starts, which `vfxtool measure-apk` (--loopback-link-file) and `vfxtool
+# phone-link` pair with. The link works once, and for five minutes.
 set -euo pipefail
 
 if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then

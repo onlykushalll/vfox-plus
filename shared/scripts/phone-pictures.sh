@@ -49,11 +49,11 @@ take() {
     adb uninstall dev.vfox.vfoxplus || return
   fi
   shared/scripts/phone-desktop.sh profiles pictures || return
-  # A pairing link lasts five minutes, so it is asked for at the last moment; it
-  # goes to a file of its own: a secret, never printed.
-  "$RUNNER_TEMP/vfxtool" phone-link --loopback-link-file "$dir/loopback-link.txt" --host 10.0.2.2 \
-    --output "$dir/pairing-link.txt" --wait 180 || return
-  "$RUNNER_TEMP/vfxtool" measure-apk --apk "$APK" --output "$dir/memory" --pair-link-file "$dir/pairing-link.txt" \
+  # measure-apk pairs with the computer at once, and asks it for a pairing link
+  # each time it opens one, which goes to a file of its own: a secret, never
+  # printed.
+  "$RUNNER_TEMP/vfxtool" measure-apk --apk "$APK" --output "$dir/memory" \
+    --loopback-link-file "$dir/loopback-link.txt" --link-host 10.0.2.2 --pair-link-file "$dir/pairing-link.txt" \
     --shots "$dir/shots" --pictures "$RUNNER_TEMP/phone-pictures/raw"
 }
 

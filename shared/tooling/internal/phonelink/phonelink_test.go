@@ -21,6 +21,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -29,13 +30,21 @@ import (
 
 // fakeServer is the pairing server of the end-to-end build: a loopback server whose one-time
 // token pairs it, and which lists the server for other devices as listening after listenAfter
-// polls. setCookie says whether the pairing sets the session cookie.
+// polls. setCookie says whether the pairing sets the session cookie. The pairing links that it
+// makes are numbered, from new on.
 func fakeServer(t *testing.T, listenAfter int, setCookie bool) *httptest.Server {
 	t.Helper()
 	var mu sync.Mutex
-	polls := 0
+	polls, used, links := 0, false, 0
 	mux := http.NewServeMux()
 	mux.HandleFunc("/auth/connect/tok", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		if used {
+			http.Error(w, "The link is used.", http.StatusForbidden)
+			return
+		}
+		used = true
 		if setCookie {
 			http.SetCookie(w, &http.Cookie{Name: cookieName, Value: "sess123", Path: "/", HttpOnly: true, Secure: true})
 		}
@@ -70,17 +79,45 @@ func fakeServer(t *testing.T, listenAfter int, setCookie bool) *httptest.Server 
 			http.Error(w, "Not paired.", http.StatusUnauthorized)
 			return
 		}
+		mu.Lock()
+		links++
+		token := "new"
+		if links > 1 {
+			token += strconv.Itoa(links)
+		}
+		mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"url":"https://10.0.2.2:8443/auth/connect/new","svg":"<svg/>","host":"10.0.2.2"}`))
+		_, _ = w.Write([]byte(`{"url":"https://10.0.2.2:8443/auth/connect/` + token + `","svg":"<svg/>","host":"10.0.2.2"}`))
 	})
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 	return server
 }
 
+// connectTo connects to the build whose loopback link is loopback, as Connect does with the file that holds it, and asks
+// for one pairing link for host.
+func connectTo(t *testing.T, loopback, host string) (string, error) {
+	t.Helper()
+	computer, err := Connect(context.Background(), loopbackFile(t, loopback), host)
+	if err != nil {
+		return "", err
+	}
+	return computer.PairingLink(context.Background())
+}
+
+// loopbackFile is a file that holds the loopback link, as the build writes it.
+func loopbackFile(t *testing.T, loopback string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "loopback-link.txt")
+	if err := os.WriteFile(path, []byte(loopback+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
 func TestPairingLink(t *testing.T) {
 	server := fakeServer(t, 2, true)
-	link, err := PairingLink(context.Background(), server.URL+"/auth/connect/tok", "10.0.2.2")
+	link, err := connectTo(t, server.URL+"/auth/connect/tok", "10.0.2.2")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,27 +126,46 @@ func TestPairingLink(t *testing.T) {
 	}
 }
 
+// TestAComputerMakesANewLinkEachTimeItIsAsked is what measure-apk needs: the loopback link works once, and the
+// session that it gave goes on making pairing links.
+func TestAComputerMakesANewLinkEachTimeItIsAsked(t *testing.T) {
+	server := fakeServer(t, 0, true)
+	computer, err := Connect(context.Background(), loopbackFile(t, server.URL+"/auth/connect/tok"), "10.0.2.2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"https://10.0.2.2:8443/auth/connect/new", "https://10.0.2.2:8443/auth/connect/new2"} {
+		link, err := computer.PairingLink(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if link != want {
+			t.Errorf("link = %q, want %q", link, want)
+		}
+	}
+}
+
 func TestPairingLinkNeedsTheCookie(t *testing.T) {
 	server := fakeServer(t, 0, false)
-	_, err := PairingLink(context.Background(), server.URL+"/auth/connect/tok", "10.0.2.2")
+	_, err := connectTo(t, server.URL+"/auth/connect/tok", "10.0.2.2")
 	if err == nil || !strings.Contains(err.Error(), "no vfox-plus-session cookie") {
-		t.Fatalf("PairingLink without the cookie: err = %v", err)
+		t.Fatalf("pairing without the cookie: err = %v", err)
 	}
 }
 
 func TestPairingLinkRefusesAnotherAddress(t *testing.T) {
 	server := fakeServer(t, 0, true)
-	_, err := PairingLink(context.Background(), server.URL+"/auth/connect/tok", "10.0.2.9")
+	_, err := connectTo(t, server.URL+"/auth/connect/tok", "10.0.2.9")
 	if err == nil || !strings.Contains(err.Error(), "not for 10.0.2.9") {
-		t.Fatalf("PairingLink for another address: err = %v", err)
+		t.Fatalf("a pairing link for another address: err = %v", err)
 	}
 }
 
 func TestPairingLinkNamesNoToken(t *testing.T) {
 	server := fakeServer(t, 0, true)
-	_, err := PairingLink(context.Background(), server.URL+"/auth/connect/wrong-token", "10.0.2.2")
+	_, err := connectTo(t, server.URL+"/auth/connect/wrong-token", "10.0.2.2")
 	if err == nil {
-		t.Fatal("PairingLink with a wrong token succeeded")
+		t.Fatal("pairing with a wrong token succeeded")
 	}
 	if strings.Contains(err.Error(), "wrong-token") {
 		t.Errorf("the error names the token: %v", err)
@@ -136,17 +192,17 @@ func TestSplitLoopbackLink(t *testing.T) {
 func TestRunWritesTheLinkWhenTheBuildWritesItsFile(t *testing.T) {
 	server := fakeServer(t, 1, true)
 	dir := t.TempDir()
-	loopbackFile := filepath.Join(dir, "e2e", "link.txt")
-	if err := os.MkdirAll(filepath.Dir(loopbackFile), 0o755); err != nil {
+	file := filepath.Join(dir, "e2e", "link.txt")
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	output := filepath.Join(dir, "phone", "pairing-link.txt")
 	go func() {
 		// The build writes its link when it starts, after the file was asked for.
 		time.Sleep(300 * time.Millisecond)
-		_ = os.WriteFile(loopbackFile, []byte(server.URL+"/auth/connect/tok\n"), 0o600)
+		_ = os.WriteFile(file, []byte(server.URL+"/auth/connect/tok\n"), 0o600)
 	}()
-	if err := Run([]string{"--loopback-link-file", loopbackFile, "--host", "10.0.2.2", "--output", output, "--wait", "20"}); err != nil {
+	if err := Run([]string{"--loopback-link-file", file, "--host", "10.0.2.2", "--output", output, "--wait", "20"}); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(output)

@@ -400,14 +400,18 @@ vfox as a machine that has Node.js, Java and Flutter installed (`VFOX_PLUS_FAKE_
 two projects), so the tabs that the paired line is measured on hold SDKs and plugins, as a person's do. It is
 the same computer whatever the pictures of the guide show: those are taken apart, in a run started by hand,
 against a machine with every official plugin ([Screenshots](contributing.md#screenshots)). To run it yourself, start the
-end-to-end build of the desktop application with `VFOX_PLUS_E2E_ADDRESSES=10.0.2.2`, write its pairing link for
-the emulator with `vfxtool phone-link` (see [the packaging page](packaging-android.md#continuous-integration)),
-and run:
+end-to-end build of the desktop application with `VFOX_PLUS_E2E_ADDRESSES=10.0.2.2` and a file for its loopback
+link in `VFOX_PLUS_E2E_LINK` (see [the packaging page](packaging-android.md#continuous-integration)), and run
+within five minutes:
 
 ```sh
 vfxtool measure-apk --apk APK --output DIR --screenshot DIR/first.png \
-  --pair-link-file LINK --shots DIR/shots
+  --loopback-link-file LOOPBACK --link-host 10.0.2.2 --pair-link-file LINK --shots DIR/shots
 ```
+
+The tool pairs with the computer over its loopback server at once, and writes to `LINK` each pairing link that
+it asks the computer for. Without `--loopback-link-file`, `--pair-link-file` names a file that holds a pairing
+link that was made before, such as one of `vfxtool phone-link`, which works once and for five minutes.
 
 With `--pictures DIR` a run takes the pictures of the guide to the phone app too, in the paired session,
 the ones that open pages after the paired line is read ([Screenshots](contributing.md#screenshots)).

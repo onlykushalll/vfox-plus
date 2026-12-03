@@ -254,7 +254,7 @@ emulator does.
 
 The `emulator` job of [`phone.yml`](../../../.github/workflows/phone.yml)
 installs the phone app on an emulator (API 36, `google_apis`, x86_64) and runs
-`vfxtool phone-link` and `vfxtool measure-apk` there. The emulator will not start an x86_64 image without
+`vfxtool measure-apk` there. The emulator will not start an x86_64 image without
 hardware acceleration, which on Linux is KVM, so to do the same on your machine
 `/dev/kvm` must work. CI enables it with a udev rule on the runner. Nothing else
 in this repository needs KVM.

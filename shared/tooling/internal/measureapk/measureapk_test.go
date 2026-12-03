@@ -164,6 +164,16 @@ func TestRunUsage(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "--check-input-type") {
 		t.Errorf("--check-input-type without --pair-link-file: err = %v, want the usage", err)
 	}
+	// The computer that makes the links is named by its file and its address together, and its links go to the file of
+	// the link.
+	err = Run([]string{"--apk", "phone.apk", "--output", "out", "--pair-link-file", "link.txt", "--shots", "shots", "--loopback-link-file", "loopback.txt"})
+	if err == nil || !strings.Contains(err.Error(), "--link-host") {
+		t.Errorf("--loopback-link-file without --link-host: err = %v, want the usage", err)
+	}
+	err = Run([]string{"--apk", "phone.apk", "--output", "out", "--loopback-link-file", "loopback.txt", "--link-host", "10.0.2.2"})
+	if err == nil || !strings.Contains(err.Error(), "--pair-link-file") {
+		t.Errorf("--loopback-link-file without --pair-link-file: err = %v, want the usage", err)
+	}
 	// A measurement of no start at all reads nothing: that is a mistake, and the median of none is not a number to report.
 	for _, runs := range []string{"0", "-1"} {
 		err = Run([]string{"--apk", "phone.apk", "--output", "out", "--cold-runs", runs})
@@ -1042,6 +1052,85 @@ func deepLinkCommands(d *fakeDevice) int {
 		}
 	}
 	return count
+}
+
+// TestMeasurePairingAsksTheComputerForANewLinkAtEachOpening checks the links of a computer that the tool is connected
+// to: a link works for five minutes, which the cold starts, the checks and an attempt that finds no computer can outlast,
+// so each opening has a new one. The computer is paired with before anything is done to the app, because its loopback
+// link works for five minutes too, and the file of the link holds the latest one.
+func TestMeasurePairingAsksTheComputerForANewLinkAtEachOpening(t *testing.T) {
+	dir := t.TempDir()
+	link := filepath.Join(dir, "link.txt")
+	d := &fakeDevice{
+		screens: []string{unreachableScreen, unreachableScreen, confirmScreen, tabsScreen},
+		logs:    []string{"", pairedLogText("10.0.2.2", "AA:BB"), pairedLogText("10.0.2.2", "AA:BB")},
+	}
+	s := d.session()
+	made := 0
+	s.connect = func(loopbackFile, host string) (func() (string, error), error) {
+		if loopbackFile != "loopback.txt" || host != "10.0.2.2" {
+			t.Errorf("connect(%q, %q)", loopbackFile, host)
+		}
+		if len(d.commands) != 0 {
+			t.Errorf("the computer was paired with after commands of the device: %q", d.commands)
+		}
+		return func() (string, error) {
+			made++
+			return fmt.Sprintf("https://10.0.2.2:8443/auth/connect/tok%d", made), nil
+		}, nil
+	}
+	c := config{apk: "phone.apk", outputDir: dir, pairLinkFile: link, loopbackLinkFile: "loopback.txt", linkHost: "10.0.2.2",
+		shots: filepath.Join(dir, "shots"), aapt2: "aapt2"}
+	if err := s.measure(c); err != nil {
+		t.Fatal(err)
+	}
+	var opened []string
+	for _, command := range d.commands {
+		if _, after, found := strings.Cut(command, "%2Fauth%2Fconnect%2F"); found {
+			token, _, _ := strings.Cut(after, "'")
+			opened = append(opened, token)
+		}
+	}
+	// The first link says which computer it is; the two openings have the two after it.
+	if want := []string{"tok2", "tok3"}; !slices.Equal(opened, want) {
+		t.Errorf("the links that the app was opened with are %v, want %v", opened, want)
+	}
+	if got, want := readText(t, link), "https://10.0.2.2:8443/auth/connect/tok3\n"; got != want {
+		t.Errorf("the file of the link holds %q, want %q", got, want)
+	}
+}
+
+// TestMeasurePairingFailsWithoutALinkOfTheComputer checks a computer that cannot be paired with, which fails the run
+// before the app is installed, and one that makes no link later, which fails it with the reason.
+func TestMeasurePairingFailsWithoutALinkOfTheComputer(t *testing.T) {
+	dir := t.TempDir()
+	d := &fakeDevice{screens: []string{confirmScreen}}
+	s := d.session()
+	s.connect = func(string, string) (func() (string, error), error) { return nil, errors.New("no computer answers") }
+	c := config{apk: "phone.apk", outputDir: dir, pairLinkFile: filepath.Join(dir, "link.txt"), loopbackLinkFile: "loopback.txt",
+		linkHost: "10.0.2.2", shots: filepath.Join(dir, "shots"), aapt2: "aapt2"}
+	if err := s.measure(c); err == nil || !strings.Contains(err.Error(), "no computer answers") {
+		t.Fatalf("measure = %v, want the computer not to have answered", err)
+	}
+	if len(d.commands) != 0 {
+		t.Errorf("the device got commands without a computer: %q", d.commands)
+	}
+
+	made := 0
+	s.connect = func(string, string) (func() (string, error), error) {
+		return func() (string, error) {
+			if made++; made > 1 {
+				return "", errors.New("the computer stopped")
+			}
+			return "https://10.0.2.2:8443/auth/connect/tok1", nil
+		}, nil
+	}
+	if err := s.measure(c); err == nil || !strings.Contains(err.Error(), "a new pairing link: the computer stopped") {
+		t.Fatalf("measure = %v, want the link that was not made", err)
+	}
+	if got := deepLinkCommands(d); got != 0 {
+		t.Errorf("the app was opened %d times with a link that was not made", got)
+	}
 }
 
 // TestMeasurePairingTriesAgainWhenTheComputerDoesNotAnswer checks the way of a person whose phone was

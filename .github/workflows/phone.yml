@@ -166,12 +166,6 @@ jobs:
         run: '"$RUNNER_TEMP/vfxtool" prepare --root mygo'
       - name: Build the end-to-end desktop application
         run: '"$RUNNER_TEMP/vfxtool" build --e2e --root mygo "$RUNNER_TEMP/vfox-plus-e2e"'
-      - name: Start the computer of the memory run
-        # The desktop application against the fake vfox, as a machine that has Node.js, Java and
-        # Flutter installed, with two projects: the computer that the memory of the app is measured
-        # against, which stays the same whatever the pictures show. The emulator step stops it to
-        # start the computer of the pictures.
-        run: shared/scripts/phone-desktop.sh profiles
       - name: Download the APK
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -197,12 +191,15 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Measure the memory of the app on an emulator, and take pictures
-        # The memory run, against the computer that the job started, drawn by SwiftShader as in the runs of
-        # main, which the report compares it with. The memory of the first screen goes to memory-android (the
-        # one line memory.txt the report reads: the median of five cold starts, because one start of an
-        # emulator reads anything from 29 to 49 MB of PSS, and the five readings and the whole report of each
-        # are beside it), the paired one to memory-paired.txt beside memory.txt (the evidence step copies it
-        # into phone-e2e-android), and the screenshots of the tabs to shots.
+        # The memory run, against the desktop application on the fake vfox, as a machine that has Node.js, Java
+        # and Flutter installed, with two projects (shared/scripts/phone-desktop.sh profiles): the computer
+        # that the memory of the app is measured against, which stays the same whatever the pictures show, and
+        # which the pictures stop to start their own. The app is drawn by SwiftShader as in the runs of main,
+        # which the report compares it with. The memory of the first screen goes to memory-android (the one
+        # line memory.txt the report reads: the median of five cold starts, because one start of an emulator
+        # reads anything from 29 to 49 MB of PSS, and the five readings and the whole report of each are
+        # beside it), the paired one to memory-paired.txt beside memory.txt (the evidence step copies it into
+        # phone-e2e-android), and the screenshots of the tabs to shots.
         # Then, but on a run started by hand, the pictures are taken against a new computer of the same
         # machine into phone-pictures/raw (shared/scripts/phone-pictures.sh); the memory of that run is not
         # read by anything. Where the emulator ends, or its System UI stops answering, while they are taken,
@@ -217,11 +214,14 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           # The runner executes the script line by line, each in its own shell, and stops at the first
-          # line that fails. A run asks for its link at the last moment, because a pairing link lasts
-          # five minutes, and the emulator takes minutes to boot; the link goes to a file of its own:
-          # a secret, never printed.
+          # line that fails. The computer starts once the emulator has booted, which takes minutes, and
+          # measure-apk pairs with it at once, because its loopback link lasts five minutes, and asks it
+          # for a pairing link each time it opens one (--loopback-link-file): such a link lasts five
+          # minutes too, which the cold starts and the checks can take. The link goes to a file of its
+          # own: a secret, never printed.
           script: |
-            ${{ runner.temp }}/vfxtool phone-link --loopback-link-file ${{ runner.temp }}/phone-e2e/profiles/loopback-link.txt --host 10.0.2.2 --output ${{ runner.temp }}/phone-e2e/profiles/pairing-link.txt --wait 180 && ${{ runner.temp }}/vfxtool measure-apk --apk ${{ env.APK }} --output ${{ runner.temp }}/memory-android --cold-runs 5 --screenshot ${{ runner.temp }}/screenshot-android.png --pair-link-file ${{ runner.temp }}/phone-e2e/profiles/pairing-link.txt --shots ${{ runner.temp }}/phone-e2e/shots --check-back-key --check-input-type --check-dialog-insets
+            shared/scripts/phone-desktop.sh profiles
+            ${{ runner.temp }}/vfxtool measure-apk --apk ${{ env.APK }} --output ${{ runner.temp }}/memory-android --cold-runs 5 --screenshot ${{ runner.temp }}/screenshot-android.png --loopback-link-file ${{ runner.temp }}/phone-e2e/profiles/loopback-link.txt --link-host 10.0.2.2 --pair-link-file ${{ runner.temp }}/phone-e2e/profiles/pairing-link.txt --shots ${{ runner.temp }}/phone-e2e/shots --check-back-key --check-input-type --check-dialog-insets
             if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then shared/scripts/phone-pictures.sh --report-broken; fi
       - name: Take the pictures again on a new emulator
         # Once: a run of the pictures that fails on the new emulator fails the job.
@@ -280,7 +280,7 @@ jobs:
             adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural
             timeout 300 adb shell am wait-for-broadcast-idle || true
             shared/scripts/phone-desktop.sh official
-            ${{ runner.temp }}/vfxtool phone-link --loopback-link-file ${{ runner.temp }}/phone-e2e/official/loopback-link.txt --host 10.0.2.2 --output ${{ runner.temp }}/phone-e2e/official/pairing-link.txt --wait 180 && ${{ runner.temp }}/vfxtool measure-apk --apk ${{ env.APK }} --output ${{ runner.temp }}/phone-e2e/official/memory --pair-link-file ${{ runner.temp }}/phone-e2e/official/pairing-link.txt --shots ${{ runner.temp }}/phone-e2e/official/shots --pictures ${{ runner.temp }}/phone-pictures/raw
+            ${{ runner.temp }}/vfxtool measure-apk --apk ${{ env.APK }} --output ${{ runner.temp }}/phone-e2e/official/memory --loopback-link-file ${{ runner.temp }}/phone-e2e/official/loopback-link.txt --link-host 10.0.2.2 --pair-link-file ${{ runner.temp }}/phone-e2e/official/pairing-link.txt --shots ${{ runner.temp }}/phone-e2e/official/shots --pictures ${{ runner.temp }}/phone-pictures/raw
       - name: Say how an emulator ended
         # The log of its step says nothing of an emulator whose process ended; the core dumps and the messages
         # of the kernel of the runner do.

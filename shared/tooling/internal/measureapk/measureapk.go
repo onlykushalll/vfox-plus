@@ -28,6 +28,11 @@
 // checked for errors, and the paired session is measured apart: memory(apk-paired), in
 // memory-paired.txt, because the memory report reads one line of its artifact.
 //
+// A pairing link works once, and for five minutes, which the cold starts and what comes before the
+// pairing can take. With --loopback-link-file and --link-host the tool therefore pairs with the
+// end-to-end build of the desktop application at its start, as phone-link does, and asks it for a new
+// link each time it opens one; the file of --pair-link-file receives each.
+//
 // With --pictures it takes the pictures of the user guide on the way, in the same session (see
 // pictures.go): the pairing page in both themes, the dialog of the trust, the four tabs, the page of an
 // SDK, the dialog that adds a plugin, the overview in the dark theme and the list of tasks, in a
@@ -60,6 +65,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/version-fox/vfox-plus/shared/tooling/internal/phonelink"
 )
 
 // The waits of the paired session. Each one ends as soon as its condition holds. The emulator
@@ -76,6 +83,9 @@ const (
 	// retryPause the wait before the next one.
 	pairAttempts = 3
 	retryPause   = 5 * time.Second
+	// connectTimeout is the wait for the end-to-end build of the desktop application to have written its loopback
+	// link, and for its server for other devices to listen (--loopback-link-file).
+	connectTimeout = 3 * time.Minute
 	// notRespondingTries is how many times in a row the tool taps Wait on that dialog before it takes the screen as it is.
 	notRespondingTries = 3
 	// screenFile is where uiautomator dumps the accessibility tree of the screen, on the device.
@@ -83,7 +93,7 @@ const (
 )
 
 // usage is the command line of measure-apk, as its errors print it.
-const usage = "Usage: measure-apk --apk FILE --output DIR [--screenshot FILE] [--settle SECONDS] [--cold-runs N] [--aapt2 FILE] [--pair-link-file FILE --shots DIR [--pictures DIR] [--check-back-key] [--check-input-type] [--check-dialog-insets]]"
+const usage = "Usage: measure-apk --apk FILE --output DIR [--screenshot FILE] [--settle SECONDS] [--cold-runs N] [--aapt2 FILE] [--pair-link-file FILE --shots DIR [--loopback-link-file FILE --link-host ADDRESS] [--pictures DIR] [--check-back-key] [--check-input-type] [--check-dialog-insets]]"
 
 var (
 	totalLine = regexp.MustCompile(`(?m)^\s*TOTAL\s+(\d+)`)
@@ -224,7 +234,10 @@ func samplesText(samples []sample, pss, rss int) string {
 // config is what Run reads from the command line.
 type config struct {
 	apk, outputDir, screenshot, pairLinkFile, shots, pictures, aapt2 string
-	settle                                                           time.Duration
+	// loopbackLinkFile and linkHost, where they are set, name the end-to-end build of the desktop application that makes
+	// the pairing links: the file that it writes its loopback link to, and the address at which the phone reaches it.
+	loopbackLinkFile, linkHost string
+	settle                     time.Duration
 	// coldRuns is how many times the app is started cold and read; the line of memory.txt is the
 	// median of the readings. Zero is one.
 	coldRuns int
@@ -242,6 +255,9 @@ type config struct {
 type session struct {
 	adb     func(args ...string) ([]byte, error)
 	badging func(aapt2, apk string) (pkg, activity string, err error)
+	// connect pairs with the end-to-end build whose loopback link is in loopbackFile, and returns what makes its
+	// pairing links for a phone that reaches it at host (connectComputer).
+	connect func(loopbackFile, host string) (func() (string, error), error)
 	sleep   func(time.Duration)
 	now     func() time.Time
 	log     io.Writer
@@ -256,6 +272,8 @@ func Run(args []string) error {
 	settle := flags.Int("settle", 20, "seconds to settle after each start")
 	coldRuns := flags.Int("cold-runs", 1, "how many times the app is started cold and read: the line of memory.txt is the median of the readings")
 	pairLinkFile := flags.String("pair-link-file", "", "file holding a one-time pairing link of a reachable server: the paired session is driven and measured too")
+	loopbackLinkFile := flags.String("loopback-link-file", "", "the file that the end-to-end build of the desktop application writes its loopback link to: the tool then makes a pairing link of that computer each time it opens one, and writes it to --pair-link-file (needs --pair-link-file and --link-host)")
+	linkHost := flags.String("link-host", "", "the address at which the phone reaches that computer, such as 10.0.2.2 for the emulator (needs --loopback-link-file)")
 	shots := flags.String("shots", "", "directory receiving the screenshots, the screen dumps and the log of the paired session (required with --pair-link-file)")
 	pictures := flags.String("pictures", "", "directory receiving the pictures of the user guide, taken in the paired session (needs --pair-link-file)")
 	checkBack := flags.Bool("check-back-key", false, "press the key back with the dialog of the pairing open, and fail when the dialog stays or the app leaves (needs --pair-link-file)")
@@ -283,15 +301,44 @@ func Run(args []string) error {
 	if *checkInsets && *pairLinkFile == "" {
 		return errors.New("--check-dialog-insets needs --pair-link-file: the chooser is of a paired computer")
 	}
+	if (*loopbackLinkFile == "") != (*linkHost == "") {
+		return errors.New("--loopback-link-file and --link-host go together: the computer that makes the links, and where the phone reaches it")
+	}
+	if *loopbackLinkFile != "" && *pairLinkFile == "" {
+		return errors.New("--loopback-link-file needs --pair-link-file: the file receives the links that the tool makes")
+	}
 	c := config{apk: *apk, outputDir: *outputDir, screenshot: *screenshot, pairLinkFile: *pairLinkFile,
+		loopbackLinkFile: *loopbackLinkFile, linkHost: *linkHost,
 		shots: *shots, pictures: *pictures, aapt2: *aapt2, settle: time.Duration(*settle) * time.Second, coldRuns: *coldRuns,
 		checkBack: *checkBack, checkInputType: *checkInput, checkInsets: *checkInsets}
-	s := &session{adb: runAdb, badging: readBadging, sleep: time.Sleep, now: time.Now, log: os.Stderr}
+	s := &session{adb: runAdb, badging: readBadging, connect: connectComputer, sleep: time.Sleep, now: time.Now, log: os.Stderr}
 	return s.measure(c)
+}
+
+// connectComputer pairs with the end-to-end build of the desktop application whose loopback link is in the file
+// (phonelink.Connect), and returns what makes its pairing links for the phone.
+func connectComputer(loopbackFile, host string) (func() (string, error), error) {
+	ctx, cancel := context.WithTimeout(context.Background(), connectTimeout)
+	defer cancel()
+	computer, err := phonelink.Connect(ctx, loopbackFile, host)
+	if err != nil {
+		return nil, fmt.Errorf("connecting to the computer: %w", err)
+	}
+	// Each request of the computer has its own time limit (phonelink).
+	return func() (string, error) { return computer.PairingLink(context.Background()) }, nil
 }
 
 // measure runs the steps of the command against the device.
 func (s *session) measure(c config) error {
+	// The computer that makes the pairing links is paired with first: its loopback link works for five minutes from
+	// the start of its application, which the cold starts can outlast.
+	var makeLink func() (string, error)
+	if c.loopbackLinkFile != "" {
+		var err error
+		if makeLink, err = s.connect(c.loopbackLinkFile, c.linkHost); err != nil {
+			return err
+		}
+	}
 	aapt2, err := findAapt2(c.aapt2)
 	if err != nil {
 		return err
@@ -338,7 +385,7 @@ func (s *session) measure(c config) error {
 	if c.pairLinkFile == "" {
 		return nil
 	}
-	return s.paired(c, pkg)
+	return s.paired(c, pkg, &pairingLinks{file: c.pairLinkFile, make: makeLink})
 }
 
 // meminfoTries is how many times the report of `dumpsys meminfo` is asked for when it holds no memory, and meminfoPause the wait
@@ -393,19 +440,47 @@ func (s *session) coldSamples(c config, pkg, activity string) ([]sample, error) 
 	return samples, nil
 }
 
+// pairingLinks gives the pairing link of each opening of the app with one.
+type pairingLinks struct {
+	// file holds the link.
+	file string
+	// make, where the tool is connected to the computer, makes a new link, which goes into the file before it is read.
+	// A link works once, and for five minutes: the cold starts, the checks and the attempts before an opening can take
+	// longer than that. Without make, every opening has the link that is in the file.
+	make func() (string, error)
+	// last is the link of the latest opening, for the evidence of a failure.
+	last string
+}
+
+// next returns the URL that opens the app with a pairing link, and the host that the link names.
+func (p *pairingLinks) next() (uri, host string, err error) {
+	if p.make != nil {
+		link, err := p.make()
+		if err != nil {
+			return "", "", fmt.Errorf("a new pairing link: %w", err)
+		}
+		if err := phonelink.WriteLink(p.file, link); err != nil {
+			return "", "", err
+		}
+	}
+	link, err := readLink(p.file)
+	if err != nil {
+		return "", "", err
+	}
+	p.last = link
+	return DeepLink(link)
+}
+
 // paired drives the paired session: the link, the confirmation, the tabs, the log and the memory.
 // When it fails it leaves the evidence of the failure beside the screenshots (keepEvidence).
-func (s *session) paired(c config, pkg string) (err error) {
-	link, err := readLink(c.pairLinkFile)
-	if err != nil {
-		return err
-	}
+func (s *session) paired(c config, pkg string, links *pairingLinks) (err error) {
+	// The first link says early whether there is one, and which computer it names, which every link after it names too.
+	_, host, err := links.next()
 	defer func() {
-		if err != nil {
-			s.keepEvidence(c.shots, link)
+		if err != nil && links.last != "" {
+			s.keepEvidence(c.shots, links.last)
 		}
 	}()
-	uri, host, err := DeepLink(link)
 	if err != nil {
 		return err
 	}
@@ -419,6 +494,10 @@ func (s *session) paired(c config, pkg string) (err error) {
 		}
 	}
 	if c.checkBack {
+		uri, _, err := links.next()
+		if err != nil {
+			return err
+		}
 		if err := s.backKeepsTheApp(pkg, uri); err != nil {
 			return err
 		}
@@ -428,7 +507,7 @@ func (s *session) paired(c config, pkg string) (err error) {
 			return err
 		}
 	}
-	confirm, err := s.confirmPairing(c, pkg, uri)
+	confirm, err := s.confirmPairing(c, pkg, links)
 	if err != nil {
 		return err
 	}
@@ -632,16 +711,16 @@ func (s *session) front() (string, error) {
 	return string(match[1]), nil
 }
 
-// confirmPairing opens the pairing link on the device and taps the button that trusts the computer,
+// confirmPairing opens a pairing link on the device and taps the button that trusts the computer,
 // and returns the screen that had the button. The deep link opens the pairing page with the link
 // filled in: the app does not pair by itself, the person confirms the fingerprint.
 //
 // The network of an emulator may not be up when the app first looks for the computer, and then the
 // dialog says that the computer did not answer, as it says to a person whose phone is not on the
-// network yet. The person closes the dialog and opens the link again, which probes the computer
+// network yet. The person closes the dialog and opens a link again, which probes the computer
 // anew, and so does this, up to pairAttempts times. Each retry is in the output, so that a run that
 // needed one is not taken for a run that did not.
-func (s *session) confirmPairing(c config, pkg, uri string) (screen, error) {
+func (s *session) confirmPairing(c config, pkg string, links *pairingLinks) (screen, error) {
 	// The dialog that shows the fingerprint, before the button that trusts it is tapped.
 	picture := func() {
 		s.sleep(tabSettle)
@@ -650,6 +729,10 @@ func (s *session) confirmPairing(c config, pkg, uri string) (screen, error) {
 		}
 	}
 	for attempt := 1; ; attempt++ {
+		uri, _, err := links.next()
+		if err != nil {
+			return screen{}, err
+		}
 		if err := s.start(fmt.Sprintf("am start -W -a android.intent.action.VIEW -d '%s' -p %s", uri, pkg), uri); err != nil {
 			return screen{}, err
 		}

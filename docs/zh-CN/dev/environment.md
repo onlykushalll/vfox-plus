@@ -199,7 +199,7 @@ CLI 装在 `$(go env GOPATH)/bin`，它要在 `PATH` 上。然后按[打包页](
 ## 模拟器与 KVM
 
 [`phone.yml`](../../../.github/workflows/phone.yml) 的 `emulator` 任务把手机端应用装到模拟器
-（API 36、`google_apis`、x86_64）上，并在那里运行 `vfxtool phone-link` 与 `vfxtool measure-apk`。没有硬件加速，模拟器不会启动
+（API 36、`google_apis`、x86_64）上，并在那里运行 `vfxtool measure-apk`。没有硬件加速，模拟器不会启动
 x86_64 镜像，在 Linux 上硬件加速就是 KVM，所以要在你的机器上做同样的事，`/dev/kvm` 必须可用。CI 用 runner
 上的 udev 规则启用它。本仓库其他任何事都不需要 KVM。
 

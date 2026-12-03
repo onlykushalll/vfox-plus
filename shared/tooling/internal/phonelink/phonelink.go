@@ -18,9 +18,11 @@
 // (which sets the session cookie), allows other devices (PUT /api/web, which starts the server on
 // the port of the settings), waits until the server listens, and asks for a pairing link for the
 // address at which the emulator reaches the computer (POST /api/web/pairing). The link goes into the
-// file that --output names, with the permissions of a secret. CI runs it in the emulator job of
-// .github/workflows/phone.yml, with the application started with VFOX_PLUS_E2E_ADDRESSES set to that
-// address.
+// file that --output names, with the permissions of a secret. The application is started with
+// VFOX_PLUS_E2E_ADDRESSES set to that address.
+//
+// `vfxtool measure-apk`, which the emulator job of .github/workflows/phone.yml runs, does the same
+// (Connect), and asks for a new link each time it opens one (Computer.PairingLink).
 //
 // The loopback server is plain HTTP and its cookie is Secure, which a cookie jar does not send back
 // over plain HTTP, so the cookie is passed on by hand, as measurelightweight does.
@@ -71,15 +73,15 @@ func Run(args []string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(*wait)*time.Second)
 	defer cancel()
-	loopback, err := waitForLink(ctx, *loopbackFile)
+	computer, err := Connect(ctx, *loopbackFile, *host)
 	if err != nil {
 		return err
 	}
-	link, err := PairingLink(ctx, loopback, *host)
+	link, err := computer.PairingLink(ctx)
 	if err != nil {
 		return err
 	}
-	return writeSecret(*output, link+"\n")
+	return WriteLink(*output, link)
 }
 
 // waitForLink waits until the file holds a link, and returns the link.
@@ -98,28 +100,47 @@ func waitForLink(ctx context.Context, path string) (string, error) {
 	}
 }
 
-// PairingLink pairs with the loopback server of the end-to-end build, allows other devices, and
-// returns a pairing link for host. The loopback link must be the one of this computer: plain HTTP
-// on the loopback interface, as the build writes it.
-func PairingLink(ctx context.Context, loopback, host string) (string, error) {
+// Computer is the end-to-end build of the desktop application as Connect leaves it: paired with over its
+// loopback server, with other devices allowed. It makes the pairing links of the phone.
+type Computer struct {
+	client              *http.Client
+	base, session, host string
+}
+
+// Connect waits until loopbackFile holds the link that the end-to-end build writes when it starts, pairs with
+// the loopback server of the build, allows other devices and waits until their server listens. host is the
+// address at which the phone reaches the computer. The loopback link must be the one of this computer: plain
+// HTTP on the loopback interface, as the build writes it. It works once, and for five minutes from the start of
+// the build; the session that the pairing gives lasts as long as the build runs.
+func Connect(ctx context.Context, loopbackFile, host string) (*Computer, error) {
+	loopback, err := waitForLink(ctx, loopbackFile)
+	if err != nil {
+		return nil, err
+	}
 	base, token, err := splitLoopbackLink(loopback)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	client := &http.Client{Timeout: requestTimeout, CheckRedirect: func(*http.Request, []*http.Request) error {
 		return http.ErrUseLastResponse
 	}}
 	session, err := pair(ctx, client, base, token)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	if err := allowOtherDevices(ctx, client, base, session); err != nil {
-		return "", err
+		return nil, err
 	}
 	if err := waitForListening(ctx, client, base, session); err != nil {
-		return "", err
+		return nil, err
 	}
-	return pairingURL(ctx, client, base, session, host)
+	return &Computer{client: client, base: base, session: session, host: host}, nil
+}
+
+// PairingLink asks the computer for a new pairing link for the phone, which works once, and for five minutes
+// from now.
+func (c *Computer) PairingLink(ctx context.Context) (string, error) {
+	return pairingURL(ctx, c.client, c.base, c.session, c.host)
 }
 
 // splitLoopbackLink returns the base URL of a loopback link, and its token.
@@ -287,13 +308,13 @@ func ctxOrErr(ctx context.Context, err error) error {
 	return ctx.Err()
 }
 
-// writeSecret writes text to path, readable by the owner only: a pairing link is a secret until
-// it is used.
-func writeSecret(path, text string) error {
+// WriteLink writes a pairing link to path, on a line of its own, in a file that only its owner reads: the
+// link is a secret until it is used.
+func WriteLink(path, link string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(link+"\n"), 0o600); err != nil {
 		return err
 	}
 	if runtime.GOOS == "windows" {

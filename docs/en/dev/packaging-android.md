@@ -196,8 +196,10 @@ tooling and to the pinned versions:
   in a virtual display, against the fake vfox: the tabs hold what a person's do, SDKs that are
   installed, projects (`vfxtool demo-projects`) and plugins to offer
   ([`shared/scripts/phone-desktop.sh`](../../../shared/scripts/phone-desktop.sh)). It starts an emulator (API 36, `google_apis`, x86_64, with a software
-  GPU), and drives the app twice, each time installed anew: it runs `vfxtool phone-link`, which pairs with
-  the desktop application and writes a pairing link for `10.0.2.2`, and `vfxtool measure-apk`.
+  GPU), and drives the app twice, each time installed anew, with `vfxtool measure-apk`, which pairs with the
+  desktop application over its loopback server and asks it for a new pairing link for `10.0.2.2` each time it
+  opens one (`--loopback-link-file`, `--link-host`): a link lasts five minutes, which the cold starts and the
+  checks before the pairing can take.
 - The first run is against a machine that has Node.js, Java and Flutter installed. The tool installs the APK,
   starts it cold five times and measures it after each start (the line is the median, see
   [the phone app](memory.md#the-phone-app)), presses the key back with the dialog of the pairing open (it

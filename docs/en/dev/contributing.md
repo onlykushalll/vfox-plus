@@ -554,8 +554,9 @@ that slower drawing after the first boot, with navigation by gestures. The drawi
 such a run can fail where the system says that processes do not answer: start it again. The guide's pictures are
 taken also after a memory run that failed. When an emulator fails,
 the job prints what the core dumps and the kernel of the runner say of it. Each run runs
-`vfxtool phone-link` (which allows other devices and writes a pairing link for `10.0.2.2`), and then
-`vfxtool measure-apk`, the second one with `--pictures DIR`. The tool installs the APK, starts the app cold, and
+`vfxtool measure-apk`, the second one with `--pictures DIR`. With `--loopback-link-file` and `--link-host`, the
+tool first pairs with the computer over its loopback server, allows other devices, and then asks it for a new
+pairing link for `10.0.2.2` each time it opens one. It installs the APK, starts the app cold, and
 pairs it through the deep link `vfoxplus://pair?link=…`: it taps *Trust and pair*, visits the four tabs, and
 keeps a screenshot and a dump of the accessibility tree of each. Once the pairing succeeds, the app writes the
 line `vfoxplus: paired host=… fingerprint=…` to its log, and `measure-apk` waits for that line. The first
@@ -617,13 +618,12 @@ API 36, 1080 by 2400 at 420 dpi), do what the second run does. Put `vfxtool` and
 directory, as `vfxtool` and `vfox-plus-e2e`, and from the root of the repository run
 `RUNNER_TEMP=DIRECTORY shared/scripts/phone-desktop.sh official` (on Linux, with `xvfb-run` and
 `dbus-run-session`; it stops any end-to-end build that runs, and makes `/tmp/vfox-plus-demo` and the home of the
-computer anew). Write the pairing link with
-`vfxtool phone-link --loopback-link-file DIRECTORY/phone-e2e/official/loopback-link.txt
---host 10.0.2.2 --output LINK`, and run `vfxtool measure-apk` on the APK that CI makes (its artifact
-`vfox-plus-android-amd64`), with the options of [The phone app](memory.md#the-phone-app) and `--pictures DIR`.
-The loopback link of the end-to-end build works once, and for five minutes, so start the application again for
-every run, and uninstall the app first (`adb uninstall dev.vfox.vfoxplus`) when one that another key signed is
-on the emulator. The controls that
+computer anew). Then run `vfxtool measure-apk` on the APK that CI makes (its artifact
+`vfox-plus-android-amd64`), with the options of [The phone app](memory.md#the-phone-app), `--pictures DIR`, and
+`--loopback-link-file DIRECTORY/phone-e2e/official/loopback-link.txt --link-host 10.0.2.2`.
+The loopback link of the end-to-end build works once, and for five minutes from the start of the application, so
+start the application again just before every run, and uninstall the app first (`adb uninstall
+dev.vfox.vfoxplus`) when one that another key signed is on the emulator. The controls that
 the tool taps are in the accessibility tree (`adb exec-out uiautomator dump /dev/tty`), found by their
 labels in English and in Simplified Chinese: when the app changes a label, the tool changes with it
 ([Notes for maintainers](packaging-android.md#notes-for-maintainers)).
