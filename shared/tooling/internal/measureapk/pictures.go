@@ -151,10 +151,12 @@ const (
 	unseenSwipe    = 800
 	scrollSwipes   = 12
 	// swipeSlack is how far the first move of a swipe takes the finger, past the slop at which the app takes a finger
-	// to scroll (8 dp, 21 rows of the pictures): the page goes from there. swipeRest is how long the finger rests at the
-	// end of a swipe before it lifts, so that the page is not flung.
+	// to scroll (8 dp, 21 rows of the pictures): the page goes from there. swipeRests is how many more moves the finger
+	// makes where the swipe ends, before it lifts: the app reads the speed of a finger from its last six positions in the
+	// last 100 ms, as it takes the events, and a busy app takes those of a whole swipe at once, which would fling the page
+	// far past the end. With the finger at the end in all of them, it has no speed, however fast they come.
 	swipeSlack = 60
-	swipeRest  = "0.3"
+	swipeRests = 5
 	// endSwipes is how many swipes in a row that leave the screen as it was say that the page is at its end that way:
 	// one alone can be a dump of a slow emulator that shows the screen of before the swipe.
 	endSwipes = 2
@@ -614,10 +616,11 @@ func (s *session) swipeBy(distance int) error {
 }
 
 // swipeCommand is the command of the device that swipes a finger from the row from, in the middle of the screen, so
-// that the page goes by distance rows: the press, a move past the slop, the move to the end and, once the finger has
-// rested there, the release, each an event of its own. `input swipe` waits for the app to take each event, and on a
-// busy emulator the press alone can take longer than the whole swipe lasts, which then has no move at all: the app got
-// a press and a release far from it, and opened what it lay on, as a project of the map of the overview.
+// that the page goes by distance rows: the press, a move past the slop, the move to the end, the moves of a finger that
+// rests there (swipeRests) and the release, each an event of its own. `input swipe` waits for the app to take each
+// event, and on a busy emulator the press alone can take longer than the whole swipe lasts, which then has no move at
+// all: the app got a press and a release far from it, and opened what it lay on, as a project of the map of the
+// overview.
 func swipeCommand(from, distance int) string {
 	slack := swipeSlack
 	if distance < 0 {
@@ -625,8 +628,9 @@ func swipeCommand(from, distance int) string {
 	}
 	first := from - slack
 	to := first - distance
-	return fmt.Sprintf("input motionevent DOWN 540 %d; input motionevent MOVE 540 %d; input motionevent MOVE 540 %d; "+
-		"sleep %s; input motionevent UP 540 %d", from, first, to, swipeRest, to)
+	move := func(y int) string { return fmt.Sprintf("input motionevent MOVE 540 %d; ", y) }
+	return fmt.Sprintf("input motionevent DOWN 540 %d; ", from) + move(first) +
+		strings.Repeat(move(to), 1+swipeRests) + fmt.Sprintf("input motionevent UP 540 %d", to)
 }
 
 // tapAndSettle taps the control and waits for what the tap does. A screen that does not show it is kept as

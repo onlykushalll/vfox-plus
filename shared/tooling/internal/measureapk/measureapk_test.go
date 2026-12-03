@@ -504,18 +504,32 @@ func isSwipe(command string) bool {
 	return strings.HasPrefix(command, "shell input motionevent DOWN ")
 }
 
-// parseSwipe reads a swipe, and checks that it is one that no busy device can take for a tap: the finger goes down,
-// moves past the slop, moves to the end, rests there and lifts there. It returns the row that the finger went down at
-// and the rows that the page goes by, from the first move to the release.
+// parseSwipe reads a swipe, and checks that it is one that no busy device can take for a tap or for a throw: the finger
+// goes down, moves past the slop, moves to the end, goes on resting there in swipeRests moves, and lifts there. It
+// returns the row that the finger went down at and the rows that the page goes by, from the first move to the release.
 func parseSwipe(command string) (from, distance int, err error) {
-	var first, to, up int
-	var rest float64
-	if _, err := fmt.Sscanf(command, "shell input motionevent DOWN 540 %d; input motionevent MOVE 540 %d; input motionevent MOVE 540 %d; sleep %g; input motionevent UP 540 %d",
-		&from, &first, &to, &rest, &up); err != nil {
-		return 0, 0, fmt.Errorf("the swipe %q is not a press, two moves, a rest and a release: %w", command, err)
+	events := strings.Split(strings.TrimPrefix(command, "shell "), "; ")
+	if len(events) != 4+swipeRests {
+		return 0, 0, fmt.Errorf("the swipe %q has %d events, not a press, a move past the slop, a move to the end, %d moves of a finger that rests and a release", command, len(events), swipeRests)
 	}
+	var rows []int
+	for i, event := range events {
+		action := "MOVE"
+		switch i {
+		case 0:
+			action = "DOWN"
+		case len(events) - 1:
+			action = "UP"
+		}
+		var row int
+		if _, err := fmt.Sscanf(event, "input motionevent "+action+" 540 %d", &row); err != nil {
+			return 0, 0, fmt.Errorf("the event %q of the swipe %q is no %s: %w", event, command, action, err)
+		}
+		rows = append(rows, row)
+	}
+	from, first, to := rows[0], rows[1], rows[2]
 	distance = first - to
-	if past := from - first; past*distance <= 0 || max(past, -past) < 40 || up != to || rest <= 0 {
+	if past := from - first; past*distance <= 0 || max(past, -past) < 40 || slices.IndexFunc(rows[2:], func(row int) bool { return row != to }) >= 0 {
 		return 0, 0, fmt.Errorf("the swipe %q does not move past the slop first, or does not rest and lift where it ends", command)
 	}
 	return from, distance, nil
@@ -2237,17 +2251,19 @@ func TestScrollToBringsAnElementIntoItsRows(t *testing.T) {
 }
 
 // TestASwipeMovesBeforeItLifts is the events of a swipe: `input swipe` can send none of the moves between the press and
-// the release on a busy device, whose app then takes it for a tap where the finger lifted.
+// the release on a busy device, whose app then takes it for a tap where the finger lifted, and a finger that does not
+// rest at the end throws the page on a busy app.
 func TestASwipeMovesBeforeItLifts(t *testing.T) {
 	for _, test := range []struct {
-		from, distance int
-		want           string
+		from, distance, first, to int
 	}{
-		{1800, 1200, "input motionevent DOWN 540 1800; input motionevent MOVE 540 1740; input motionevent MOVE 540 540; sleep 0.3; input motionevent UP 540 540"},
-		{900, -1200, "input motionevent DOWN 540 900; input motionevent MOVE 540 960; input motionevent MOVE 540 2160; sleep 0.3; input motionevent UP 540 2160"},
+		{1800, 1200, 1740, 540},
+		{900, -1200, 960, 2160},
 	} {
-		if got := swipeCommand(test.from, test.distance); got != test.want {
-			t.Errorf("swipeCommand(%d, %d) = %q, want %q", test.from, test.distance, got, test.want)
+		want := fmt.Sprintf("input motionevent DOWN 540 %d; input motionevent MOVE 540 %d; ", test.from, test.first) +
+			strings.Repeat(fmt.Sprintf("input motionevent MOVE 540 %d; ", test.to), 6) + fmt.Sprintf("input motionevent UP 540 %d", test.to)
+		if got := swipeCommand(test.from, test.distance); got != want {
+			t.Errorf("swipeCommand(%d, %d) = %q, want %q", test.from, test.distance, got, want)
 		}
 	}
 }

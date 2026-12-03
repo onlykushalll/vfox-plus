@@ -586,10 +586,11 @@ asked, and an emulator is slow. After each change of theme it looks at the scree
 and has then stayed as it is for four looks in a row, not for a time that a slower emulator would overrun. A page
 that is longer than the screen is swiped until what the picture needs is at its place on the screen: the
 title of what is in use at the head of the overview, the row of `nodejs` in the toolchain, and the button that
-installs. A swipe is the press, the moves and the release, each a motion event of its own (`input motionevent`),
-with a rest before the release so that the page is not flung: `input swipe` waits for the app to take each event,
-and on a busy emulator the press alone has taken longer than the whole swipe, which then had no move, so that the
-app opened what lay where it ended. A swipe that takes it out of the screen, as one that flings the page on a slow
+installs. A swipe is the press, a move past the slop, a move to its end, the moves of a finger that rests there and
+the release, each a motion event of its own (`input motionevent`): `input swipe` waits for the app to take each
+event, and on a busy emulator the press alone has taken longer than the whole swipe, which then had no move, so
+that the app opened what lay where it ended; and a busy app, which takes the events of a swipe at once, throws a
+page whose finger did not rest far past the end. A swipe that takes it out of the screen, as one that flings the page on a slow
 emulator does, is made
 back, and where the way back flings the page to its end, two swipes that leave the screen as it is turn the search
 the other way. It closes the soft keyboard
