@@ -210,11 +210,13 @@ tooling and to the pinned versions:
   run pairs the app in the same way and takes pictures on the way (`--pictures`, see
   [Screenshots](contributing.md#screenshots)): on a pull request or a push against the small machine again, and
   in a run started by hand, against a machine with every official plugin on an emulator of its own, those of the
-  [guide to the phone app](../user/android.md). Where the emulator of a pull request or a push no
-  longer answers after a run of its pictures failed, as where its process ended, or where the log of
-  that run says that System UI did not answer, the job takes them once more on a new one
-  ([`shared/scripts/phone-pictures.sh`](../../../shared/scripts/phone-pictures.sh)). The screens and
-  logs of the failed run are in `phone-e2e-android` as `shots-of-the-first-try`.
+  [guide to the phone app](../user/android.md). Where a run fails on an emulator that broke under it, one that no
+  longer answers, as where its process ended, whose Android restarted, with every app, as its `system_server` ended,
+  or whose System UI did not answer ([`shared/scripts/phone-broken.sh`](../../../shared/scripts/phone-broken.sh)),
+  the job runs it once more on a new one: the first run of the job, with its memory
+  ([`shared/scripts/phone-memory.sh`](../../../shared/scripts/phone-memory.sh)), or the pictures of a pull request or
+  a push ([`shared/scripts/phone-pictures.sh`](../../../shared/scripts/phone-pictures.sh)). What the failed run left
+  is in `phone-e2e-android` as `first-measurement` or `shots-of-the-first-try`.
 - When the dialog of the
   pairing says that the computer did not answer, which an emulator whose network is not up yet
   can cause, the tool closes it and opens the link again, three attempts in all, and says so in its
@@ -224,7 +226,7 @@ tooling and to the pinned versions:
   again, the tool opens the link once more. A run that fails keeps the screen, the log of the app and what the device says of its
   network. A cold start whose memory is not read, as where the app ended before the reading, keeps the log of the
   device, the screen and the report of `dumpsys activity exit-info`, and its error names the latest exit of a
-  process of the app. The cold measurement of the first run is the artifact `memory-android`. The screenshots, the log of
+  process of the app, and a restart of Android. The cold measurement of the first run is the artifact `memory-android`. The screenshots, the log of
   the app, the evidence of a failure, the measurement of the paired session and the five readings
   of the cold starts, with the whole `dumpsys meminfo` report of each, are the artifact
   `phone-e2e-android`, and the pictures are the artifact `phone-pictures` (the guide takes those of a run

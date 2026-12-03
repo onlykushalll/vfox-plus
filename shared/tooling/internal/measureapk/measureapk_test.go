@@ -922,6 +922,39 @@ func TestAColdStartWithoutAProcessSaysWhyItEnded(t *testing.T) {
 	}
 }
 
+// TestAColdStartUnderARestartOfAndroidSaysSo is an emulator whose system_server ended, as the runtime gave up on a
+// thread that it could not suspend, which restarts Android and ends the app with every other one: the error says that,
+// and not the errors that the restart brought, whether the start itself failed or the reading after it.
+func TestAColdStartUnderARestartOfAndroidSaysSo(t *testing.T) {
+	log := "12-03 16:17:32.055   664   664 E AndroidRuntime: *** FATAL EXCEPTION IN SYSTEM PROCESS: main\n" +
+		"12-03 16:17:32.846   465   465 E Zygote  : Exit zygote because system server (pid 664) has terminated\n"
+	for _, fails := range []string{"start", "reading"} {
+		dir := t.TempDir()
+		d := &fakeDevice{meminfos: []string{"No process found for: dev.vfox.vfoxplus\n"}, logs: []string{log}}
+		s := d.session()
+		if fails == "start" {
+			adb := s.adb
+			s.adb = func(args ...string) ([]byte, error) {
+				if command := strings.Join(args, " "); strings.HasPrefix(command, "shell am start") {
+					return []byte("Error: Activity not started, unable to resolve Intent\n"), nil
+				}
+				return adb(args...)
+			}
+		}
+		err := s.measure(config{apk: "phone.apk", outputDir: dir, shots: filepath.Join(dir, "shots"), aapt2: "aapt2", settle: time.Second})
+		if err == nil || !strings.Contains(err.Error(), "Android restarted under the app") ||
+			!strings.Contains(err.Error(), "system server (pid 664) has terminated") {
+			t.Fatalf("a failed %s: measure = %v, want the restart of Android", fails, err)
+		}
+		if strings.Contains(err.Error(), "error(s)") {
+			t.Errorf("a failed %s: err = %v, which counts the errors that the restart brought", fails, err)
+		}
+		if got := readText(t, filepath.Join(dir, "shots", "logcat.txt")); got != log {
+			t.Errorf("a failed %s: the log was kept as %q", fails, got)
+		}
+	}
+}
+
 // meminfoTimeout is what the service answers when the device is too busy to dump the memory in 10 s, as an emulator is in the minute after
 // it booted: no report, and the run of CI that met it stopped.
 const meminfoTimeout = "\n*** SERVICE 'meminfo' DUMP TIMEOUT (10000ms) EXPIRED ***\n\n"

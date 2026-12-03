@@ -191,19 +191,19 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Measure the memory of the app on an emulator, and take pictures
-        # The memory run, against the desktop application on the fake vfox, as a machine that has Node.js, Java
-        # and Flutter installed, with two projects (shared/scripts/phone-desktop.sh profiles): the computer
-        # that the memory of the app is measured against, which stays the same whatever the pictures show, and
-        # which the pictures stop to start their own. The app is drawn by SwiftShader as in the runs of main,
-        # which the report compares it with. The memory of the first screen goes to memory-android (the one
-        # line memory.txt the report reads: the median of five cold starts, because one start of an emulator
-        # reads anything from 29 to 49 MB of PSS, and the five readings and the whole report of each are
-        # beside it), the paired one to memory-paired.txt beside memory.txt (the evidence step copies it into
+        # The memory run (shared/scripts/phone-memory.sh), against the desktop application on the fake vfox, as
+        # a machine that has Node.js, Java and Flutter installed, with two projects: the computer that the
+        # memory of the app is measured against, which stays the same whatever the pictures show, and which the
+        # pictures stop to start their own. The app is drawn by SwiftShader as in the runs of main, which the
+        # report compares it with. The memory of the first screen goes to memory-android (the one line
+        # memory.txt the report reads: the median of five cold starts, because one start of an emulator reads
+        # anything from 29 to 49 MB of PSS, and the five readings and the whole report of each are beside it),
+        # the paired one to memory-paired.txt beside memory.txt (the evidence step copies it into
         # phone-e2e-android), and the screenshots of the tabs to shots.
         # Then, but on a run started by hand, the pictures are taken against a new computer of the same
         # machine into phone-pictures/raw (shared/scripts/phone-pictures.sh); the memory of that run is not
-        # read by anything. Where the emulator ends, or its System UI stops answering, while they are taken,
-        # the step says take-again in its outputs, and the next one takes them again.
+        # read by anything. Where the emulator breaks under a run (shared/scripts/phone-broken.sh), the step
+        # says measure-again or take-again in its outputs, and the next one runs it again.
         id: emulator
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -214,18 +214,20 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           # The runner executes the script line by line, each in its own shell, and stops at the first
-          # line that fails. The computer starts once the emulator has booted, which takes minutes, and
-          # measure-apk pairs with it at once, because its loopback link lasts five minutes, and asks it
-          # for a pairing link each time it opens one (--loopback-link-file): such a link lasts five
-          # minutes too, which the cold starts and the checks can take. The link goes to a file of its
-          # own: a secret, never printed.
+          # line that fails. The computer of a run starts once the emulator has booted, which takes
+          # minutes, and measure-apk pairs with it at once, because its loopback link lasts five minutes,
+          # and asks it for a pairing link each time it opens one (--loopback-link-file): such a link
+          # lasts five minutes too, which the cold starts and the checks can take. A broken emulator
+          # takes no pictures after a memory run that it broke.
           script: |
-            shared/scripts/phone-desktop.sh profiles
-            ${{ runner.temp }}/vfxtool measure-apk --apk ${{ env.APK }} --output ${{ runner.temp }}/memory-android --cold-runs 5 --screenshot ${{ runner.temp }}/screenshot-android.png --loopback-link-file ${{ runner.temp }}/phone-e2e/profiles/loopback-link.txt --link-host 10.0.2.2 --pair-link-file ${{ runner.temp }}/phone-e2e/profiles/pairing-link.txt --shots ${{ runner.temp }}/phone-e2e/shots --check-back-key --check-input-type --check-dialog-insets
-            if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then shared/scripts/phone-pictures.sh --report-broken; fi
-      - name: Take the pictures again on a new emulator
-        # Once: a run of the pictures that fails on the new emulator fails the job.
-        if: steps.emulator.outputs.take-again == 'true'
+            shared/scripts/phone-memory.sh --report-broken
+            if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] && ! grep -qx measure-again=true "$GITHUB_OUTPUT"; then shared/scripts/phone-pictures.sh --report-broken; fi
+      - name: Run again on a new emulator what the first one broke
+        # Once: a run that fails on the new emulator fails the job. The memory is measured right after the
+        # boot, as on the first emulator; the pictures alone are taken once what the boot queued is done.
+        if: steps.emulator.outputs.measure-again == 'true' || steps.emulator.outputs.take-again == 'true'
+        env:
+          MEASURE_AGAIN: ${{ steps.emulator.outputs.measure-again }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ env.ANDROID_EMULATOR_API }}
@@ -234,10 +236,9 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          # The pictures come right after the boot of the new emulator, once what the boot queued is done.
           script: |
-            timeout 300 adb shell am wait-for-broadcast-idle || true
-            shared/scripts/phone-pictures.sh
+            if [ "$MEASURE_AGAIN" = true ]; then shared/scripts/phone-memory.sh; else timeout 300 adb shell am wait-for-broadcast-idle || true; fi
+            if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then shared/scripts/phone-pictures.sh; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         # The memory is reported also when the pictures after it failed.
         if: ${{ !cancelled() }}
@@ -284,7 +285,7 @@ jobs:
       - name: Say how an emulator ended
         # The log of its step says nothing of an emulator whose process ended; the core dumps and the messages
         # of the kernel of the runner do.
-        if: failure() || steps.emulator.outputs.take-again == 'true'
+        if: failure() || steps.emulator.outputs.measure-again == 'true' || steps.emulator.outputs.take-again == 'true'
         run: |
           coredumpctl list --no-pager 2>&1 | tail -n 5 || true
           sudo dmesg 2>/dev/null | grep -iE 'qemu|segfault|out of memory|oom-kill|killed process' | tail -n 20 || true
@@ -324,7 +325,8 @@ jobs:
           for computer in pictures official; do
             cp -r "$RUNNER_TEMP/phone-e2e/$computer/shots" "$RUNNER_TEMP/evidence/shots-of-the-pictures" 2>/dev/null || true
           done
-          # Those of a try of the pictures that was taken again on a new emulator.
+          # Those of a run that an emulator broke, which ran again on a new one.
+          cp -r "$RUNNER_TEMP/phone-e2e/first-measurement" "$RUNNER_TEMP/evidence/" 2>/dev/null || true
           cp -r "$RUNNER_TEMP/phone-e2e/pictures/shots-of-the-first-try" "$RUNNER_TEMP/evidence/" 2>/dev/null || true
           for computer in profiles pictures official; do
             cp "$RUNNER_TEMP/phone-e2e/$computer/desktop.log" "$RUNNER_TEMP/evidence/desktop-$computer.log" 2>/dev/null || true

@@ -546,9 +546,11 @@ which the app uses, is drawn by ANGLE on SwiftShader's Vulkan, and Vulkan by Mes
 SwiftShader's own OpenGL ES renderer the process of the emulator ended, or froze, while the map of the 20
 plugins was on screen. The pictures of a pull request or a push, whose map is of the small machine, are taken
 by [`shared/scripts/phone-pictures.sh`](../../../shared/scripts/phone-pictures.sh) on the emulator of the
-memory run, and once more on a new one where, after a run of them failed, that emulator no longer answers or the
-log of the run says that System UI did not: while the overview with its map was scrolled, the process of the
-emulator has ended, and System UI has stopped answering for minutes. The emulator of the guide's pictures runs
+memory run. Where an emulator breaks under either of the two runs
+([`shared/scripts/phone-broken.sh`](../../../shared/scripts/phone-broken.sh)), it runs once more on a new one: while
+the overview with its map was scrolled, the process of the emulator has ended, and System UI has stopped answering
+for minutes; and on one that was starved of the processor after its boot, Android has restarted, with every app, as
+its `system_server` ended. The emulator of the guide's pictures runs
 AOSP's system image (`default`), which has none of Google's apps to compete with
 that slower drawing after the first boot, with navigation by gestures. The drawing is still slow enough that
 such a run can fail where the system says that processes do not answer: start it again. The guide's pictures are

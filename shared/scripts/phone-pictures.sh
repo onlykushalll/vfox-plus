@@ -29,10 +29,10 @@
 # app: its process, with the OpenGL ES renderer of SwiftShader, once ended while
 # the overview with its map was scrolled, and System UI once stopped answering
 # there for minutes, under the dialog that says so, which came back after every
-# Wait. With --report-broken, a run that fails on an emulator that no longer
-# answers, or whose log says that System UI did not answer, ends well and says
-# take-again=true in the outputs of the step, for a step that takes the pictures
-# again on a new one. The screens and the logs of the failed run move to
+# Wait. With --report-broken, a run that fails on an emulator that broke
+# (phone-broken.sh) ends well and says take-again=true in the outputs of the
+# step, for a step that takes the pictures again on a new one. The screens and
+# the logs of the failed run move to
 # $RUNNER_TEMP/phone-e2e/pictures/shots-of-the-first-try.
 set -euo pipefail
 
@@ -63,16 +63,7 @@ fi
 if [ "$#" -eq 0 ]; then
   exit 1
 fi
-# measure-apk keeps the log of the device of a paired session that failed. Only
-# System UI counts: on the first boot of the system image of Google's APIs, many
-# processes of Google's apps do not answer for a while, in runs that pass too.
-if ! timeout 60 adb shell true; then
-  why="the emulator no longer answers"
-elif grep -q ' ActivityManager: ANR in com\.android\.systemui' "$dir/shots/logcat.txt" 2>/dev/null; then
-  why="System UI of the emulator did not answer"
-else
-  exit 1
-fi
+why="$(shared/scripts/phone-broken.sh "$dir/shots")" || exit 1
 echo "::warning title=The pictures are taken again::After they failed, $why: they are taken again on a new emulator."
 if [ -d "$dir/shots" ]; then
   cp "$dir/desktop.log" "$dir/shots/" 2>/dev/null || true

@@ -106,6 +106,11 @@ var (
 	// editorInputType is the input type that the input method service reports for the field in focus, in `dumpsys input_method`:
 	// the line after `curEditorInfo:`. A report of no field in focus has 0.
 	editorInputType = regexp.MustCompile(`curEditorInfo:\s*\n\s*inputType=0x([0-9a-f]+)`)
+	// systemEnded is what Zygote writes to the log when system_server, the process of Android's services, ends, which
+	// restarts Android and ends every application with it. On an emulator that is starved of the processor after its
+	// boot, the runtime gives up on a thread that it cannot suspend in time, in system_server or in the network stack,
+	// without which system_server ends too. shared/scripts/phone-broken.sh looks for the same words.
+	systemEnded = regexp.MustCompile(`Exit zygote because system server \(pid \d+\) has terminated`)
 )
 
 // The parts of the input type of Android (android.text.InputType) that the check of the field of the pairing link reads: the class, the
@@ -425,7 +430,7 @@ func (s *session) coldSamples(c config, pkg, activity string) ([]sample, error) 
 	samples := make([]sample, 0, runs)
 	for run := 1; run <= runs; run++ {
 		if err := s.start(fmt.Sprintf("am start -S -W -n %s/%s", pkg, activity)); err != nil {
-			return nil, err
+			return nil, s.coldFailure(c, pkg, err)
 		}
 		s.sleep(c.settle)
 		pss, rss, report, err := s.readMeminfo(pkg, fmt.Sprintf("cold start %d", run))
@@ -441,10 +446,10 @@ func (s *session) coldSamples(c config, pkg, activity string) ([]sample, error) 
 	return samples, nil
 }
 
-// coldFailure is cause, the error of a cold start whose memory was not read, as one whose process ended before the
-// reading, with what explains it: the latest exit of a process of the app that the system reports, and the first error
-// that the app logged. The log of the device, the screen and the report of the exits go where a paired session leaves
-// its evidence, and into the output without one.
+// coldFailure is cause, the error of a cold start that did not start or whose memory was not read, as one whose
+// process ended before the reading, with what explains it: the latest exit of a process of the app that the system
+// reports, and a restart of Android, or the first error that the app logged. The log of the device, the screen and the
+// report of the exits go where a paired session leaves its evidence, and into the output without one.
 func (s *session) coldFailure(c config, pkg string, cause error) error {
 	dir := cmp.Or(c.shots, c.outputDir)
 	var notes strings.Builder
@@ -456,7 +461,10 @@ func (s *session) coldFailure(c config, pkg string, cause error) error {
 	}
 	if text, err := s.logText(); err == nil {
 		_ = writeFile(filepath.Join(dir, "logcat.txt"), text)
-		if problems := appErrors(text, pkg); len(problems) > 0 {
+		// What the app logged as Android went down under it is what a restart brings, and not why it ended.
+		if ended := systemEnded.FindString(text); ended != "" {
+			fmt.Fprintf(&notes, "\nAndroid restarted under the app, which ends every application: %s", ended)
+		} else if problems := appErrors(text, pkg); len(problems) > 0 {
 			fmt.Fprintf(&notes, "\nthe log of the app has %d error(s), the first: %s", len(problems), problems[0])
 		}
 	}
