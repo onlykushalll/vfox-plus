@@ -24,6 +24,10 @@ import (
 // HideConsole does nothing: only Windows opens a console window for a child.
 func HideConsole(*exec.Cmd) {}
 
+// newSession has cmd start in a session of its own (see
+// ProcessOptions.NewSession).
+func newSession(cmd *exec.Cmd) { cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true} }
+
 // processTree holds nothing: only Windows needs one to end what a child started
 // (see ProcessOptions.Tree).
 type processTree struct{}

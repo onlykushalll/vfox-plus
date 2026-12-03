@@ -82,12 +82,14 @@ type sshMachine struct {
 	log     string
 	shell   string
 	version string
+	// os is that of the machine of the application.
+	os      string
 	prompts *SSHAuthPrompts
 }
 
 func newSSHMachine(t *testing.T) *sshMachine {
 	t.Helper()
-	m := &sshMachine{t: t, home: t.TempDir(), log: filepath.Join(t.TempDir(), "calls"), prompts: NewSSHAuthPrompts()}
+	m := &sshMachine{t: t, home: t.TempDir(), log: filepath.Join(t.TempDir(), "calls"), os: "linux", prompts: NewSSHAuthPrompts()}
 	bin := filepath.Join(m.home, ".local", "bin")
 	if err := os.MkdirAll(bin, 0o700); err != nil {
 		t.Fatal(err)
@@ -100,7 +102,7 @@ func newSSHMachine(t *testing.T) *sshMachine {
 
 func (m *sshMachine) host() Host {
 	environment := map[string]string{"HOME": m.home, "PATH": filepath.Join(m.home, ".local", "bin") + ":/usr/bin:/bin"}
-	return Host{Runner: fakeSSHRunner{shell: m.shell, log: m.log, version: m.version}, OS: "linux", Environment: environment, SSHAuth: m.prompts}
+	return Host{Runner: fakeSSHRunner{shell: m.shell, log: m.log, version: m.version}, OS: m.os, Environment: environment, SSHAuth: m.prompts}
 }
 
 func (m *sshMachine) add(destination string, change ...func(*settings.SSHHost)) Environment {

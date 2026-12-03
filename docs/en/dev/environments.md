@@ -199,9 +199,11 @@ to the one on the way, so such a host gets 120 seconds instead.
   that is declined or left is answered "no"; a notice that is left goes away while ssh goes on, and
   one that the person cancels ends the sign-in. In the lightweight mode, closing the window cancels
   the prompt it shows, and the next one opens the window again.
-- OpenSSH older than 8.4 knows no `SSH_ASKPASS_REQUIRE`. The application sets `DISPLAY` where its
-  environment has none, with which such an `ssh` without a terminal asks the helper too, and a
-  sign-in that fails with one says its version.
+- OpenSSH older than 8.4 knows no `SSH_ASKPASS_REQUIRE`, and asks the helper only where it has a
+  display and no terminal to ask in. Elsewhere than Windows the `ssh` that may ask therefore starts in
+  a session of its own, without the terminal that the application may have been started from, and
+  the application sets `DISPLAY` where its environment has none. On Windows, a sign-in that fails
+  with such an `ssh` says its version.
 - It never trusts a host that it does not know: a key that is unknown or changed is refused, and the
   person is told to connect once in a terminal and check its fingerprint, with the command to do so.
   The `ssh` of a jump host gets none of these options and asks where its configuration leaves
@@ -397,4 +399,5 @@ each of Bash, fish and tcsh as its login shell, whose startup files print before
 users that require a password and a key followed by a password. On macOS, an SSH server of its own
 signs in the user of the runner. The tests of `core/env`, with the sign-ins to the servers of the
 tests, run on Linux, macOS and Windows (x64 and ARM), on Windows with the OpenSSH client of Windows
-and with that of Git (`VFOX_PLUS_TEST_SSH_CLIENT=ssh.exe` in Git Bash).
+and with that of Git (`VFOX_PLUS_TEST_SSH_CLIENT=ssh.exe` in Git Bash). On Linux they also run with the
+OpenSSH 8.2 of Ubuntu 20.04, in a container with a terminal (`script`).

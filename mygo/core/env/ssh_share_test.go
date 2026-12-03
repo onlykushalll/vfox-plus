@@ -351,22 +351,32 @@ func TestTheSSHOfWindowsSharesNoConnection(t *testing.T) {
 	}
 }
 
-// A sign-in that fails with an ssh too old to ask the application says so.
+// A sign-in that fails with an ssh too old to ask the application says so on a
+// computer of Windows. Elsewhere such an ssh runs without a terminal, and asks.
 func TestTheSSHOfTheComputerThatIsTooOld(t *testing.T) {
-	for version, old := range map[string]bool{"OpenSSH_for_Windows_8.1p1": true, "OpenSSH_8.4p1": false, "": false} {
+	for _, c := range []struct {
+		os, version string
+		old         bool
+	}{
+		{"windows", "OpenSSH_for_Windows_8.1p1", true},
+		{"windows", "OpenSSH_8.4p1", false},
+		{"windows", "", false},
+		{"linux", "OpenSSH_8.2p1", false},
+	} {
 		m := newSSHMachine(t)
-		m.version = version
+		m.os, m.version = c.os, c.version
 		var failure *SSHError
 		if err := m.add("auth.test").Start(context.Background()); !errors.As(err, &failure) {
-			t.Fatalf("%s: %v", version, err)
+			t.Fatalf("%s %q: %v", c.os, c.version, err)
 		}
-		if got := strings.Contains(failure.Message, "older than 8.4"); got != old {
-			t.Errorf("%q: %s", version, failure.Message)
+		if got := strings.Contains(failure.Message, "older than 8.4"); got != c.old {
+			t.Errorf("%s %q: %s", c.os, c.version, failure.Message)
 		}
 	}
 }
 
-// An ssh older than 8.4 asks the helper only where there is a display.
+// An ssh older than 8.4 asks the helper only where there is a display, and no
+// terminal to ask in: it runs in a session of its own.
 func TestTheAskpassHelperHasADisplay(t *testing.T) {
 	r := sshAuthRunner{program: "ssh", askpass: "/bin/helper", prompts: NewSSHAuthPrompts()}
 	for given, want := range map[string]string{"": "vfox-plus", ":1": ":1"} {
@@ -381,6 +391,9 @@ func TestTheAskpassHelperHasADisplay(t *testing.T) {
 		broker.Close()
 		if got := options.Environment["DISPLAY"]; got != want {
 			t.Errorf("DISPLAY %q, want %q", got, want)
+		}
+		if !options.NewSession {
+			t.Error("the ssh that asks would have the terminal of the application")
 		}
 	}
 }

@@ -14,7 +14,8 @@
 
 # The application: formatting, golangci-lint and the unit tests (with
 # coverage gates), the real vfox in development containers of Docker, in a
-# distribution of WSL and on hosts over SSH, the activation of vfox in each shell
+# distribution of WSL and on hosts over SSH, sign-ins with the ssh of each
+# system and with one older than 8.4, the activation of vfox in each shell
 # on Linux, macOS and Windows, the end-to-end scenarios that drive the built
 # application (against captured output and against the real vfox, and its icon in
 # the tray against a stand-in for the host of the tray icons on Linux, against
@@ -550,6 +551,21 @@ jobs:
       - name: Show what the SSH server said
         if: failure()
         run: sudo cat "$RUNNER_TEMP/ssh/sshd.log" || true
+      - name: Sign in with an ssh older than 8.4, from a terminal
+        # The ssh of Ubuntu 20.04, 8.2, knows no SSH_ASKPASS_REQUIRE: it asks the application only where it has no
+        # terminal to ask in. The tests of the environments, with their sign-ins to SSH servers on 127.0.0.1, run in a
+        # container of it with a terminal of their own (script), as where the application is started from one.
+        working-directory: mygo
+        run: |
+          CGO_ENABLED=0 go test -c -o "$RUNNER_TEMP/env.test" ./core/env/
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo:ro" -v "$RUNNER_TEMP/env.test:/env.test:ro" \
+            ubuntu:20.04@sha256:8feb4d8ca5354def3d8fce243717141ce31e2c428701f6682bd2fafe15388214 bash -euc '
+              apt-get update -qq > /dev/null
+              DEBIAN_FRONTEND=noninteractive apt-get install -y -qq openssh-client > /dev/null
+              ssh -V
+              cd /repo/mygo/core/env
+              script -qec "/env.test -test.v -test.timeout 8m" /dev/null
+            '
 
   ssh-clients:
     name: Sign in over SSH with the ssh of the system (${{ matrix.os }})

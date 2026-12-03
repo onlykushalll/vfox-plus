@@ -67,6 +67,10 @@ func init() {
 type fakeSSHRunner struct{ shell, log, version string }
 
 func (r fakeSSHRunner) rewrite(executable string, options core.ProcessOptions) (string, core.ProcessOptions) {
+	// The ssh of a computer of Windows is ssh.exe, which starts in C:\.
+	if executable == "ssh.exe" {
+		executable, options.WorkingDirectory = "ssh", "/"
+	}
 	if executable != "ssh" {
 		return executable, options
 	}

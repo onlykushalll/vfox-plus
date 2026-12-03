@@ -56,7 +56,7 @@ environments. Windows machines are not supported.
   not connected until you press **Connect**. A host whose `~/.ssh/config` has a
   `ControlPath` is shared as you configured it. The OpenSSH of Windows cannot share a
   connection, so there a password or code is asked for each command: use a key or an
-  agent. Older OpenSSH than 8.4 may not be able to ask at all. When you quit
+  agent; one older than 8.4 may not be able to ask at all. When you quit
   vfox-plus, it ends the commands that run on your hosts; where that would need a
   new sign-in, as on Windows with a password, they go on.
 - A web interface or phone app that connects waits until you answer on the computer.

@@ -53,6 +53,12 @@ type ProcessOptions struct {
 	// started too, such as the ssh of a jump host that ssh starts, which Windows
 	// would else leave running. Elsewhere, and for Run, it changes nothing.
 	Tree bool
+	// NewSession, elsewhere than Windows, starts a started child in a session of
+	// its own, which has no terminal: a child that would ask in the terminal of
+	// the application, as an ssh older than 8.4 does, asks where its environment
+	// says instead. The signals of that terminal reach it no more. On Windows,
+	// and for Run, it changes nothing.
+	NewSession bool
 }
 
 // ProcessListener receives the output of a started process while it runs.
@@ -146,6 +152,9 @@ func (OsProcessRunner) Run(executable string, args []string, options ProcessOpti
 // Start implements ProcessRunner.
 func (OsProcessRunner) Start(executable string, args []string, options ProcessOptions, listener ProcessListener) (RunningProcess, error) {
 	cmd := command(executable, args, options)
+	if options.NewSession {
+		newSession(cmd)
+	}
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return nil, &ProcessStartError{Executable: executable, Err: err}

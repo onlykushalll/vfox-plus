@@ -458,11 +458,13 @@ func (r sshAuthRunner) withAskpass(executable string, options core.ProcessOption
 	setProcessEnvironment(environment, sshAskpassModeEnv, "1")
 	setProcessEnvironment(environment, sshAskpassInfoFileEnv, broker.infoFile)
 	// ssh older than 8.4 knows no SSH_ASKPASS_REQUIRE, and asks the helper only
-	// where there is a display and no terminal to ask in.
+	// where there is a display and no terminal to ask in: it starts without the
+	// terminal that the application may have been started from.
 	if !hasProcessEnvironment(environment, "DISPLAY") {
 		environment["DISPLAY"] = "vfox-plus"
 	}
 	options.Environment = environment
+	options.NewSession = true
 	// Refusing a prompt ends the ssh of a jump host with the rest.
 	options.Tree = true
 	return broker, options, nil

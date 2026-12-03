@@ -34,6 +34,10 @@ func HideConsole(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
 }
 
+// newSession does nothing: a child of Windows has no terminal of the application
+// to ask in (see ProcessOptions.NewSession).
+func newSession(*exec.Cmd) {}
+
 // killProcess kills the process. Windows has no SIGTERM; vfox treats this
 // like an interrupted install and the next install cleans up (see
 // docs/en/dev/vfox-cli-contract.md#cancelling).

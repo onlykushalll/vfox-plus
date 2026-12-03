@@ -601,11 +601,12 @@ const askpassMajor, askpassMinor = 8, 4
 
 var sshVersion = regexp.MustCompile(`OpenSSH(?:_for_Windows)?_([0-9]+)\.([0-9]+)`)
 
-// noteOldClient says in failure, a sign-in that failed, when the ssh of the
-// computer is too old to ask the application for passwords wherever it runs.
+// noteOldClient says in failure, a sign-in that failed on a computer of Windows,
+// when its ssh is too old to ask the application for passwords wherever it runs.
+// Elsewhere such an ssh runs without a terminal, and asks the application too.
 func (h *sshHost) noteOldClient(ctx context.Context, failure *SSHError) {
 	const note = "vfox-plus: the ssh of this computer is OpenSSH %d.%d, older than %d.%d, whose passwords and codes may not reach vfox+. Use a key or an agent, or update OpenSSH."
-	if strings.Contains(failure.Message, "vfox-plus: the ssh of this computer") {
+	if h.host.OS != "windows" || strings.Contains(failure.Message, "vfox-plus: the ssh of this computer") {
 		return
 	}
 	t := h.transport()
