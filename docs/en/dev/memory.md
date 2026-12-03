@@ -406,12 +406,15 @@ within five minutes:
 
 ```sh
 vfxtool measure-apk --apk APK --output DIR --screenshot DIR/first.png \
-  --loopback-link-file LOOPBACK --link-host 10.0.2.2 --pair-link-file LINK --shots DIR/shots
+  --loopback-link-file LOOPBACK --link-host 10.0.2.2 --pair-link-file LINK --shots DIR/shots --mobile-network
 ```
 
 The tool pairs with the computer over its loopback server at once, and writes to `LINK` each pairing link that
 it asks the computer for. Without `--loopback-link-file`, `--pair-link-file` names a file that holds a pairing
-link that was made before, such as one of `vfxtool phone-link`, which works once and for five minutes.
+link that was made before, such as one of `vfxtool phone-link`, which works once and for five minutes. With
+`--mobile-network` the device keeps to its mobile network for the paired session, where it reaches the computer
+without its WiFi, which drops every few seconds on some emulators; the cold starts are on the network that it
+starts with.
 
 With `--pictures DIR` a run takes the pictures of the guide to the phone app too, in the paired session,
 the ones that open pages after the paired line is read ([Screenshots](contributing.md#screenshots)).

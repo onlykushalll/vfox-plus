@@ -275,15 +275,14 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -gpu lavapipe -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          # The navigation is by gestures, as on a Pixel, the run waits for what the boot has queued, and the
-          # device keeps to its mobile network (phone-network.sh). The pictures of the user guide go to
-          # phone-pictures/raw.
+          # The navigation is by gestures, as on a Pixel, and the run waits for what the boot has queued. The
+          # app is paired on the mobile network of the device (--mobile-network). The pictures of the user
+          # guide go to phone-pictures/raw.
           script: |
             adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural
             timeout 300 adb shell am wait-for-broadcast-idle || true
-            shared/scripts/phone-network.sh
             shared/scripts/phone-desktop.sh official
-            ${{ runner.temp }}/vfxtool measure-apk --apk ${{ env.APK }} --output ${{ runner.temp }}/phone-e2e/official/memory --loopback-link-file ${{ runner.temp }}/phone-e2e/official/loopback-link.txt --link-host 10.0.2.2 --pair-link-file ${{ runner.temp }}/phone-e2e/official/pairing-link.txt --shots ${{ runner.temp }}/phone-e2e/official/shots --pictures ${{ runner.temp }}/phone-pictures/raw
+            ${{ runner.temp }}/vfxtool measure-apk --apk ${{ env.APK }} --output ${{ runner.temp }}/phone-e2e/official/memory --loopback-link-file ${{ runner.temp }}/phone-e2e/official/loopback-link.txt --link-host 10.0.2.2 --pair-link-file ${{ runner.temp }}/phone-e2e/official/pairing-link.txt --shots ${{ runner.temp }}/phone-e2e/official/shots --mobile-network --pictures ${{ runner.temp }}/phone-pictures/raw
       - name: Say how an emulator ended
         # The log of its step says nothing of an emulator whose process ended; the core dumps and the messages
         # of the kernel of the runner do.

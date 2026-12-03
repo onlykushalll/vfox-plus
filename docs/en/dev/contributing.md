@@ -528,10 +528,7 @@ command needs for the fixtures of the fake vfox; `--chrome` names the Chrome as 
 **Android.** The pictures of the [guide to the phone app](../user/android.md) come from a run of the
 `emulator` job of [`phone.yml`](../../../.github/workflows/phone.yml) that is started by hand (*Run
 workflow* on its page, or `gh workflow run phone.yml --ref BRANCH`); on pull requests and pushes the job takes
-the same pictures of a small machine, which tries the same steps. The emulator keeps to its mobile network
-([`shared/scripts/phone-network.sh`](../../../shared/scripts/phone-network.sh)): the WiFi that it plays drops every few
-seconds on some emulators, and each switch between it and the mobile network breaks the connections of the app. It
-drives the app twice, each time installed
+the same pictures of a small machine, which tries the same steps. It drives the app twice, each time installed
 anew and against a computer of its own: the end-to-end build of the desktop application against the fake vfox,
 which [`shared/scripts/phone-desktop.sh`](../../../shared/scripts/phone-desktop.sh) starts as the pictures of
 the desktop are taken, with a home of its own, a copy of `vfxtool` named `vfox` first on the `PATH`,
@@ -561,7 +558,9 @@ taken also after a memory run that failed. When an emulator fails,
 the job prints what the core dumps and the kernel of the runner say of it. Each run runs
 `vfxtool measure-apk`, the second one with `--pictures DIR`. With `--loopback-link-file` and `--link-host`, the
 tool first pairs with the computer over its loopback server, allows other devices, and then asks it for a new
-pairing link for `10.0.2.2` each time it opens one. It installs the APK, starts the app cold, and
+pairing link for `10.0.2.2` each time it opens one. With `--mobile-network` the device keeps to its mobile network
+from the paired session on: the WiFi that the emulator plays drops every few seconds on some emulators, and each
+switch between the two networks breaks the connections of the app. It installs the APK, starts the app cold, and
 pairs it through the deep link `vfoxplus://pair?link=…`: it taps *Trust and pair*, visits the four tabs, and
 keeps a screenshot and a dump of the accessibility tree of each. Once the pairing succeeds, the app writes the
 line `vfoxplus: paired host=… fingerprint=…` to its log, and `measure-apk` waits for that line. The first
@@ -593,10 +592,9 @@ installs. A swipe is the press, a move past the slop, a move to its end, the mov
 the release, each a motion event of its own (`input motionevent`): `input swipe` waits for the app to take each
 event, and on a busy emulator the press alone has taken longer than the whole swipe, which then had no move, so
 that the app opened what lay where it ended; and a busy app, which takes the events of a swipe at once, throws a
-page whose finger did not rest far past the end. A swipe that takes it out of the screen, as one that flings the page on a slow
-emulator does, is made
-back, and where the way back flings the page to its end, two swipes that leave the screen as it is turn the search
-the other way. It closes the soft keyboard
+page whose finger did not rest far past the end. A swipe that takes it out of the screen, as one that flings the
+page on a slow emulator does, is made back, and where the way back flings the page to its end, two swipes that leave
+the screen as it is turn the search the other way. It closes the soft keyboard
 that an emulator without a hardware keyboard shows over the dialog that adds a plugin: the key of Android that goes back closes the
 keyboard and keeps the dialog. It takes a picture again, up to three times, while the app shows the strip that says that the computer
 did not answer, which a change of theme on a slow emulator can make it show when the connection stays broken for a few seconds.

@@ -578,6 +578,8 @@ func (d *fakeDevice) adb(args ...string) ([]byte, error) {
 		text := d.logs[min(d.logIndex, len(d.logs)-1)]
 		d.logIndex++
 		return []byte(text), nil
+	case strings.HasPrefix(command, "shell svc "):
+		return nil, nil
 	case strings.HasPrefix(command, "shell ip "), strings.HasPrefix(command, "shell getprop "),
 		strings.HasPrefix(command, "shell ping "), strings.HasPrefix(command, "shell echo | nc "):
 		return []byte("answer of the device to: " + strings.TrimPrefix(command, "shell ") + "\n"), nil
@@ -1274,6 +1276,66 @@ func TestMeasurePairingFailsWithoutALinkOfTheComputer(t *testing.T) {
 	}
 	if got := deepLinkCommands(d); got != 0 {
 		t.Errorf("the app was opened %d times with a link that was not made", got)
+	}
+}
+
+// TestMeasurePairingKeepsTheDeviceToItsMobileNetwork is --mobile-network: the cold starts are on the network that the
+// device starts with, and the paired session on the mobile network alone, once the device reaches the computer without
+// its WiFi; where it does not, the WiFi stays.
+func TestMeasurePairingKeepsTheDeviceToItsMobileNetwork(t *testing.T) {
+	for _, reaches := range []bool{true, false} {
+		dir := t.TempDir()
+		link := filepath.Join(dir, "link.txt")
+		if err := os.WriteFile(link, []byte("https://10.0.2.2:8443/auth/connect/tok123\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		d := &fakeDevice{
+			screens: []string{confirmScreen, tabsScreen},
+			logs:    []string{"", pairedLogText("10.0.2.2", "AA:BB"), pairedLogText("10.0.2.2", "AA:BB")},
+		}
+		s := d.session()
+		if !reaches {
+			adb := s.adb
+			s.adb = func(args ...string) ([]byte, error) {
+				out, err := adb(args...)
+				if strings.HasPrefix(strings.Join(args, " "), "shell ping ") {
+					return out, errors.New("adb shell: exit status 1")
+				}
+				return out, err
+			}
+		}
+		var output strings.Builder
+		s.log = &output
+		c := config{apk: "phone.apk", outputDir: dir, pairLinkFile: link, shots: filepath.Join(dir, "shots"), aapt2: "aapt2", mobileNetwork: true}
+		if err := s.measure(c); err != nil {
+			t.Fatal(err)
+		}
+		last := func(command string) int {
+			at := -1
+			for i, given := range d.commands {
+				if strings.HasPrefix(given, command) {
+					at = i
+				}
+			}
+			return at
+		}
+		off, opened := last("shell svc wifi disable"), last("shell am start -W -a android.intent.action.VIEW")
+		if cold := last("shell am start -S -W"); off < cold || off > opened {
+			t.Errorf("reaches %t: the WiFi was turned off at command %d, want it after the cold start at %d and before the link at %d", reaches, off, cold, opened)
+		}
+		if on := last("shell svc wifi enable"); (on >= 0) == reaches {
+			t.Errorf("reaches %t: the WiFi was turned on again at %d", reaches, on)
+		}
+		if got := strings.Count(strings.Join(d.commands, "\n"), "shell ping "); reaches && got != 1 || !reaches && got != mobileTries {
+			t.Errorf("reaches %t: the computer was asked for %d times", reaches, got)
+		}
+		want := "the device keeps to its mobile network"
+		if !reaches {
+			want = "the WiFi stays"
+		}
+		if !strings.Contains(output.String(), want) {
+			t.Errorf("reaches %t: the output does not say %q:\n%s", reaches, want, output.String())
+		}
 	}
 }
 

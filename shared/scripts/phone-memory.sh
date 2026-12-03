@@ -14,12 +14,11 @@
 # limitations under the License.
 
 # Measure the memory of the phone app on the emulator that runs and drive its
-# paired session, as the emulator job of .github/workflows/phone.yml does: on the
-# mobile network of the device (phone-network.sh), against a computer of the
-# small machine (phone-desktop.sh profiles), the app is installed anew, started
-# cold five times and paired through its deep link, with the checks of the key
-# back, of the field of the pairing link and of the dialogs (vfxtool
-# measure-apk).
+# paired session, as the emulator job of .github/workflows/phone.yml does:
+# against a computer of the small machine (phone-desktop.sh profiles), the app
+# is installed anew, started cold five times and, on the mobile network of the
+# device, paired through its deep link, with the checks of the key back, of the
+# field of the pairing link and of the dialogs (vfxtool measure-apk).
 #
 #   phone-memory.sh [--report-broken]
 #
@@ -49,14 +48,13 @@ measure() {
   if adb shell pm list packages dev.vfox.vfoxplus | grep -q .; then
     adb uninstall dev.vfox.vfoxplus || return
   fi
-  shared/scripts/phone-network.sh || return
   shared/scripts/phone-desktop.sh profiles || return
   # measure-apk pairs with the computer at once, and asks it for a pairing link
   # each time it opens one, which goes to a file of its own: a secret, never
   # printed.
   "$RUNNER_TEMP/vfxtool" measure-apk --apk "$APK" --output "$memory" --cold-runs 5 \
     --screenshot "$RUNNER_TEMP/screenshot-android.png" --loopback-link-file "$computer/loopback-link.txt" \
-    --link-host 10.0.2.2 --pair-link-file "$computer/pairing-link.txt" --shots "$shots" \
+    --link-host 10.0.2.2 --pair-link-file "$computer/pairing-link.txt" --shots "$shots" --mobile-network \
     --check-back-key --check-input-type --check-dialog-insets
 }
 

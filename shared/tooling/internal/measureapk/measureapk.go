@@ -39,6 +39,8 @@
 // directory of their own. CI takes them in a run of their own, against a computer of their own, so that the
 // computer that the memory is measured against stays the same whatever the pictures show.
 //
+// With --mobile-network the device keeps to its mobile network from the paired session on (see keepToMobileNetwork).
+//
 // With --check-back-key it presses the key back with the dialog of the pairing open, before the pairing, and fails when
 // the dialog stays open or the app is taken out of the front (see backKeepsTheApp). With --check-input-type it reads what the
 // field of the pairing link asks of the keyboard, and fails unless it is the keyboard of addresses, with no capitalization and
@@ -84,6 +86,9 @@ const (
 	// retryPause the wait before the next one.
 	pairAttempts = 3
 	retryPause   = 5 * time.Second
+	// mobileTries is how many times the device is asked whether it reaches the computer without its WiFi (--mobile-network)
+	// before the WiFi stays.
+	mobileTries = 30
 	// connectTimeout is the wait for the end-to-end build of the desktop application to have written its loopback
 	// link, and for its server for other devices to listen (--loopback-link-file).
 	connectTimeout = 3 * time.Minute
@@ -94,7 +99,7 @@ const (
 )
 
 // usage is the command line of measure-apk, as its errors print it.
-const usage = "Usage: measure-apk --apk FILE --output DIR [--screenshot FILE] [--settle SECONDS] [--cold-runs N] [--aapt2 FILE] [--pair-link-file FILE --shots DIR [--loopback-link-file FILE --link-host ADDRESS] [--pictures DIR] [--check-back-key] [--check-input-type] [--check-dialog-insets]]"
+const usage = "Usage: measure-apk --apk FILE --output DIR [--screenshot FILE] [--settle SECONDS] [--cold-runs N] [--aapt2 FILE] [--pair-link-file FILE --shots DIR [--loopback-link-file FILE --link-host ADDRESS] [--mobile-network] [--pictures DIR] [--check-back-key] [--check-input-type] [--check-dialog-insets]]"
 
 var (
 	totalLine = regexp.MustCompile(`(?m)^\s*TOTAL\s+(\d+)`)
@@ -257,6 +262,8 @@ type config struct {
 	// checkInsets has the paired session check that a tall dialog stands between the bars of the system (see
 	// dialogKeepsClearOfTheBars).
 	checkInsets bool
+	// mobileNetwork has the device keep to its mobile network for the paired session (see keepToMobileNetwork).
+	mobileNetwork bool
 	// checkInputType has it read what the field of the pairing link asks of the keyboard (see linkFieldAsksTheKeyboard).
 	checkInputType bool
 }
@@ -289,6 +296,7 @@ func Run(args []string) error {
 	pictures := flags.String("pictures", "", "directory receiving the pictures of the user guide, taken in the paired session (needs --pair-link-file)")
 	checkBack := flags.Bool("check-back-key", false, "press the key back with the dialog of the pairing open, and fail when the dialog stays or the app leaves (needs --pair-link-file)")
 	checkInsets := flags.Bool("check-dialog-insets", false, "open the chooser of the distributions of Java, and fail when it goes under the status bar or the navigation bar (needs --pair-link-file)")
+	mobileNetwork := flags.Bool("mobile-network", false, "keep the device to its mobile network for the paired session, where it reaches the computer of the link without its WiFi (needs --pair-link-file)")
 	checkInput := flags.Bool("check-input-type", false, "read what the field of the pairing link asks of the keyboard, and fail unless it is the keyboard of addresses, with no capitalization and no corrections (needs --pair-link-file)")
 	aapt2 := flags.String("aapt2", "", "the aapt2 of the build tools (default: the newest in ANDROID_HOME, or the one on the PATH)")
 	if err := flags.Parse(args); err != nil {
@@ -312,6 +320,9 @@ func Run(args []string) error {
 	if *checkInsets && *pairLinkFile == "" {
 		return errors.New("--check-dialog-insets needs --pair-link-file: the chooser is of a paired computer")
 	}
+	if *mobileNetwork && *pairLinkFile == "" {
+		return errors.New("--mobile-network needs --pair-link-file: the paired session is what reaches a computer")
+	}
 	if (*loopbackLinkFile == "") != (*linkHost == "") {
 		return errors.New("--loopback-link-file and --link-host go together: the computer that makes the links, and where the phone reaches it")
 	}
@@ -321,7 +332,7 @@ func Run(args []string) error {
 	c := config{apk: *apk, outputDir: *outputDir, screenshot: *screenshot, pairLinkFile: *pairLinkFile,
 		loopbackLinkFile: *loopbackLinkFile, linkHost: *linkHost,
 		shots: *shots, pictures: *pictures, aapt2: *aapt2, settle: time.Duration(*settle) * time.Second, coldRuns: *coldRuns,
-		checkBack: *checkBack, checkInputType: *checkInput, checkInsets: *checkInsets}
+		checkBack: *checkBack, checkInputType: *checkInput, checkInsets: *checkInsets, mobileNetwork: *mobileNetwork}
 	s := &session{adb: runAdb, badging: readBadging, connect: connectComputer, sleep: time.Sleep, now: time.Now, log: os.Stderr}
 	return s.measure(c)
 }
@@ -532,6 +543,11 @@ func (s *session) paired(c config, pkg string, links *pairingLinks) (err error) 
 	if err != nil {
 		return err
 	}
+	if c.mobileNetwork {
+		if err := s.keepToMobileNetwork(links.last); err != nil {
+			return err
+		}
+	}
 	if err := os.MkdirAll(c.shots, 0o755); err != nil {
 		return err
 	}
@@ -622,6 +638,33 @@ func (s *session) paired(c config, pkg string, links *pairingLinks) (err error) 
 		fmt.Fprintf(s.log, "warning: the system reported an ANR for %s (not a failure): %s\n", pkg, warnings[0])
 	}
 	return nil
+}
+
+// keepToMobileNetwork has the device use its mobile network alone, where it reaches the computer of the link without
+// its WiFi, and leaves the WiFi where it does not. The WiFi that the emulator plays drops every few seconds on some
+// emulators of CI, and each switch between it and the mobile network breaks the connections of the app, as in a run
+// whose pairing lost its connection after the button of the trust. The cold starts come before, on the network that the
+// device starts with, as in the runs of main that the memory report compares them with.
+func (s *session) keepToMobileNetwork(link string) error {
+	host, _, ok := addressOf(link)
+	if !ok {
+		return errors.New("--mobile-network: the pairing link names no host that the device can be asked to reach")
+	}
+	for _, command := range []string{"svc data enable", "svc wifi disable"} {
+		if _, err := s.adb("shell", command); err != nil {
+			return err
+		}
+	}
+	for try := 1; try <= mobileTries; try++ {
+		if _, err := s.adb("shell", "ping -c 1 -W 2 "+host); err == nil {
+			fmt.Fprintln(s.log, "the device keeps to its mobile network")
+			return nil
+		}
+		s.sleep(pollInterval)
+	}
+	fmt.Fprintf(s.log, "the device does not reach %s without its WiFi: the WiFi stays\n", host)
+	_, err := s.adb("shell", "svc wifi enable")
+	return err
 }
 
 // backKeepsTheApp opens the pairing link, and when the dialog of the trust is up (the dialog of an app that has not paired,
