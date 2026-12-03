@@ -245,8 +245,12 @@ func (s *testSSHServer) run(channel ssh.Channel, line string) {
 			status = 255
 		}
 	}
-	_ = channel.CloseWrite()
+	// The status goes before the end of the output: ssh, which has no input
+	// left, may close the session as soon as the output ends, which
+	// x/crypto/ssh answers at once, so that nothing more of the session would
+	// go, and ssh would exit with 255.
 	_, _ = channel.SendRequest("exit-status", false, ssh.Marshal(struct{ Status uint32 }{uint32(status)})) //nolint:gosec // An exit status.
+	_ = channel.CloseWrite()
 	_ = channel.Close()
 }
 
