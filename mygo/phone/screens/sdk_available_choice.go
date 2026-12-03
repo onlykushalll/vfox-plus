@@ -20,6 +20,7 @@ package screens
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -49,9 +50,11 @@ func (r *Root) availChoiceButton(k kit.Ctx, name string, profile *remote.Profile
 	})
 }
 
-// availChooser is what the chooser keeps while it is open: the text of its search.
+// availChooser is what the chooser keeps while it is open: the text of its search,
+// and whether it has built its list.
 type availChooser struct {
-	query string
+	query  string
+	listed bool
 }
 
 // availOpenChooser opens the chooser of the search choice of the plugin name: its
@@ -85,11 +88,20 @@ func (r *Root) availOpenChooser(env *kit.Env, name string, search remote.Profile
 						kit.StatusMessage(c, kit.StatusSpec{Icon: "notFound", Title: i18n.Text("chooseEmpty")})
 						return
 					}
+					// The chooser opens on the choice in use, or on the first one: the dialog would give its first
+					// control, the search, the focus, and a phone would raise its keyboard over the list.
+					focus := -1
+					if !form.listed {
+						form.listed = true
+						focus = max(slices.IndexFunc(rows, func(choice remote.Choice) bool { return choice.Value == current }), 0)
+					}
 					ui.Scroll(c.Context).Grow(1).Shrink(1).Children(func() {
 						ui.Column(c.Context).Children(func() {
 							items := make([]kit.ListItemSpec, 0, len(rows))
-							for _, choice := range rows {
-								items = append(items, r.availChoiceItem(c, name, search, current, choice, close))
+							for i, choice := range rows {
+								item := r.availChoiceItem(c, name, search, current, choice, close)
+								item.AutoFocus = i == focus
+								items = append(items, item)
 							}
 							kit.ListGroup(c, items...)
 						})

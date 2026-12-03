@@ -76,6 +76,9 @@ type ListItemSpec struct {
 	OnClick func()
 	// Selected highlights the item.
 	Selected bool
+	// AutoFocus gives the item the keyboard focus in the frame it first appears,
+	// where it reacts to the pointer.
+	AutoFocus bool
 	// Position is where the item sits in its list.
 	Position Position
 	// Padding is the padding of the content in dp, as CSS takes it (top, right,
@@ -130,6 +133,9 @@ func ListItem(c Ctx, it ListItemSpec) ui.Element {
 		el, in, node = press(c, pressSpec{
 			id: it.ID, role: RoleListItem, name: name, selected: it.Selected, onClick: it.OnClick,
 		})
+		if it.AutoFocus {
+			el.AutoFocus()
+		}
 		// A button takes what is inside it as its name, and shows assistive technology none of it: an item that holds
 		// controls is an item of a list that can be pressed, which shows them.
 		if it.Trailing != nil {

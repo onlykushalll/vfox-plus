@@ -240,6 +240,52 @@ func TestTheSearchSourceIsChosenOnTheComputer(t *testing.T) {
 	availWaitText(t, tt, "3 versions")
 }
 
+// A dialog gives its first control the focus, which in the chooser is the search: a phone would raise its keyboard over
+// the list that the person came to pick from. The chooser opens on the choice in use, and the search takes the focus when
+// it is tapped, and keeps it while the list changes under it.
+func TestTheChooserOpensOnTheChoiceInUseWithoutAKeyboard(t *testing.T) {
+	f := availNewComputer(t)
+	profile := availGoProfile()
+	profile.Search.Current = "lts"
+	f.profiles["go"] = profile
+	f.versions["go"] = availGoVersions()
+	f.inventory = availGoInventory()
+	root := availRoot(t, f)
+	tt := ui.NewTester(root.View, 480, 900)
+	availOpenVersions(t, root, tt, "3 versions")
+
+	if err := tt.Click("LTS only"); err != nil {
+		t.Fatalf("Click(the choice in use): %v", err)
+	}
+	availWaitText(t, tt, "Distribution")
+	settle(tt)
+	if active, _ := tt.TextInputActive(); active {
+		t.Error("the chooser opens with a field that takes text")
+	}
+	if !tt.Focused("LTS only") || tt.Focused("All distributions") {
+		t.Error("the chooser does not open on the choice in use")
+	}
+
+	if err := tt.Click("Search by name or short name"); err != nil {
+		t.Fatalf("Click(the search): %v", err)
+	}
+	tt.Type("all")
+	settle(tt)
+	if hasText(tt, "Vendors") {
+		t.Fatalf("the search does not narrow the list: %q", tt.Texts())
+	}
+	if err := tt.Click("Clear search"); err != nil {
+		t.Fatalf("Click(Clear search): %v", err)
+	}
+	settle(tt)
+	if !hasText(tt, "Vendors") {
+		t.Fatalf("the choice in use does not come back to the list: %q", tt.Texts())
+	}
+	if active, _ := tt.TextInputActive(); !active {
+		t.Error("the choice that came back to the list took the focus from the search")
+	}
+}
+
 func TestAChangedChoiceClearsTheFiltersOfTheOldOne(t *testing.T) {
 	f := availNewComputer(t)
 	f.profiles["go"] = availGoProfile()
