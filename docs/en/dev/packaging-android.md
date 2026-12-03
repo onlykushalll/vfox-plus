@@ -211,7 +211,8 @@ tooling and to the pinned versions:
   must close the dialog and leave the app in front, `--check-back-key`), reads what the field of the pairing link asks of the
   keyboard (addresses, no capitalization, no corrections, `--check-input-type`), then pairs it through the deep link, visits the four tabs with a
   screenshot of each, measures the paired session, opens the chooser of the distributions of Java, which must stand between the status bar
-  and the navigation bar (`--check-dialog-insets`), and fails when the log of the app has an error. The second
+  and the navigation bar (`--check-dialog-insets`), taps a project on the map of what is in use, whose page must
+  open (`--check-map-tap`), and fails when the log of the app has an error. The second
   run pairs the app in the same way and takes pictures on the way (`--pictures`, see
   [Screenshots](contributing.md#screenshots)): on a pull request or a push against the small machine again, and
   in a run started by hand, against a machine with every official plugin on an emulator of its own, those of the
@@ -252,7 +253,9 @@ reports the memory of a pull request when `mygo` or `phone` ends
   Chinese: the label of the confirmation, the message that the computer did not answer and
   the label of the button that closes it, the label of the field of the pairing link
   (`--check-input-type`), the labels of the four tabs, those of the chooser of the distributions of Java and the way to it
-  (`--check-dialog-insets`, `insets.go`), and the line that the
+  (`--check-dialog-insets`, `insets.go`), those of the map of what is in use, of the page of the project that it opens
+  and of its button that goes back (`--check-map-tap`, `mapcheck.go`, which also knows where that project stands on
+  the map), and the line that the
   pairing logs (see `shared/tooling/internal/measureapk/measureapk.go`). The run that takes the
   pictures looks for the title of what is in use on the overview (*In use*), for the row of the SDK that
   it opens (`nodejs`) and the button of its page that updates the plugin (*Update*), for the buttons of the

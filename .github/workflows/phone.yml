@@ -28,7 +28,8 @@
 # no corrections (--check-input-type: nothing but an emulator sees what a keyboard is told). After the
 # tabs it opens the chooser of the distributions of Java, a dialog as high as the window allows, which
 # must stand between the status bar and the navigation bar (--check-dialog-insets: nothing but a
-# device says how far they reach). The second
+# device says how far they reach), and taps a project on the map of what is in use, whose page must
+# open (--check-map-tap: nothing but a device lifts a finger as a phone does). The second
 # one takes pictures of the app (the phone-pictures artifact: raw/ as they came, framed/ without the
 # status bar of the emulator; docs/en/dev/contributing.md#screenshots): on a pull request and a push,
 # on the same emulator, against the same kind of machine, and once more on a new emulator where that one

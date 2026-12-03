@@ -18,7 +18,8 @@
 # against a computer of the small machine (phone-desktop.sh profiles), the app
 # is installed anew, started cold five times and, on the mobile network of the
 # device, paired through its deep link, with the checks of the key back, of the
-# field of the pairing link and of the dialogs (vfxtool measure-apk).
+# field of the pairing link, of the dialogs and of a tap on the map (vfxtool
+# measure-apk).
 #
 #   phone-memory.sh [--report-broken]
 #
@@ -55,7 +56,7 @@ measure() {
   "$RUNNER_TEMP/vfxtool" measure-apk --apk "$APK" --output "$memory" --cold-runs 5 \
     --screenshot "$RUNNER_TEMP/screenshot-android.png" --loopback-link-file "$computer/loopback-link.txt" \
     --link-host 10.0.2.2 --pair-link-file "$computer/pairing-link.txt" --shots "$shots" --mobile-network \
-    --check-back-key --check-input-type --check-dialog-insets
+    --check-back-key --check-input-type --check-dialog-insets --check-map-tap
 }
 
 if measure; then

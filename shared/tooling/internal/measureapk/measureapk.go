@@ -45,7 +45,9 @@
 // the dialog stays open or the app is taken out of the front (see backKeepsTheApp). With --check-input-type it reads what the
 // field of the pairing link asks of the keyboard, and fails unless it is the keyboard of addresses, with no capitalization and
 // no corrections (see linkFieldAsksTheKeyboard). With --check-dialog-insets it opens a dialog as high as the window allows after
-// the tabs, and fails when it goes under the status bar or the navigation bar (see insets.go).
+// the tabs, and fails when it goes under the status bar or the navigation bar (see insets.go). With --check-map-tap it
+// taps a project on the map of what is in use, after the tabs and the pictures, and fails unless its page opens (see
+// mapcheck.go).
 //
 // The screens are read from the accessibility tree (uiautomator dump): the native UI of the app
 // exposes its elements with their labels and bounds (mygo's SurfaceWindow, the accessibility
@@ -99,7 +101,7 @@ const (
 )
 
 // usage is the command line of measure-apk, as its errors print it.
-const usage = "Usage: measure-apk --apk FILE --output DIR [--screenshot FILE] [--settle SECONDS] [--cold-runs N] [--aapt2 FILE] [--pair-link-file FILE --shots DIR [--loopback-link-file FILE --link-host ADDRESS] [--mobile-network] [--pictures DIR] [--check-back-key] [--check-input-type] [--check-dialog-insets]]"
+const usage = "Usage: measure-apk --apk FILE --output DIR [--screenshot FILE] [--settle SECONDS] [--cold-runs N] [--aapt2 FILE] [--pair-link-file FILE --shots DIR [--loopback-link-file FILE --link-host ADDRESS] [--mobile-network] [--pictures DIR] [--check-back-key] [--check-input-type] [--check-dialog-insets] [--check-map-tap]]"
 
 var (
 	totalLine = regexp.MustCompile(`(?m)^\s*TOTAL\s+(\d+)`)
@@ -259,6 +261,8 @@ type config struct {
 	coldRuns int
 	// checkBack has the paired session press the key back with the dialog of the pairing open (see backKeepsTheApp).
 	checkBack bool
+	// checkMap has the paired session check that a tap on a project of the map opens its page (see mapOpensWhatIsTapped).
+	checkMap bool
 	// checkInsets has the paired session check that a tall dialog stands between the bars of the system (see
 	// dialogKeepsClearOfTheBars).
 	checkInsets bool
@@ -296,6 +300,7 @@ func Run(args []string) error {
 	pictures := flags.String("pictures", "", "directory receiving the pictures of the user guide, taken in the paired session (needs --pair-link-file)")
 	checkBack := flags.Bool("check-back-key", false, "press the key back with the dialog of the pairing open, and fail when the dialog stays or the app leaves (needs --pair-link-file)")
 	checkInsets := flags.Bool("check-dialog-insets", false, "open the chooser of the distributions of Java, and fail when it goes under the status bar or the navigation bar (needs --pair-link-file)")
+	checkMap := flags.Bool("check-map-tap", false, "tap the project payments-api of the machine profiles on the map of what is in use, and fail unless its page opens (needs --pair-link-file)")
 	mobileNetwork := flags.Bool("mobile-network", false, "keep the device to its mobile network for the paired session, where it reaches the computer of the link without its WiFi (needs --pair-link-file)")
 	checkInput := flags.Bool("check-input-type", false, "read what the field of the pairing link asks of the keyboard, and fail unless it is the keyboard of addresses, with no capitalization and no corrections (needs --pair-link-file)")
 	aapt2 := flags.String("aapt2", "", "the aapt2 of the build tools (default: the newest in ANDROID_HOME, or the one on the PATH)")
@@ -320,6 +325,9 @@ func Run(args []string) error {
 	if *checkInsets && *pairLinkFile == "" {
 		return errors.New("--check-dialog-insets needs --pair-link-file: the chooser is of a paired computer")
 	}
+	if *checkMap && *pairLinkFile == "" {
+		return errors.New("--check-map-tap needs --pair-link-file: the map is of a paired computer")
+	}
 	if *mobileNetwork && *pairLinkFile == "" {
 		return errors.New("--mobile-network needs --pair-link-file: the paired session is what reaches a computer")
 	}
@@ -332,7 +340,7 @@ func Run(args []string) error {
 	c := config{apk: *apk, outputDir: *outputDir, screenshot: *screenshot, pairLinkFile: *pairLinkFile,
 		loopbackLinkFile: *loopbackLinkFile, linkHost: *linkHost,
 		shots: *shots, pictures: *pictures, aapt2: *aapt2, settle: time.Duration(*settle) * time.Second, coldRuns: *coldRuns,
-		checkBack: *checkBack, checkInputType: *checkInput, checkInsets: *checkInsets, mobileNetwork: *mobileNetwork}
+		checkBack: *checkBack, checkInputType: *checkInput, checkInsets: *checkInsets, checkMap: *checkMap, mobileNetwork: *mobileNetwork}
 	s := &session{adb: runAdb, badging: readBadging, connect: connectComputer, sleep: time.Sleep, now: time.Now, log: os.Stderr}
 	return s.measure(c)
 }
@@ -621,6 +629,11 @@ func (s *session) paired(c config, pkg string, links *pairingLinks) (err error) 
 	// that are opened, a theme that is changed), and before the log is read, which they write to.
 	if c.pictures != "" {
 		if err := s.morePictures(c); err != nil {
+			return err
+		}
+	}
+	if c.checkMap {
+		if err := s.mapOpensWhatIsTapped(c); err != nil {
 			return err
 		}
 	}

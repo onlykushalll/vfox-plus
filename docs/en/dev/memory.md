@@ -394,9 +394,11 @@ suggestions off, which the fields of the web interface have (a plain field of my
 of sentences and the corrections of the keyboard on Android). With `--check-dialog-insets` it opens,
 after the paired session is measured, the chooser of the distributions of Java, a dialog as high as
 the window allows, and fails when it goes under the status bar or the navigation bar of the device
-(from `dumpsys window`), which the app draws under. It needs no debuggable build and no `run-as`: the link reaches the app the way
-a link opened on the phone does. The desktop application that CI measures against runs against the fake
-vfox as a machine that has Node.js, Java and Flutter installed (`VFOX_PLUS_FAKE_INVENTORY=profiles`, with
+(from `dumpsys window`), which the app draws under. With `--check-map-tap` it taps, after those, a
+project on the map of what is in use, and fails unless its page opens: a finger of a phone leaves the
+screen as it lifts, which only a device shows. It needs no debuggable build and no `run-as`: the link
+reaches the app the way a link opened on the phone does. The desktop application that CI measures
+against runs against the fake vfox as a machine that has Node.js, Java and Flutter installed (`VFOX_PLUS_FAKE_INVENTORY=profiles`, with
 two projects), so the tabs that the paired line is measured on hold SDKs and plugins, as a person's do. It is
 the same computer whatever the pictures of the guide show: those are taken apart, in a run started by hand,
 against a machine with every official plugin ([Screenshots](contributing.md#screenshots)). To run it yourself, start the

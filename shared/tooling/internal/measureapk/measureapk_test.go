@@ -1845,6 +1845,10 @@ func TestPicturesNeedAPairedSession(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "--pictures needs --pair-link-file") {
 		t.Errorf("Run = %v, want the pictures to need a pairing link", err)
 	}
+	err = Run([]string{"--apk", "phone.apk", "--output", "out", "--check-map-tap"})
+	if err == nil || !strings.Contains(err.Error(), "--check-map-tap needs --pair-link-file") {
+		t.Errorf("Run = %v, want the check of the map to need a pairing link", err)
+	}
 }
 
 // screenshotOf is a screenshot 100 px wide: a status bar of statusBarRows rows, grey, with a mark at the left whose
@@ -2561,6 +2565,61 @@ func TestInstallMissingStartsAgainOnTheOverview(t *testing.T) {
 			// A page above the tabs is left by the key back; a tab, by the tab of the overview.
 			if backs := slices.Contains(m.backs, "project"); backs != (wrong == "project") {
 				t.Errorf("the key back was pressed on %v", m.backs)
+			}
+		})
+	}
+}
+
+// mapMachine is guideMachine whose overview, scrolled to what is in use, has the map of it, whose project on the right
+// of the front row opens its page.
+func mapMachine() *screenMachine {
+	m := guideMachine()
+	theMap := `  <node index="11" text="Map of what is in use. Projects: 2, versions: 4, plugins: 4. The list shows the same." class="android.view.View" clickable="true" bounds="[40,600][1040,1400]" />`
+	m.screens["overview-map"] = strings.Replace(m.screens["overview-map"], "</hierarchy>", theMap+"\n</hierarchy>", 1)
+	m.screens["project"] = coverScreen("payments-api", `  <node index="1" text="Back" class="android.widget.Button" clickable="true" bounds="[60,200][200,320]" />`)
+	m.next["overview-map"]["820 1200"] = "project"
+	m.back["project"] = "overview-map"
+	return m
+}
+
+// TestMeasurePairingTapsAProjectOnTheMap is --check-map-tap: the project that is tapped on the map opens its page, and
+// the run fails where the tap opens another, as the toolchain, which the node that the keyboard is on led to. A tap
+// that is lost is made again.
+func TestMeasurePairingTapsAProjectOnTheMap(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		setup func(*screenMachine)
+		err   string
+		says  []string
+	}{
+		{"opens", func(*screenMachine) {}, "", []string{"a tap on a project on the map opened its page"}},
+		{"lost", func(m *screenMachine) { m.lost = map[string]int{"820 1200": 1} }, "",
+			[]string{"tapping it again", "a tap on a project on the map opened its page"}},
+		{"another page", func(m *screenMachine) { m.next["overview-map"]["820 1200"] = "toolchain" },
+			"a tap on the project payments-api on the map did not open its page", nil},
+		{"nothing", func(m *screenMachine) { delete(m.next["overview-map"], "820 1200") },
+			"the map of what is in use stays after 3 taps on it", nil},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			m := mapMachine()
+			test.setup(m)
+			d, output, _, err := pairedRun(t, m, func(c *config) { c.checkMap = true })
+			if test.err != "" {
+				if err == nil || !strings.Contains(err.Error(), test.err) {
+					t.Fatalf("measure = %v, want %q", err, test.err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, want := range test.says {
+				if !strings.Contains(output, want) {
+					t.Errorf("the output does not say %q:\n%s", want, output)
+				}
+			}
+			if !slices.Contains(d.taps, "820 1200") || !slices.Contains(m.backs, "project") {
+				t.Errorf("the taps were %v and the key back was pressed on %v, want the project tapped and left", d.taps, m.backs)
 			}
 		})
 	}
