@@ -190,7 +190,9 @@ emulator. It runs for changes to the app, to the code that it pairs with, to the
 tooling and to the pinned versions:
 
 - The `build` job makes the APK and the AAB for x86_64, with the debug key, and uploads
-  them as `vfox-plus-android-amd64`.
+  them as `vfox-plus-android-amd64`. It and the `emulator` job install what they need of the
+  Android SDK with [`shared/scripts/android-packages.sh`](../../../shared/scripts/android-packages.sh),
+  which tries up to three times: Google has cut such downloads (`Premature EOF`).
 - The `emulator` job starts the end-to-end build of the desktop application with
   `VFOX_PLUS_E2E_ADDRESSES=10.0.2.2`, the address at which the emulator reaches the runner,
   in a virtual display, against the fake vfox: the tabs hold what a person's do, SDKs that are

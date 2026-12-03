@@ -101,9 +101,11 @@ jobs:
       - name: Set up the Android SDK
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
-          # The default package list still names the `tools` package, which
-          # Google removed; install only what the build needs.
-          packages: platform-tools platforms;android-${{ env.ANDROID_SDK_PLATFORM }} build-tools;${{ env.ANDROID_SDK_BUILD_TOOLS }} build-tools;${{ env.ANDROID_GRADLE_BUILD_TOOLS }} ndk;${{ env.ANDROID_NDK_VERSION }}
+          # The command line tools and the licenses: the next step installs what the build needs, and tries again
+          # where a download fails.
+          packages: ""
+      - name: Install the packages of the Android SDK
+        run: shared/scripts/android-packages.sh platform-tools "platforms;android-$ANDROID_SDK_PLATFORM" "build-tools;$ANDROID_SDK_BUILD_TOOLS" "build-tools;$ANDROID_GRADLE_BUILD_TOOLS" "ndk;$ANDROID_NDK_VERSION"
       - name: Install the mygo CLI
         run: |
           go install "github.com/egoist/mygo/cmd/mygo@v$MYGO_VERSION"
@@ -181,10 +183,14 @@ jobs:
           fi
           echo "APK=$apk" >> "$GITHUB_ENV"
       - name: Set up the Android SDK
-        # The emulator runner installs the emulator and the system image too, when they are missing.
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
-          packages: platform-tools build-tools;${{ env.ANDROID_SDK_BUILD_TOOLS }} emulator system-images;android-${{ env.ANDROID_EMULATOR_API }};${{ env.ANDROID_SYSTEM_IMAGE_TARGET }};x86_64
+          # The command line tools and the licenses: the next step installs the rest, and tries again where a
+          # download fails.
+          packages: ""
+      - name: Install the emulator and its system image
+        # The emulator runner would install them too, when they are missing, but tries once.
+        run: shared/scripts/android-packages.sh platform-tools "build-tools;$ANDROID_SDK_BUILD_TOOLS" emulator "system-images;android-$ANDROID_EMULATOR_API;$ANDROID_SYSTEM_IMAGE_TARGET;x86_64"
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
