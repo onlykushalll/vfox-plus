@@ -602,24 +602,26 @@ which takes the events of a swipe at once, throws a page whose finger did not re
 it out of the screen, as one that flings the page on a slow emulator does, is made back, and where the way back flings
 the page to its end, two swipes that leave the screen as it is turn the search the other way, and so do four swipes one
 way that never show it, twice as many the next time: the dumps of a busy app leave elements out, so that two of the end
-of a page need not be alike. A dump of the screen without any label, as that of an app too busy to say what it shows,
-is read again. It closes the soft keyboard
-that an emulator without a hardware keyboard shows over the dialog that adds a plugin: the key of Android that goes back closes the
-keyboard and keeps the dialog. It takes a picture again, up to three times, while the app shows the strip that says that the computer
-did not answer, which a change of theme on a slow emulator can make it show when the connection stays broken for a few seconds.
-A check of the health that failed so says the same in its place on the overview, and stays: the tool checks it again
-before the picture. A tap that is lost, as one on a slow emulator of CI was, is made again: the button that installs is
-tapped again while no installation shows, on the overview shown anew, as a tap that missed it can have opened another
-page, and the plugin is updated once more when the list of the tasks has no update. A tap that opens a page or a dialog
-is made again only while two looks at the screen, both ten seconds or more after it, still show what was tapped: a slow
-emulator can show the screen of before a tap, and a second tap on its word would land on what the first one opened. The
-key BACK that leaves a page above the tabs is pressed again on the same terms, while the screen has no bar of the tabs:
-a dialog of the system that comes over the app takes the key, and the page stays. And when the system covers the screen
-with the dialog of a process that does not answer (*System UI isn't responding*, which a loaded machine makes it show),
-it taps *Wait* as a person does, wherever it is looking at the screen, and with that of another app that crashed, as
-Google's did on a starved emulator (*Google keeps stopping*), it taps the button that ends that app. Where such dialogs
-come one after another, a swipe waits for them to go, for six minutes at most, and a picture that shows one is taken
-again.
+of a page need not be alike. A dump of the screen without any label, as that of an app too busy to say what it shows, is
+read again. It closes the soft keyboard that an emulator without a hardware keyboard shows over the dialog that adds a
+plugin: the key of Android that goes back closes the keyboard and keeps the dialog. It takes a picture again, up to
+three times, while the app shows the strip that says that the computer did not answer, which a change of theme on a slow
+emulator can make it show when the connection stays broken for a few seconds. A check of the health that failed so says
+the same in its place on the overview, and stays: the tool checks it again before the picture. A tap that is lost, as
+one on a slow emulator of CI was, is made again: the button that installs is tapped again where no installation shows
+for 90 seconds, which a busy computer and app have taken more than ten of, on the overview shown anew, as a tap that
+missed it can have opened another page, and the plugin is updated once more when the list of the tasks has no update. A
+tap that opens a page or a dialog is made again only while two looks at the screen, both ten seconds or more after it,
+still show what was tapped: a slow emulator can show the screen of before a tap, and a second tap on its word would land
+on what the first one opened. The key BACK that leaves a page above the tabs is pressed again on the same terms, while
+the screen still shows such a page, which has the button that goes back and no bar of the tabs: a dialog of the system
+that comes over the app takes the key, and the page stays. The tool leaves a page for the overview only where the screen
+shows one, too: a dump of an app that draws anew can lack the bar of the tabs, and the key would then close the app from
+the page of a tab. And when the system covers the screen with the dialog of a process that does not answer (*System UI
+isn't responding*, which a loaded machine makes it show), it taps *Wait* as a person does, wherever it is looking at the
+screen, and with that of another app that crashed, as Google's did on a starved emulator (*Google keeps stopping*), it
+taps the button that ends that app. Where such dialogs come one after another, a swipe waits for them to go, for six
+minutes at most, and a picture that shows one is taken again.
 
 The artifact `phone-pictures` has each of them twice: in `raw/` as it came, 1080 by 2400, with the status bar of
 the emulator, and in `framed/`. `vfxtool frame-phone --top 118 NAME.png OUT.png` makes the framed one. It cuts off the

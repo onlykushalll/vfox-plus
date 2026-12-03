@@ -1604,6 +1604,9 @@ func pageScreen(title, extra string) string {
 `
 }
 
+// backNode is the button that goes back of a page above the tabs of the app.
+const backNode = `  <node index="1" text="Back" class="android.widget.Button" clickable="true" bounds="[60,200][200,320]" />`
+
 // coverScreen is a screen that has no bar of tabs: a page that opens above them, or a dialog.
 func coverScreen(title, extra string) string {
 	return `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
@@ -1668,10 +1671,10 @@ func guideMachine() *screenMachine {
 			// The row of the SDK is under the screen until the page is scrolled to it.
 			"toolchain":     pageScreen("Toolchain", row("nodejs", 2900, 3100)+"\n"+addPlugin),
 			"toolchain-end": pageScreen("Toolchain", row("nodejs", 1000, 1200)+"\n"+addPlugin),
-			"sdk":           coverScreen("nodejs", `  <node index="9" text="Update" class="android.view.View" clickable="true" bounds="[800,300][900,400]" />`),
-			"registry":      coverScreen("Plugins", `  <node index="9" text="Add from source" class="android.view.View" clickable="true" bounds="[500,200][1000,300]" />`),
+			"sdk":           coverScreen("nodejs", backNode+"\n"+`  <node index="9" text="Update" class="android.view.View" clickable="true" bounds="[800,300][900,400]" />`),
+			"registry":      coverScreen("Plugins", backNode+"\n"+`  <node index="9" text="Add from source" class="android.view.View" clickable="true" bounds="[500,200][1000,300]" />`),
 			"addplugin":     coverScreen("Add a plugin", `  <node index="9" text="Cancel" class="android.widget.Button" clickable="true" bounds="[100,1300][300,1400]" />`),
-			"tasks": coverScreen("Tasks", row("Install erlang@29.1.3, Succeeded", 300, 450)+"\n"+
+			"tasks": coverScreen("Tasks", backNode+"\n"+row("Install erlang@29.1.3, Succeeded", 300, 450)+"\n"+
 				row("Update nodejs, Succeeded", 460, 610)),
 			"settings": pageScreen("Settings", ""),
 		},
@@ -2641,7 +2644,7 @@ func TestInstallMissingStartsAgainOnTheOverview(t *testing.T) {
 		t.Run(wrong, func(t *testing.T) {
 			m := guideMachine()
 			m.now = "overview"
-			m.screens["project"] = coverScreen("payments-api", "")
+			m.screens["project"] = coverScreen("payments-api", backNode)
 			m.back["project"] = "overview"
 			m.next["overview"]["920 700"] = wrong
 			taps := 0
@@ -2667,13 +2670,83 @@ func TestInstallMissingStartsAgainOnTheOverview(t *testing.T) {
 	}
 }
 
+// partialDumps makes the first n dumps of the screen that the device is asked for once after is true those of a screen
+// that an app drawing anew gives: some elements of a page, without the bar of the tabs or the button that goes back.
+func partialDumps(s *session, n int, after func(command string) bool) {
+	adb, armed := s.adb, after == nil
+	s.adb = func(args ...string) ([]byte, error) {
+		command := strings.Join(args, " ")
+		if armed && n > 0 && strings.HasPrefix(command, "shell cat "+screenFile) {
+			n--
+			return []byte(coverScreen("Needs attention", "")), nil
+		}
+		armed = armed || after(command)
+		return adb(args...)
+	}
+}
+
+// TestShowOverviewGoesBackOnlyFromAPageAboveTheTabs is a screen whose dumps lack elements for a while, as one of an app
+// that draws anew once did on a slow emulator of CI, whose overview was then left by the key back, which closed the
+// app: the key is pressed only where the screen has the button of a page above the tabs.
+func TestShowOverviewGoesBackOnlyFromAPageAboveTheTabs(t *testing.T) {
+	for _, test := range []struct {
+		on    string
+		backs []string
+	}{{"overview", nil}, {"sdk", []string{"sdk"}}} {
+		t.Run(test.on, func(t *testing.T) {
+			m := guideMachine()
+			m.now = test.on
+			d := &fakeDevice{machine: m}
+			s := d.session()
+			partialDumps(s, 3, nil)
+			if err := s.showOverview(config{shots: t.TempDir()}); err != nil {
+				t.Fatal(err)
+			}
+			if m.now != "overview" || !slices.Equal(m.backs, test.backs) {
+				t.Errorf("the screen is %s and the key back was pressed on %v, want the overview and %v", m.now, m.backs, test.backs)
+			}
+		})
+	}
+}
+
+// TestAKeyBackIsNotPressedAgainOnAScreenWithoutAPageAboveTheTabs is a page of a tab whose dumps lack the bar of the tabs
+// for longer than a tap takes to show: the key back, which would leave the app there, is not pressed again.
+func TestAKeyBackIsNotPressedAgainOnAScreenWithoutAPageAboveTheTabs(t *testing.T) {
+	m := guideMachine()
+	m.now = "sdk"
+	d := &fakeDevice{machine: m}
+	s := d.session()
+	partialDumps(s, 10, func(command string) bool { return command == "shell input keyevent "+keyBack })
+	if err := s.goBack(config{shots: t.TempDir()}); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(m.backs, []string{"sdk"}) {
+		t.Errorf("the key back was pressed on %v, want only on the page of the SDK", m.backs)
+	}
+}
+
+// TestInstallMissingWaitsForTheTaskThatTheTapMakes is a busy computer and app that show the task of a tap later than a
+// tap that opens a page may take: the button is not tapped again.
+func TestInstallMissingWaitsForTheTaskThatTheTapMakes(t *testing.T) {
+	m := guideMachine()
+	m.now = "overview"
+	m.late = map[string]int{"overview-installing": 8}
+	d := &fakeDevice{machine: m}
+	if err := d.session().installMissing(config{shots: t.TempDir()}); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Count(strings.Join(d.taps, "\n"), "920 700"); got != 1 || m.now != "overview-installing" {
+		t.Errorf("the button was tapped %d times and the screen is %s, want one tap and the task that installs", got, m.now)
+	}
+}
+
 // mapMachine is guideMachine whose overview, scrolled to what is in use, has the map of it, whose project on the right
 // of the front row opens its page.
 func mapMachine() *screenMachine {
 	m := guideMachine()
 	theMap := `  <node index="11" text="Map of what is in use. Projects: 2, versions: 4, plugins: 4. The list shows the same." class="android.view.View" clickable="true" bounds="[40,600][1040,1400]" />`
 	m.screens["overview-map"] = strings.Replace(m.screens["overview-map"], "</hierarchy>", theMap+"\n</hierarchy>", 1)
-	m.screens["project"] = coverScreen("payments-api", `  <node index="1" text="Back" class="android.widget.Button" clickable="true" bounds="[60,200][200,320]" />`)
+	m.screens["project"] = coverScreen("payments-api", backNode)
 	m.next["overview-map"]["820 1200"] = "project"
 	m.back["project"] = "overview-map"
 	return m

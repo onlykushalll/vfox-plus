@@ -64,8 +64,8 @@ func insetsMachine(top, bottom int) *screenMachine {
 	m := guideMachine()
 	m.screens["overview"] = pageScreen("Overview", "")
 	m.screens["toolchain"] = pageScreen("Toolchain", insetsNode("java", "", true, 40, 900, 1040, 1100))
-	m.screens["java"] = coverScreen("java", insetsNode("Add version", "", true, 100, 400, 600, 520))
-	m.screens["versions"] = coverScreen("java", insetsNode("OpenJDK", "", true, 100, 600, 400, 700))
+	m.screens["java"] = coverScreen("java", backNode+"\n"+insetsNode("Add version", "", true, 100, 400, 600, 520))
+	m.screens["versions"] = coverScreen("java", backNode+"\n"+insetsNode("OpenJDK", "", true, 100, 600, 400, 700))
 	m.screens["chooser"] = chooserScreen(top, bottom)
 	m.next["overview"] = map[string]string{"675 2300": "toolchain"}
 	m.next["toolchain"] = map[string]string{"540 1000": "java", "135 2300": "overview"}

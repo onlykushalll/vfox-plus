@@ -29,10 +29,8 @@ var (
 	// mapLabel begins the label of the map of what is in use, which is one element of the accessibility tree: its
 	// nodes are not.
 	mapLabel = regexp.MustCompile(`^(Map of what is in use\.|正在使用内容的地图。)`)
-	// mapProjectLabel is the title of the page of the project of the machine profiles that --check-map-tap taps, and
-	// backLabel the button of a page that goes back.
+	// mapProjectLabel is the title of the page of the project of the machine profiles that --check-map-tap taps.
 	mapProjectLabel = regexp.MustCompile(`^payments-api$`)
-	backLabel       = regexp.MustCompile(`^(Back|返回)$`)
 )
 
 // mapProjectX and mapProjectY are where the island of that project stands on the map of the machine profiles, in

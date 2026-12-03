@@ -76,6 +76,8 @@ var (
 	updateTaskLabel  = regexp.MustCompile(`^(Update|更新) nodejs\b`)
 	// allTasksLabel is the button of the overview that opens the list of tasks.
 	allTasksLabel = regexp.MustCompile(`^(All tasks|全部任务)$`)
+	// backLabel is the button that goes back, which every page above the tabs has.
+	backLabel = regexp.MustCompile(`^(Back|返回)$`)
 )
 
 // control is what the pictures tap, scroll to, or wait for as what a tap does: what its label matches, what it is, which
@@ -128,9 +130,10 @@ const (
 	// dialogAttempts how many times the tool tries to close a dialog.
 	pictureAttempts = 3
 	dialogAttempts  = 3
-	// openAgain is how long after a tap what it does may take to show before the tap is made again, and openAttempts how
-	// many times a tap that opens a page or a dialog, or that installs, is made. staleLooks is how many dumps in a row,
-	// begun openAgain or later after a tap that opens, must still show its control before it is tapped again.
+	// openAgain is how long after a tap or a key what it does may take to show before it is made again, and openAttempts
+	// how many times a tap that opens a page or a dialog, or that installs, is made; the task that installs is waited for
+	// longer (see installMissing). staleLooks is how many dumps in a row, begun openAgain or later after a tap that opens
+	// or a key back, must still show the screen that it was made on before it is made again.
 	openAgain    = 10 * time.Second
 	openAttempts = 3
 	staleLooks   = 2
@@ -490,9 +493,10 @@ func (s *session) updatePlugin(c config, show func() error) error {
 }
 
 // installMissing installs the versions that a project misses, with its button on the overview, and waits until the
-// overview lists a task that installs one. The button is that of the first project, above those of the findings that
-// install what was interrupted. A tap that is lost, as one on a slow emulator can be, is made again, on the overview
-// shown anew: a tap that missed the button can have opened another page, as one on the map under it does.
+// overview lists a task that installs one, for tabTimeout: a busy computer and app have taken longer than openAgain to
+// show it. The button is that of the first project, above those of the findings that install what was interrupted. A tap
+// that is lost, as one on a slow emulator can be, is made again, on the overview shown anew: a tap that missed the
+// button can have opened another page, as one on the map under it does.
 func (s *session) installMissing(c config) error {
 	if err := s.openTab(c, "overview"); err != nil {
 		return err
@@ -507,7 +511,7 @@ func (s *session) installMissing(c config) error {
 			return err
 		}
 		s.sleep(tabSettle)
-		shot, found := s.awaitLabel(installTask.label, openAgain)
+		shot, found := s.awaitLabel(installTask.label, tabTimeout)
 		if found {
 			break
 		}
@@ -528,16 +532,30 @@ func (s *session) installMissing(c config) error {
 	return nil
 }
 
-// showOverview goes back from the pages above the tabs, where there are any, and shows the overview.
+// showOverview goes back from the pages above the tabs, where there are any, and shows the overview. It goes back only
+// from a screen that is one of those pages (see aboveTabs): the dump of an app that draws anew can lack elements, the
+// bar of the tabs among them, and the key of Android that goes back leaves the app from the page of a tab.
 func (s *session) showOverview(c config) error {
-	if shot, err := s.dump(); err == nil {
-		if _, ok := lowestClickable(shot.elements, tabs[0].label); !ok {
-			if err := s.goBack(c); err != nil {
-				return err
-			}
+	shot, found := s.awaitScreen(tabTimeout, func(shot screen) bool { return hasTabBar(shot) || aboveTabs(shot) })
+	if found && !hasTabBar(shot) {
+		if err := s.goBack(c); err != nil {
+			return err
 		}
 	}
 	return s.openTab(c, "overview")
+}
+
+// hasTabBar reports whether the screen has the bar of the tabs, which the pages of the tabs have.
+func hasTabBar(shot screen) bool {
+	_, ok := lowestClickable(shot.elements, tabs[0].label)
+	return ok
+}
+
+// aboveTabs reports whether the screen is that of a page above the tabs, which has the button that goes back, as every
+// such page of the app does, and no bar of the tabs.
+func aboveTabs(shot screen) bool {
+	_, back := lowestClickable(shot.elements, backLabel)
+	return back && !hasTabBar(shot)
 }
 
 // awaitLabel waits until the screen has an element whose label matches pattern, for timeout at most, and returns the
@@ -807,8 +825,9 @@ func (s *session) open(c config, from, to control) error {
 // goBack goes back with the key of Android, as a person does, from a page above the tabs to the page of a tab, and
 // returns when the screen has the bar of the tabs. A dialog of the system that comes over the app takes the key, as the
 // one that says that System UI does not answer did on a slow emulator of CI, and the page stays: when staleLooks dumps
-// in a row, begun openAgain or later after the key, still show a screen without the bar, the key is pressed again, up to
-// openAttempts times in all. A screen that does not get the bar is kept as back-not-found beside the screenshots.
+// in a row, begun openAgain or later after the key, still show a page above the tabs (see aboveTabs), the key is pressed
+// again, up to openAttempts times in all. A screen that does not get the bar is kept as back-not-found beside the
+// screenshots.
 func (s *session) goBack(c config) error {
 	press := func() error {
 		_, err := s.adb("shell", "input", "keyevent", keyBack)
@@ -827,10 +846,10 @@ func (s *session) goBack(c config) error {
 			stayed = 0
 		} else {
 			last = shot
-			if _, ok := lowestClickable(shot.elements, tabs[0].label); ok {
+			if hasTabBar(shot) {
 				return nil
 			}
-			if began.Sub(pressed) >= openAgain {
+			if began.Sub(pressed) >= openAgain && aboveTabs(shot) {
 				stayed++
 			} else {
 				stayed = 0
