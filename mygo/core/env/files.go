@@ -196,7 +196,7 @@ func (f remoteFiles) Append(name string, content []byte) error {
 
 // run runs one of the scripts with args in the environment.
 func (f remoteFiles) run(script string, input []byte, args ...string) (core.ProcessOutput, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), connectTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), f.runner.transport.limit())
 	defer cancel()
 	return f.runner.runContext(ctx, "sh", append([]string{"-c", script, wrapperName}, args...), core.ProcessOptions{Input: input})
 }

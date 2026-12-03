@@ -342,7 +342,9 @@ when it starts, and the package depends on them as declared in
 of the system: the application speaks the protocol of the panels over the session bus with
 `godbus/dbus` (BSD-2-Clause) (see [The tray](#the-tray)). The public tunnel runs `cloudflared`
 (Apache-2.0), which the application downloads only when the person turns the tunnel on (see
-[Remote front ends](#remote-front-ends)). The application
+[Remote front ends](#remote-front-ends)). The tests of the SSH hosts in
+`mygo` additionally use `golang.org/x/crypto` (an SSH server, BSD-3-Clause), which the application
+never builds. The application
 ships no strong-copyleft (Category X) code; weak-copyleft (Category B)
 dependencies, if any, ship under their own license terms. The build tooling
 in `shared/tooling` (`vfxtool`, never shipped in the application) additionally

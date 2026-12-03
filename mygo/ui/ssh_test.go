@@ -356,7 +356,7 @@ func TestSSHAuthenticationDialogMasksAndDoesNotSaveTheAnswer(t *testing.T) {
 	answer := ""
 	submitted := false
 	ta.app.env.ShowDialog("ssh-auth-test", func(k kit.Ctx, closeDialog func()) kit.DialogSpec {
-		spec := ta.app.sshAuthDialog(k, testBuild.Name, "Verification code:", &response, func(value string) {
+		spec := ta.app.sshAuthDialog(k, env.SSHAuthPrompt{Host: testBuild.Name, Text: "Verification code:", Kind: env.SSHAuthSecret}, &response, func(value string) {
 			answer, submitted = value, true
 		}, closeDialog)
 		spec.OnClose = func() {

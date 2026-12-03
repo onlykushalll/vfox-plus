@@ -292,3 +292,67 @@ func TestAHostSuggestsNoProjects(t *testing.T) {
 		t.Errorf("the computer suggests %q", got)
 	}
 }
+
+// releasedHost is the environment of an SSH host that notes when the application
+// releases what it holds of it.
+type releasedHost struct {
+	*testsupport.FakeEnvironment
+	release func()
+}
+
+// Release notes the release of the host (see env.Release).
+func (h releasedHost) Release() { h.release() }
+
+// Quitting ends the tasks of a host, whose commands are ended over the connection
+// that the application holds, before it releases that connection.
+func TestQuittingEndsTheTasksBeforeTheConnections(t *testing.T) {
+	hosts := newSSHHosts()
+	process := testsupport.NewFakeRunningProcess()
+	hosts.runner.OnStart("install --yes nodejs@22.21.0", func() *testsupport.FakeRunningProcess { return process })
+	var task atomic.Pointer[state.VfoxTask]
+	var releases atomic.Int32
+	defaults := settings.DefaultSettings()
+	defaults.SSHHosts = []settings.SSHHost{build}
+	workspace := state.NewWorkspace(state.WorkspaceOptions{
+		Runner: testsupport.FixtureRunner(), SettingsStore: settings.NewMemorySettingsStore(defaults),
+		Environment: map[string]string{"HOME": "/home/u"},
+		Locator:     vfox.NewVfoxLocator(map[string]string{}, func(path string) bool { return path == "/usr/bin/vfox" }),
+		Discover:    testsupport.Discover(),
+		SSH: func(spec settings.SSHHost) env.Environment {
+			return releasedHost{hosts.make(spec).(*testsupport.FakeEnvironment), func() {
+				running := task.Load()
+				if running == nil {
+					return
+				}
+				releases.Add(1)
+				select {
+				case <-running.Done():
+				default:
+					t.Error("the connection is released while the task runs")
+				}
+				if !process.IsKilled() {
+					t.Error("the connection is released before the task is ended")
+				}
+			}}
+		},
+	})
+	t.Cleanup(workspace.Dispose)
+	workspace.Start()
+	<-workspace.Discover()
+	if err := <-workspace.StartEnvironment(build.ID); err != nil {
+		t.Fatal(err)
+	}
+	m := model(t, workspace, build.ID)
+	waitFor(t, "vfox", func() bool { return m.Vfox.Availability() == state.VfoxReady })
+	command, err := m.Cli.Install("nodejs", "22.21.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	running := m.Run(command)
+	waitFor(t, "the installation", func() bool { _, started := running.StartedAt(); return started })
+	task.Store(running)
+	workspace.Quit()
+	if releases.Load() != 1 || running.Status().IsActive() {
+		t.Errorf("%d releases, the task %s", releases.Load(), running.Status())
+	}
+}

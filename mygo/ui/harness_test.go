@@ -78,6 +78,8 @@ type recorder struct {
 	pagedOut atomic.Int32
 	// freed counts the times that the application freed the memory of the frames.
 	freed atomic.Int32
+	// main holds what the application asked the main thread to do, until the next frame of the test.
+	main chan func()
 }
 
 // fakeTray is an icon in the tray that shows nothing, and notes what the application asks of
@@ -316,7 +318,7 @@ func newTestAppAt(t *testing.T, home, goos string, runner *testsupport.FakeProce
 		t.Fatal(err)
 	}
 	a.env.Reg.CollectText = true
-	recording := &recorder{}
+	recording := &recorder{main: make(chan func(), 64)}
 	a.desktop = desktop{
 		openURL: func(address string) { recording.opened = append(recording.opened, address) },
 		copy:    func(text string) { recording.copied = append(recording.copied, text) },
@@ -332,6 +334,7 @@ func newTestAppAt(t *testing.T, home, goos string, runner *testsupport.FakeProce
 		quit:       func() { recording.quits++ },
 		pageOut:    func() { recording.pagedOut.Add(1) },
 		freeMemory: func() { recording.freed.Add(1) },
+		main:       func(f func()) { recording.main <- f },
 		newTray: func(options trayOptions) (trayIcon, error) {
 			if recording.trayError != nil {
 				return nil, recording.trayError
@@ -373,12 +376,26 @@ func (ta *testApp) start() {
 // frame draws what changed outside the view.
 func (ta *testApp) frame() {
 	ta.t.Helper()
+	ta.runMain()
 	ta.tester.Frame()
+}
+
+// runMain does what the application asked the main thread to do.
+func (ta *testApp) runMain() {
+	for {
+		select {
+		case f := <-ta.desktop.main:
+			f()
+		default:
+			return
+		}
+	}
 }
 
 // settle draws frames until the springs and the transitions have ended.
 func (ta *testApp) settle() {
 	ta.t.Helper()
+	ta.runMain()
 	ta.tester.Frame()
 	ta.tester.Advance(time.Second)
 }

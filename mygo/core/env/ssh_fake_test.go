@@ -36,7 +36,6 @@ import (
 	"strings"
 	"sync"
 	"syscall"
-	"testing"
 
 	core "github.com/version-fox/vfox-plus/mygo/core"
 )
@@ -54,16 +53,14 @@ const (
 	fakeSSHVersion = "VFOX_PLUS_FAKE_SSH_VERSION"
 )
 
-func TestMain(m *testing.M) {
-	if SSHAskpassMode() {
-		syscall.Exit(RunSSHAskpass())
+func init() {
+	standInForSSH = func() {
+		if os.Getenv(fakeSSHVariable) != "" {
+			// Not os.Exit, which has a binary of a run that measures coverage say, on
+			// the standard error that the tests read, that it has nowhere to write it.
+			syscall.Exit(fakeSSH(os.Args[1:]))
+		}
 	}
-	if os.Getenv(fakeSSHVariable) != "" {
-		// Not os.Exit, which has a binary of a run that measures coverage say, on the
-		// standard error that the tests read, that it has nowhere to write it.
-		syscall.Exit(fakeSSH(os.Args[1:]))
-	}
-	os.Exit(m.Run())
 }
 
 // fakeSSHRunner runs ssh as the stand-in, and every other program as it is.

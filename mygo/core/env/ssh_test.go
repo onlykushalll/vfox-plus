@@ -215,10 +215,11 @@ func TestAnSSHHostIsReachedOnlyOnceTheUserConnects(t *testing.T) {
 func TestAnSSHHostCanAnswerAPasswordAndASecondFactor(t *testing.T) {
 	m := newSSHMachine(t)
 	var prompts []string
-	m.prompts.SetPrompt(func(_ context.Context, host, prompt string) (string, error) {
-		if host != "Build box" {
-			t.Errorf("the UI prompt names %q", host)
+	m.prompts.SetPrompt(func(_ context.Context, question SSHAuthPrompt) (string, error) {
+		if question.Host != "Build box" || question.Kind != SSHAuthSecret {
+			t.Errorf("the UI prompt names %q: %q", question.Host, question.Kind)
 		}
+		prompt := question.Text
 		prompts = append(prompts, prompt)
 		switch prompt {
 		case "Password:":

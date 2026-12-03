@@ -272,7 +272,7 @@ TOML 解析器 `BurntSushi/toml`（MIT，vfox 用的同一个）读取项目的 
 GTK 3、GLib、Pango 和 Cairo：mygo 启动时从系统加载，包按
 `vfxtool runtask`（`shared/tooling/internal/runtask`）声明依赖。托盘图标在 Linux 上不需要系统的库：
 应用用 `godbus/dbus`（BSD-2-Clause）通过会话总线说 StatusNotifierItem 协议，由桌面的面板画出图标（见[托盘](#托盘)）。公网隧道运行
-`cloudflared`（Apache-2.0），只有当人开启隧道时应用才下载它（见[远端前端](#远端前端)）。应用不含 X 类
+`cloudflared`（Apache-2.0），只有当人开启隧道时应用才下载它（见[远端前端](#远端前端)）。`mygo` 中 SSH 主机的测试还使用 `golang.org/x/crypto`（SSH 服务器，BSD-3-Clause），应用从不构建它。应用不含 X 类
 强 copyleft 代码；若有 B 类弱 copyleft 依赖，按其许可证发布。`shared/tooling`
 中的构建工具（`vfxtool`，不随应用发布）还用 `go-github`（内存报告的 GitHub API）、
 `nfpm`（Debian 打包库）、`go-licenses`（许可证分类）、`go-getter`（带校验和的断点续传，用于包预取与图标的 npm 包）、`chromedp`

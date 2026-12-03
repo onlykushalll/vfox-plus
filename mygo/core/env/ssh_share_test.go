@@ -40,12 +40,12 @@ type answers struct {
 	refusing atomic.Bool
 }
 
-func (a *answers) prompt(_ context.Context, _, prompt string) (string, error) {
+func (a *answers) prompt(_ context.Context, prompt SSHAuthPrompt) (string, error) {
 	a.asked.Add(1)
 	if a.refusing.Load() {
 		return "", context.Canceled
 	}
-	if prompt == "Password:" {
+	if prompt.Text == "Password:" {
 		return "test-password", nil
 	}
 	return "123456", nil
@@ -186,9 +186,9 @@ func TestTheConfigurationSharesAHostItself(t *testing.T) {
 	m := newSSHMachine(t)
 	var asked, started atomic.Int32
 	var refusing atomic.Bool
-	m.prompts.SetPrompt(func(ctx context.Context, host, prompt string) (string, error) {
+	m.prompts.SetPrompt(func(ctx context.Context, prompt SSHAuthPrompt) (string, error) {
 		if !refusing.Load() {
-			return (&answers{}).prompt(ctx, host, prompt)
+			return (&answers{}).prompt(ctx, prompt)
 		}
 		asked.Add(1)
 		// Refused once the four commands run, whose prompts wait.
@@ -228,13 +228,13 @@ func TestAnEndedCommandRefusesNoPrompts(t *testing.T) {
 	m := newSSHMachine(t)
 	var holding atomic.Bool
 	held := make(chan struct{})
-	m.prompts.SetPrompt(func(ctx context.Context, host, prompt string) (string, error) {
+	m.prompts.SetPrompt(func(ctx context.Context, prompt SSHAuthPrompt) (string, error) {
 		if holding.CompareAndSwap(true, false) {
 			close(held)
 			<-ctx.Done()
 			return "", ctx.Err()
 		}
-		return (&answers{}).prompt(ctx, host, prompt)
+		return (&answers{}).prompt(ctx, prompt)
 	})
 	host, connection := connected(t, m, "me@own.mfa.test")
 	runner, found := connection.Runner.(*remoteRunner)

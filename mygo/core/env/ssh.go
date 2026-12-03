@@ -111,8 +111,15 @@ func (e *SSHError) Unwrap() error { return &UnreachableError{Message: e.Error()}
 const sshSlots = 8
 
 // sshConnectTimeout leaves time for a person to answer a password or
-// keyboard-interactive prompt, while still bounding a host that does not answer.
+// keyboard-interactive prompt, while still bounding a host that does not answer:
+// it is that of connecting, and of each short look into a host, whose commands
+// may ask where no connection is shared.
 const sshConnectTimeout = 2 * time.Minute
+
+// sshDialTimeout is the ConnectTimeout of a host that ssh reaches itself, which
+// covers the TCP connection and the first exchange with the host, before it signs
+// in.
+const sshDialTimeout = 10 * time.Second
 
 // sshHost is an SSH host that the user added.
 type sshHost struct {
@@ -139,13 +146,29 @@ type sshLink struct {
 	asking sshAsking
 	// shared is the connection that the commands share.
 	shared sshShare
+	// name is the name of the host as it is now, which its prompts say.
+	name atomic.Pointer[string]
+	// proxied is set while the configuration of ssh reaches the host through a
+	// jump host or a proxy command (see options).
+	proxied atomic.Bool
 }
 
 // NewSSHHost is the environment of an SSH host of spec, which host reaches with
 // its ssh. Nothing connects to it before Start, which the user asks for.
 func NewSSHHost(host Host, spec settings.SSHHost) Environment {
 	askpass, _ := os.Executable()
-	return &sshHost{spec: spec, host: host, program: sshProgram(host), askpass: askpass, link: &sshLink{slots: make(chan struct{}, sshSlots)}}
+	h := &sshHost{spec: spec, host: host, program: sshProgram(host), askpass: askpass, link: &sshLink{slots: make(chan struct{}, sshSlots)}}
+	h.link.name.Store(&spec.Name)
+	return h
+}
+
+// name is the name of the host as the person sees it now, which a rename changes
+// for the connections that the host keeps.
+func (h *sshHost) name() string {
+	if name := h.link.name.Load(); name != nil {
+		return *name
+	}
+	return h.spec.Name
 }
 
 // sshProgram is the OpenSSH client of the machine of host: on Windows, that of
@@ -192,6 +215,7 @@ func (h *sshHost) Keep() {
 func (h *sshHost) Take(previous Environment) {
 	if before, ok := previous.(*sshHost); ok {
 		h.link = before.link
+		h.link.name.Store(&h.spec.Name)
 	}
 }
 
@@ -214,6 +238,13 @@ func (h *sshHost) Start(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, sshConnectTimeout)
 	defer cancel()
 	h.link.signedOut.Store(false)
+	if !h.shares() {
+		// Where no connection is shared, nothing else looks at the configuration
+		// before the commands, which says how long ssh waits for the host.
+		if _, _, err := h.configure(ctx); err != nil {
+			return h.explain(ctx, err)
+		}
+	}
 	if err := h.share(ctx); err != nil {
 		return h.explain(ctx, err)
 	}
@@ -301,7 +332,7 @@ func (h *sshHost) runnerBefore(before func(context.Context) error) *remoteRunner
 // authRunner runs ssh, whose prompts the application answers.
 func (h *sshHost) authRunner() sshAuthRunner {
 	return sshAuthRunner{
-		base: h.host.Runner, program: h.program, askpass: h.askpass, host: h.spec.Name, prompts: h.host.SSHAuth,
+		base: h.host.Runner, program: h.program, askpass: h.askpass, name: h.name, prompts: h.host.SSHAuth,
 		asking: &h.link.asking,
 	}
 }
@@ -311,7 +342,8 @@ func (h *sshHost) transport() transport {
 		runner:      sshSharedRunner{base: h.authRunner(), host: h},
 		environment: h.environment(), directory: hostDirectory(h.host.OS, h.host.Environment),
 		program: h.program, compose: h.compose, framed: true, failure: h.failure, slots: h.link.slots, before: h.ready,
-		holds: func() bool { return h.current() != nil },
+		holds:    func() bool { return h.current() != nil },
+		patience: sshConnectTimeout,
 	}
 }
 
@@ -322,12 +354,8 @@ func (h *sshHost) environment() map[string]string {
 	if environment == nil {
 		environment = map[string]string{}
 	}
-	for _, name := range []string{"SSH_ASKPASS", "SSH_ASKPASS_REQUIRE", sshAskpassModeEnv, sshAskpassInfoFileEnv} {
-		for key := range environment {
-			if strings.EqualFold(key, name) {
-				delete(environment, key)
-			}
-		}
+	for _, name := range []string{"SSH_ASKPASS", "SSH_ASKPASS_REQUIRE", sshAskpassHintEnv, sshAskpassModeEnv, sshAskpassInfoFileEnv} {
+		deleteProcessEnvironment(environment, name)
 	}
 	environment["SSH_ASKPASS_REQUIRE"] = "never"
 	return environment
@@ -338,11 +366,18 @@ func (h *sshHost) environment() map[string]string {
 // is refused, and what the configuration of ssh would do besides running the
 // command, such as forwarding ports or running a command of its own, is off. The
 // destination follows `--`, so that ssh never takes it for an option.
+//
+// Through a jump host or a proxy command, the first exchange with the host waits
+// until the person has signed in to that one, so that ssh gets as long as they do.
 func (h *sshHost) options() []string {
+	connect := sshDialTimeout
+	if h.link.proxied.Load() {
+		connect = sshConnectTimeout
+	}
 	options := []string{
 		"-T", "-x", "-a",
 		"-o", "BatchMode=no",
-		"-o", "ConnectTimeout=10",
+		"-o", "ConnectTimeout=" + strconv.Itoa(int(connect/time.Second)),
 		"-o", "ServerAliveInterval=15",
 		"-o", "ServerAliveCountMax=3",
 		"-o", "StrictHostKeyChecking=yes",

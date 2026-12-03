@@ -87,6 +87,26 @@ type transport struct {
 	// holds, when set, reports that a command that connects keeps its slot until
 	// it ends, as where each one takes a session of a shared connection.
 	holds func() bool
+	// patience, when set, is how long a short look into the environment may take,
+	// instead of connectTimeout: as where a person may be asked to sign in.
+	patience time.Duration
+}
+
+// limit is how long a short look into the environment may take.
+func (t transport) limit() time.Duration {
+	if t.patience > 0 {
+		return t.patience
+	}
+	return connectTimeout
+}
+
+// limitOf is how long a short look into the environment that runner reaches may
+// take.
+func limitOf(runner core.ProcessRunner) time.Duration {
+	if remote, ok := runner.(*remoteRunner); ok {
+		return remote.transport.limit()
+	}
+	return connectTimeout
 }
 
 // allowed asks before whether a command may run.

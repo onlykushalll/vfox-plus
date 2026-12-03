@@ -109,7 +109,8 @@ func TestSSHHosts(t *testing.T) {
 	var mu sync.Mutex
 	asked := map[string]int{}
 	prompts := env.NewSSHAuthPrompts()
-	prompts.SetPrompt(func(_ context.Context, host, prompt string) (string, error) {
+	prompts.SetPrompt(func(_ context.Context, question env.SSHAuthPrompt) (string, error) {
+		host, prompt := question.Host, question.Text
 		mu.Lock()
 		asked[host]++
 		again := (host == "password" || host == "mfa") && asked[host] > 1
@@ -243,7 +244,7 @@ func TestSSHHosts(t *testing.T) {
 		}
 		var count atomic.Int32
 		refusing := env.NewSSHAuthPrompts()
-		refusing.SetPrompt(func(context.Context, string, string) (string, error) {
+		refusing.SetPrompt(func(context.Context, env.SSHAuthPrompt) (string, error) {
 			count.Add(1)
 			return "", context.Canceled
 		})

@@ -87,6 +87,8 @@ type desktop struct {
 	pageOut func()
 	// freeMemory returns to the system the memory that the application holds and does not use.
 	freeMemory func()
+	// main has f run on the main thread once the application is ready, without waiting for it.
+	main func(f func())
 	// openURL opens a web address in the browser of the user.
 	openURL func(address string)
 	// copy puts text on the clipboard.
@@ -126,10 +128,15 @@ type App struct {
 
 	mu      sync.Mutex
 	pending []func()
+	// sshAuth are the questions of OpenSSH that the application answers, nil where
+	// it answers none.
+	sshAuth *env.SSHAuthPrompts
 	// sshAuthTurn is held by the native authentication dialog, of which one is
 	// shown at a time.
 	sshAuthTurn chan struct{}
 	sshAuthID   atomic.Uint64
+	// sshShown is the question of ssh that the window shows, used on the main thread.
+	sshShown sshAuthShown
 	// trim is the timer that pages the files out once the window has stayed closed.
 	trim *time.Timer
 	// rest is the timer that frees the memory of the frames once none has been built for a while.
@@ -173,7 +180,7 @@ func New(options Options) (*App, error) {
 	a := &App{
 		workspace: options.Workspace, web: options.Web, environment: options.Environment,
 		locales: i18n.SystemLocales(options.Environment), english: english,
-		watched: make(map[*state.VfoxTask]func()), sshAuthTurn: make(chan struct{}, 1),
+		watched: make(map[*state.VfoxTask]func()), sshAuthTurn: make(chan struct{}, 1), sshAuth: options.SSHAuth,
 	}
 	if options.SSHAuth != nil {
 		options.SSHAuth.SetPrompt(a.sshAuthPrompt)
@@ -185,6 +192,7 @@ func New(options Options) (*App, error) {
 		newTray:    newNativeTray,
 		pageOut:    func() { pageOutFiles() },
 		freeMemory: debug.FreeOSMemory,
+		main:       mygo.App.WhenReady,
 	}
 	a.env = a.newEnv()
 	a.uiTheme = a.env.Theme.UI()
@@ -261,7 +269,7 @@ func (a *App) Run() {
 	// However the application is ended, the icon goes before it does.
 	mygo.App.OnWillQuit(func(*mygo.QuitEvent) {
 		a.removeTray()
-		a.workspace.ReleaseConnections()
+		a.shutDown()
 	})
 	mygo.App.WhenReady(func() {
 		a.useSystemLanguages(mygo.App.PreferredLanguages())
@@ -272,11 +280,22 @@ func (a *App) Run() {
 		a.startE2E()
 	})
 	err := mygo.App.Run()
+	a.shutDown()
 	a.workspace.Dispose()
 	if err != nil {
 		log.Printf("the window failed: %v", err)
 		os.Exit(1)
 	}
+}
+
+// shutDown ends what the application has running, as it quits. Nobody answers a
+// question of ssh any more, so that each ssh that asks ends; the tasks end over
+// the connections that the application holds, and then the connections; and
+// nothing of the sign-ins stays.
+func (a *App) shutDown() {
+	a.sshAuth.Refuse()
+	a.workspace.Quit()
+	a.sshAuth.Close()
 }
 
 // openWindow opens the window of the application.
@@ -352,6 +371,9 @@ func (a *App) releaseWindow() {
 		stop()
 		delete(a.watched, task)
 	}
+	// A question of ssh goes with the window, as one that the person closed: it
+	// would else hold back every other for as long as it waits.
+	a.dismissSSHAuth()
 	a.env = a.newEnv()
 	a.uiTheme = a.env.Theme.UI()
 	a.themeKey = themeKey{}

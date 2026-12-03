@@ -43,20 +43,27 @@ environments. Windows machines are not supported.
 - vfox-plus signs in with the OpenSSH client of your computer, and its keys, agent
   and configuration. When OpenSSH needs a password, key passphrase or
   keyboard-interactive answer such as a verification code, the desktop shows a
-  masked prompt for it. This also happens when you connect from the web interface
-  or phone app; if the window was closed in lightweight mode, vfox+ opens it to
-  show the prompt. The answer is used only for that sign-in; vfox+ never saves it
-  or sends it to the browser or phone.
+  masked prompt for it; through a jump host (`ProxyJump`), the prompt names whom
+  it asks for. It also asks yes or no where ssh does, as whether to add a key to
+  your agent, and tells you when to touch a security key, which closes by itself.
+  This also happens when you connect from the web interface or phone app; if the
+  window was closed in lightweight mode, vfox+ opens it to show the prompt, and
+  closing the window cancels it. The answer is used only for that sign-in; vfox+
+  never saves it or sends it to the browser or phone.
 - On Linux and macOS you are asked once when you connect: vfox-plus keeps one
   connection, which its commands share, until you quit it or remove the host. If it
   breaks, the next command signs in again; close the prompt, and the host counts as
   not connected until you press **Connect**. A host whose `~/.ssh/config` has a
   `ControlPath` is shared as you configured it. The OpenSSH of Windows cannot share a
   connection, so there a password or code is asked for each command: use a key or an
-  agent. Older OpenSSH than 8.4 may not be able to ask at all.
+  agent. Older OpenSSH than 8.4 may not be able to ask at all. When you quit
+  vfox-plus, it ends the commands that run on your hosts; where that would need a
+  new sign-in, as on Windows with a password, they go on.
 - A web interface or phone app that connects waits until you answer on the computer.
-- It trusts only the host keys that you accepted: connect once to a new host in a
-  terminal, and compare the fingerprint that ssh shows with the host's.
+- It trusts only the host keys that you accepted, those of jump hosts too: connect
+  once to a new host in a terminal, and compare the fingerprint that ssh shows
+  with the host's. (A jump host that your ssh configuration lets accept new keys
+  does so, as in a terminal.)
 - Nothing connects until you press **Connect**, and a host stays connected until you
   quit vfox-plus, or it asks you to sign in again and you close the prompt. When it cannot connect, the page says why and what to do, with the
   command to copy.

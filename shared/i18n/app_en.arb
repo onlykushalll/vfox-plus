@@ -2516,6 +2516,18 @@
   "@sshAuthContinue": {
     "description": "Submits one answer to an SSH authentication prompt."
   },
+  "sshAuthYes": "Yes",
+  "@sshAuthYes": {
+    "description": "Agrees to a question of yes or no of OpenSSH, such as whether to add a key to the agent."
+  },
+  "sshAuthNo": "No",
+  "@sshAuthNo": {
+    "description": "Declines a question of yes or no of OpenSSH."
+  },
+  "sshAuthWaiting": "ssh goes on once this is done, and this question closes.",
+  "@sshAuthWaiting": {
+    "description": "Below a notice of OpenSSH, such as to touch a security key."
+  },
   "sshFailureUnknownHostKey": "Its host key is not known yet. Connect once in a terminal to check and accept it:",
   "@sshFailureUnknownHostKey": {
     "description": "Why an SSH host with an unknown key is not connected to, before the command to connect with."

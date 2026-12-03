@@ -130,9 +130,12 @@ interface and the phone app list them and connect to them.
 - Removing a host asks first (`sshRemoveTitle`, `sshRemoveBody`).
 - When OpenSSH requests a password, key passphrase or keyboard-interactive answer, the desktop shows
   a masked native dialog (`sshAuthTitle`, `sshAuthResponse`, `sshAuthContinue`) with the prompt and
-  a note that the answer is not saved (`sshAuthNotStored`). This dialog also appears when the
-  connection was started by the web interface or phone app; it opens the window if lightweight mode
-  had closed it, and the answer stays on the computer.
+  a note that the answer is not saved (`sshAuthNotStored`). A question of yes or no, such as whether
+  to add a key to the agent, shows the question with `sshAuthNo` and `sshAuthYes`; a notice, such as
+  to touch a security key, shows it with a note that the dialog closes once ssh goes on
+  (`sshAuthWaiting`) and *Cancel*. These dialogs also appear when the connection was started by the
+  web interface or phone app; they open the window if lightweight mode had closed it, closing the
+  window cancels them, and the answer stays on the computer.
 - In place of the pages about vfox, a host that is not connected shows `environmentNotConnectedTitle`
   / `environmentNotConnectedBody` with `environmentConnect`, and while the web interface or the phone
   app connects it, `sshConnectingBody`, which says that a password or a code is entered on the

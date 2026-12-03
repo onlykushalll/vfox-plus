@@ -82,8 +82,8 @@ other environment has them under `/api/environments/<id>/`, with its ID URL-enco
 | `/api/environments/<id>/inventory`, `…/sdks/<name>/…`, `…/projects`, `…/projects/install`, `…/scene`, `…/system`, `…/shells`, `…/doctor`, `…/tasks`, `…/tasks/…`, `…/plugins`, `…/settings`, `…/config` | The route of that name below, of the environment. An unknown ID answers `404`. |
 
 When `start` connects to an SSH host that asks for a password, passphrase or
-keyboard-interactive response, the desktop shows the masked native prompt and the
-request waits for it (up to two minutes). If lightweight mode closed the window,
+keyboard-interactive response, yes or no, or to touch a security key, the desktop
+shows a native prompt and the request waits for it (up to two minutes). If lightweight mode closed the window,
 the desktop opens it to show the prompt. The answer is entered on the computer,
 not sent in this HTTP request or saved. The same applies to the web interface and
 phone app; cancelling the prompt makes the start fail. A connected host whose

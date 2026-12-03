@@ -183,7 +183,7 @@ func (h *sshHost) unshare() {
 // open opens a connection for the commands of the host to share: nil without an
 // error where they share none.
 func (h *sshHost) open(ctx context.Context) (*sshMaster, error) {
-	configured, known, err := h.sharedByConfiguration(ctx)
+	configured, known, err := h.configure(ctx)
 	switch {
 	case err != nil:
 		return nil, err
@@ -244,21 +244,31 @@ func (h *sshHost) open(ctx context.Context) (*sshMaster, error) {
 	}
 }
 
-// sharedByConfiguration reports whether the configuration of ssh shares the
-// connections of the host itself, with a ControlPath; known is false where ssh
-// does not say what its configuration is.
-func (h *sshHost) sharedByConfiguration(ctx context.Context) (configured, known bool, err error) {
+// configure reads the configuration of ssh for the host: whether it reaches the
+// host through a jump host or a proxy command, which the host keeps (see
+// options), and whether it shares the connections of the host itself, with a
+// ControlPath (shared). known is false where ssh does not say what its
+// configuration is.
+func (h *sshHost) configure(ctx context.Context) (shared, known bool, err error) {
 	output, err := collect(ctx, h.host.Runner, h.program, append([]string{"-G"}, h.options()...), h.transport().options(nil))
 	if err != nil || output.code != 0 {
 		return false, false, err
 	}
+	proxied := false
 	for line := range strings.Lines(string(output.stdout)) {
 		name, value, found := strings.Cut(strings.TrimSpace(line), " ")
-		if found && strings.EqualFold(name, "controlpath") && value != "none" {
-			return true, true, nil
+		if !found || value == "none" {
+			continue
+		}
+		switch strings.ToLower(name) {
+		case "controlpath":
+			shared = true
+		case "proxyjump", "proxycommand":
+			proxied = true
 		}
 	}
-	return false, true, nil
+	h.link.proxied.Store(proxied)
+	return shared, true, nil
 }
 
 // maxSocketPath is the longest path of a socket that ssh can make: the 104 bytes

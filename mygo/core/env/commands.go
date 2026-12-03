@@ -44,7 +44,7 @@ func FindCommands(ctx context.Context, connection *Connection, environment map[s
 	if len(names) == 0 {
 		return nil, nil
 	}
-	ctx, cancel := context.WithTimeout(ctx, connectTimeout)
+	ctx, cancel := context.WithTimeout(ctx, limitOf(connection.Runner))
 	defer cancel()
 	output, err := collect(ctx, connection.Runner, "sh", append([]string{"-c", commandsScript, wrapperName}, names...),
 		core.ProcessOptions{WorkingDirectory: "/", Environment: environment})

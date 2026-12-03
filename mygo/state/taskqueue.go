@@ -125,6 +125,9 @@ type VfoxTask struct {
 	// disposed. It is set when the task is enqueued, so that a task which
 	// finishes immediately cannot outrun the registration of the resource.
 	finalizer func()
+	// done is closed once the task has been announced as finished.
+	done      chan struct{}
+	announced sync.Once
 }
 
 func newTask(id int, command vfox.VfoxCommand, maxLogLines, keptLogLines int, logDir string) *VfoxTask {
@@ -137,8 +140,14 @@ func newTask(id int, command vfox.VfoxCommand, maxLogLines, keptLogLines int, lo
 	return &VfoxTask{
 		ID: id, Command: command, CreatedAt: time.Now(),
 		maxLogLines: maxLogLines, keptLogLines: keptLogLines, logDir: logDir, status: TaskQueued,
+		done: make(chan struct{}),
 	}
 }
+
+// Done is closed once the task has finished and the listeners of its queue have
+// been told. That of a task that the disposal of the queue drops before it ran
+// stays open.
+func (t *VfoxTask) Done() <-chan struct{} { return t.done }
 
 // Status returns the current status.
 func (t *VfoxTask) Status() TaskStatus {
@@ -832,6 +841,7 @@ func (q *TaskQueue) run(task *VfoxTask) {
 
 // announce tells the listeners that task has finished.
 func (q *TaskQueue) announce(task *VfoxTask) {
+	defer task.announced.Do(func() { close(task.done) })
 	task.runFinalizer()
 	task.NotifyListeners()
 	if q.IsDisposed() {
@@ -872,11 +882,13 @@ func (q *TaskQueue) finalizeApart(task *VfoxTask) {
 	}()
 }
 
-// disposeWait is the longest that Dispose waits for the finalizers, so that an
-// environment that does not answer does not keep the application from quitting.
+// disposeWait is the longest that Dispose waits for the tasks to end and for the
+// finalizers, so that an environment that does not answer does not keep the
+// application from quitting.
 const disposeWait = 10 * time.Second
 
-// Dispose kills running processes and releases every resource.
+// Dispose kills running processes, waits for them to end, so that what ends them
+// in their environment can still reach it, and releases every resource.
 func (q *TaskQueue) Dispose() {
 	// The queue is marked first: a process that starts from now on is killed
 	// by run, and one that runs is killed here.
@@ -895,11 +907,19 @@ func (q *TaskQueue) Dispose() {
 		q.finalizeApart(task)
 	}
 	q.mu.Lock()
-	finalizing := q.finalizing
+	var waits []<-chan struct{}
+	for _, in := range q.lanes {
+		if in.running != nil {
+			waits = append(waits, in.running.Done())
+		}
+	}
+	for _, done := range q.finalizing {
+		waits = append(waits, done)
+	}
 	q.finalizing = nil
 	q.mu.Unlock()
 	late := time.After(disposeWait)
-	for _, done := range finalizing {
+	for _, done := range waits {
 		select {
 		case <-done:
 		case <-late:

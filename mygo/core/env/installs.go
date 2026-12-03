@@ -71,7 +71,7 @@ const installsBatch = 40
 // ErrNotRunning for an environment that does not run.
 func FindInstalls(ctx context.Context, connection *Connection, environment map[string]string, queries []installs.Query) (installs.Found, error) {
 	found := installs.Found{Packages: map[string]string{}}
-	ctx, cancel := context.WithTimeout(ctx, connectTimeout)
+	ctx, cancel := context.WithTimeout(ctx, limitOf(connection.Runner))
 	defer cancel()
 	packages := installs.Packages(queries)
 	for start := 0; start < len(queries) || start == 0 && len(packages) > 0; start += installsBatch {

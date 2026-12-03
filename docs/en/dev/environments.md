@@ -170,24 +170,39 @@ ssh -T -x -a -o BatchMode=no -o ConnectTimeout=10 -o ServerAliveInterval=15
     [-p <port>] [-i <file> -o IdentitiesOnly=yes] -- <destination> <command>
 ```
 
+`ConnectTimeout` also covers the first exchange with the host. Through a jump host or a proxy
+command (`ProxyJump` or `ProxyCommand`, as `ssh -G` says), that waits until the person has signed in
+to the one on the way, so such a host gets 120 seconds instead.
+
 - Authentication uses the keys, agent and configuration of OpenSSH. `BatchMode=no` and
-  `SSH_ASKPASS_REQUIRE=force` let the per-process askpass helper answer password, key-passphrase and
-  keyboard-interactive challenges (including one-time codes). The helper reaches the application
-  over a loopback listener with a short-lived random token; the answer is transient and never enters
-  settings, logs, command arguments or the environment. The desktop shows a masked native prompt,
+  `SSH_ASKPASS_REQUIRE=force` let the per-process askpass helper put the questions of ssh to the
+  application: passwords, key passphrases and keyboard-interactive challenges (including one-time
+  codes) in a masked native prompt; questions of yes or no (`SSH_ASKPASS_PROMPT=confirm`, as with
+  `AddKeysToAgent ask`) with **Yes** and **No**; and notices (`none`, as to touch a security key),
+  which show until ssh ends the helper, as it does once the key was touched. The helper reaches the
+  application over a loopback listener with a short-lived random token; the answer is transient and
+  never enters settings, logs, command arguments or the environment. The desktop shows the prompt
   even when a connection was requested from the web interface or phone app, which say meanwhile that
-  it is answered on the computer; the remote request waits for that answer. The SSH connection gets
-  up to two minutes to finish, including time for the person to respond.
-- A prompt that nobody answers, closed or left for 90 seconds, ends the `ssh` that asked, which
-  would else send an empty answer and ask for a password twice more, and the prompts of the host
-  that wait for their turn are refused without asking.
+  it is answered on the computer; the remote request waits for that answer. Connecting, and each
+  short look into a host (its files and commands), gets up to two minutes, including time for the
+  person to respond.
+- A password prompt that nobody answers, closed or left for 90 seconds from when it shows, ends the
+  `ssh` that asked, and the prompts of the host that wait for their turn are refused without asking:
+  `ssh` would else send an empty answer and ask twice more. Wherever the helper gets no answer, it
+  ends the `ssh` that asked itself, which through a jump host is the jump host's own `ssh`; so no
+  empty answer is sent where the application gives up a connection or quits. A question of yes or no
+  that is declined or left is answered "no"; a notice that is left goes away while ssh goes on, and
+  one that the person cancels ends the sign-in. In the lightweight mode, closing the window cancels
+  the prompt it shows, and the next one opens the window again.
 - OpenSSH older than 8.4 knows no `SSH_ASKPASS_REQUIRE`. The application sets `DISPLAY` where its
   environment has none, with which such an `ssh` without a terminal asks the helper too, and a
   sign-in that fails with one says its version.
 - It never trusts a host that it does not know: a key that is unknown or changed is refused, and the
   person is told to connect once in a terminal and check its fingerprint, with the command to do so.
-  Authentication prompts never accept an unknown host key, and the application never turns host-key
-  checking off.
+  The `ssh` of a jump host gets none of these options and asks where its configuration leaves
+  `StrictHostKeyChecking` at `ask`; the application declines that question without showing it. A jump
+  host whose configuration says `accept-new` or `no` follows it, as in a terminal. The application
+  never turns host-key checking off.
 - The destination cannot be taken for an option or run anything: it holds only letters, digits and
   the marks of a user and a host, it does not start with `-`, and it follows `--`. A port is in
   1–65535, and an identity file holds no `%` or `${`, which ssh would replace.
@@ -241,7 +256,11 @@ else in `/tmp`; the directory goes with the connection.
   command beyond them connects on its own, and asks anew.
 - A command whose connection ends under it fails as `unreachable`.
 - The `ssh` of Windows shares no connection: each command signs in on its own, so a host that asks
-  for a password or a code asks for each; a key or an agent avoids that.
+  for a password or a code asks for each, one after another; a key or an agent avoids that.
+- As the application quits, nobody answers a prompt any more. The tasks that run are ended over the
+  shared connections before those close; where ending a command needs a new sign-in (Windows, or a
+  host that the configuration shares without a connection at hand), the command goes on on the
+  host.
 
 ## Looking inside
 
@@ -339,9 +358,13 @@ An SSH host suggests no folders of projects, and its shells start as login shell
 
 The tests of `core/env` run on every system but Windows against stand-ins of `wsl.exe`, `docker`
 and `ssh`, with the wrapper and the scripts run by real shells, and the command of ssh by the login
-shells that the machine has among sh, Bash, Zsh, fish, tcsh, csh and BusyBox. Three integration
-tests run the real vfox in real environments, where it adds a plugin, installs a version, uses it in
-a project of the computer and is cancelled:
+shells that the machine has among sh, Bash, Zsh, fish, tcsh, csh and BusyBox. The OpenSSH client of
+the machine, on Windows too, signs in to SSH servers that the tests run on 127.0.0.1
+(`ssh_server_test.go`): with a password, with a password and a code, through a jump host (an unknown
+key of it, a slow answer, a closed prompt and quitting), with an `ssh` that asks one command after
+another and, but on Windows, with the agent; the askpass helper is tested without ssh as well. Three
+integration tests run the real vfox in real environments, where it adds a plugin, installs a version,
+uses it in a project of the computer and is cancelled:
 
 - with Docker, on Linux:
   `VFOX_PLUS_TEST_DOCKER_VFOX=<vfox 1.1.0 for Linux> go test -run TestDevelopmentContainersOfDocker -v ./core/env/`.
@@ -350,7 +373,7 @@ a project of the computer and is cancelled:
 - with WSL, on Windows:
   `VFOX_PLUS_TEST_WSL_DISTRIBUTION=<name> go test -run TestDistributionsOfWSL -v ./core/env/`, for a
   distribution made for the test, with vfox at `/usr/local/bin/vfox`, which the test terminates.
-- with an OpenSSH server on this machine, on Linux:
+- with an OpenSSH server on this machine, on Linux and macOS:
   `VFOX_PLUS_TEST_SSH_HOSTS=<user@127.0.0.1,…> VFOX_PLUS_TEST_SSH_PORT=<port> VFOX_PLUS_TEST_SSH_KEY=<key>
   VFOX_PLUS_TEST_SSH_KNOWN_HOSTS=<file> go test -run TestSSHHosts -v ./core/env/`, for hosts made for
   the test, with vfox on their `PATH`; optional `VFOX_PLUS_TEST_SSH_PASSWORD_HOST` and
@@ -365,4 +388,6 @@ on Linux; distributions imported from the root file system of Alpine on Windows 
 test of WSL runs a second time in the context of the installed [MSIX package](packaging-windows.md), as
 the application runs on Windows; and, on Linux, an SSH server of its own on localhost, with a user for
 each of Bash, fish and tcsh as its login shell, whose startup files print before every command, plus
-users that require a password and a key followed by a password.
+users that require a password and a key followed by a password. On macOS, an SSH server of its own
+signs in the user of the runner. The tests of `core/env`, with the sign-ins to the servers of the
+tests, run on Linux, macOS and Windows (x64 and ARM).
