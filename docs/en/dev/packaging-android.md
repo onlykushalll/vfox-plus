@@ -196,7 +196,8 @@ tooling and to the pinned versions:
   in a virtual display, against the fake vfox: the tabs hold what a person's do, SDKs that are
   installed, projects (`vfxtool demo-projects`) and plugins to offer
   ([`shared/scripts/phone-desktop.sh`](../../../shared/scripts/phone-desktop.sh)). It starts an emulator (API 36, `google_apis`, x86_64, with a software
-  GPU), and drives the app twice, each time installed anew, with `vfxtool measure-apk`, which pairs with the
+  GPU), keeps it to its mobile network ([`shared/scripts/phone-network.sh`](../../../shared/scripts/phone-network.sh)),
+  and drives the app twice, each time installed anew, with `vfxtool measure-apk`, which pairs with the
   desktop application over its loopback server and asks it for a new pairing link for `10.0.2.2` each time it
   opens one (`--loopback-link-file`, `--link-host`): a link lasts five minutes, which the cold starts and the
   checks before the pairing can take.
@@ -219,7 +220,8 @@ tooling and to the pinned versions:
   is in `phone-e2e-android` as `first-measurement` or `shots-of-the-first-try`.
 - When the dialog of the
   pairing says that the computer did not answer, which an emulator whose network is not up yet
-  can cause, the tool closes it and opens the link again, three attempts in all, and says so in its
+  can cause, before the button that trusts the computer or after it, where the network broke as the
+  app paired, the tool closes it and opens the link again, three attempts in all, and says so in its
   output; a message that gave way to the dialog of the trust before the tool could close it, as a
   slow emulator shows the one of the attempt before, is confirmed there instead, and where no dialog
   comes, as where the emulator takes the tap that closed the message after the link was opened

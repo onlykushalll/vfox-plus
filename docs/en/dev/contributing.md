@@ -528,7 +528,10 @@ command needs for the fixtures of the fake vfox; `--chrome` names the Chrome as 
 **Android.** The pictures of the [guide to the phone app](../user/android.md) come from a run of the
 `emulator` job of [`phone.yml`](../../../.github/workflows/phone.yml) that is started by hand (*Run
 workflow* on its page, or `gh workflow run phone.yml --ref BRANCH`); on pull requests and pushes the job takes
-the same pictures of a small machine, which tries the same steps. It drives the app twice, each time installed
+the same pictures of a small machine, which tries the same steps. The emulator keeps to its mobile network
+([`shared/scripts/phone-network.sh`](../../../shared/scripts/phone-network.sh)): the WiFi that it plays drops every few
+seconds on some emulators, and each switch between it and the mobile network breaks the connections of the app. It
+drives the app twice, each time installed
 anew and against a computer of its own: the end-to-end build of the desktop application against the fake vfox,
 which [`shared/scripts/phone-desktop.sh`](../../../shared/scripts/phone-desktop.sh) starts as the pictures of
 the desktop are taken, with a home of its own, a copy of `vfxtool` named `vfox` first on the `PATH`,
@@ -596,7 +599,9 @@ back, and where the way back flings the page to its end, two swipes that leave t
 the other way. It closes the soft keyboard
 that an emulator without a hardware keyboard shows over the dialog that adds a plugin: the key of Android that goes back closes the
 keyboard and keeps the dialog. It takes a picture again, up to three times, while the app shows the strip that says that the computer
-did not answer, which a change of theme on a slow emulator can make it show when the connection stays broken for a few seconds. A tap
+did not answer, which a change of theme on a slow emulator can make it show when the connection stays broken for a few seconds.
+A check of the health that failed so says the same in its place on the overview, and stays: the tool checks it again before
+the picture. A tap
 that is lost, as one on a slow emulator of CI was, is made again: the button that installs is tapped again while no
 installation shows, and the plugin is updated once more when the list of the tasks has no update. A tap that opens
 a page or a dialog is made again only while two looks at the screen, both ten seconds or more after it, still show

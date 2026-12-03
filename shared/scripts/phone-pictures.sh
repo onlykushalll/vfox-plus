@@ -15,8 +15,9 @@
 
 # Take the pictures of the user guide of the phone app on the emulator that runs,
 # as the emulator job of .github/workflows/phone.yml does on pull requests and
-# pushes: against a new computer of the small machine (phone-desktop.sh profiles),
-# with the app installed anew, so that it starts unpaired.
+# pushes: on the mobile network of the device (phone-network.sh), against a new
+# computer of the small machine (phone-desktop.sh profiles), with the app
+# installed anew, so that it starts unpaired.
 #
 #   phone-pictures.sh [--report-broken]
 #
@@ -48,6 +49,7 @@ take() {
   if adb shell pm list packages dev.vfox.vfoxplus | grep -q .; then
     adb uninstall dev.vfox.vfoxplus || return
   fi
+  shared/scripts/phone-network.sh || return
   shared/scripts/phone-desktop.sh profiles pictures || return
   # measure-apk pairs with the computer at once, and asks it for a pairing link
   # each time it opens one, which goes to a file of its own: a secret, never

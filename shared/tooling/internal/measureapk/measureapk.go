@@ -134,6 +134,11 @@ var (
 	// answer (the message goes on with what to check), and closeLabel is the button that closes it.
 	unreachableLabel = regexp.MustCompile(`^(The computer did not answer\.|电脑没有响应。)`)
 	closeLabel       = regexp.MustCompile(`^(Close|关闭)$`)
+	// retryLabel is the button of the strip that says that the computer did not answer, which stands above the pages of
+	// a paired app, and checkHealthLabel the button of the overview that checks the health again, as where a check
+	// failed so, which shows the same words in its place among the findings.
+	retryLabel       = regexp.MustCompile(`^(Retry|重试)$`)
+	checkHealthLabel = regexp.MustCompile(`^(Check health|检查健康)$`)
 	// linkFieldLabel is the label of the field of the pairing link: a tap on it is a tap on the field.
 	linkFieldLabel = regexp.MustCompile(`^(Pairing link|配对链接)$`)
 	// notRespondingLabel is the title of the dialog that Android shows over everything when a process does not answer
@@ -550,13 +555,7 @@ func (s *session) paired(c config, pkg string, links *pairingLinks) (err error) 
 			return err
 		}
 	}
-	confirm, err := s.confirmPairing(c, pkg, links)
-	if err != nil {
-		return err
-	}
-	s.keepDump(c.shots, "confirm", confirm)
-	fmt.Fprintln(s.log, "tapped the confirmation")
-	match, err := s.waitForLog(pairedLog, pairedTimeout)
+	match, err := s.pairPhone(c, pkg, links)
 	if err != nil {
 		return err
 	}
@@ -754,16 +753,16 @@ func (s *session) front() (string, error) {
 	return string(match[1]), nil
 }
 
-// confirmPairing opens a pairing link on the device and taps the button that trusts the computer,
-// and returns the screen that had the button. The deep link opens the pairing page with the link
-// filled in: the app does not pair by itself, the person confirms the fingerprint.
+// pairPhone opens a pairing link on the device, taps the button that trusts the computer, and waits until the app logs
+// that it paired, whose line it returns the match of. The deep link opens the pairing page with the link filled in: the
+// app does not pair by itself, the person confirms the fingerprint. The dialog that has the button is kept as confirm
+// beside the screenshots.
 //
-// The network of an emulator may not be up when the app first looks for the computer, and then the
-// dialog says that the computer did not answer, as it says to a person whose phone is not on the
-// network yet. The person closes the dialog and opens a link again, which probes the computer
-// anew, and so does this, up to pairAttempts times. Each retry is in the output, so that a run that
-// needed one is not taken for a run that did not.
-func (s *session) confirmPairing(c config, pkg string, links *pairingLinks) (screen, error) {
+// The network of an emulator may not be up when the app first looks for the computer, or break as the app pairs, and
+// then the dialog says that the computer did not answer, as it says to a person whose phone is not on the network. The
+// person closes the dialog and opens a link again, which probes the computer anew, and so does this, up to pairAttempts
+// times. Each retry is in the output, so that a run that needed one is not taken for a run that did not.
+func (s *session) pairPhone(c config, pkg string, links *pairingLinks) ([]string, error) {
 	// The dialog that shows the fingerprint, before the button that trusts it is tapped.
 	picture := func() {
 		s.sleep(tabSettle)
@@ -774,24 +773,25 @@ func (s *session) confirmPairing(c config, pkg string, links *pairingLinks) (scr
 	for attempt := 1; ; attempt++ {
 		uri, _, err := links.next()
 		if err != nil {
-			return screen{}, err
+			return nil, err
 		}
 		if err := s.start(fmt.Sprintf("am start -W -a android.intent.action.VIEW -d '%s' -p %s", uri, pkg), uri); err != nil {
-			return screen{}, err
+			return nil, err
 		}
 		s.sleep(tabSettle)
 		shot, unreachable, err := s.awaitConfirmation(confirmTimeout, picture)
-		if err == nil && !unreachable {
-			return shot, nil
-		}
-		if err == nil && attempt < pairAttempts {
+		if err == nil && unreachable && attempt < pairAttempts {
 			s.keepDump(c.shots, fmt.Sprintf("confirm-unreachable-%d", attempt), shot)
 			fmt.Fprintf(s.log, "the computer did not answer (attempt %d of %d): closing the dialog and opening the link again\n", attempt, pairAttempts)
-			if shot, trusted, err := s.closeUnreachable(picture); err != nil || trusted {
-				return shot, err
+			confirmed, trusted, err := s.closeUnreachable(picture)
+			if err != nil {
+				return nil, err
 			}
-			s.sleep(retryPause)
-			continue
+			if !trusted {
+				s.sleep(retryPause)
+				continue
+			}
+			shot, unreachable = confirmed, false
 		}
 		// A slow emulator can take the tap that closed the message only after the link was opened
 		// again, where it closes the dialog of the new attempt: the page then shows no dialog.
@@ -800,11 +800,56 @@ func (s *session) confirmPairing(c config, pkg string, links *pairingLinks) (scr
 			fmt.Fprintf(s.log, "no dialog of the pairing came (attempt %d of %d): opening the link again\n", attempt, pairAttempts)
 			continue
 		}
-		s.keepDump(c.shots, "confirm-not-found", shot)
-		if err == nil {
-			err = fmt.Errorf("the computer did not answer in %d attempts: the screen has %s", pairAttempts, labelsOf(shot.elements))
+		if err != nil || unreachable {
+			s.keepDump(c.shots, "confirm-not-found", shot)
+			if err == nil {
+				err = fmt.Errorf("the computer did not answer in %d attempts: the screen has %s", pairAttempts, labelsOf(shot.elements))
+			}
+			return nil, err
 		}
-		return shot, err
+		s.keepDump(c.shots, "confirm", shot)
+		fmt.Fprintln(s.log, "tapped the confirmation")
+		match, failed, err := s.awaitPairing(pairedTimeout)
+		if err != nil || failed == nil {
+			return match, err
+		}
+		s.keepDump(c.shots, fmt.Sprintf("pairing-unreachable-%d", attempt), *failed)
+		if attempt == pairAttempts {
+			return nil, fmt.Errorf("the computer did not answer the pairing in %d attempts: the screen has %s", pairAttempts, labelsOf(failed.elements))
+		}
+		fmt.Fprintf(s.log, "the computer did not answer the pairing (attempt %d of %d): closing the dialog and opening a link again\n", attempt, pairAttempts)
+		if target, ok := lowestClickable(failed.elements, closeLabel); ok {
+			x, y := target.center()
+			if _, err := s.adb("shell", fmt.Sprintf("input tap %d %d", x, y)); err != nil {
+				return nil, err
+			}
+		}
+		s.sleep(retryPause)
+	}
+}
+
+// awaitPairing waits until the log says that the app paired, and returns the match of that line, or until the dialog of
+// the pairing says that the computer did not answer it, whose screen it returns as failed. The strip of a paired app
+// says the same, but the dialog has the button that closes it.
+func (s *session) awaitPairing(timeout time.Duration) (match []string, failed *screen, err error) {
+	deadline := s.now().Add(timeout)
+	for {
+		if match := s.logged(pairedLog); match != nil {
+			return match, nil, nil
+		}
+		if shot, derr := s.dump(); derr == nil && saysUnreachable(shot) {
+			if _, ok := lowestClickable(shot.elements, closeLabel); ok {
+				// The app may have paired while the screen was read.
+				if match := s.logged(pairedLog); match != nil {
+					return match, nil, nil
+				}
+				return nil, &shot, nil
+			}
+		}
+		if !s.now().Before(deadline) {
+			return nil, nil, fmt.Errorf("the log has no line of the pairing within %s", timeout)
+		}
+		s.sleep(pollInterval)
 	}
 }
 
@@ -948,20 +993,13 @@ func (s *session) logText() (string, error) {
 	return string(out), err
 }
 
-// waitForLog waits until the log holds a line that matches pattern, and returns the match.
-func (s *session) waitForLog(pattern *regexp.Regexp, timeout time.Duration) ([]string, error) {
-	deadline := s.now().Add(timeout)
-	for {
-		if text, err := s.logText(); err == nil {
-			if match := pattern.FindStringSubmatch(text); match != nil {
-				return match, nil
-			}
-		}
-		if !s.now().Before(deadline) {
-			return nil, fmt.Errorf("the log has no line of the pairing within %s", timeout)
-		}
-		s.sleep(pollInterval)
+// logged is the match of the first line of the log that matches pattern, nil for none, as where the log cannot be read.
+func (s *session) logged(pattern *regexp.Regexp) []string {
+	text, err := s.logText()
+	if err != nil {
+		return nil
 	}
+	return pattern.FindStringSubmatch(text)
 }
 
 // tapWhen waits until the screen has a clickable element whose label matches pattern, taps the

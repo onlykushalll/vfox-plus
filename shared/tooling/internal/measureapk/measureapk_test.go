@@ -491,8 +491,10 @@ const (
 	scrollDown = "scroll-down"
 )
 
-// stripNode is the strip of the app that says that the computer did not answer, as the accessibility tree has it.
-const stripNode = `  <node index="99" text="The computer did not answer. Check the network, and that vfox+ runs on the computer." class="android.view.View" clickable="false" bounds="[0,206][1080,340]" />
+// stripNode is the strip of the app that says that the computer did not answer, with its button that tries again, as the
+// accessibility tree has it.
+const stripNode = `  <node index="99" text="The computer did not answer. Check the network, and that vfox+ runs on the computer." class="android.view.View" clickable="false" bounds="[126,222][850,324]" />
+  <node index="100" text="Retry" class="android.widget.Button" clickable="true" bounds="[860,222][1050,324]" />
 `
 
 // swipeToTheButton is the swipe that brings what is under the page above the bar of the tabs, as the device is asked
@@ -1316,6 +1318,64 @@ func TestMeasurePairingTriesAgainWhenTheComputerDoesNotAnswer(t *testing.T) {
 	}
 }
 
+// TestMeasurePairingTriesAgainWhereThePairingGotNoAnswer is a network that breaks as the app pairs, after the button
+// that trusts the computer: the dialog says that the computer did not answer, and the run closes it and opens a link
+// again.
+func TestMeasurePairingTriesAgainWhereThePairingGotNoAnswer(t *testing.T) {
+	dir := t.TempDir()
+	shots := filepath.Join(dir, "shots")
+	link := filepath.Join(dir, "link.txt")
+	if err := os.WriteFile(link, []byte("https://10.0.2.2:8443/auth/connect/tok123\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	d := &fakeDevice{
+		screens: []string{confirmScreen, unreachableScreen, confirmScreen, tabsScreen},
+		logs:    []string{"", "", pairedLogText("10.0.2.2", "AA:BB"), pairedLogText("10.0.2.2", "AA:BB")},
+	}
+	var output strings.Builder
+	s := d.session()
+	s.log = &output
+	c := config{apk: "phone.apk", outputDir: dir, pairLinkFile: link, shots: shots, aapt2: "aapt2"}
+	if err := s.measure(c); err != nil {
+		t.Fatal(err)
+	}
+	if got := deepLinkCommands(d); got != 2 {
+		t.Errorf("the link was opened %d times, want twice", got)
+	}
+	// The confirmation, the button that closes the message, the confirmation again, then the four tabs.
+	if want := []string{"540 1880", "864 1398", "540 1880", "135 2300", "405 2300", "675 2300", "945 2300"}; !slices.Equal(d.taps, want) {
+		t.Errorf("taps = %v, want %v", d.taps, want)
+	}
+	if !strings.Contains(output.String(), "the computer did not answer the pairing (attempt 1 of 3)") {
+		t.Errorf("the output does not say that the run tried again:\n%s", output.String())
+	}
+	if _, err := os.Stat(filepath.Join(shots, "pairing-unreachable-1.xml")); err != nil {
+		t.Error(err)
+	}
+}
+
+// TestMeasurePairingGivesUpWhereNoPairingGetsAnAnswer checks that those retries end too, with the reason.
+func TestMeasurePairingGivesUpWhereNoPairingGetsAnAnswer(t *testing.T) {
+	dir := t.TempDir()
+	link := filepath.Join(dir, "link.txt")
+	if err := os.WriteFile(link, []byte("https://10.0.2.2:8443/auth/connect/tok123\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var screens []string
+	for range pairAttempts {
+		screens = append(screens, confirmScreen, unreachableScreen)
+	}
+	d := &fakeDevice{screens: screens}
+	c := config{apk: "phone.apk", outputDir: dir, pairLinkFile: link, shots: filepath.Join(dir, "shots"), aapt2: "aapt2"}
+	err := d.session().measure(c)
+	if err == nil || !strings.Contains(err.Error(), "did not answer the pairing in 3 attempts") {
+		t.Fatalf("measure = %v, want the pairing not to have been answered in 3 attempts", err)
+	}
+	if got := deepLinkCommands(d); got != pairAttempts {
+		t.Errorf("the link was opened %d times, want %d", got, pairAttempts)
+	}
+}
+
 // TestMeasurePairingConfirmsADialogOfTheTrustThatTookThePlaceOfTheMessage checks a slow emulator, which showed
 // the message that the computer did not answer when it was read, and the dialog of the trust by the time of the tap
 // that closes it: the run trusts the computer there.
@@ -1873,6 +1933,54 @@ func TestAPictureThatKeepsShowingTheStripFails(t *testing.T) {
 	}
 	if got := screenshots(d); got != pictureAttempts {
 		t.Errorf("the picture was taken %d times, want %d and no more", got, pictureAttempts)
+	}
+}
+
+// healthCard is the item of the overview whose check of the health failed as the computer did not answer, with the button
+// that checks it again, as the emulator of CI showed it.
+const healthCard = `  <node index="20" text="The computer did not answer. Check the network, and that vfox+ runs on the computer." class="android.view.View" clickable="false" bounds="[84,1149][652,1307]" />
+  <node index="21" text="Check health" class="android.widget.Button" clickable="true" bounds="[694,1144][995,1249]" />
+`
+
+// TestAFailedCheckOfTheHealthIsNoStrip is the item of the overview that says what the strip says, without its button:
+// nothing of the page moves as it goes, so no tap or swipe waits for it, as one did until its run gave up.
+func TestAFailedCheckOfTheHealthIsNoStrip(t *testing.T) {
+	card, err := parseScreen([]byte(pageScreen("Overview", healthCard)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hasStrip(card) || !saysUnreachable(card) {
+		t.Errorf("the failed check of the health: strip %t, unreachable %t, want no strip", hasStrip(card), saysUnreachable(card))
+	}
+	m := scrollMachine()
+	for name, text := range m.screens {
+		m.screens[name] = strings.Replace(text, "</hierarchy>", healthCard+"</hierarchy>", 1)
+	}
+	d := &fakeDevice{machine: m}
+	if _, err := d.session().scrollTo(config{shots: t.TempDir()}, sdkRow, sdkRows); err != nil {
+		t.Errorf("scrollTo under a failed check of the health: %v", err)
+	}
+}
+
+// TestAPictureChecksTheHealthAgainWhereItsCheckFailed is the same item on a page that a picture is taken of: the picture
+// must not show it, and it stays until it is checked again, which the run does as a person does.
+func TestAPictureChecksTheHealthAgainWhereItsCheckFailed(t *testing.T) {
+	m := &screenMachine{
+		now:     "failed",
+		screens: map[string]string{"failed": pageScreen("Overview", healthCard), "healthy": pageScreen("Overview", "")},
+		next:    map[string]map[string]string{"failed": {"844 1196": "healthy"}},
+	}
+	d := &fakeDevice{machine: m}
+	dir := t.TempDir()
+	c := config{pictures: filepath.Join(dir, "pictures"), shots: filepath.Join(dir, "shots")}
+	if err := d.session().picture(c, "android-overview"); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"844 1196"}; !slices.Equal(d.taps, want) {
+		t.Errorf("taps = %v, want %v: the button that checks the health again", d.taps, want)
+	}
+	if dump := readText(t, filepath.Join(c.shots, "picture-android-overview.xml")); strings.Contains(dump, "did not answer") {
+		t.Errorf("the dump of the picture that is kept has the failed check:\n%s", dump)
 	}
 }
 

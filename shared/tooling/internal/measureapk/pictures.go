@@ -239,10 +239,11 @@ func (s *session) settle(before []byte) {
 // keeps the dump of the screen beside the screenshots, which says what the picture is of when the labels
 // of a screen change.
 //
-// When the computer does not answer, the app says so in a strip above the page (see hasStrip), and the picture must not
-// show it, nor the dialog of the system over a process that does not answer (see covered).
-// On a slow emulator the app says it for a moment, after a change of theme for one. The screen is looked at
-// before the screenshot and after it, and the picture is taken again while either has one of them.
+// When the computer does not answer, the app says so in a strip above the page (see hasStrip), or in the place of a
+// check that failed, and the picture must not show it, nor the dialog of the system over a process that does not
+// answer (see covered). On a slow emulator the app says it for a moment, after a change of theme for one. The screen is
+// looked at before the screenshot and after it, and the picture is taken again while either has one of them, once a
+// check of the health that failed has been made again (see checkHealthAgain).
 func (s *session) picture(c config, name string) error {
 	if c.pictures == "" {
 		return nil
@@ -261,7 +262,7 @@ func (s *session) picture(c config, name string) error {
 		}
 		var shows string
 		switch {
-		case hasStrip(before) || hasStrip(after):
+		case saysUnreachable(before) || saysUnreachable(after):
 			shows = "that the computer did not answer"
 		case covered(before) || covered(after):
 			shows = "the dialog of a process that does not answer"
@@ -274,6 +275,9 @@ func (s *session) picture(c config, name string) error {
 			return fmt.Errorf("the picture %s shows %s, in each of %d attempts", name, shows, pictureAttempts)
 		}
 		fmt.Fprintf(s.log, "the picture %s shows %s (attempt %d of %d): taking it again\n", name, shows, attempt, pictureAttempts)
+		if err := s.checkHealthAgain(after); err != nil {
+			return err
+		}
 		s.sleep(tabSettle)
 	}
 	s.keepDump(c.shots, "picture-"+name, kept)
@@ -281,10 +285,34 @@ func (s *session) picture(c config, name string) error {
 	return nil
 }
 
-// hasStrip reports whether the screen of a page of the paired app has the strip that says that the computer did not
-// answer.
-func hasStrip(shot screen) bool {
+// saysUnreachable reports whether the screen says that the computer did not answer, anywhere.
+func saysUnreachable(shot screen) bool {
 	return hasLabel(shot.elements, unreachableLabel)
+}
+
+// hasStrip reports whether the screen of a page of the paired app has the strip that says that the computer did not
+// answer, with its button that tries again: the strip stands above the page and moves it. A check of the health that
+// failed says the same in its place on the overview, which it moves nothing of.
+func hasStrip(shot screen) bool {
+	_, retry := lowestClickable(shot.elements, retryLabel)
+	return retry && saysUnreachable(shot)
+}
+
+// checkHealthAgain taps the button that checks the health again, where the screen says that the computer did not answer
+// and has no strip, which is where a check of the health failed so: it stays until it is made again, as a person makes
+// it.
+func (s *session) checkHealthAgain(shot screen) error {
+	if !saysUnreachable(shot) || hasStrip(shot) {
+		return nil
+	}
+	target, ok := lowestClickable(shot.elements, checkHealthLabel)
+	if !ok {
+		return nil
+	}
+	x, y := target.center()
+	fmt.Fprintln(s.log, "the check of the health failed: checking it again")
+	_, err := s.adb("shell", fmt.Sprintf("input tap %d %d", x, y))
+	return err
 }
 
 // covered reports whether the dialog of the system of a process that does not answer is over the screen, which dump
