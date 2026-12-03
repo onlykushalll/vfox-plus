@@ -2543,6 +2543,96 @@ func TestScrollToTakesAnElementOnceItStaysInItsPlace(t *testing.T) {
 	}
 }
 
+// TestScrollToWaitsForWhatASwipeDid is a busy app that shows the screen of before a swipe for a while after it, as the
+// dumps of a loaded emulator lag: no other swipe is made on its word, which would take the page past the element.
+func TestScrollToWaitsForWhatASwipeDid(t *testing.T) {
+	d := &fakeDevice{machine: scrollMachine()}
+	s := d.session()
+	adb, before, lag := s.adb, "", 0
+	s.adb = func(args ...string) ([]byte, error) {
+		command := strings.Join(args, " ")
+		if isSwipe(command) {
+			before, lag = d.machine.screens[d.machine.now], 3
+		}
+		if lag > 0 && strings.HasPrefix(command, "shell cat "+screenFile) {
+			lag--
+			return []byte(before), nil
+		}
+		return adb(args...)
+	}
+	if _, err := s.scrollTo(config{shots: t.TempDir()}, sdkRow, sdkRows); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := swipesOf(t, d.commands), []string{"1800 +1200", "900 -1200"}; !slices.Equal(got, want) {
+		t.Errorf("the swipes were %v, want %v: those of an app that draws at once", got, want)
+	}
+}
+
+// TestOpenTabWaitsForThePageOfTheTab is a tap on a tab that a busy app loses, which is made again, and one that never
+// shows the page, which fails the run.
+func TestOpenTabWaitsForThePageOfTheTab(t *testing.T) {
+	for _, test := range []struct {
+		lost, taps int
+		err        string
+	}{
+		{1, 2, ""},
+		{openAttempts, openAttempts, "no page of the toolchain tab after 3 taps on it"},
+	} {
+		m := guideMachine()
+		m.now = "overview"
+		m.lost = map[string]int{"675 2300": test.lost}
+		d := &fakeDevice{machine: m}
+		err := d.session().openTab(config{shots: t.TempDir()}, "toolchain")
+		if test.err == "" {
+			if err != nil || m.now != "toolchain" {
+				t.Errorf("lost %d: openTab = %v on %s, want the toolchain", test.lost, err, m.now)
+			}
+		} else if err == nil || !strings.Contains(err.Error(), test.err) {
+			t.Errorf("lost %d: openTab = %v, want %q", test.lost, err, test.err)
+		}
+		if got := strings.Count(strings.Join(d.taps, "\n"), "675 2300"); got != test.taps {
+			t.Errorf("lost %d: the tab was tapped %d times, want %d", test.lost, got, test.taps)
+		}
+	}
+}
+
+// crashedScreen is the dialog that Android shows over everything when an app crashed.
+func crashedScreen(app string) string {
+	return `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node index="0" text="` + app + ` keeps stopping" class="android.widget.TextView" clickable="false" bounds="[133,1064][947,1135]" />
+  <node index="1" text="App info" class="android.widget.Button" clickable="true" bounds="[70,1174][1010,1300]" />
+  <node index="2" text="Close app" class="android.widget.Button" clickable="true" bounds="[70,1300][1010,1426]" />
+</hierarchy>
+`
+}
+
+// TestTheDialogOfAnotherAppThatCrashedIsClosed is the dialog of an app of the emulator that crashed, as Google's did
+// on a starved one, over the app that is measured: its button that ends that app is tapped, and the screen read again.
+// The dialog of the app that is measured stays, and fails what waits for the screen.
+func TestTheDialogOfAnotherAppThatCrashedIsClosed(t *testing.T) {
+	for _, app := range []string{"Google", "vfox+"} {
+		d := &fakeDevice{screens: []string{crashedScreen(app), pageScreen("Overview", "")}}
+		s := d.session()
+		var output strings.Builder
+		s.log = &output
+		shot, err := s.dump()
+		if err != nil {
+			t.Fatal(err)
+		}
+		closed := app != "vfox+"
+		if got := !hasLabel(shot.elements, crashedLabel); got != closed {
+			t.Errorf("%s: the dialog was closed: %t, want %t", app, got, closed)
+		}
+		if closed && (!slices.Equal(d.taps, []string{"540 1363"}) || !strings.Contains(output.String(), `the system says "Google keeps stopping": closing it`)) {
+			t.Errorf("%s: the taps were %v and the output %q", app, d.taps, output.String())
+		}
+		if !closed && len(d.taps) != 0 {
+			t.Errorf("%s: the dialog of the app that is measured was tapped at %v", app, d.taps)
+		}
+	}
+}
+
 // TestInstallMissingStartsAgainOnTheOverview is a tap on the button that installs what a project misses that lands
 // elsewhere, as on a node of the map under it, which opens a page above the tabs, or another tab: the overview is shown
 // anew, and the button tapped again.

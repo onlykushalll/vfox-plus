@@ -354,21 +354,39 @@ func (s *session) darkPicture(c config, name string, show func() error) error {
 	return s.picture(c, name)
 }
 
-// openTab taps the tab of the bar with the name, and waits for its page.
+// openTab taps the tab of the bar with the name, and waits for its page: a busy app can take the tap late, and what the
+// tool read or swiped before would be the page of before. The tab is tapped again, up to openAttempts times in all,
+// where the page does not show for openAgain.
 func (s *session) openTab(c config, name string) error {
 	for _, t := range tabs {
 		if t.name != name {
 			continue
 		}
-		shot, err := s.tapWhen(t.label, tabTimeout, t.name+" tab")
-		if err != nil {
-			s.keepDump(c.shots, "tab-"+t.name+"-not-found", shot)
-			return err
+		for attempt := 1; ; attempt++ {
+			shot, err := s.tapWhen(t.label, tabTimeout, t.name+" tab")
+			if err != nil {
+				s.keepDump(c.shots, "tab-"+t.name+"-not-found", shot)
+				return err
+			}
+			s.sleep(tabSettle)
+			shot, shown := s.awaitScreen(openAgain, func(shot screen) bool { return titled(shot, t.label) })
+			if shown {
+				return nil
+			}
+			if attempt == openAttempts {
+				s.keepDump(c.shots, "tab-"+t.name+"-not-shown", shot)
+				return fmt.Errorf("no page of the %s tab after %d taps on it: the screen has %s", t.name, attempt, labelsOf(shot.elements))
+			}
+			fmt.Fprintf(s.log, "no page of the %s tab after the tap on it (attempt %d of %d): tapping it again\n", t.name, attempt, openAttempts)
 		}
-		s.sleep(tabSettle)
-		return nil
 	}
 	return fmt.Errorf("no tab is named %q", name)
+}
+
+// titled reports whether the screen has the title of the page of a tab, which is the label of the tab, as an element
+// that is not clickable: the tab itself, in the bar, is.
+func titled(shot screen, label *regexp.Regexp) bool {
+	return slices.ContainsFunc(shot.elements, func(e element) bool { return !e.clickable && label.MatchString(strings.TrimSpace(e.label)) })
 }
 
 // morePictures takes the pictures that the tabs do not give, after the memory of the paired session is read: the
@@ -592,6 +610,9 @@ func (s *session) scrollTo(c config, target control, into rows) (element, error)
 	// of time on an element that did not stay in one place.
 	var there *element
 	moving := false
+	// drawn is until when a screen that is as it was before the last swipe is taken for one that the app has not drawn
+	// anew yet.
+	var drawn time.Time
 	for swipes := 0; ; {
 		shot, err := s.dump()
 		unread = err
@@ -632,6 +653,13 @@ func (s *session) scrollTo(c config, target control, into rows) (element, error)
 			continue
 		}
 		there = nil
+		// The screen of before the swipe is that of an app that has not drawn what the swipe did yet, as a busy one for
+		// a while: another swipe on its word would take the page past what is looked for. It is read again until drawn,
+		// after which a screen that stayed as it was says that the page did not move.
+		if swipes > 0 && slices.Equal(shot.elements, seen) && s.now().Before(drawn) {
+			s.sleep(pollInterval)
+			continue
+		}
 		if swipes == scrollSwipes {
 			break
 		}
@@ -670,7 +698,7 @@ func (s *session) scrollTo(c config, target control, into rows) (element, error)
 		}
 		swipes++
 		s.sleep(tabSettle)
-		deadline = s.now().Add(tabTimeout)
+		deadline, drawn = s.now().Add(tabTimeout), s.now().Add(openAgain)
 	}
 	s.keepDump(c.shots, target.name+"-not-found", last)
 	if moving {

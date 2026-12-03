@@ -81,9 +81,11 @@ const (
 	// its failure: the app looks for the computer for ten seconds at most.
 	confirmTimeout = 45 * time.Second
 	pairedTimeout  = 60 * time.Second
-	tabTimeout     = 30 * time.Second
-	pollInterval   = 2 * time.Second
-	tabSettle      = 3 * time.Second
+	// tabTimeout is the wait for what a screen of the paired app should show. A loaded emulator of CI has left the
+	// screens unreadable, or as before a tap, for more than half a minute.
+	tabTimeout   = 90 * time.Second
+	pollInterval = 2 * time.Second
+	tabSettle    = 3 * time.Second
 	// pairAttempts is how many times the link is opened when the computer does not answer, and
 	// retryPause the wait before the next one.
 	pairAttempts = 3
@@ -155,7 +157,13 @@ var (
 	// of the emulator that CI starts.
 	notRespondingLabel = regexp.MustCompile(`isn.t responding$`)
 	waitLabel          = regexp.MustCompile(`^Wait$`)
-	tabs               = []tab{
+	// crashedLabel is the title of the dialog that Android shows over everything when an app crashed ("Google keeps
+	// stopping"), and closeAppLabel its button that ends the app. ownCrashedLabel is that title for the app that is
+	// measured, whose crash fails the run.
+	crashedLabel    = regexp.MustCompile(`(keeps stopping|has stopped)$`)
+	ownCrashedLabel = regexp.MustCompile(`^vfox\+ `)
+	closeAppLabel   = regexp.MustCompile(`^Close app$`)
+	tabs            = []tab{
 		{"overview", regexp.MustCompile(`^(Overview|总览)$`)},
 		{"projects", regexp.MustCompile(`^(Projects|项目)$`)},
 		{"toolchain", regexp.MustCompile(`^(Toolchain|工具链)$`)},
@@ -1119,13 +1127,35 @@ func (s *session) tapWhere(pattern *regexp.Regexp, timeout time.Duration, what s
 // dump reads the accessibility tree of the screen, which uiautomator writes to the device. When the dialog of a process that
 // does not answer is over the screen, which the system shows when the emulator is slow (it was System UI, in the middle of a theme
 // changing), and covers the app so that no screen that the tool looks for is there, it taps Wait as a person does, and reads again.
+// So does the dialog of another app that crashed, as Google's did on a starved emulator, whose button that ends that app it taps.
 func (s *session) dump() (screen, error) {
 	for tries := 0; ; tries++ {
 		shot, err := s.dumpOnce()
-		if err != nil || tries >= notRespondingTries || !s.waitForTheProcess(shot) {
+		if err != nil || tries >= notRespondingTries || !s.waitForTheProcess(shot) && !s.closeTheCrashed(shot) {
 			return shot, err
 		}
 	}
+}
+
+// closeTheCrashed taps the button that ends the app on the dialog of an app that crashed, when the screen shows one of
+// another app than the one that is measured, and says so. It reports whether it tapped.
+func (s *session) closeTheCrashed(shot screen) bool {
+	for _, e := range shot.elements {
+		label := strings.TrimSpace(e.label)
+		if !crashedLabel.MatchString(label) || ownCrashedLabel.MatchString(label) {
+			continue
+		}
+		button, ok := lowestClickable(shot.elements, closeAppLabel)
+		if !ok {
+			return false
+		}
+		fmt.Fprintf(s.log, "the system says %q: closing it\n", label)
+		x, y := button.center()
+		_, _ = s.adb("shell", fmt.Sprintf("input tap %d %d", x, y))
+		s.sleep(pollInterval)
+		return true
+	}
+	return false
 }
 
 // dumpOnce reads the screen once.
