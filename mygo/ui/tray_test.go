@@ -258,6 +258,33 @@ func TestADesktopWithoutATrayStillRunsTheApplicationWithoutItsWindow(t *testing.
 	}
 }
 
+// The details of a plugin that the window showed listen to nothing once it closed: they would else look into the plugin
+// again after each of its updates, one more for each window that showed them.
+func TestTheDetailsOfAPluginGoWithTheWindow(t *testing.T) {
+	ta := lightweightApp(t)
+	ta.button("Toolchain")
+	ta.item("nodejs")
+	ta.until("the details of nodejs", func() bool { return ta.app.pages.detail != nil && ta.app.pages.detail.name == "nodejs" })
+	ta.loaded()
+	ta.app.windowsClosed()
+	looks := func() int { return len(ta.runner.Calls("info nodejs --format")) }
+	before := looks()
+	if before == 0 {
+		t.Fatal("the details did not look into the plugin")
+	}
+	m := ta.app.workspace.Local
+	command, err := m.Cli.UpdatePlugin("nodejs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-m.Run(command).Done()
+	// A look that the end of the task starts runs in the background.
+	time.Sleep(200 * time.Millisecond)
+	if got := looks(); got != before {
+		t.Errorf("the closed window looked into the plugin %d more times", got-before)
+	}
+}
+
 // shortenPageOutDelay lets a test wait for the paging out, which waits for the window to stay closed.
 func shortenPageOutDelay(t *testing.T, delay time.Duration) {
 	t.Helper()

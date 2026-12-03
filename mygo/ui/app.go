@@ -374,6 +374,9 @@ func (a *App) releaseWindow() {
 	// A question of ssh goes with the window, as one that the person closed: it
 	// would else hold back every other for as long as it waits.
 	a.dismissSSHAuth()
+	if a.pages.detail != nil {
+		a.pages.detail.dispose()
+	}
 	a.env = a.newEnv()
 	a.uiTheme = a.env.Theme.UI()
 	a.themeKey = themeKey{}
