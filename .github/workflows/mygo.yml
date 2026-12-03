@@ -551,6 +551,94 @@ jobs:
         if: failure()
         run: sudo cat "$RUNNER_TEMP/ssh/sshd.log" || true
 
+  ssh-clients:
+    name: Sign in over SSH with the ssh of the system (${{ matrix.os }})
+    # The tests of the environments, in which the OpenSSH client of each system signs in to SSH servers that they run on
+    # 127.0.0.1, as the application runs it: with passwords and codes, through a jump host and, but on Windows whose agent
+    # is a service, with the agent (see mygo/core/env/ssh_signin_test.go). On Linux the job of the unit tests runs them,
+    # with the race detector. Of Windows and of macOS the newest and the oldest that GitHub has, and the other
+    # architecture of each, as in the census. Forks do not run CI.
+    if: github.repository == 'version-fox/vfox-plus'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15, macos-15-intel, windows-2025-vs2026, windows-2022, windows-11-vs2026-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Read the pinned versions
+        shell: bash
+        run: grep -hE '^[A-Z0-9_]+=' mygo/versions.env >> "$GITHUB_ENV"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: mygo/go.sum
+      - name: Show the OpenSSH client
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then "$SYSTEMROOT/System32/OpenSSH/ssh.exe" -V; else ssh -V; fi
+      - name: Test the environments
+        working-directory: mygo
+        shell: bash
+        run: go test -count=1 -v ./core/env/
+
+  ssh-macos:
+    name: Run vfox on a host of macOS over SSH
+    # A host of macOS: the OpenSSH server of the system, which the job starts on localhost with keys that it makes and
+    # which signs in the user of the runner, and the real vfox, which the application connects to, looks into, runs and
+    # cancels, as on the hosts of Linux (see mygo/core/env/ssh_integration_test.go). Forks do not run CI.
+    if: github.repository == 'version-fox/vfox-plus'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Read the pinned versions
+        run: grep -hE '^[A-Z0-9_]+=' mygo/versions.env >> "$GITHUB_ENV"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: mygo/go.sum
+      - name: Install vfox
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          archive="vfox_${VFOX_VERSION}_macos_aarch64"
+          shared/scripts/download-release-asset.sh \
+            version-fox/vfox "v$VFOX_VERSION" "$archive.tar.gz" \
+            "$RUNNER_TEMP/$archive.tar.gz" "$VFOX_MACOS_SHA256"
+          mkdir -p "$RUNNER_TEMP/vfox"
+          tar -xzf "$RUNNER_TEMP/$archive.tar.gz" -C "$RUNNER_TEMP/vfox"
+          sudo mkdir -p /usr/local/bin
+          sudo install -m 755 "$(find "$RUNNER_TEMP/vfox" -type f -name vfox | head -n 1)" /usr/local/bin/vfox
+      - name: Start an SSH server on localhost
+        run: |
+          ssh="$RUNNER_TEMP/ssh"
+          mkdir -p "$ssh"
+          ssh-keygen -q -t ed25519 -N '' -f "$ssh/host_key"
+          ssh-keygen -q -t ed25519 -N '' -f "$ssh/key"
+          printf '[127.0.0.1]:2222 %s\n' "$(cut -d ' ' -f 1,2 "$ssh/host_key.pub")" > "$ssh/known_hosts"
+          cp "$ssh/key.pub" "$ssh/authorized_keys"
+          printf '%s\n' 'Port 2222' 'ListenAddress 127.0.0.1' "HostKey $ssh/host_key" "PidFile $ssh/sshd.pid" \
+            "AuthorizedKeysFile $ssh/authorized_keys" 'StrictModes no' 'UsePAM no' 'PasswordAuthentication no' \
+            'KbdInteractiveAuthentication no' 'Subsystem sftp internal-sftp' > "$ssh/sshd_config"
+          sudo /usr/sbin/sshd -f "$ssh/sshd_config" -E "$ssh/sshd.log"
+          for _ in $(seq 50); do
+            if ssh-keyscan -p 2222 127.0.0.1 > /dev/null 2>&1; then exit 0; fi
+            sleep 0.2
+          done
+          echo "the SSH server does not answer" >&2
+          exit 1
+      - name: Test the application with the host
+        working-directory: mygo
+        run: |
+          VFOX_PLUS_TEST_SSH_HOSTS="$(whoami)@127.0.0.1" VFOX_PLUS_TEST_SSH_PORT=2222 \
+            VFOX_PLUS_TEST_SSH_KEY="$RUNNER_TEMP/ssh/key" VFOX_PLUS_TEST_SSH_KNOWN_HOSTS="$RUNNER_TEMP/ssh/known_hosts" \
+            go test -run TestSSHHosts -count=1 -v ./core/env/
+      - name: Show what the SSH server said
+        if: failure()
+        run: sudo cat "$RUNNER_TEMP/ssh/sshd.log" || true
+
   activations:
     name: Activate vfox in each shell (${{ matrix.os }})
     # The activation that the application offers for each shell, carried out in that shell with the real vfox, after
@@ -653,6 +741,57 @@ jobs:
         env:
           VFOX_PLUS_TEST_SHELLS: ${{ matrix.found }}
         run: go test -tags integration -run 'TestTheShellsOfTheMachine|TestActivatingTheShellsOfTheMachine' -count=1 -v ./core/shells/
+      - name: Activate vfox in the shells in the home of the runner
+        # With the startup files where the system and the shells of the runner put them, which nothing else uses.
+        working-directory: mygo
+        shell: bash
+        env:
+          VFOX_PLUS_TEST_SHELLS: ${{ matrix.found }}
+          VFOX_PLUS_TEST_REAL_HOME: "1"
+        run: go test -tags integration -run 'TestActivatingTheShellsOfTheMachine' -count=1 -v ./core/shells/
+
+  machines:
+    name: Install vfox and find SDKs on the runner (${{ matrix.os }})
+    # What the application does on a computer of a person, on a runner of each system: it downloads the latest release
+    # of vfox from GitHub and installs it into a home of the test, as it does where there is no vfox (see
+    # mygo/state/installer_integration_test.go), and it finds the SDKs that other tools installed on the runner, which
+    # has to find those of the plugins that VFOX_PLUS_TEST_SDKS names (see mygo/core/installs/machine_integration_test.go;
+    # the log lists all that it found). Forks do not run CI.
+    if: github.repository == 'version-fox/vfox-plus'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-26.04
+            sdks: java,python
+          - os: macos-latest
+            sdks: java,python
+          - os: windows-2025-vs2026
+            sdks: cmake,dotnet,nodejs
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Read the pinned versions
+        shell: bash
+        run: grep -hE '^[A-Z0-9_]+=' mygo/versions.env >> "$GITHUB_ENV"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: mygo/go.sum
+      - name: Install the latest vfox from GitHub
+        working-directory: mygo
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VFOX_PLUS_TEST_INSTALL: "1"
+        run: go test -tags integration -run 'TestInstallingTheLatestVfoxOnThisMachine' -count=1 -v ./state/
+      - name: Find the SDKs that other tools installed
+        working-directory: mygo
+        shell: bash
+        env:
+          VFOX_PLUS_TEST_SDKS: ${{ matrix.sdks }}
+        run: go test -tags integration -run 'TestTheSDKsOfThisMachine' -count=1 -v ./core/installs/
 
   measure-remote:
     name: Measure the lightweight mode

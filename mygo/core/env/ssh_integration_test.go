@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//go:build linux
+//go:build linux || darwin
 
 package env_test
 
@@ -36,6 +36,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -130,7 +131,7 @@ func TestSSHHosts(t *testing.T) {
 		}
 	})
 	machine := func(config string) env.Host {
-		return env.Host{Runner: sshWithConfig{config}, Environment: hostEnvironment(), OS: "linux", SSHAuth: prompts}
+		return env.Host{Runner: sshWithConfig{config}, Environment: hostEnvironment(), OS: runtime.GOOS, SSHAuth: prompts}
 	}
 	specs := []settings.SSHHost{}
 	authOnly := map[string]bool{}
@@ -181,7 +182,8 @@ func TestSSHHosts(t *testing.T) {
 				t.Fatal(err)
 			}
 			home := connection.Environment["HOME"]
-			if connection.Platform.OS != "linux" || connection.Executable == "" || home == "" || connection.Directory != home {
+			// The hosts run on this machine, whose system they are.
+			if connection.Platform.OS != runtime.GOOS || connection.Executable == "" || home == "" || connection.Directory != home {
 				t.Fatalf("connection %+v", connection)
 			}
 			if authOnly[spec.Destination] {

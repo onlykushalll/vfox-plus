@@ -181,41 +181,58 @@ func check(t *testing.T, found []shells.Shell) {
 // VFOX_PLUS_TEST_ACTIVATION_VFOX names, in each shell whose startup file is in a
 // home of the test, as the application does, and finds them activated after.
 // Shells whose files are elsewhere, such as the profile of PowerShell on
-// Windows, are left alone.
+// Windows, are left alone. With VFOX_PLUS_TEST_REAL_HOME, for a runner of CI that
+// nothing else uses, it activates every shell in the home of the user, with the
+// startup files where the system and the shells put them.
 func TestActivatingTheShellsOfTheMachine(t *testing.T) {
 	executable := os.Getenv("VFOX_PLUS_TEST_ACTIVATION_VFOX")
 	if executable == "" {
 		t.Skip("VFOX_PLUS_TEST_ACTIVATION_VFOX names no vfox to activate (see .github/workflows/mygo.yml)")
 	}
-	home := t.TempDir()
-	// PowerShell on Windows names its profile among the documents, where there are
-	// some.
-	if err := os.MkdirAll(filepath.Join(home, "Documents"), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	inUserHome := os.Getenv("VFOX_PLUS_TEST_REAL_HOME") != ""
 	environment := testEnvironment()
 	for name := range environment {
 		upper := strings.ToUpper(name)
-		if strings.HasPrefix(upper, "VFOX_") || strings.HasPrefix(upper, "__VFOX_") || strings.HasPrefix(upper, "XDG_") ||
-			upper == "HOME" || upper == "USERPROFILE" || upper == "APPDATA" || upper == "LOCALAPPDATA" || upper == "ZDOTDIR" {
+		if strings.HasPrefix(upper, "VFOX_") || strings.HasPrefix(upper, "__VFOX_") {
 			delete(environment, name)
 		}
 	}
-	for name, value := range map[string]string{
-		"HOME": home, "USERPROFILE": home, "ZDOTDIR": home, "XDG_CONFIG_HOME": filepath.Join(home, ".config"),
-		"XDG_DATA_HOME": filepath.Join(home, ".local", "share"), "XDG_CACHE_HOME": filepath.Join(home, ".cache"),
-		"APPDATA": filepath.Join(home, "AppData", "Roaming"), "LOCALAPPDATA": filepath.Join(home, "AppData", "Local"),
-	} {
-		environment[name] = value
+	home := ""
+	if !inUserHome {
+		home = t.TempDir()
+		// PowerShell on Windows names its profile among the documents, where there
+		// are some.
+		if err := os.MkdirAll(filepath.Join(home, "Documents"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		for name := range environment {
+			upper := strings.ToUpper(name)
+			if strings.HasPrefix(upper, "XDG_") ||
+				upper == "HOME" || upper == "USERPROFILE" || upper == "APPDATA" || upper == "LOCALAPPDATA" || upper == "ZDOTDIR" {
+				delete(environment, name)
+			}
+		}
+		for name, value := range map[string]string{
+			"HOME": home, "USERPROFILE": home, "ZDOTDIR": home, "XDG_CONFIG_HOME": filepath.Join(home, ".config"),
+			"XDG_DATA_HOME": filepath.Join(home, ".local", "share"), "XDG_CACHE_HOME": filepath.Join(home, ".cache"),
+			"APPDATA": filepath.Join(home, "AppData", "Roaming"), "LOCALAPPDATA": filepath.Join(home, "AppData", "Local"),
+		} {
+			environment[name] = value
+		}
 	}
 	machine := shells.Local(environment, core.OsProcessRunner{})
 	machine.Vfox = executable
 	inHome := func(shell shells.Shell) bool {
+		if inUserHome {
+			return shell.File != ""
+		}
 		relative, err := filepath.Rel(home, shell.File)
 		return shell.File != "" && err == nil && !strings.HasPrefix(relative, "..")
 	}
 	activated := 0
 	for _, shell := range logged(t, machine).Shells {
+		// A shell of the runner that activates vfox already, as one of an earlier
+		// step may, takes none.
 		if !shell.CanActivate() || !inHome(shell) {
 			continue
 		}

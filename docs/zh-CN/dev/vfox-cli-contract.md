@@ -365,6 +365,9 @@ WSL 发行版里 Windows 盘上的程序。
   名称照上文对照别名检查。
 - 插件未添加时，应用先运行 `vfox add <名称>`，再链接。
 
+CI 在 Linux、macOS 与 Windows 的 runner 上查找其他工具装的 SDK（runner 自带若干，如 JDK 与 Python，或 CMake、.NET 与
+Node.js），漏掉其中任何一个就失败（见 [`machine_integration_test.go`](../../../mygo/core/installs/machine_integration_test.go)）。
+
 ### PATH 顺序
 
 `path.mode` 决定什么留在 vfox 目录之前：`legacy` 保留一切（1.1.0 之前的行为），`baseline`（1.1.0 起默认）
@@ -438,6 +441,9 @@ WSL 发行版里 Windows 盘上的程序。
    （其他环境里经一段 shell 脚本的标准输入传送并核对大小），先写成新文件，能运行 `--version` 后才替换原有文件。不需要
    管理员权限。
 4. 之后环境运行这个 vfox：清除设置里手选的可执行文件；若查找时会先找到别的 vfox，则在设置里选定它。
+
+CI 在 Linux、macOS 与 Windows 的 runner 上，像在没有 vfox 的电脑上那样，把 GitHub 上的最新版本装进测试的家目录
+（见 [`installer_integration_test.go`](../../../mygo/state/installer_integration_test.go)）。
 
 ### 选择版本
 
@@ -597,7 +603,8 @@ Linux 的包管理器按 `/etc/os-release`（否则 `/usr/lib/os-release`）的 
 - WSL 发行版在其自身环境里激活。
 
 CI 在 Linux、macOS 与 Windows 的 runner 上查找它们的 shell，并用真实的 vfox 与 Nushell 在启动文件位于测试家目录里的那些
-shell 中激活（见 [`integration_test.go`](../../../mygo/core/shells/integration_test.go)）。单元测试用假的注册表、文件夹与
+shell 中激活，然后在 runner 用户自己的家目录里激活每个 shell（见
+[`integration_test.go`](../../../mygo/core/shells/integration_test.go)）。单元测试用假的注册表、文件夹与
 程序模拟 Windows，并用本机的 shell 运行其他环境的脚本。
 
 ### 下载进度

@@ -459,6 +459,10 @@ for an install comes first) and, for a plugin that is not added, its commands on
   above.
 - For a plugin that is not added, the application adds it with `vfox add <name>` and then links.
 
+CI looks for the SDKs that other tools installed on its runners on Linux, macOS and Windows, which
+come with several, such as their JDKs and Python or CMake, .NET and Node.js, and fails when it misses
+one of those (see [`machine_integration_test.go`](../../../mygo/core/installs/machine_integration_test.go)).
+
 ### PATH order
 
 `path.mode` decides what stays in front of the vfox directories: `legacy` keeps
@@ -568,6 +572,9 @@ the latest release when the person asks (`mygo/core/vfoxinstall`, `mygo/state/in
    replaces the one there once it runs `--version`. It needs no administrator.
 4. The environment then runs that vfox: a chosen executable in its settings is cleared, and it is chosen where another
    vfox would be found before it.
+
+CI installs the latest release from GitHub into a home of the test, as on a computer without vfox, on runners of Linux,
+macOS and Windows (see [`installer_integration_test.go`](../../../mygo/state/installer_integration_test.go)).
 
 ### Selecting a version
 
@@ -782,7 +789,7 @@ Activation changes files only when a person asks for it and confirms it:
 
 CI finds the shells of its runners on Linux, macOS and Windows, and activates vfox
 in those whose startup files are in a home folder of the test, with the real vfox
-and Nushell (see
+and Nushell, and then in every shell in the home of the runner's user (see
 [`integration_test.go`](../../../mygo/core/shells/integration_test.go)). The unit
 tests fake the registry, the folders and the programs of Windows, and run the
 script of other environments with the shells of the machine.

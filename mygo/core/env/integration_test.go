@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//go:build linux || windows
+//go:build linux || darwin || windows
 
 package env_test
 
@@ -26,6 +26,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"maps"
 	"os"
 	"os/exec"
 	"path"
@@ -121,12 +122,12 @@ func sdk(t *testing.T, version string) []byte {
 	return packed.Bytes()
 }
 
-// buildServer builds the server of the SDK for Linux.
-func buildServer(t *testing.T) string {
+// buildServer builds the server of the SDK for the machine of an environment.
+func buildServer(t *testing.T, platform profile.Platform) string {
 	t.Helper()
 	server := filepath.Join(t.TempDir(), "serve")
 	build := exec.Command("go", "build", "-o", server, "./testdata/serve") //nolint:gosec // The server of the test.
-	build.Env = append(os.Environ(), "CGO_ENABLED=0", "GOOS=linux", "GOARCH=amd64")
+	build.Env = append(os.Environ(), "CGO_ENABLED=0", "GOOS="+platform.OS, "GOARCH="+platform.Arch)
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("building the server: %v: %s", err, output)
 	}
@@ -155,14 +156,19 @@ type environmentTest struct {
 
 // exerciseInstalls looks for the SDKs of an environment besides those of vfox,
 // with the places that the profiles of the repository name and the shell and
-// tools that the environment has, whose user may not write outside its home.
+// tools that the environment has, whose user may not write outside its home. It
+// puts them into a home of the test there: those of the user stay as they are.
 func exerciseInstalls(t *testing.T, connection *env.Connection) {
 	t.Helper()
-	home := connection.Environment["HOME"]
+	home := connection.Environment["HOME"] + "/vfox-plus-test-home"
+	environment := maps.Clone(connection.Environment)
+	environment["HOME"] = home
+	delete(environment, "SDKMAN_DIR")
+	delete(environment, "NVM_DIR")
 	jdk, node := home+"/.sdkman/candidates/java/21.0.5-tem", home+"/.nvm/versions/node/v22.11.0"
 	run(t, connection, `mkdir -p "$1/bin" "$2/bin" && cd "$1" && printf 'JAVA_VERSION="21.0.5"\n' >release && : >bin/java && `+
 		`: >"$2/bin/node" && chmod +x bin/java "$2/bin/node" && ln -sfn 21.0.5-tem ../current`, jdk, node)
-	t.Cleanup(func() { run(t, connection, `rm -rf "$1/.sdkman" "$1/.nvm"`, home) })
+	t.Cleanup(func() { run(t, connection, `rm -rf "$1"`, home) })
 	files, err := filepath.Glob("../../../shared/profile/plugins/*.json")
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no profiles: %v", err)
@@ -179,9 +185,9 @@ func exerciseInstalls(t *testing.T, connection *env.Connection) {
 		}
 		documents[strings.TrimSuffix(filepath.Base(file), ".json")] = d
 	}
-	machine := installs.Machine{OS: connection.Platform.OS, Environment: connection.Environment}
+	machine := installs.Machine{OS: connection.Platform.OS, Environment: environment}
 	queries := installs.Queries(machine, profile.NewRegistry(connection.Platform, documents).Installs())
-	found, err := env.FindInstalls(context.Background(), connection, connection.Environment, queries)
+	found, err := env.FindInstalls(context.Background(), connection, environment, queries)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -250,7 +256,7 @@ func exerciseVfox(t *testing.T, e environmentTest) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	temporary := vfox.VfoxTemporaryDirectory(connection.Files, "linux", connection.Environment)
+	temporary := vfox.VfoxTemporaryDirectory(connection.Files, connection.Platform.OS, connection.Environment)
 	prepared, err := vfox.PreparePluginSource(connection.Files, plugin, temporary, true)
 	if err != nil {
 		t.Fatal(err)
@@ -283,7 +289,7 @@ func exerciseVfox(t *testing.T, e environmentTest) {
 	}
 	run(t, connection, `mkdir -p "$1/sdk"`, serverDirectory)
 	e.copy(archive, serverDirectory+"/sdk/testsdk-2.0.0.tar.gz")
-	e.copy(buildServer(t), serverDirectory+"/serve")
+	e.copy(buildServer(t, connection.Platform), serverDirectory+"/serve")
 	served := &listener{}
 	server, err := connection.Runner.Start(serverDirectory+"/serve", []string{serverDirectory}, core.ProcessOptions{}, served)
 	if err != nil {
@@ -321,7 +327,12 @@ func exerciseVfox(t *testing.T, e environmentTest) {
 		t.Fatal(err)
 	}
 	sleeping := func() bool {
-		return run(t, connection, `for p in /proc/[0-9]*; do tr '\0' ' ' <"$p/cmdline" 2>/dev/null; echo; done | grep -c '^sleep 61 $' || true`) != "0"
+		script := `for p in /proc/[0-9]*; do tr '\0' ' ' <"$p/cmdline" 2>/dev/null; echo; done | grep -c '^sleep 61 $' || true`
+		if connection.Platform.OS == "darwin" {
+			// macOS has no /proc.
+			script = `ps -A -o args= | grep -c '^sleep 61$' || true`
+		}
+		return run(t, connection, script) != "0"
 	}
 	waitUntil(t, "the command to run", sleeping)
 	started := time.Now()
