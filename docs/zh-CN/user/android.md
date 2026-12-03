@@ -41,7 +41,7 @@
 
 | 配对界面 | 询问是否信任这台电脑 |
 | --- | --- |
-| ![手机端 App 的配对界面（英文界面）：配对链接输入框，以及 Paste、Photo、Picture 三个按钮](https://iili.io/onaZb3b.png) | ![询问是否信任这台电脑的对话框：PC 证书的指纹，以及 Cancel 与 Trust and pair 两个按钮](https://iili.io/onatqFa.png) |
+| ![手机端 App 的配对界面（英文界面）：配对链接输入框，以及 Paste、Photo、Picture 三个按钮](https://iili.io/onaZb3b.png) | ![询问是否信任这台电脑的对话框：PC 证书的指纹，以及 Cancel 与 Trust and pair 两个按钮](https://iili.io/onwMFSV.png) |
 
 链接一次性有效，五分钟后过期。如果 App 提示链接无效、已使用或已过期，请在 PC 上重新生成。
 
@@ -102,7 +102,7 @@ SDK 的插件，会把找到的列在**本机发现**（Found on this computer�
 
 | 插件页面 | 添加插件 | 任务 |
 | --- | --- | --- |
-| ![nodejs 页面与已安装版本](https://iili.io/onatMo7.png) | ![从来源或文件添加插件的对话框](https://iili.io/onatkNV.png) | ![任务列表](https://iili.io/onatgiF.png) |
+| ![nodejs 页面与已安装版本](https://iili.io/onatMo7.png) | ![从来源或文件添加插件的对话框](https://iili.io/onwMBN1.png) | ![任务列表](https://iili.io/onwMoog.png) |
 
 **设置**从上到下有以下几节：
 

@@ -54,7 +54,7 @@ The phone must reach the PC, on the same Wi-Fi or on another network route.
 
 | The pairing page | The question that asks to trust the computer |
 | --- | --- |
-| ![The pairing page of the phone app, with the field for the pairing link and the buttons Paste, Photo and Picture](https://iili.io/onaZb3b.png) | ![The question Trust this computer?, with the fingerprint of the certificate of the PC and the buttons Cancel and Trust and pair](https://iili.io/onatqFa.png) |
+| ![The pairing page of the phone app, with the field for the pairing link and the buttons Paste, Photo and Picture](https://iili.io/onaZb3b.png) | ![The question Trust this computer?, with the fingerprint of the certificate of the PC and the buttons Cancel and Trust and pair](https://iili.io/onwMFSV.png) |
 
 The link works once and expires after five minutes. If the app says that the link is
 invalid, already used or expired, make a new one on the PC.
@@ -140,7 +140,7 @@ tasks, nor a failure that the bar says. The message of a failure stays until you
 
 | The page of a plugin | Adding a plugin | The tasks |
 | --- | --- | --- |
-| ![The page of nodejs, with its installed versions](https://iili.io/onatMo7.png) | ![The dialog that adds a plugin from a source or a file](https://iili.io/onatkNV.png) | ![The list of the tasks](https://iili.io/onatgiF.png) |
+| ![The page of nodejs, with its installed versions](https://iili.io/onatMo7.png) | ![The dialog that adds a plugin from a source or a file](https://iili.io/onwMBN1.png) | ![The list of the tasks](https://iili.io/onwMoog.png) |
 
 **Settings** has these sections, from the top:
 
