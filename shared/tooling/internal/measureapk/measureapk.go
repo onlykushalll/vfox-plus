@@ -642,25 +642,26 @@ func (s *session) front() (string, error) {
 // anew, and so does this, up to pairAttempts times. Each retry is in the output, so that a run that
 // needed one is not taken for a run that did not.
 func (s *session) confirmPairing(c config, pkg, uri string) (screen, error) {
+	// The dialog that shows the fingerprint, before the button that trusts it is tapped.
+	picture := func() {
+		s.sleep(tabSettle)
+		if err := s.picture(c, trustPicture); err != nil {
+			fmt.Fprintf(s.log, "the picture of the dialog of the trust was not taken: %v\n", err)
+		}
+	}
 	for attempt := 1; ; attempt++ {
 		if err := s.start(fmt.Sprintf("am start -W -a android.intent.action.VIEW -d '%s' -p %s", uri, pkg), uri); err != nil {
 			return screen{}, err
 		}
 		s.sleep(tabSettle)
-		shot, unreachable, err := s.awaitConfirmation(confirmTimeout, func() {
-			// The dialog that shows the fingerprint, before the button that trusts it is tapped.
-			s.sleep(tabSettle)
-			if err := s.picture(c, trustPicture); err != nil {
-				fmt.Fprintf(s.log, "the picture of the dialog of the trust was not taken: %v\n", err)
-			}
-		})
+		shot, unreachable, err := s.awaitConfirmation(confirmTimeout, picture)
 		if err == nil && !unreachable {
 			return shot, nil
 		}
 		if err == nil && attempt < pairAttempts {
 			s.keepDump(c.shots, fmt.Sprintf("confirm-unreachable-%d", attempt), shot)
 			fmt.Fprintf(s.log, "the computer did not answer (attempt %d of %d): closing the dialog and opening the link again\n", attempt, pairAttempts)
-			if _, err := s.tapWhen(closeLabel, tabTimeout, "Close button"); err != nil {
+			if shot, trusted, err := s.closeUnreachable(picture); err != nil || trusted {
 				return shot, err
 			}
 			s.sleep(retryPause)
@@ -671,6 +672,32 @@ func (s *session) confirmPairing(c config, pkg, uri string) (screen, error) {
 			err = fmt.Errorf("the computer did not answer in %d attempts: the screen has %s", pairAttempts, labelsOf(shot.elements))
 		}
 		return shot, err
+	}
+}
+
+// closeUnreachable taps the button that closes the dialog that says that the computer did not
+// answer. A slow emulator can show that of the attempt before when it is read, which gives way to
+// the dialog of the trust meanwhile: it confirms that one instead, and trusted is true.
+func (s *session) closeUnreachable(beforeTap func()) (shot screen, trusted bool, err error) {
+	deadline := s.now().Add(tabTimeout)
+	var last screen
+	for {
+		if dumped, derr := s.dump(); derr == nil {
+			last = dumped
+			if _, ok := lowestClickable(dumped.elements, confirmLabel); ok {
+				shot, unreachable, err := s.awaitConfirmation(confirmTimeout, beforeTap)
+				return shot, err == nil && !unreachable, err
+			}
+			if target, ok := lowestClickable(dumped.elements, closeLabel); ok {
+				x, y := target.center()
+				_, err := s.adb("shell", fmt.Sprintf("input tap %d %d", x, y))
+				return dumped, false, err
+			}
+		}
+		if !s.now().Before(deadline) {
+			return last, false, fmt.Errorf("no Close button within %s: the screen has %s", tabTimeout, labelsOf(last.elements))
+		}
+		s.sleep(pollInterval)
 	}
 }
 

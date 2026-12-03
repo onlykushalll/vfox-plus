@@ -212,7 +212,8 @@ tooling and to the pinned versions:
 - When the dialog of the
   pairing says that the computer did not answer, which an emulator whose network is not up yet
   can cause, the tool closes it and opens the link again, three attempts in all, and says so in its
-  output. A run that fails keeps the screen, the log of the app and what the device says of its
+  output; a message that gave way to the dialog of the trust before the tool could close it, as a
+  slow emulator shows the one of the attempt before, is confirmed there instead. A run that fails keeps the screen, the log of the app and what the device says of its
   network. The cold measurement of the first run is the artifact `memory-android`. The screenshots, the log of
   the app, the evidence of a failure, the measurement of the paired session and the five readings
   of the cold starts, with the whole `dumpsys meminfo` report of each, are the artifact

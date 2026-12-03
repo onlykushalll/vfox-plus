@@ -1085,6 +1085,32 @@ func TestMeasurePairingTriesAgainWhenTheComputerDoesNotAnswer(t *testing.T) {
 	}
 }
 
+// TestMeasurePairingConfirmsADialogOfTheTrustThatTookThePlaceOfTheMessage checks a slow emulator, which showed
+// the message that the computer did not answer when it was read, and the dialog of the trust by the time of the tap
+// that closes it: the run trusts the computer there.
+func TestMeasurePairingConfirmsADialogOfTheTrustThatTookThePlaceOfTheMessage(t *testing.T) {
+	dir := t.TempDir()
+	link := filepath.Join(dir, "link.txt")
+	if err := os.WriteFile(link, []byte("https://10.0.2.2:8443/auth/connect/tok123\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	d := &fakeDevice{
+		screens: []string{unreachableScreen, confirmScreen, confirmScreen, tabsScreen},
+		logs:    []string{"", pairedLogText("10.0.2.2", "AA:BB"), pairedLogText("10.0.2.2", "AA:BB")},
+	}
+	c := config{apk: "phone.apk", outputDir: dir, pairLinkFile: link, shots: filepath.Join(dir, "shots"), aapt2: "aapt2"}
+	if err := d.session().measure(c); err != nil {
+		t.Fatal(err)
+	}
+	if got := deepLinkCommands(d); got != 1 {
+		t.Errorf("the link was opened %d times, want once", got)
+	}
+	// The confirmation, then the four tabs.
+	if want := []string{"540 1880", "135 2300", "405 2300", "675 2300", "945 2300"}; !slices.Equal(d.taps, want) {
+		t.Errorf("taps = %v, want %v", d.taps, want)
+	}
+}
+
 // TestMeasurePairingGivesUpWhenTheComputerNeverAnswers checks that the retries end, with the reason and
 // the evidence of every attempt, and not with a run that waits for ever.
 func TestMeasurePairingGivesUpWhenTheComputerNeverAnswers(t *testing.T) {
