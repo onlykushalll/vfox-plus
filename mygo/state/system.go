@@ -794,6 +794,18 @@ func (m *EnvModel) commandsOn(ctx context.Context, connection *env.Connection, g
 	return env.FindCommands(ctx, connection, environment, names)
 }
 
+// programsOn is commandsOn for the programs of names that are no SDKs, such as
+// package managers: on the machine of the application it finds whatever a shell
+// runs there (see vfox.FindPrograms), WinGet among it.
+func (m *EnvModel) programsOn(ctx context.Context, connection *env.Connection, goos string, environment map[string]string, names []string) (
+	[]vfox.CommandPath, error,
+) {
+	if connection == nil && m.workspace.options.FindCommands == nil {
+		return vfox.FindPrograms(goos, environment, names, nil), nil
+	}
+	return m.commandsOn(ctx, connection, goos, environment, names)
+}
+
 // findInstalls looks for the SDKs of the environment besides those of vfox in
 // the places of rules, by plugin, and says which machine they are of.
 func (m *EnvModel) findInstalls(rules map[string][]profile.InstallRule) (installs.Machine, []installs.Install, error) {

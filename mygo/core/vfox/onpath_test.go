@@ -72,6 +72,21 @@ func TestFindCommandsOnWindows(t *testing.T) {
 	}
 }
 
+// A package manager that a shell finds counts wherever it is: Windows runs WinGet
+// through an app execution alias in the folder of the Store, which is none of the
+// commands of the SDKs of the machine.
+func TestFindProgramsTakesTheAliasesOfTheStore(t *testing.T) {
+	alias := `C:\Users\u\AppData\Local\Microsoft\WindowsApps\winget.exe`
+	environment := map[string]string{"Path": `C:\Users\u\AppData\Local\Microsoft\WindowsApps`}
+	present := func(path string) bool { return strings.EqualFold(path, alias) }
+	if got := vfox.FindPrograms("windows", environment, []string{"winget", "scoop"}, present); !reflect.DeepEqual(got, []vfox.CommandPath{{Name: "winget", Path: alias}}) {
+		t.Errorf("%+v", got)
+	}
+	if got := vfox.FindCommands("windows", environment, []string{"winget"}, present); len(got) != 0 {
+		t.Errorf("the alias counts as a command of an SDK: %+v", got)
+	}
+}
+
 func TestTheStandInOfJavaOnMacOSNeedsAJDK(t *testing.T) {
 	if runtime.GOOS == "darwin" {
 		t.Skip("the JDKs of this machine count")
@@ -106,8 +121,10 @@ func TestFindCommandsLooksAtTheFiles(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(folder, "vfoxtest-go"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	got := vfox.FindCommands(runtime.GOOS, map[string]string{"PATH": folder}, []string{"vfoxtest-node", "vfoxtest-go"}, nil)
-	if !reflect.DeepEqual(got, []vfox.CommandPath{{Name: "vfoxtest-node", Path: node}}) {
-		t.Errorf("%+v", got)
+	for _, find := range []func(string, map[string]string, []string, func(string) bool) []vfox.CommandPath{vfox.FindCommands, vfox.FindPrograms} {
+		got := find(runtime.GOOS, map[string]string{"PATH": folder}, []string{"vfoxtest-node", "vfoxtest-go"}, nil)
+		if !reflect.DeepEqual(got, []vfox.CommandPath{{Name: "vfoxtest-node", Path: node}}) {
+			t.Errorf("%+v", got)
+		}
 	}
 }

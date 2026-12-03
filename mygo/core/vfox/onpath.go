@@ -19,6 +19,7 @@ package vfox
 
 import (
 	"os"
+	"runtime"
 	"strings"
 )
 
@@ -35,7 +36,43 @@ type CommandPath struct {
 // isExecutable says whether a path is an executable file; IsExecutableFile by
 // default, which looks at the machine of the application.
 func FindCommands(goos string, environment map[string]string, names []string, isExecutable func(path string) bool) []CommandPath {
-	locator := NewVfoxLocatorFor(goos, environment, isExecutable)
+	return onPath(NewVfoxLocatorFor(goos, environment, isExecutable), goos, environment, names, func(path string) bool {
+		return IsCommandOfTheMachine(goos, environment, path)
+	})
+}
+
+// FindPrograms looks for the programs of names in the directories of the PATH of
+// environment, of a machine whose operating system is goos, as a shell finds
+// them: for each name, the first file there that may be run, whatever it belongs
+// to, such as the app execution aliases of Windows, which run programs of the
+// Microsoft Store, WinGet among them. isProgram says whether a path is such a
+// file; IsProgramFile by default, which looks at the machine of the
+// application.
+func FindPrograms(goos string, environment map[string]string, names []string, isProgram func(path string) bool) []CommandPath {
+	if isProgram == nil {
+		isProgram = IsProgramFile
+	}
+	return onPath(NewVfoxLocatorFor(goos, environment, isProgram), goos, environment, names, func(string) bool { return true })
+}
+
+// IsProgramFile reports whether path is a file of the machine of the application
+// that a shell runs: one that IsExecutableFile counts, and on Windows also an app
+// execution alias, which is no regular file.
+func IsProgramFile(path string) bool {
+	if runtime.GOOS != "windows" {
+		return IsExecutableFile(path)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		// An alias that Stat cannot follow.
+		info, err = os.Lstat(path)
+	}
+	return err == nil && !info.IsDir()
+}
+
+// onPath is, for each of names, the first file of the directories of the PATH of
+// environment that the locator takes for executable and that wanted keeps.
+func onPath(locator *VfoxLocator, goos string, environment map[string]string, names []string, wanted func(path string) bool) []CommandPath {
 	separator, extensions := ":", []string{""}
 	if goos == "windows" {
 		separator = ";"
@@ -54,20 +91,20 @@ func FindCommands(goos string, environment map[string]string, names []string, is
 	}
 	var found []CommandPath
 	for _, name := range names {
-		if path, ok := firstCommand(locator, goos, environment, directories, extensions, name); ok {
+		if path, ok := firstOnPath(locator, directories, extensions, name, wanted); ok {
 			found = append(found, CommandPath{Name: name, Path: path})
 		}
 	}
 	return found
 }
 
-// firstCommand is the first file of name in the directories that is of an SDK of
-// the machine.
-func firstCommand(locator *VfoxLocator, goos string, environment map[string]string, directories, extensions []string, name string) (string, bool) {
+// firstOnPath is the first file of name in the directories that the locator takes
+// for executable and that wanted keeps.
+func firstOnPath(locator *VfoxLocator, directories, extensions []string, name string, wanted func(path string) bool) (string, bool) {
 	for _, directory := range directories {
 		for _, extension := range extensions {
 			path := locator.join(directory, name+extension)
-			if locator.isExecutable(path) && IsCommandOfTheMachine(goos, environment, path) {
+			if locator.isExecutable(path) && wanted(path) {
 				return path, true
 			}
 		}

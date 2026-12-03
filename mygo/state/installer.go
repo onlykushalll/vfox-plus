@@ -269,7 +269,7 @@ func (i *VfoxInstaller) plan(ctx context.Context) (*InstallPlan, error) {
 		Version: picked.Version, Page: picked.Page, Path: directory + separator + vfox.ExecutableName(goos),
 		directory: directory, goos: goos, release: picked,
 	}
-	found, err := i.model.commandsOn(ctx, connection, goos, withHomebrew(goos, environment), vfoxinstall.Programs(goos))
+	found, err := i.model.programsOn(ctx, connection, goos, withHomebrew(goos, environment), vfoxinstall.Programs(goos))
 	if err != nil {
 		return nil, err
 	}

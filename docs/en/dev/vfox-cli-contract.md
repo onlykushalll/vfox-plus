@@ -565,7 +565,8 @@ the latest release when the person asks (`mygo/core/vfoxinstall`, `mygo/state/in
 2. It shows what it would do: the version, the folder of the user's programs that vfox goes to (`~/.local/bin/vfox`,
    `%LOCALAPPDATA%\Programs\vfox\vfox.exe`, both searched for vfox), and the commands of the package managers that the
    environment has instead (`winget`, Scoop, Homebrew, apt, dnf or yum, whose repositories of vfox sign nothing, and
-   the AUR), for a terminal.
+   the AUR), for a terminal. A package manager counts wherever a shell finds it: WinGet through its app execution alias
+   in `Microsoft\WindowsApps`, which the commands of SDKs leave out.
 3. Once asked, it downloads the archive, through the update mirror of the settings where set, and keeps it only when its
    SHA-256 is the one that GitHub publishes for it. It takes the program out of it and writes it into the folder (in
    another environment through the standard input of one shell script, which checks its size), first as a new file that

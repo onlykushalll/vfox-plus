@@ -436,7 +436,8 @@ Node.js），漏掉其中任何一个就失败（见 [`machine_integration_test.
    `…_macos_<架构>.tar.gz`（`x86_64`、`aarch64`）或 `…_windows_<架构>.zip`（`x86_64`、`aarch64`、`i386`）。
 2. 说明将做什么：版本、放置 vfox 的用户程序目录（`~/.local/bin/vfox`、`%LOCALAPPDATA%\Programs\vfox\vfox.exe`，
    两处都在查找 vfox 的范围内），以及环境里现有包管理器的安装命令（`winget`、Scoop、Homebrew、apt、dnf 或 yum——它们的
-   vfox 仓库不签名——和 AUR），供在终端里运行。
+   vfox 仓库不签名——和 AUR），供在终端里运行。包管理器按 shell 能找到它的地方算：WinGet 经由
+   `Microsoft\WindowsApps` 里的应用执行别名找到，而查找 SDK 的命令时不算这些别名。
 3. 用户确认后下载压缩包（设置了更新镜像时经由镜像），仅当其 SHA-256 与 GitHub 公布的一致才保留。取出程序写入目录
    （其他环境里经一段 shell 脚本的标准输入传送并核对大小），先写成新文件，能运行 `--version` 后才替换原有文件。不需要
    管理员权限。
