@@ -86,6 +86,8 @@ func hostBlock(name string, server *testSSHServer, user string, lines ...string)
 		block = append(block, "PreferredAuthentications keyboard-interactive", "PubkeyAuthentication no")
 	case "key":
 		block = append(block, "PreferredAuthentications publickey")
+	case "both":
+		block = append(block, "PreferredAuthentications publickey,password")
 	}
 	return strings.Join(append(block, lines...), "\n  ") + "\n"
 }
@@ -451,28 +453,32 @@ func TestQuestionsThatWaitGetTheirOwnTime(t *testing.T) {
 	wait.Wait()
 }
 
-// With AddKeysToAgent ask, ssh asks yes or no before it adds a key to the agent.
-func TestTheAgentIsAskedYesOrNo(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the agent of Windows is a service of the system")
-	}
-	s := newSignIns(t)
+// key makes a key of the test in its folder, and returns its public half and the
+// file that holds it.
+func (s *signIns) key() (ssh.PublicKey, string) {
+	s.t.Helper()
 	public, private, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
-		t.Fatal(err)
+		s.t.Fatal(err)
 	}
 	authorized, err := ssh.NewPublicKey(public)
 	if err != nil {
-		t.Fatal(err)
+		s.t.Fatal(err)
 	}
 	block, err := ssh.MarshalPrivateKey(private, "")
 	if err != nil {
-		t.Fatal(err)
+		s.t.Fatal(err)
 	}
-	key := filepath.Join(s.directory, "key")
-	if err := os.WriteFile(key, pem.EncodeToMemory(block), 0o600); err != nil {
-		t.Fatal(err)
+	file := filepath.Join(s.directory, "key")
+	if err := os.WriteFile(file, pem.EncodeToMemory(block), 0o600); err != nil {
+		s.t.Fatal(err)
 	}
+	return authorized, file
+}
+
+// startAgent runs an ssh-agent of the test, and returns its socket.
+func startAgent(t *testing.T) string {
+	t.Helper()
 	// The socket of the agent has to be short.
 	directory, err := os.MkdirTemp("/tmp", "vfox-plus-test-")
 	if err != nil {
@@ -487,12 +493,72 @@ func TestTheAgentIsAskedYesOrNo(t *testing.T) {
 	t.Cleanup(func() { _ = agent.Process.Kill(); _ = agent.Wait() })
 	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
 		if _, err := os.Stat(socket); err == nil {
-			break
+			return socket
 		}
 		if time.Now().After(deadline) {
 			t.Fatal("the agent did not start")
 		}
 	}
+}
+
+// systemAgent is the IdentityAgent of the agent of Windows, a service of the
+// system that only the ssh of Windows reaches, and skips the test without one.
+func systemAgent(t *testing.T) string {
+	t.Helper()
+	if os.Getenv("VFOX_PLUS_TEST_SSH_CLIENT") != "" {
+		t.Skip("the agent of Windows serves the ssh of Windows")
+	}
+	list := exec.Command(filepath.Join(os.Getenv("SystemRoot"), `System32\OpenSSH\ssh-add.exe`), "-l") //nolint:gosec // That of the system.
+	output, err := list.CombinedOutput()
+	// 1 says that the agent holds no key, 2 that there is none.
+	var exit *exec.ExitError
+	if err != nil && (!errors.As(err, &exit) || exit.ExitCode() != 1) {
+		t.Skipf("no agent of Windows: %v %s", err, output)
+	}
+	// The ssh of Windows takes its pipe where SSH_AUTH_SOCK names none.
+	return "SSH_AUTH_SOCK"
+}
+
+// With AddKeysToAgent ask, ssh asks yes or no once the server takes the key, and
+// a server that wants a password besides asks for it after: the ssh of Windows
+// keeps the hint of the first question in its environment for the second, which
+// stays a password. The key is not added to the agent.
+func TestAPasswordAfterAKeyThatSSHAsksToAdd(t *testing.T) {
+	s := newSignIns(t)
+	var agent string
+	if runtime.GOOS == "windows" {
+		agent = systemAgent(t)
+	} else {
+		agent = startAgent(t)
+	}
+	authorized, key := s.key()
+	server := serveSSH(t, authorized, "")
+	s.configure([]*testSSHServer{server}, hostBlock("target", server, "both",
+		"IdentityFile \""+filepath.ToSlash(key)+"\"", "IdentitiesOnly yes", "IdentityAgent "+agent, "AddKeysToAgent ask"))
+	s.answer(func(ctx context.Context, prompt SSHAuthPrompt) (string, error) {
+		if prompt.Kind == SSHAuthConfirm {
+			return "", context.Canceled
+		}
+		return secrets(ctx, prompt)
+	})
+	connectAndSay(t, s.host())
+	var kinds []SSHAuthKind
+	for _, question := range s.questions() {
+		kinds = append(kinds, question.Kind)
+	}
+	if !slices.Contains(kinds, SSHAuthConfirm) || !slices.Contains(kinds, SSHAuthSecret) {
+		t.Errorf("asked %+v", s.questions())
+	}
+}
+
+// With AddKeysToAgent ask, ssh asks yes or no before it adds a key to the agent.
+func TestTheAgentIsAskedYesOrNo(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the agent of Windows is a service of the system")
+	}
+	s := newSignIns(t)
+	authorized, key := s.key()
+	socket := startAgent(t)
 	identities := func() string {
 		list := exec.Command("ssh-add", "-l") //nolint:gosec // The agent of the test.
 		list.Env = append(os.Environ(), "SSH_AUTH_SOCK="+socket)

@@ -58,8 +58,9 @@ type testSSHServer struct {
 	running   []*exec.Cmd
 }
 
-// serveSSH runs an SSH server that signs the users "password", "mfa" and "key" in,
-// the last one with authorized, and forwards to forward alone.
+// serveSSH runs an SSH server that signs the users "password", "mfa", "key" and
+// "both" in, "key" with authorized and "both" with authorized and then a
+// password, and forwards to forward alone.
 func serveSSH(t *testing.T, authorized ssh.PublicKey, forward string) *testSSHServer {
 	t.Helper()
 	_, private, err := ed25519.GenerateKey(rand.Reader)
@@ -106,8 +107,21 @@ func serveSSH(t *testing.T, authorized ssh.PublicKey, forward string) *testSSHSe
 			return nil, errors.New("refused")
 		},
 		PublicKeyCallback: func(metadata ssh.ConnMetadata, key ssh.PublicKey) (*ssh.Permissions, error) {
-			if metadata.User() == "key" && authorized != nil && string(key.Marshal()) == string(authorized.Marshal()) {
+			if authorized == nil || string(key.Marshal()) != string(authorized.Marshal()) {
+				return nil, errors.New("refused")
+			}
+			switch metadata.User() {
+			case "key":
 				return &ssh.Permissions{}, nil
+			case "both":
+				return nil, &ssh.PartialSuccessError{Next: ssh.ServerAuthCallbacks{
+					PasswordCallback: func(_ ssh.ConnMetadata, password []byte) (*ssh.Permissions, error) {
+						if string(password) == testPassword {
+							return &ssh.Permissions{}, nil
+						}
+						return nil, errors.New("refused")
+					},
+				}}
 			}
 			return nil, errors.New("refused")
 		},

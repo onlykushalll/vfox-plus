@@ -179,7 +179,9 @@ to the one on the way, so such a host gets 120 seconds instead.
   application: passwords, key passphrases and keyboard-interactive challenges (including one-time
   codes) in a masked native prompt; questions of yes or no (`SSH_ASKPASS_PROMPT=confirm`, as with
   `AddKeysToAgent ask`) with **Yes** and **No**; and notices (`none`, as to touch a security key),
-  which show until ssh ends the helper, as it does once the key was touched. The helper reaches the
+  which show until ssh ends the helper, as it does once the key was touched. The `ssh` of Windows
+  keeps that hint for the questions that follow, so that only a question that ends as one of yes or
+  no does, with a question mark, and that is not the server's counts as one. The helper reaches the
   application over a loopback listener with a short-lived random token; the answer is transient and
   never enters settings, logs, command arguments or the environment. The desktop shows the prompt
   even when a connection was requested from the web interface or phone app, which say meanwhile that
@@ -365,7 +367,8 @@ shells that the machine has among sh, Bash, Zsh, fish, tcsh, csh and BusyBox. Th
 the machine, on Windows too, signs in to SSH servers that the tests run on 127.0.0.1
 (`ssh_server_test.go`): with a password, with a password and a code, through a jump host (an unknown
 key of it, a slow answer, a closed prompt and quitting), with an `ssh` that asks one command after
-another and, but on Windows, with the agent; the askpass helper is tested without ssh as well. Three
+another, with a key that ssh asks to add to the agent before a password and, but on Windows, with a
+key that it adds there; the askpass helper is tested without ssh as well. Three
 integration tests run the real vfox in real environments, where it adds a plugin, installs a version,
 uses it in a project of the computer and is cancelled:
 

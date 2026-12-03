@@ -112,7 +112,7 @@ ssh -T -x -a -o BatchMode=no -o ConnectTimeout=10 -o ServerAliveInterval=15
 
 `ConnectTimeout` 还覆盖与主机的第一次交换。经跳板机或代理命令（`ssh -G` 显示的 `ProxyJump` 或 `ProxyCommand`）时，这一步要等用户在中间那一跳登录完，所以这样的主机改用 120 秒。
 
-- 登录沿用 OpenSSH 的密钥、代理和配置。`BatchMode=no` 与 `SSH_ASKPASS_REQUIRE=force` 让每个 SSH 进程的临时 askpass helper 把 ssh 的问题交给应用：密码、密钥口令和键盘交互式挑战（包括一次性验证码）用遮蔽输入的原生提示；是/否问题（`SSH_ASKPASS_PROMPT=confirm`，例如 `AddKeysToAgent ask`）给出**是**和**否**；通知（`none`，例如请触摸安全密钥）一直显示到 ssh 结束 helper（触摸之后它就会这样做）。helper 通过仅监听 loopback、带短时随机 token 的连接访问应用；回答仅暂存于内存，不进入设置、日志、命令参数或环境变量。即使连接由网页或手机发起，提示也显示在桌面应用上（它们同时提示到电脑上回答），远程请求会等待回答。连接以及对主机的每次短查看（读文件、运行查找命令）最多两分钟，包含用户回答的时间。
+- 登录沿用 OpenSSH 的密钥、代理和配置。`BatchMode=no` 与 `SSH_ASKPASS_REQUIRE=force` 让每个 SSH 进程的临时 askpass helper 把 ssh 的问题交给应用：密码、密钥口令和键盘交互式挑战（包括一次性验证码）用遮蔽输入的原生提示；是/否问题（`SSH_ASKPASS_PROMPT=confirm`，例如 `AddKeysToAgent ask`）给出**是**和**否**；通知（`none`，例如请触摸安全密钥）一直显示到 ssh 结束 helper（触摸之后它就会这样做）。Windows 的 `ssh` 会把这个提示类型留给之后的问题，所以只有像是/否问题那样以问号结尾、且不是服务器发来的问题才算是/否问题。helper 通过仅监听 loopback、带短时随机 token 的连接访问应用；回答仅暂存于内存，不进入设置、日志、命令参数或环境变量。即使连接由网页或手机发起，提示也显示在桌面应用上（它们同时提示到电脑上回答），远程请求会等待回答。连接以及对主机的每次短查看（读文件、运行查找命令）最多两分钟，包含用户回答的时间。
 - 没有人回答的密码提示（被关闭，或显示后放置 90 秒）会结束发问的 `ssh`，该主机排队等待的提示也不再弹出、直接拒绝；否则 `ssh` 会发送空回答，输密码时还会再问两次。helper 只要拿不到回答，就自己结束发问的 `ssh`（经跳板机时是跳板机那个 `ssh`），所以应用放弃连接或退出时也不会发出空回答。在 Windows 上，应用还会连同它启动的 `ssh` 所启动的全部进程一起结束：那里子进程在父进程结束后继续运行，而 Git 的 `ssh` 在自己和 helper 之间另有一个进程。是/否问题被拒绝或放置时按“否”回答；放置的通知会消失而 ssh 继续等待，用户取消通知则结束本次登录。轻量模式下关闭窗口会取消窗口里显示的提示，下一个提示会重新打开窗口。
 - 早于 8.4 的 OpenSSH 不认识 `SSH_ASKPASS_REQUIRE`。应用的环境中没有 `DISPLAY` 时应用会设置它，使这种没有终端的 `ssh` 也向 helper 提问；用这种 `ssh` 登录失败时会指出它的版本。
 - 从不信任不认识的主机：主机密钥未知或已变更时拒绝连接，并告诉用户先在终端里连接一次（ssh 会在那里询问），同时给出命令。跳板机的 `ssh` 拿不到这些选项，其配置把 `StrictHostKeyChecking` 保留为 `ask` 时它会发问；应用不显示这个问题，直接回绝。跳板机配置为 `accept-new` 或 `no` 时按其配置办，和在终端里一样。应用从不关闭主机密钥检查。
@@ -201,7 +201,7 @@ SSH 主机不推荐项目文件夹，它的 shell 以登录 shell 启动。
 
 ## 测试
 
-`core/env` 的测试在 Windows 之外的系统上针对模拟的 `wsl.exe`、`docker` 和 `ssh` 运行，包装脚本和各脚本由真实的 shell 执行，ssh 的命令则由机器上装有的登录 shell（sh、Bash、Zsh、fish、tcsh、csh 和 BusyBox）执行。机器自带的 OpenSSH 客户端（Windows 上也一样）还会登录测试在 127.0.0.1 上运行的 SSH 服务器（`ssh_server_test.go`）：密码、密码加验证码、经跳板机（它的未知密钥、慢回答、关闭提示和退出应用）、逐条命令询问的 `ssh`，以及（Windows 除外）密钥代理；askpass helper 另有不经 ssh 的测试。三项集成测试在真实环境中运行真实的 vfox：添加插件、安装版本、在电脑上的项目里使用它，并取消一条命令：
+`core/env` 的测试在 Windows 之外的系统上针对模拟的 `wsl.exe`、`docker` 和 `ssh` 运行，包装脚本和各脚本由真实的 shell 执行，ssh 的命令则由机器上装有的登录 shell（sh、Bash、Zsh、fish、tcsh、csh 和 BusyBox）执行。机器自带的 OpenSSH 客户端（Windows 上也一样）还会登录测试在 127.0.0.1 上运行的 SSH 服务器（`ssh_server_test.go`）：密码、密码加验证码、经跳板机（它的未知密钥、慢回答、关闭提示和退出应用）、逐条命令询问的 `ssh`、ssh 先问是否把密钥加入代理再要密码，以及（Windows 除外）真正把密钥加入代理；askpass helper 另有不经 ssh 的测试。三项集成测试在真实环境中运行真实的 vfox：添加插件、安装版本、在电脑上的项目里使用它，并取消一条命令：
 
 - Docker（Linux 上）：`VFOX_PLUS_TEST_DOCKER_VFOX=<Linux 版 vfox 1.1.0> go test -run TestDevelopmentContainersOfDocker -v ./core/env/`。为 `VFOX_PLUS_TEST_DOCKER_IMAGES` 中的每个镜像创建一个带 `dev.vfox.vfox-plus.test` 标签的容器，测试后删除。
 - WSL（Windows 上）：`VFOX_PLUS_TEST_WSL_DISTRIBUTION=<名称> go test -run TestDistributionsOfWSL -v ./core/env/`，需要一个专为测试准备、在 `/usr/local/bin/vfox` 装有 vfox 的发行版，测试会终止它。

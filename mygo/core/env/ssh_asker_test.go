@@ -164,6 +164,21 @@ func TestAQuestionOfYesOrNo(t *testing.T) {
 	}
 }
 
+// The ssh of Windows keeps the hint of a question of yes or no in its environment
+// for the questions that follow it: a password or a code asked then stays one.
+func TestAPasswordWithTheHintOfAnEarlierQuestion(t *testing.T) {
+	for _, question := range []string{"me@host's password: ", "(me@host) Verification code: ", "(me@host) Accept the terms of use?"} {
+		ask(t, answering(func(_ context.Context, prompt SSHAuthPrompt) (string, error) {
+			if prompt.Kind != SSHAuthSecret {
+				t.Errorf("%+v", prompt)
+			}
+			return "secret", nil
+		}), "confirm", question).goesOn(t, `answered "secret\n"`)
+	}
+	ask(t, answering(func(context.Context, SSHAuthPrompt) (string, error) { return "", context.Canceled }),
+		"confirm", "me@host's password: ").isEnded(t)
+}
+
 // ssh asks whether to trust a key of a host that it does not know, which no
 // answer accepts.
 func TestNoKeyOfAHostIsTrusted(t *testing.T) {
@@ -209,7 +224,10 @@ func TestAHelperWithoutTheApplication(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, hint := range []string{"", "confirm", "none"} {
+	for hint, question := range map[string]string{
+		"": "me@host's password: ", "confirm": "Add key /home/me/.ssh/id_ed25519 (SHA256:abc) to agent?",
+		"none": "Confirm user presence for key ED25519-SK SHA256:abc",
+	} {
 		environment := map[string]string{}
 		for _, entry := range os.Environ() {
 			if name, value, ok := strings.Cut(entry, "="); ok && name != "" {
@@ -218,7 +236,7 @@ func TestAHelperWithoutTheApplication(t *testing.T) {
 		}
 		environment[askerVariable], environment[sshAskpassModeEnv] = "1", "1"
 		environment["SSH_ASKPASS"], environment[sshAskpassInfoFileEnv] = self, t.TempDir()+"/gone"
-		output, err := core.OsProcessRunner{}.Run(self, []string{hint, "me@host's password: "}, core.ProcessOptions{Environment: environment})
+		output, err := core.OsProcessRunner{}.Run(self, []string{hint, question}, core.ProcessOptions{Environment: environment})
 		if err != nil {
 			t.Fatal(err)
 		}

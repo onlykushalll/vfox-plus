@@ -92,12 +92,17 @@ const (
 	SSHAuthNotice SSHAuthKind = "notice"
 )
 
-// sshAuthKind is the kind that ssh says with hint, the value of
-// SSH_ASKPASS_PROMPT.
-func sshAuthKind(hint string) SSHAuthKind {
+// sshAuthKind is the kind of prompt, which ssh says with hint, the value of
+// SSH_ASKPASS_PROMPT. The ssh of Windows keeps the hint of a question of yes or
+// no in its environment for the questions that follow, such as a password, so
+// that only a question of its own that ends as one does counts as one: those of
+// a server, which ssh heads with the user and the host in parentheses, do not.
+func sshAuthKind(hint, prompt string) SSHAuthKind {
 	switch hint {
 	case "confirm":
-		return SSHAuthConfirm
+		if strings.HasSuffix(strings.TrimRight(prompt, " "), "?") && !strings.HasPrefix(prompt, "(") {
+			return SSHAuthConfirm
+		}
 	case "none":
 		return SSHAuthNotice
 	}
@@ -243,7 +248,7 @@ func RunSSHAskpass() int {
 	}
 	// The ssh that asks, taken first, while it certainly is the parent.
 	asking := parentProcess()
-	kind := sshAuthKind(os.Getenv(sshAskpassHintEnv))
+	kind := sshAuthKind(os.Getenv(sshAskpassHintEnv), os.Args[1])
 	response, err := askApplication(sshAskpassRequest{Kind: kind, Prompt: os.Args[1]})
 	switch {
 	case err == nil && response.OK:

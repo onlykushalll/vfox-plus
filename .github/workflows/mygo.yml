@@ -554,12 +554,12 @@ jobs:
   ssh-clients:
     name: Sign in over SSH with the ssh of the system (${{ matrix.os }})
     # The tests of the environments, in which the OpenSSH client of each system signs in to SSH servers that they run on
-    # 127.0.0.1, as the application runs it: with passwords and codes, through a jump host and, but on Windows whose agent
-    # is a service, with the agent (see mygo/core/env/ssh_signin_test.go). On Windows they sign in with the ssh of Git
-    # too, which the application runs on a computer without the OpenSSH client of Windows, and the tests of the processes
-    # and the settings that only Windows has run as well. On Linux the job of the unit tests runs the sign-ins, with the
-    # race detector. Of Windows and of macOS the newest and the oldest that GitHub has, and the other architecture of
-    # each, as in the census. Forks do not run CI.
+    # 127.0.0.1, as the application runs it: with passwords and codes, through a jump host and with an agent, on Windows
+    # the service of the system (see mygo/core/env/ssh_signin_test.go). On Windows they sign in with the ssh of Git too,
+    # which the application runs on a computer without the OpenSSH client of Windows, and the tests of the processes and
+    # the settings that only Windows has run as well. On Linux the job of the unit tests runs the sign-ins, with the race
+    # detector. Of Windows and of macOS the newest and the oldest that GitHub has, and the other architecture of each, as
+    # in the census. Forks do not run CI.
     if: github.repository == 'version-fox/vfox-plus'
     strategy:
       fail-fast: false
@@ -580,6 +580,12 @@ jobs:
         shell: bash
         run: |
           if [ "$RUNNER_OS" = Windows ]; then "$SYSTEMROOT/System32/OpenSSH/ssh.exe" -V; else ssh -V; fi
+      - name: Start the agent of Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Set-Service -Name ssh-agent -StartupType Manual
+          Start-Service -Name ssh-agent
       - name: Test the environments
         working-directory: mygo
         shell: bash
