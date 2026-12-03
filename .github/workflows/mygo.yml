@@ -770,9 +770,10 @@ jobs:
     # What the application does on a computer of a person, on a runner of each system: it downloads the latest release
     # of vfox from GitHub and installs it into a home of the test, as it does where there is no vfox, and names the
     # package managers of the runner, among them those that VFOX_PLUS_TEST_MANAGERS names, such as the WinGet of
-    # Windows 11, which runs through an app execution alias (see mygo/state/installer_integration_test.go), and it finds
-    # the SDKs that other tools installed on the runner, which has to find those of the plugins that VFOX_PLUS_TEST_SDKS
-    # names (see mygo/core/installs/machine_integration_test.go; the log lists all that it found). Forks do not run CI.
+    # Windows Server 2025, which runs through an app execution alias; the runners of Windows 11 on ARM have none (see
+    # mygo/state/installer_integration_test.go). And it finds the SDKs that other tools installed on the runner, which
+    # has to find those of the plugins that VFOX_PLUS_TEST_SDKS names (see mygo/core/installs/machine_integration_test.go;
+    # the log lists all that it found). Forks do not run CI.
     if: github.repository == 'version-fox/vfox-plus'
     strategy:
       fail-fast: false
@@ -786,9 +787,9 @@ jobs:
             managers: Homebrew
           - os: windows-2025-vs2026
             sdks: cmake,dotnet,nodejs
+            managers: winget
           - os: windows-11-vs2026-arm
             sdks: cmake,dotnet,nodejs
-            managers: winget
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:

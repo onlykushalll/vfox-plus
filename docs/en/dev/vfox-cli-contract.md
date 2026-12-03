@@ -575,7 +575,8 @@ the latest release when the person asks (`mygo/core/vfoxinstall`, `mygo/state/in
    vfox would be found before it.
 
 CI installs the latest release from GitHub into a home of the test, as on a computer without vfox, on runners of Linux,
-macOS and Windows (see [`installer_integration_test.go`](../../../mygo/state/installer_integration_test.go)).
+macOS and Windows, and checks that the plan names the package managers that they have, WinGet of Windows Server 2025
+among them (see [`installer_integration_test.go`](../../../mygo/state/installer_integration_test.go)).
 
 ### Selecting a version
 

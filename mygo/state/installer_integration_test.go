@@ -50,11 +50,35 @@ func (t withToken) RoundTrip(request *http.Request) (*http.Response, error) {
 	return http.DefaultTransport.RoundTrip(request)
 }
 
+// temporaryHome is a new folder for the home of the test, removed once what the
+// application still runs there, such as a vfox that reads the SDKs after the
+// installation, lets go of it, which Windows insists on.
+func temporaryHome(t *testing.T) string {
+	t.Helper()
+	home, err := os.MkdirTemp("", "vfox-plus-test-home-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		for deadline := time.Now().Add(time.Minute); ; time.Sleep(200 * time.Millisecond) {
+			err := os.RemoveAll(home)
+			if err == nil {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Error(err)
+				return
+			}
+		}
+	})
+	return home
+}
+
 func TestInstallingTheLatestVfoxOnThisMachine(t *testing.T) {
 	if os.Getenv("VFOX_PLUS_TEST_INSTALL") == "" {
 		t.Skip("set VFOX_PLUS_TEST_INSTALL=1 to install the latest vfox from GitHub into a home of the test")
 	}
-	home := t.TempDir()
+	home := temporaryHome(t)
 	own := map[string]string{
 		"HOME": home, "USERPROFILE": home, "LOCALAPPDATA": filepath.Join(home, "AppData", "Local"),
 		"APPDATA": filepath.Join(home, "AppData", "Roaming"), "XDG_CONFIG_HOME": filepath.Join(home, ".config"),
@@ -128,4 +152,11 @@ func TestInstallingTheLatestVfoxOnThisMachine(t *testing.T) {
 		t.Errorf("%+v %v", output, err)
 	}
 	t.Log(strings.TrimSpace(output.Stdout))
+	// What the environment reads of the new vfox, which writes into its home, ends
+	// before the home of the test goes.
+	for deadline := time.Now().Add(time.Minute); m.Installed.IsLoading() || m.Doctor.IsLoading(); time.Sleep(50 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the environment still reads")
+		}
+	}
 }

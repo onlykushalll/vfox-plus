@@ -443,7 +443,8 @@ Node.js），漏掉其中任何一个就失败（见 [`machine_integration_test.
    管理员权限。
 4. 之后环境运行这个 vfox：清除设置里手选的可执行文件；若查找时会先找到别的 vfox，则在设置里选定它。
 
-CI 在 Linux、macOS 与 Windows 的 runner 上，像在没有 vfox 的电脑上那样，把 GitHub 上的最新版本装进测试的家目录
+CI 在 Linux、macOS 与 Windows 的 runner 上，像在没有 vfox 的电脑上那样，把 GitHub 上的最新版本装进测试的家目录，
+并核对安装方案列出了机器上的包管理器，其中包括 Windows Server 2025 的 WinGet
 （见 [`installer_integration_test.go`](../../../mygo/state/installer_integration_test.go)）。
 
 ### 选择版本
