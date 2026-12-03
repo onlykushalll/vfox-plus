@@ -453,7 +453,11 @@ func TestEnsureReadsTheInstalledSDKsFirstAndKeepsAFailureAWhile(t *testing.T) {
 	m.Vfox.Check()
 	waitFor(t, "the failure", func() bool { return m.Installed.Error() != nil && !m.Installed.IsLoading() })
 	var changes atomic.Int32
-	m.System.AddListener(func() { changes.Add(1) })
+	// A listener that is slow, as on a busy machine: the looks end once it was told.
+	m.System.AddListener(func() {
+		time.Sleep(5 * time.Millisecond)
+		changes.Add(1)
+	})
 	<-m.System.Ensure()
 	if got := m.System.Snapshot(); got.Err == nil || got.Plugins != nil || len(runner.Calls("list")) != 1 {
 		t.Fatalf("%+v after %d lists", got, len(runner.Calls("list")))

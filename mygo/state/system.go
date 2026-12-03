@@ -270,7 +270,7 @@ func (c *SystemController) Plugin(name string) (PluginDetection, bool) {
 // of the profiles, and for the commands of the plugins that are not added. It does nothing while vfox is not
 // ready, and nothing when there is nothing to do, so that an interface may call it
 // whenever it shows the SDKs of the system, on every frame. The result closes once
-// no look runs.
+// no look runs, and the listeners have been told what they found.
 func (c *SystemController) Ensure() <-chan struct{} { return c.ensure(false) }
 
 // Rescan looks for everything again, such as when the person asks to: it reads the
@@ -401,9 +401,8 @@ func (c *SystemController) list(epoch uint64) {
 			c.scheduleLocked(installed)
 		}
 	}
-	c.finishLocked()
 	c.mu.Unlock()
-	c.NotifyListeners()
+	c.finish()
 }
 
 // scheduleLocked starts the looks that the added plugins installed need, and
@@ -455,9 +454,8 @@ func (c *SystemController) look(epoch uint64, name string, scan *pluginScan) {
 		if current {
 			scan.busy, scan.again = false, false
 		}
-		c.finishLocked()
 		c.mu.Unlock()
-		c.NotifyListeners()
+		c.finish()
 		return
 	}
 	c.tickets++
@@ -486,9 +484,8 @@ func (c *SystemController) look(epoch uint64, name string, scan *pluginScan) {
 			c.lookLocked(name, scan)
 		}
 	}
-	c.finishLocked()
 	c.mu.Unlock()
-	c.NotifyListeners()
+	c.finish()
 }
 
 // keepLocked keeps what a look found, unless a later look ended before it.
@@ -556,9 +553,8 @@ func (c *SystemController) lookCommands(epoch, wanted uint64) {
 			c.lookCommandsLocked()
 		}
 	}
-	c.finishLocked()
 	c.mu.Unlock()
-	c.NotifyListeners()
+	c.finish()
 }
 
 // lookInstallsLocked starts the search for the installs besides those of vfox
@@ -602,9 +598,8 @@ func (c *SystemController) lookInstalls(epoch, wanted uint64) {
 			c.lookInstallsLocked()
 		}
 	}
-	c.finishLocked()
 	c.mu.Unlock()
-	c.NotifyListeners()
+	c.finish()
 }
 
 // taskFinished puts out of date what a task of the environment changed.
@@ -706,7 +701,7 @@ func (c *SystemController) scanningLocked() bool {
 	return false
 }
 
-// startLocked counts a look that runs or waits, which finishLocked ends.
+// startLocked counts a look that runs or waits, which finish ends.
 func (c *SystemController) startLocked() {
 	if c.running == 0 {
 		c.idle = make(chan struct{})
@@ -714,7 +709,12 @@ func (c *SystemController) startLocked() {
 	c.running++
 }
 
-func (c *SystemController) finishLocked() {
+// finish ends a look: it tells the listeners what changed, and only then counts
+// the look as ended, so that what waits for the looks finds them told.
+func (c *SystemController) finish() {
+	c.NotifyListeners()
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	c.running--
 	if c.running == 0 {
 		close(c.idle)
