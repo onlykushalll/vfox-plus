@@ -2475,6 +2475,97 @@ func TestScrollToBringsAnElementIntoItsRows(t *testing.T) {
 	}
 }
 
+// TestScrollToTakesAnElementOnceItStaysInItsPlace is a page that a swipe took past its end, which springs back: the
+// element is in the rows at once, and is taken, to be tapped, where two reads in a row find it. One that never stays is
+// given up on.
+func TestScrollToTakesAnElementOnceItStaysInItsPlace(t *testing.T) {
+	row := func(top int) string {
+		return pageScreen("Toolchain", fmt.Sprintf(`  <node index="9" text="nodejs" class="android.view.View" clickable="true" bounds="[40,%d][1040,%d]" />`, top, top+200))
+	}
+	for _, test := range []struct {
+		name string
+		// places are where the reads of the screen that the swipes lead to find the element, the last one again
+		// once they are used up; 0 for a place of its own each time.
+		places []int
+		want   int
+		err    string
+	}{
+		{"springs back", []int{1300, 1150, 1000, 1000}, 1100, ""},
+		{"stays", []int{1000}, 1100, ""},
+		{"never stays", []int{0}, 0, "does not stay in one place"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			m := scrollMachine()
+			reads := 0
+			place := func() int {
+				at := test.places[min(reads, len(test.places)-1)]
+				if at == 0 {
+					at = 900 + 10*(reads%40)
+				}
+				return at
+			}
+			m.screens["there"] = row(place())
+			m.afterDump = func() {
+				if m.now == "there" {
+					reads++
+					m.screens["there"] = row(place())
+				}
+			}
+			d := &fakeDevice{machine: m}
+			found, err := d.session().scrollTo(config{shots: t.TempDir()}, sdkRow, sdkRows)
+			if test.err != "" {
+				if err == nil || !strings.Contains(err.Error(), test.err) {
+					t.Fatalf("scrollTo = %v, want an element that %s", err, test.err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, y := found.center(); y != test.want {
+				t.Errorf("the element was taken at row %d, want %d", y, test.want)
+			}
+			if got := len(swipesOf(t, d.commands)); got != 2 {
+				t.Errorf("the screen was swiped %d times, want 2: a page that springs back is not swiped", got)
+			}
+		})
+	}
+}
+
+// TestInstallMissingStartsAgainOnTheOverview is a tap on the button that installs what a project misses that lands
+// elsewhere, as on a node of the map under it, which opens a page above the tabs, or another tab: the overview is shown
+// anew, and the button tapped again.
+func TestInstallMissingStartsAgainOnTheOverview(t *testing.T) {
+	for _, wrong := range []string{"project", "toolchain"} {
+		t.Run(wrong, func(t *testing.T) {
+			m := guideMachine()
+			m.now = "overview"
+			m.screens["project"] = coverScreen("payments-api", "")
+			m.back["project"] = "overview"
+			m.next["overview"]["920 700"] = wrong
+			taps := 0
+			m.tapped = func(at string) {
+				if at == "920 700" {
+					if taps++; taps == 2 {
+						m.next["overview"]["920 700"] = "overview-installing"
+					}
+				}
+			}
+			d := &fakeDevice{machine: m}
+			if err := d.session().installMissing(config{shots: t.TempDir()}); err != nil {
+				t.Fatal(err)
+			}
+			if m.now != "overview-installing" || taps != 2 {
+				t.Errorf("the screen is %s after %d taps on the button, want the task that installs after 2", m.now, taps)
+			}
+			// A page above the tabs is left by the key back; a tab, by the tab of the overview.
+			if backs := slices.Contains(m.backs, "project"); backs != (wrong == "project") {
+				t.Errorf("the key back was pressed on %v", m.backs)
+			}
+		})
+	}
+}
+
 // TestASwipeMovesBeforeItLifts is the events of a swipe: `input swipe` can send none of the moves between the press and
 // the release on a busy device, whose app then takes it for a tap where the finger lifted, and a finger that does not
 // rest at the end throws the page on a busy app.

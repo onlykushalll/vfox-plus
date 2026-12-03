@@ -473,7 +473,8 @@ func (s *session) updatePlugin(c config, show func() error) error {
 
 // installMissing installs the versions that a project misses, with its button on the overview, and waits until the
 // overview lists a task that installs one. The button is that of the first project, above those of the findings that
-// install what was interrupted. A tap that is lost, as one on a slow emulator can be, is made again.
+// install what was interrupted. A tap that is lost, as one on a slow emulator can be, is made again, on the overview
+// shown anew: a tap that missed the button can have opened another page, as one on the map under it does.
 func (s *session) installMissing(c config) error {
 	if err := s.openTab(c, "overview"); err != nil {
 		return err
@@ -497,23 +498,45 @@ func (s *session) installMissing(c config) error {
 			return fmt.Errorf("no %s after %d taps on the %s: the screen has %s", installTask.what, attempt, installButton.what,
 				labelsOf(shot.elements))
 		}
+		s.keepDump(c.shots, fmt.Sprintf("%s-missing-%d", installTask.name, attempt), shot)
 		fmt.Fprintf(s.log, "no %s after the tap on the %s (attempt %d of %d): tapping it again\n", installTask.what,
 			installButton.what, attempt, openAttempts)
+		if err := s.showOverview(c); err != nil {
+			return err
+		}
 	}
 	// The messages that the tasks ended are not in the pictures that follow.
 	s.sleep(messageStays)
 	return nil
 }
 
+// showOverview goes back from the pages above the tabs, where there are any, and shows the overview.
+func (s *session) showOverview(c config) error {
+	if shot, err := s.dump(); err == nil {
+		if _, ok := lowestClickable(shot.elements, tabs[0].label); !ok {
+			if err := s.goBack(c); err != nil {
+				return err
+			}
+		}
+	}
+	return s.openTab(c, "overview")
+}
+
 // awaitLabel waits until the screen has an element whose label matches pattern, for timeout at most, and returns the
 // last screen that it saw and whether it has the element.
 func (s *session) awaitLabel(pattern *regexp.Regexp, timeout time.Duration) (screen, bool) {
+	return s.awaitScreen(timeout, func(shot screen) bool { return hasLabel(shot.elements, pattern) })
+}
+
+// awaitScreen waits until the screen is one that wanted accepts, for timeout at most, and returns the last screen that
+// it saw and whether it is one.
+func (s *session) awaitScreen(timeout time.Duration, wanted func(screen) bool) (screen, bool) {
 	deadline := s.now().Add(timeout)
 	var last screen
 	for {
 		if shot, err := s.dump(); err == nil {
 			last = shot
-			if hasLabel(shot.elements, pattern) {
+			if wanted(shot) {
 				return shot, true
 			}
 		}
@@ -540,14 +563,16 @@ func (s *session) showTasks(c config) error {
 }
 
 // scrollTo swipes the page until the middle of the highest element of the screen that has the label of target is within
-// the rows into, and returns the element. A swipe that goes too far is made back, one that takes the element out of the
-// screen too: the app gives what is off the screen no size, so the way back is the other way of that swipe. A swipe back
-// can go too far as well, to the end of the page, where the element is not on the screen either: after endSwipes swipes
-// that left the screen as it was, the element is looked for the other way. A screen with the strip that says that the
-// computer did not answer is waited on (see tapOnPage), and so is one that the dialog of a process that does not answer
-// covers, for coveredTimeout at most, as a swipe would go to the dialog. The screen that does not bring the element
-// there in scrollSwipes swipes is kept as name-not-found, and the error says of each swipe where the element was before
-// it, which tells a page that did not move from one that swung past the rows.
+// the rows into, and returns the element once two reads in a row find it in the same place: a page that a swipe took
+// past its end springs back, and a page that moves still moves what a tap would be aimed at. A swipe that goes too far
+// is made back, one that takes the element out of the screen too: the app gives what is off the screen no size, so the
+// way back is the other way of that swipe. A swipe back can go too far as well, to the end of the page, where the
+// element is not on the screen either: after endSwipes swipes that left the screen as it was, the element is looked for
+// the other way. A screen with the strip that says that the computer did not answer is waited on (see tapOnPage), and
+// so is one that the dialog of a process that does not answer covers, for coveredTimeout at most, as a swipe would go
+// to the dialog. The screen that does not bring the element there in scrollSwipes swipes is kept as name-not-found,
+// and the error says of each swipe where the element was before it, which tells a page that did not move from one that
+// swung past the rows.
 func (s *session) scrollTo(c config, target control, into rows) (element, error) {
 	var last screen
 	var unread error
@@ -563,6 +588,10 @@ func (s *session) scrollTo(c config, target control, into rows) (element, error)
 	// that turn the search.
 	var seen []element
 	still, missed, way := 0, 0, unseenWay
+	// there is the element as the read before found it in the rows, where it did, and moving whether the reads ran out
+	// of time on an element that did not stay in one place.
+	var there *element
+	moving := false
 	for swipes := 0; ; {
 		shot, err := s.dump()
 		unread = err
@@ -591,8 +620,18 @@ func (s *session) scrollTo(c config, target control, into rows) (element, error)
 		found, ok := highest(shot.elements, target.label)
 		_, y := found.center()
 		if ok && y >= into.top && y <= into.bottom {
-			return found, nil
+			if there != nil && *there == found {
+				return found, nil
+			}
+			if there != nil && !s.now().Before(deadline) {
+				moving = true
+				break
+			}
+			there = &found
+			s.sleep(pollInterval)
+			continue
 		}
+		there = nil
 		if swipes == scrollSwipes {
 			break
 		}
@@ -634,6 +673,10 @@ func (s *session) scrollTo(c config, target control, into rows) (element, error)
 		deadline = s.now().Add(tabTimeout)
 	}
 	s.keepDump(c.shots, target.name+"-not-found", last)
+	if moving {
+		return element{}, fmt.Errorf("the %s does not stay in one place in the rows %d to %d of the screen within %s: the screen has %s",
+			target.what, into.top, into.bottom, tabTimeout, labelsOf(last.elements))
+	}
 	err := fmt.Errorf("no %s in the rows %d to %d of the screen after %d swipes at most (%s): the screen has %s",
 		target.what, into.top, into.bottom, scrollSwipes, strings.Join(trail, ", "), labelsOf(last.elements))
 	if unread != nil {
