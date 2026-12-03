@@ -2510,6 +2510,38 @@ func TestScrollToTurnsAtTheEndOfThePage(t *testing.T) {
 	}
 }
 
+// TestScrollToTurnsWhereTheDumpsOfAnEndDiffer is an app too busy to answer in time, at the end of a page whose element
+// is above: its dumps leave out different elements, so no two of them are alike, and the swipes turn all the same.
+func TestScrollToTurnsWhereTheDumpsOfAnEndDiffer(t *testing.T) {
+	d := &fakeDevice{machine: scrollMachine()}
+	s := d.session()
+	adb, position, dumps := s.adb, 0, 0
+	s.adb = func(args ...string) ([]byte, error) {
+		command := strings.Join(args, " ")
+		switch {
+		case isSwipe(command):
+			_, distance, err := parseSwipe(command)
+			if err != nil {
+				return nil, err
+			}
+			position = min(position+distance, 0) // The page is at its end, which it cannot go past.
+		case strings.HasPrefix(command, "shell cat "+screenFile):
+			dumps++
+			if position <= -1600 {
+				return []byte(pageScreen("Toolchain", `  <node index="9" text="nodejs" class="android.view.View" clickable="true" bounds="[40,1000][1040,1200]" />`)), nil
+			}
+			return []byte(pageScreen("Toolchain", fmt.Sprintf(`  <node index="9" text="task %d" class="android.view.View" bounds="[40,1000][1040,1200]" />`, dumps))), nil
+		}
+		return adb(args...)
+	}
+	if _, err := s.scrollTo(config{shots: t.TempDir()}, sdkRow, sdkRows); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := swipesOf(t, d.commands), []string{"1800 +800", "1800 +800", "1800 +800", "1800 +800", "900 -800", "900 -800"}; !slices.Equal(got, want) {
+		t.Errorf("the swipes were %v, want %v", got, want)
+	}
+}
+
 // TestScrollToGivesUpAfterItsSwipes is an element that stays out of its rows, and one that the screen never holds: the
 // screen is swiped scrollSwipes times, by unseenSwipe rows for what is not there, turning after two swipes that leave
 // the screen as it is, and the screen is kept.

@@ -160,6 +160,10 @@ const (
 	// endSwipes is how many swipes in a row that leave the screen as it was say that the page is at its end that way:
 	// one alone can be a dump of a slow emulator that shows the screen of before the swipe.
 	endSwipes = 2
+	// unseenWay is how many swipes in a row one way that do not show the element turn the search the other way too,
+	// and twice as many after each such turn: the dumps of an app too busy to answer in time leave elements out, so
+	// that two of the end of a page need not be alike.
+	unseenWay = 4
 )
 
 // theme sets the theme of the system, which the app follows: dark or light. It returns when the screen has followed.
@@ -554,9 +558,11 @@ func (s *session) scrollTo(c config, target control, into rows) (element, error)
 	// screen, until a swipe takes the element out of it. held says that the screen held it before the last swipe, which
 	// went the way swiped.
 	toward, held, swiped := 1, false, 1
-	// seen is the screen that the last swipe was made on, and still the swipes in a row that left it as it was.
+	// seen is the screen that the last swipe was made on, and still the swipes in a row that left it as it was. missed is
+	// the swipes in a row, the way toward, that were made for an element that the screen did not hold, and way the many
+	// that turn the search.
 	var seen []element
-	still := 0
+	still, missed, way := 0, 0, unseenWay
 	for swipes := 0; ; {
 		shot, err := s.dump()
 		unread = err
@@ -598,13 +604,18 @@ func (s *session) scrollTo(c config, target control, into rows) (element, error)
 		seen = shot.elements
 		switch {
 		case held && !ok:
-			toward = -swiped
+			toward, missed = -swiped, 0
 		case !ok && still >= endSwipes:
-			toward, still = -toward, 0
+			toward, still, missed = -toward, 0, 0
+		case !ok && missed >= way:
+			toward, still, missed, way = -toward, 0, 0, 2*way
 		}
 		distance := toward * unseenSwipe
 		if ok {
 			distance = max(min(y-(into.top+into.bottom)/2, longestSwipe), -longestSwipe)
+			missed = 0
+		} else {
+			missed++
 		}
 		if ok {
 			trail = append(trail, fmt.Sprintf("%+d at %d", distance, y))
