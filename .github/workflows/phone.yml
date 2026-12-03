@@ -33,7 +33,7 @@
 # one takes pictures of the app (the phone-pictures artifact: raw/ as they came, framed/ without the
 # status bar of the emulator; docs/en/dev/contributing.md#screenshots): on a pull request and a push,
 # on the same emulator, against the same kind of machine, and once more on a new emulator where that one
-# ended, or its System UI stopped answering, while it took them. A run started by hand takes those of
+# ended, its System UI stopped answering or it lost its network, while it took them. A run started by hand takes those of
 # the user guide instead, against a machine that has every official plugin installed in several versions,
 # with projects that use them, so that the tabs show what a person has, on an emulator of its own (see
 # the step): the software GPUs of CI do not draw its map reliably. The signing job rehearses what

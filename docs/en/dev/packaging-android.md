@@ -218,7 +218,8 @@ tooling and to the pinned versions:
   in a run started by hand, against a machine with every official plugin on an emulator of its own, those of the
   [guide to the phone app](../user/android.md). Where a run fails on an emulator that broke under it, one that no
   longer answers, as where its process ended, whose Android restarted, with every app, as its `system_server` ended,
-  or whose System UI did not answer ([`shared/scripts/phone-broken.sh`](../../../shared/scripts/phone-broken.sh)),
+  whose System UI did not answer, or that was left with no network to reach the computer by
+  ([`shared/scripts/phone-broken.sh`](../../../shared/scripts/phone-broken.sh)),
   the job runs it once more on a new one: the first run of the job, with its memory
   ([`shared/scripts/phone-memory.sh`](../../../shared/scripts/phone-memory.sh)), or the pictures of a pull request or
   a push ([`shared/scripts/phone-pictures.sh`](../../../shared/scripts/phone-pictures.sh)). What the failed run left

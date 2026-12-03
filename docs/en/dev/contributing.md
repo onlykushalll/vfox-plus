@@ -549,8 +549,9 @@ by [`shared/scripts/phone-pictures.sh`](../../../shared/scripts/phone-pictures.s
 memory run. Where an emulator breaks under either of the two runs
 ([`shared/scripts/phone-broken.sh`](../../../shared/scripts/phone-broken.sh)), it runs once more on a new one: while
 the overview with its map was scrolled, the process of the emulator has ended, and System UI has stopped answering
-for minutes; and on one that was starved of the processor after its boot, Android has restarted, with every app, as
-its `system_server` ended. The emulator of the guide's pictures runs
+for minutes; on one that was starved of the processor after its boot, Android has restarted, with every app, as
+its `system_server` ended; and one whose mobile network never came up, while its WiFi came and went, was left without
+a network to reach the computer by. The emulator of the guide's pictures runs
 AOSP's system image (`default`), which has none of Google's apps to compete with
 that slower drawing after the first boot, with navigation by gestures. The drawing is still slow enough that
 such a run can fail where the system says that processes do not answer: start it again. The guide's pictures are
