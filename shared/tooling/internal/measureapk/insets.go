@@ -122,12 +122,15 @@ func (s *session) dialogKeepsClearOfTheBars(c config) error {
 		return err
 	}
 	s.sleep(tabSettle)
-	// The page of the versions, then that of Java.
-	for range 2 {
-		if _, err := s.adb("shell", "input", "keyevent", keyBack); err != nil {
-			return err
-		}
-		s.sleep(tabSettle)
+	// The page of the versions, then that of Java, stand above the tabs: the key back leaves the first, and goBack the
+	// second, pressing again while the tabs do not show. A slow emulator once gave a press to the soft keyboard that was
+	// still going away, which left the page of Java where the overview was looked for.
+	if _, err := s.adb("shell", "input", "keyevent", keyBack); err != nil {
+		return err
+	}
+	s.sleep(tabSettle)
+	if err := s.goBack(c); err != nil {
+		return err
 	}
 	_, err = s.tapWhen(tabs[0].label, tabTimeout, "overview tab")
 	s.sleep(tabSettle)

@@ -54,22 +54,25 @@ func chooserScreen(top, bottom int) string {
 		`</hierarchy>`
 }
 
+// closeTap is where a tap on Close goes in the chooser that ends at the row bottom.
+func closeTap(bottom int) string {
+	return "875 " + strconv.Itoa(bottom-127)
+}
+
 // insetsMachine is the app, whose chooser of the distributions spans the rows top to bottom.
 func insetsMachine(top, bottom int) *screenMachine {
 	m := guideMachine()
 	m.screens["overview"] = pageScreen("Overview", "")
 	m.screens["toolchain"] = pageScreen("Toolchain", insetsNode("java", "", true, 40, 900, 1040, 1100))
-	m.screens["java"] = pageScreen("java", insetsNode("Add version", "", true, 100, 400, 600, 520))
-	m.screens["versions"] = pageScreen("java", insetsNode("OpenJDK", "", true, 100, 600, 400, 700))
+	m.screens["java"] = coverScreen("java", insetsNode("Add version", "", true, 100, 400, 600, 520))
+	m.screens["versions"] = coverScreen("java", insetsNode("OpenJDK", "", true, 100, 600, 400, 700))
 	m.screens["chooser"] = chooserScreen(top, bottom)
 	m.next["overview"] = map[string]string{"675 2300": "toolchain"}
-	m.next["toolchain"] = map[string]string{"540 1000": "java"}
+	m.next["toolchain"] = map[string]string{"540 1000": "java", "135 2300": "overview"}
 	m.next["java"] = map[string]string{"350 460": "versions"}
 	m.next["versions"] = map[string]string{"250 650": "chooser"}
-	m.next["chooser"] = map[string]string{"875 " + strconv.Itoa(bottom-127): "versions"}
-	m.next["java"]["135 2300"] = "overview"
-	m.back = map[string]string{"versions": "java", "java": "toolchain"}
-	m.next["toolchain"]["135 2300"] = "overview"
+	m.next["chooser"] = map[string]string{closeTap(bottom): "versions"}
+	m.back = map[string]string{"chooser": "versions", "versions": "java", "java": "toolchain"}
 	m.now = "overview"
 	return m
 }
@@ -96,5 +99,35 @@ func TestATallDialogStandsBetweenTheBarsOfTheSystem(t *testing.T) {
 		case c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)):
 			t.Errorf("%d to %d: %v", c.top, c.bottom, err)
 		}
+	}
+}
+
+// On a slow emulator a key back after the chooser once went to the keyboard that was going away, and a tap may be lost
+// too: the way back still ends on the overview.
+func TestTheWayBackFromTheChooserEndsOnTheOverview(t *testing.T) {
+	for _, c := range []struct {
+		name                      string
+		takenBacks, lostOnClosing int
+		presses                   int
+	}{
+		{"nothing is lost", 0, 0, 2},
+		{"a key back is taken", 1, 0, 3},
+		{"two keys back are taken", 2, 0, 4},
+		{"the tap on Close is lost", 0, 1, 3},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			m := insetsMachine(181, 2211)
+			m.takenBacks, m.lost = c.takenBacks, map[string]int{closeTap(2211): c.lostOnClosing}
+			d := &fakeDevice{machine: m, window: windowReport}
+			s := d.session()
+			var output strings.Builder
+			s.log = &output
+			if err := s.dialogKeepsClearOfTheBars(config{shots: t.TempDir()}); err != nil || m.now != "overview" {
+				t.Fatalf("%v, on %q\n%s", err, m.now, output.String())
+			}
+			if len(m.backs) != c.presses {
+				t.Errorf("the key back was pressed %d times, want %d: on %v", len(m.backs), c.presses, m.backs)
+			}
+		})
 	}
 }
