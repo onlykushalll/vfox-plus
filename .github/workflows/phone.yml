@@ -25,7 +25,10 @@
 # back with the dialog of the pairing open, which must close the dialog and leave the app in front
 # (--check-back-key: nothing but an emulator sees an app leave), and reads what the field of the
 # pairing link asks of the keyboard, which must be the keyboard of addresses with no capitalization and
-# no corrections (--check-input-type: nothing but an emulator sees what a keyboard is told). The second
+# no corrections (--check-input-type: nothing but an emulator sees what a keyboard is told). After the
+# tabs it opens the chooser of the distributions of Java, a dialog as high as the window allows, which
+# must stand between the status bar and the navigation bar (--check-dialog-insets: nothing but a
+# device says how far they reach). The second
 # one takes pictures of the app (the phone-pictures artifact: raw/ as they came, framed/ without the
 # status bar of the emulator; docs/en/dev/contributing.md#screenshots): on a pull request and a push,
 # on the same emulator, against the same kind of machine. A run started by hand takes those of the user
@@ -215,7 +218,7 @@ jobs:
           # five minutes, and the emulator takes minutes to boot; the link goes to a file of its own:
           # a secret, never printed.
           script: |
-            ${{ runner.temp }}/vfxtool phone-link --loopback-link-file ${{ runner.temp }}/phone-e2e/profiles/loopback-link.txt --host 10.0.2.2 --output ${{ runner.temp }}/phone-e2e/profiles/pairing-link.txt --wait 180 && ${{ runner.temp }}/vfxtool measure-apk --apk ${{ env.APK }} --output ${{ runner.temp }}/memory-android --cold-runs 5 --screenshot ${{ runner.temp }}/screenshot-android.png --pair-link-file ${{ runner.temp }}/phone-e2e/profiles/pairing-link.txt --shots ${{ runner.temp }}/phone-e2e/shots --check-back-key --check-input-type
+            ${{ runner.temp }}/vfxtool phone-link --loopback-link-file ${{ runner.temp }}/phone-e2e/profiles/loopback-link.txt --host 10.0.2.2 --output ${{ runner.temp }}/phone-e2e/profiles/pairing-link.txt --wait 180 && ${{ runner.temp }}/vfxtool measure-apk --apk ${{ env.APK }} --output ${{ runner.temp }}/memory-android --cold-runs 5 --screenshot ${{ runner.temp }}/screenshot-android.png --pair-link-file ${{ runner.temp }}/phone-e2e/profiles/pairing-link.txt --shots ${{ runner.temp }}/phone-e2e/shots --check-back-key --check-input-type --check-dialog-insets
             if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then adb uninstall dev.vfox.vfoxplus && shared/scripts/phone-desktop.sh profiles pictures && ${{ runner.temp }}/vfxtool phone-link --loopback-link-file ${{ runner.temp }}/phone-e2e/pictures/loopback-link.txt --host 10.0.2.2 --output ${{ runner.temp }}/phone-e2e/pictures/pairing-link.txt --wait 180 && ${{ runner.temp }}/vfxtool measure-apk --apk ${{ env.APK }} --output ${{ runner.temp }}/phone-e2e/pictures/memory --pair-link-file ${{ runner.temp }}/phone-e2e/pictures/pairing-link.txt --shots ${{ runner.temp }}/phone-e2e/pictures/shots --pictures ${{ runner.temp }}/phone-pictures/raw; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         # The memory is reported also when the pictures after it failed.

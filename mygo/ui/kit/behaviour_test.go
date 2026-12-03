@@ -454,6 +454,25 @@ func TestAPressOfBackOnAPhoneClosesADialogOnce(t *testing.T) {
 	}
 }
 
+// The back button of a mouse, which the desktop sends alone, closes a dialog.
+func TestTheBackButtonOfAMouseClosesADialog(t *testing.T) {
+	h := newTested(t, 700, 500, func(c Ctx) {
+		Column(c).Fill().Padding(16).Children(func() {
+			Button(c, ButtonSpec{ID: "open", Label: "Open", OnClick: func() {
+				c.Env.ShowDialog("d", func(Ctx, func()) DialogSpec { return DialogSpec{Title: "Hello"} })
+			}})
+		})
+		c.Env.LayoutDialogs(c)
+	})
+	h.click("Open")
+	h.mustText("Hello")
+	h.tester.Key(0, ui.KeyBack)
+	h.tester.Advance(time.Second)
+	if h.tester.HasText("Hello") || h.env.HasDialog() {
+		t.Errorf("the back button leaves the dialog: %q", h.tester.Texts())
+	}
+}
+
 // OnClose runs once, when the dialog begins to close, however it does.
 func TestADialogSaysOnceThatItCloses(t *testing.T) {
 	closes := 0

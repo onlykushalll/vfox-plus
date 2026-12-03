@@ -388,6 +388,8 @@ type fakeDevice struct {
 	// again once they are used up); without any, the device answers meminfoReport every time.
 	meminfos     []string
 	meminfoIndex int
+	// window is the report of `dumpsys window`.
+	window string
 	// machine, when it is set, shows the screens that the taps lead to, as the app does, in place of
 	// the list of screens in the order that they are dumped.
 	machine *screenMachine
@@ -570,6 +572,8 @@ func (d *fakeDevice) adb(args ...string) ([]byte, error) {
 		}
 		return []byte("      inputType=0x0 imeOptions=0x0 fieldId=0x0 fieldName=null actionId=0 actionLabel=null\n" + report +
 			"      curEditorInfo:\n        inputType=0x" + inputType + " imeOptions=0x2000006 privateImeOptions=null\n"), nil
+	case command == "shell dumpsys window":
+		return []byte(d.window), nil
 	case strings.HasPrefix(command, "shell dumpsys meminfo"):
 		if len(d.meminfos) == 0 {
 			return []byte(meminfoReport), nil

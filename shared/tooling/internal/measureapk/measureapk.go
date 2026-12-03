@@ -37,7 +37,8 @@
 // With --check-back-key it presses the key back with the dialog of the pairing open, before the pairing, and fails when
 // the dialog stays open or the app is taken out of the front (see backKeepsTheApp). With --check-input-type it reads what the
 // field of the pairing link asks of the keyboard, and fails unless it is the keyboard of addresses, with no capitalization and
-// no corrections (see linkFieldAsksTheKeyboard).
+// no corrections (see linkFieldAsksTheKeyboard). With --check-dialog-insets it opens a dialog as high as the window allows after
+// the tabs, and fails when it goes under the status bar or the navigation bar (see insets.go).
 //
 // The screens are read from the accessibility tree (uiautomator dump): the native UI of the app
 // exposes its elements with their labels and bounds (mygo's SurfaceWindow, the accessibility
@@ -82,7 +83,7 @@ const (
 )
 
 // usage is the command line of measure-apk, as its errors print it.
-const usage = "Usage: measure-apk --apk FILE --output DIR [--screenshot FILE] [--settle SECONDS] [--cold-runs N] [--aapt2 FILE] [--pair-link-file FILE --shots DIR [--pictures DIR] [--check-back-key] [--check-input-type]]"
+const usage = "Usage: measure-apk --apk FILE --output DIR [--screenshot FILE] [--settle SECONDS] [--cold-runs N] [--aapt2 FILE] [--pair-link-file FILE --shots DIR [--pictures DIR] [--check-back-key] [--check-input-type] [--check-dialog-insets]]"
 
 var (
 	totalLine = regexp.MustCompile(`(?m)^\s*TOTAL\s+(\d+)`)
@@ -229,6 +230,9 @@ type config struct {
 	coldRuns int
 	// checkBack has the paired session press the key back with the dialog of the pairing open (see backKeepsTheApp).
 	checkBack bool
+	// checkInsets has the paired session check that a tall dialog stands between the bars of the system (see
+	// dialogKeepsClearOfTheBars).
+	checkInsets bool
 	// checkInputType has it read what the field of the pairing link asks of the keyboard (see linkFieldAsksTheKeyboard).
 	checkInputType bool
 }
@@ -255,6 +259,7 @@ func Run(args []string) error {
 	shots := flags.String("shots", "", "directory receiving the screenshots, the screen dumps and the log of the paired session (required with --pair-link-file)")
 	pictures := flags.String("pictures", "", "directory receiving the pictures of the user guide, taken in the paired session (needs --pair-link-file)")
 	checkBack := flags.Bool("check-back-key", false, "press the key back with the dialog of the pairing open, and fail when the dialog stays or the app leaves (needs --pair-link-file)")
+	checkInsets := flags.Bool("check-dialog-insets", false, "open the chooser of the distributions of Java, and fail when it goes under the status bar or the navigation bar (needs --pair-link-file)")
 	checkInput := flags.Bool("check-input-type", false, "read what the field of the pairing link asks of the keyboard, and fail unless it is the keyboard of addresses, with no capitalization and no corrections (needs --pair-link-file)")
 	aapt2 := flags.String("aapt2", "", "the aapt2 of the build tools (default: the newest in ANDROID_HOME, or the one on the PATH)")
 	if err := flags.Parse(args); err != nil {
@@ -275,9 +280,12 @@ func Run(args []string) error {
 	if *checkInput && *pairLinkFile == "" {
 		return errors.New("--check-input-type needs --pair-link-file: it is part of the paired session")
 	}
+	if *checkInsets && *pairLinkFile == "" {
+		return errors.New("--check-dialog-insets needs --pair-link-file: the chooser is of a paired computer")
+	}
 	c := config{apk: *apk, outputDir: *outputDir, screenshot: *screenshot, pairLinkFile: *pairLinkFile,
 		shots: *shots, pictures: *pictures, aapt2: *aapt2, settle: time.Duration(*settle) * time.Second, coldRuns: *coldRuns,
-		checkBack: *checkBack, checkInputType: *checkInput}
+		checkBack: *checkBack, checkInputType: *checkInput, checkInsets: *checkInsets}
 	s := &session{adb: runAdb, badging: readBadging, sleep: time.Sleep, now: time.Now, log: os.Stderr}
 	return s.measure(c)
 }
@@ -466,6 +474,11 @@ func (s *session) paired(c config, pkg string) (err error) {
 	fmt.Fprintln(s.log, line)
 	if err := writeFile(filepath.Join(c.outputDir, "memory-paired.txt"), line+"\n"); err != nil {
 		return err
+	}
+	if c.checkInsets {
+		if err := s.dialogKeepsClearOfTheBars(c); err != nil {
+			return err
+		}
 	}
 	// The pictures that the tabs do not give come after the measurement, which they would change (pages
 	// that are opened, a theme that is changed), and before the log is read, which they write to.

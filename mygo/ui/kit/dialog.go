@@ -30,8 +30,16 @@ func DialogContentWidth(c Ctx, maxWidth float32) float32 {
 	if maxWidth == 0 {
 		maxWidth = 560
 	}
-	windowWidth, _ := c.Size()
-	return min(maxWidth, windowWidth-2*dialogEdge) - 2*dialogPadding
+	width, _ := dialogRoom(c)
+	return min(maxWidth, width-2*dialogEdge) - 2*dialogPadding
+}
+
+// dialogRoom is the width and the height in dp of the part of the window that nothing of the system covers, such as the bars, the
+// cutout and the keyboard of a phone, which a dialog keeps clear of.
+func dialogRoom(c Ctx) (width, height float32) {
+	width, height = c.Size()
+	top, right, bottom, left := c.SafeArea()
+	return width - left - right, height - top - bottom
 }
 
 // DialogSpec describes a Material 3 dialog: a modal surface with an icon, a title,
@@ -155,18 +163,27 @@ func (d *dialogEntry) layout(c Ctx) bool {
 		if maxWidth == 0 {
 			maxWidth = 560
 		}
-		windowWidth, windowHeight := c.Size()
-		width := min(maxWidth, windowWidth-2*dialogEdge)
+		// The scrim covers the whole window, and the dialog stands in the part of it that nothing of the system covers.
+		top, right, bottom, left := c.SafeArea()
+		backdrop.Padding(top, right, bottom, left)
+		roomWidth, roomHeight := dialogRoom(c)
+		width := min(maxWidth, roomWidth-2*dialogEdge)
 		node := reg.Add(Node{Role: RoleDialog, Name: spec.Title, Enabled: true, Modal: true})
 		panel.MinWidth(min(width, 280)).MaxWidth(width).Padding(dialogPadding).Radius(CornerExtraLarge).
-			Background(cs.SurfaceContainerHigh).MaxHeight(windowHeight - 2*dialogEdge).Gap(0).Label(spec.Title).
+			Background(cs.SurfaceContainerHigh).MaxHeight(roomHeight - 2*dialogEdge).Gap(0).Label(spec.Title).
 			Draw(func(_ *ui.Painter, r ui.Rect) { node.Rect = r })
 		if spec.Tall {
-			panel.Height(windowHeight - 2*dialogEdge)
+			panel.Height(roomHeight - 2*dialogEdge)
 		}
 		Elevation(c, panel, 3)
 		panel.Children(func() {
 			defer reg.EnterScope("dialog")()
+			// The back button of a mouse closes the dialog, as Escape does, which the dialog takes by itself. A press of back on
+			// Android comes as both keys, and closes it once. The shortcut is made inside the dialog: while a dialog is modal, one of
+			// the page behind it registers nothing.
+			if c.Shortcut(0, ui.KeyBack) {
+				closeDialog()
+			}
 			centred := spec.Icon != ""
 			if centred {
 				iconColor := cs.Secondary

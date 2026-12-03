@@ -79,14 +79,18 @@ func (e *Env) LayoutSnackbars(c Ctx) {
 	e.snacks = nil
 	cs := c.Colors()
 	ui.ToastViewportBase(c.Context, func(viewport ui.Element, toasts []ui.Toast) {
-		bottom := 16 + e.Dock
+		// The viewport covers the window, whose edges the bars, the cutout and the keyboard of a phone cover: the navigation bar
+		// and what else the window shows at its bottom stand above them.
+		_, right, covered, left := c.SafeArea()
+		bottom := 16 + e.Dock + covered
 		if e.Compact {
 			bottom += BarHeight(c)
 		}
 		if e.SnackbarRoom > 0 {
+			// Measured from the bottom of the window.
 			bottom = max(bottom, e.SnackbarRoom+8)
 		}
-		viewport.Padding(16, 16, bottom, 16).AlignItems(ui.Center).Gap(8)
+		viewport.Padding(16, 16+right, bottom, 16+left).AlignItems(ui.Center).Gap(8)
 		for _, t := range toasts {
 			snack, _ := t.Data.(Snack)
 			parts := ui.ToastBase(c.Context, t)

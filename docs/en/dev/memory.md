@@ -390,7 +390,10 @@ a back that a dialog takes is reported taken, and this check keeps it so). With
 `--check-input-type` it then focuses the field of the pairing link and reads, from the input method
 service, what the app asked the keyboard for: the keyboard of addresses, with no capitalization and
 suggestions off, which the fields of the web interface have (a plain field of mygo gets the capitalization
-of sentences and the corrections of the keyboard on Android). It needs no debuggable build and no `run-as`: the link reaches the app the way
+of sentences and the corrections of the keyboard on Android). With `--check-dialog-insets` it opens,
+after the paired session is measured, the chooser of the distributions of Java, a dialog as high as
+the window allows, and fails when it goes under the status bar or the navigation bar of the device
+(from `dumpsys window`), which the app draws under. It needs no debuggable build and no `run-as`: the link reaches the app the way
 a link opened on the phone does. The desktop application that CI measures against runs against the fake
 vfox as a machine that has Node.js, Java and Flutter installed (`VFOX_PLUS_FAKE_INVENTORY=profiles`, with
 two projects), so the tabs that the paired line is measured on hold SDKs and plugins, as a person's do. It is

@@ -499,6 +499,8 @@ corners (20 dp), under the page, and above the navigation bar of a narrow window
 - A failure: the filled error icon, and its message in `error`, an excerpt of at most two lines, which the list of
   the tasks has in full.
 - The buttons go under the text where both do not fit, and snack bars sit above the dock (`kit.Env.Dock`).
+  Snack bars and dialogs are drawn over the whole window and keep clear of what the system covers of it,
+  such as the bars, the cutout and the keyboard of a phone; the scrim of a dialog covers the window.
 - The census takes it as fixed at the foot of the page, as the navigation bar is: a page ends above it.
 
 ### Phone app
