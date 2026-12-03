@@ -41,7 +41,7 @@
 
 | 配对界面 | 询问是否信任这台电脑 |
 | --- | --- |
-| ![手机端 App 的配对界面（英文界面）：配对链接输入框，以及 Paste、Photo、Picture 三个按钮](https://iili.io/oBPsvSt.png) | ![询问是否信任这台电脑的对话框：PC 证书的指纹，以及 Cancel 与 Trust and pair 两个按钮](https://iili.io/oBPL9xj.png) |
+| ![手机端 App 的配对界面（英文界面）：配对链接输入框，以及 Paste、Photo、Picture 三个按钮](https://iili.io/onaZb3b.png) | ![询问是否信任这台电脑的对话框：PC 证书的指纹，以及 Cancel 与 Trust and pair 两个按钮](https://iili.io/onatqFa.png) |
 
 链接一次性有效，五分钟后过期。如果 App 提示链接无效、已使用或已过期，请在 PC 上重新生成。
 
@@ -56,7 +56,7 @@
 
 | 总览 | 项目 | 工具链 | 设置 |
 | --- | --- | --- | --- |
-| ![手机端 App 的总览](https://iili.io/oCYaT2p.png) | ![手机端 App 的项目页](https://iili.io/oCYauYN.png) | ![手机端 App 的工具链](https://iili.io/oCYalCG.png) | ![手机端 App 的设置](https://iili.io/oBPsQlS.png) |
+| ![手机端 App 的总览](https://iili.io/onat1N2.png) | ![手机端 App 的项目页](https://iili.io/onato9R.png) | ![手机端 App 的工具链](https://iili.io/onatunt.png) | ![手机端 App 的设置](https://iili.io/onatRPn.png) |
 
 电脑或它的发行版、容器、主机上没有 vfox、vfox 无法运行或低于 1.1.0 时，App 提供**安装 vfox**（Install vfox）或
 **更新 vfox**（Update vfox），由电脑像[桌面应用那样](using.md#找不到-vfox-时)完成（电脑上的 vfox+ 足够新时）。
@@ -102,7 +102,7 @@ SDK 的插件，会把找到的列在**本机发现**（Found on this computer�
 
 | 插件页面 | 添加插件 | 任务 |
 | --- | --- | --- |
-| ![nodejs 页面与已安装版本](https://iili.io/oCYa7TX.png) | ![从来源或文件添加插件的对话框](https://iili.io/oCCkmLG.png) | ![任务列表](https://iili.io/oCYaYjn.png) |
+| ![nodejs 页面与已安装版本](https://iili.io/onatMo7.png) | ![从来源或文件添加插件的对话框](https://iili.io/onatkNV.png) | ![任务列表](https://iili.io/onatgiF.png) |
 
 **设置**从上到下有以下几节：
 
@@ -125,7 +125,7 @@ App 跟随手机的深色主题；文字大小与动效跟随系统设置。
 
 | 深色主题的配对界面 | 深色主题的总览 |
 | --- | --- |
-| ![深色主题下手机端 App 的配对界面](https://iili.io/oBPsjov.png) | ![深色主题下手机端 App 的总览](https://iili.io/oCYaxEv.png) |
+| ![深色主题下手机端 App 的配对界面](https://iili.io/onatdZP.png) | ![深色主题下手机端 App 的总览](https://iili.io/onatYcG.png) |
 
 ## 手机无法连到 PC 时
 

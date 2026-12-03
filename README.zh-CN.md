@@ -73,7 +73,7 @@
 
 | 安卓 App | 它的项目 | 一个插件 |
 | --- | --- | --- |
-| ![安卓 App 的总览](https://iili.io/oCYaT2p.png) | ![安卓 App 里的项目](https://iili.io/oCYauYN.png) | ![安卓 App 里插件的页面](https://iili.io/oCYa7TX.png) |
+| ![安卓 App 的总览](https://iili.io/onat1N2.png) | ![安卓 App 里的项目](https://iili.io/onato9R.png) | ![安卓 App 里插件的页面](https://iili.io/onatMo7.png) |
 
 ## 许可证
 

@@ -75,7 +75,7 @@ what it does, [install](docs/en/user/install.md), [use](docs/en/user/using.md),
 
 | The Android app | Its projects | A plugin |
 | --- | --- | --- |
-| ![The overview of the Android app](https://iili.io/oCYaT2p.png) | ![The projects in the Android app](https://iili.io/oCYauYN.png) | ![The page of a plugin in the Android app](https://iili.io/oCYa7TX.png) |
+| ![The overview of the Android app](https://iili.io/onat1N2.png) | ![The projects in the Android app](https://iili.io/onato9R.png) | ![The page of a plugin in the Android app](https://iili.io/onatMo7.png) |
 
 ## License
 

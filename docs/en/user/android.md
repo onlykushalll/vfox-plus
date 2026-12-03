@@ -54,7 +54,7 @@ The phone must reach the PC, on the same Wi-Fi or on another network route.
 
 | The pairing page | The question that asks to trust the computer |
 | --- | --- |
-| ![The pairing page of the phone app, with the field for the pairing link and the buttons Paste, Photo and Picture](https://iili.io/oBPsvSt.png) | ![The question Trust this computer?, with the fingerprint of the certificate of the PC and the buttons Cancel and Trust and pair](https://iili.io/oBPL9xj.png) |
+| ![The pairing page of the phone app, with the field for the pairing link and the buttons Paste, Photo and Picture](https://iili.io/onaZb3b.png) | ![The question Trust this computer?, with the fingerprint of the certificate of the PC and the buttons Cancel and Trust and pair](https://iili.io/onatqFa.png) |
 
 The link works once and expires after five minutes. If the app says that the link is
 invalid, already used or expired, make a new one on the PC.
@@ -73,7 +73,7 @@ application shows, with the differences that
 
 | Overview | Projects | Toolchain | Settings |
 | --- | --- | --- | --- |
-| ![The overview of the phone app](https://iili.io/oCYaT2p.png) | ![The projects in the phone app](https://iili.io/oCYauYN.png) | ![The toolchain in the phone app](https://iili.io/oCYalCG.png) | ![The settings of the phone app](https://iili.io/oBPsQlS.png) |
+| ![The overview of the phone app](https://iili.io/onat1N2.png) | ![The projects in the phone app](https://iili.io/onato9R.png) | ![The toolchain in the phone app](https://iili.io/onatunt.png) | ![The settings of the phone app](https://iili.io/onatRPn.png) |
 
 Where the computer, or a distribution, a container or a host of it, has no vfox, one that does not work or one
 older than 1.1.0, the app offers **Install vfox** (安装 vfox) or **Update vfox** (更新 vfox), which the computer
@@ -140,7 +140,7 @@ tasks, nor a failure that the bar says. The message of a failure stays until you
 
 | The page of a plugin | Adding a plugin | The tasks |
 | --- | --- | --- |
-| ![The page of nodejs, with its installed versions](https://iili.io/oCYa7TX.png) | ![The dialog that adds a plugin from a source or a file](https://iili.io/oCCkmLG.png) | ![The list of the tasks](https://iili.io/oCYaYjn.png) |
+| ![The page of nodejs, with its installed versions](https://iili.io/onatMo7.png) | ![The dialog that adds a plugin from a source or a file](https://iili.io/onatkNV.png) | ![The list of the tasks](https://iili.io/onatgiF.png) |
 
 **Settings** has these sections, from the top:
 
@@ -167,7 +167,7 @@ system's settings.
 
 | The pairing page in the dark theme | The overview in the dark theme |
 | --- | --- |
-| ![The pairing page of the phone app in the dark theme](https://iili.io/oBPsjov.png) | ![The overview of the phone app in the dark theme](https://iili.io/oCYaxEv.png) |
+| ![The pairing page of the phone app in the dark theme](https://iili.io/onatdZP.png) | ![The overview of the phone app in the dark theme](https://iili.io/onatYcG.png) |
 
 ## When the phone cannot reach the PC
 
