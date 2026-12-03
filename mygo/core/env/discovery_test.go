@@ -27,6 +27,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -64,10 +65,15 @@ func newMachine(t *testing.T) *machine {
 	if err := os.MkdirAll(bin, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	for name, script := range map[string]string{
+	stands := map[string]string{
 		"vfox":    "#!/bin/sh\necho 'vfox version 1.1.0'\n",
 		"wslpath": "#!/bin/sh\necho \"/mnt/c/translated\"\n",
-	} {
+	}
+	if runtime.GOOS != "linux" {
+		// The distributions and containers that this machine stands for run Linux.
+		stands["uname"] = "#!/bin/sh\ncase $1 in -s) echo Linux ;; *) exec /usr/bin/uname \"$@\" ;; esac\n"
+	}
+	for name, script := range stands {
 		if err := os.WriteFile(filepath.Join(bin, name), []byte(script), 0o700); err != nil { //nolint:gosec // Stand-ins.
 			t.Fatal(err)
 		}

@@ -29,6 +29,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -159,7 +160,7 @@ func TestAnSSHHostIsReachedOnlyOnceTheUserConnects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if connection.Platform.OS != "linux" || connection.Executable != filepath.Join(m.home, ".local", "bin", "vfox") ||
+	if connection.Platform.OS != runtime.GOOS || connection.Executable != filepath.Join(m.home, ".local", "bin", "vfox") ||
 		connection.Directory != m.home || connection.TargetPath != nil || connection.Foreign != nil {
 		t.Errorf("connection %+v", connection)
 	}

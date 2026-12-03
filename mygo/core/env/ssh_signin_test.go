@@ -144,7 +144,9 @@ type configuredSSH struct{ config string }
 
 func (r configuredSSH) arguments(executable string, args []string) []string {
 	if base := strings.ToLower(filepath.Base(executable)); base == "ssh" || base == "ssh.exe" {
-		return append([]string{"-F", r.config}, args...)
+		// With slashes: the ssh of Windows takes the backslashes of the path away
+		// where it hands it to the ssh of a jump host.
+		return append([]string{"-F", filepath.ToSlash(r.config)}, args...)
 	}
 	return args
 }
@@ -371,7 +373,13 @@ func TestThroughAJumpHost(t *testing.T) {
 		h := s.host()
 		result := make(chan error, 1)
 		go func() { result <- h.Start(context.Background()) }()
-		<-asked
+		select {
+		case <-asked:
+		case err := <-result:
+			t.Fatalf("connecting ended before a question: %v", err)
+		case <-time.After(time.Minute):
+			t.Fatal("nothing is asked")
+		}
 		s.prompts.Refuse()
 		select {
 		case err := <-result:

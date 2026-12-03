@@ -26,6 +26,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -354,8 +355,11 @@ func TestProbeAndLocate(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if found.platform.OS != "linux" || found.platform.Arch == "" || found.native["VFOX_PLUS_PROBE"] != "a=b\nsecond line" ||
-				found.native["HOME"] != home || found.home == "" || found.shell == "" {
+			// macOS keeps its users in its directory service, not in /etc/passwd;
+			// SSH sets HOME and SHELL there.
+			unnamed := runtime.GOOS != "darwin" && (found.home == "" || found.shell == "")
+			if found.platform.OS != runtime.GOOS || found.platform.Arch == "" || found.native["VFOX_PLUS_PROBE"] != "a=b\nsecond line" ||
+				found.native["HOME"] != home || unnamed {
 				t.Errorf("found %+v", found)
 			}
 			for _, name := range shellVariables {

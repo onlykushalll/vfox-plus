@@ -25,13 +25,16 @@ import (
 	"maps"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
 
 	core "github.com/version-fox/vfox-plus/mygo/core"
 	"github.com/version-fox/vfox-plus/mygo/core/settings"
+	"github.com/version-fox/vfox-plus/mygo/core/vfoxinstall"
 	"github.com/version-fox/vfox-plus/mygo/state"
 )
 
@@ -89,6 +92,26 @@ func TestInstallingTheLatestVfoxOnThisMachine(t *testing.T) {
 	t.Logf("vfox %s into %s; package managers: %+v", planned.Plan.Version, planned.Plan.Path, planned.Plan.Commands)
 	if !strings.HasPrefix(planned.Plan.Path, home) {
 		t.Fatalf("%s is not in the home of the test", planned.Plan.Path)
+	}
+	// The package managers that a shell finds, which the plan names too, besides
+	// those of the folders that it adds, such as that of Homebrew.
+	named := map[string]bool{}
+	for _, command := range planned.Plan.Commands {
+		named[command.Manager] = true
+	}
+	for _, command := range vfoxinstall.Commands(runtime.GOOS, func(program string) bool {
+		path, err := exec.LookPath(program)
+		t.Logf("%s on the PATH: %q %v", program, path, err)
+		return err == nil
+	}) {
+		if !named[command.Manager] {
+			t.Errorf("the plan names no %s", command.Manager)
+		}
+	}
+	for _, manager := range strings.Fields(os.Getenv("VFOX_PLUS_TEST_MANAGERS")) {
+		if !named[manager] {
+			t.Errorf("the plan names no %s", manager)
+		}
 	}
 	done, err := m.Installer.Install(planned.Plan.Version)
 	if err != nil {

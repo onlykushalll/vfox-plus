@@ -35,7 +35,12 @@ import (
 )
 
 func TestFindInstallsFindsWhatTheApplicationFindsOnItsOwnMachine(t *testing.T) {
-	root := t.TempDir()
+	// The folders of tests of macOS lie behind the link /var, and the script
+	// names where a link leads as it is on disk.
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	files := map[string]string{
 		"/home/me/.nvm/versions/node/v22.1.0/bin/node": "x",
 		"/home/me/.nvm/versions/node/v20.0.0/bin/node": "x",

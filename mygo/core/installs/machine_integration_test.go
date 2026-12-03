@@ -69,11 +69,20 @@ func TestTheSDKsOfThisMachine(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Logf("%d SDKs of other tools:\n%s", len(found), listed)
+	// The profiles say of a few places that no version shows there, such as that
+	// of the installer of Node.js on Windows.
+	versionless := map[string]bool{}
+	for _, query := range queries {
+		if query.Rule.Version.From == profile.VersionNone {
+			versionless[query.Plugin+" "+query.Rule.Source] = true
+		}
+	}
 	for _, install := range found {
 		if _, err := os.Stat(install.Path); err != nil { //nolint:gosec // A folder that was found.
 			t.Errorf("%s %s: %v", install.Plugin, install.Version, err)
 		}
-		if install.Version == "" || len(install.Sources) == 0 {
+		without := slices.ContainsFunc(install.Sources, func(source string) bool { return versionless[install.Plugin+" "+source] })
+		if len(install.Sources) == 0 || install.Version == "" && !without {
 			t.Errorf("incomplete: %+v", install)
 		}
 	}
