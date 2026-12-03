@@ -616,8 +616,9 @@ To take them on an emulator of your own ([An emulator of your own](environment.m
 API 36, 1080 by 2400 at 420 dpi), do what the second run does. Put `vfxtool` and the end-to-end build in a
 directory, as `vfxtool` and `vfox-plus-e2e`, and from the root of the repository run
 `RUNNER_TEMP=DIRECTORY shared/scripts/phone-desktop.sh official` (on Linux, with `xvfb-run` and
-`dbus-run-session`; it stops any end-to-end build that runs, and makes `/tmp/vfox-plus-demo` anew). Write the
-pairing link with `vfxtool phone-link --loopback-link-file DIRECTORY/phone-e2e/official/loopback-link.txt
+`dbus-run-session`; it stops any end-to-end build that runs, and makes `/tmp/vfox-plus-demo` and the home of the
+computer anew). Write the pairing link with
+`vfxtool phone-link --loopback-link-file DIRECTORY/phone-e2e/official/loopback-link.txt
 --host 10.0.2.2 --output LINK`, and run `vfxtool measure-apk` on the APK that CI makes (its artifact
 `vfox-plus-android-amd64`), with the options of [The phone app](memory.md#the-phone-app) and `--pictures DIR`.
 The loopback link of the end-to-end build works once, and for five minutes, so start the application again for

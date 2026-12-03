@@ -57,6 +57,10 @@ for _ in $(seq 100); do
 done
 pkill -KILL -f '[v]fox-plus-e2e' || true
 
+# A computer that was started before under NAME, as for a try of the pictures
+# that is taken again, starts afresh: vfxtool demo-projects makes its settings
+# anew, and the links that it wrote are spent.
+rm -rf "$home" "$dir/loopback-link.txt" "$dir/pairing-link.txt"
 mkdir -p "$home/bin" "$home/run" "$home/.config/vfox-plus"
 chmod 700 "$home/run"
 cp "$RUNNER_TEMP/vfxtool" "$home/bin/vfox"
