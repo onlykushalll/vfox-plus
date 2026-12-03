@@ -52,6 +52,7 @@
 package measureapk
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -429,7 +430,7 @@ func (s *session) coldSamples(c config, pkg, activity string) ([]sample, error) 
 		s.sleep(c.settle)
 		pss, rss, report, err := s.readMeminfo(pkg, fmt.Sprintf("cold start %d", run))
 		if err != nil {
-			return nil, err
+			return nil, s.coldFailure(c, pkg, err)
 		}
 		if err := writeFile(filepath.Join(c.outputDir, fmt.Sprintf("meminfo-cold-%d.txt", run)), string(report)); err != nil {
 			return nil, err
@@ -438,6 +439,40 @@ func (s *session) coldSamples(c config, pkg, activity string) ([]sample, error) 
 		samples = append(samples, sample{pss: pss, rss: rss})
 	}
 	return samples, nil
+}
+
+// coldFailure is cause, the error of a cold start whose memory was not read, as one whose process ended before the
+// reading, with what explains it: the latest exit of a process of the app that the system reports, and the first error
+// that the app logged. The log of the device, the screen and the report of the exits go where a paired session leaves
+// its evidence, and into the output without one.
+func (s *session) coldFailure(c config, pkg string, cause error) error {
+	dir := cmp.Or(c.shots, c.outputDir)
+	var notes strings.Builder
+	if report, err := s.adb("shell", "dumpsys", "activity", "exit-info", pkg); err == nil {
+		_ = writeFile(filepath.Join(dir, "exit-info.txt"), string(report))
+		if exit := latestExit(string(report)); exit != "" {
+			fmt.Fprintf(&notes, "\nthe latest exit of a process of the app: %s", exit)
+		}
+	}
+	if text, err := s.logText(); err == nil {
+		_ = writeFile(filepath.Join(dir, "logcat.txt"), text)
+		if problems := appErrors(text, pkg); len(problems) > 0 {
+			fmt.Fprintf(&notes, "\nthe log of the app has %d error(s), the first: %s", len(problems), problems[0])
+		}
+	}
+	_ = s.screenshotTo(filepath.Join(dir, "failure.png"))
+	return fmt.Errorf("%w%s", cause, notes.String())
+}
+
+// latestExit is the newest entry of the report of `dumpsys activity exit-info`, on one line: why the latest process of
+// the app that ended did, as a crash, a system that ran out of memory or a force stop. It is "" without one.
+func latestExit(report string) string {
+	_, entry, found := strings.Cut(report, "ApplicationExitInfo #0:")
+	if !found {
+		return ""
+	}
+	entry, _, _ = strings.Cut(entry, "ApplicationExitInfo #")
+	return strings.Join(strings.Fields(entry), " ")
 }
 
 // pairingLinks gives the pairing link of each opening of the app with one.

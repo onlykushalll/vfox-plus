@@ -222,7 +222,9 @@ tooling and to the pinned versions:
   slow emulator shows the one of the attempt before, is confirmed there instead, and where no dialog
   comes, as where the emulator takes the tap that closed the message after the link was opened
   again, the tool opens the link once more. A run that fails keeps the screen, the log of the app and what the device says of its
-  network. The cold measurement of the first run is the artifact `memory-android`. The screenshots, the log of
+  network. A cold start whose memory is not read, as where the app ended before the reading, keeps the log of the
+  device, the screen and the report of `dumpsys activity exit-info`, and its error names the latest exit of a
+  process of the app. The cold measurement of the first run is the artifact `memory-android`. The screenshots, the log of
   the app, the evidence of a failure, the measurement of the paired session and the five readings
   of the cold starts, with the whole `dumpsys meminfo` report of each, are the artifact
   `phone-e2e-android`, and the pictures are the artifact `phone-pictures` (the guide takes those of a run

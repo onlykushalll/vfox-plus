@@ -398,8 +398,8 @@ type fakeDevice struct {
 	// again once they are used up); without any, the device answers meminfoReport every time.
 	meminfos     []string
 	meminfoIndex int
-	// window is the report of `dumpsys window`.
-	window string
+	// window is the report of `dumpsys window`, and exits that of `dumpsys activity exit-info`.
+	window, exits string
 	// machine, when it is set, shows the screens that the taps lead to, as the app does, in place of
 	// the list of screens in the order that they are dumped.
 	machine *screenMachine
@@ -584,6 +584,8 @@ func (d *fakeDevice) adb(args ...string) ([]byte, error) {
 			"      curEditorInfo:\n        inputType=0x" + inputType + " imeOptions=0x2000006 privateImeOptions=null\n"), nil
 	case command == "shell dumpsys window":
 		return []byte(d.window), nil
+	case strings.HasPrefix(command, "shell dumpsys activity exit-info "):
+		return []byte(d.exits), nil
 	case strings.HasPrefix(command, "shell dumpsys meminfo"):
 		if len(d.meminfos) == 0 {
 			return []byte(meminfoReport), nil
@@ -824,6 +826,57 @@ func TestAColdStartWhoseReportNeverHasMemoryFailsTheRun(t *testing.T) {
 	// A line of two readings is not what the report was asked for: no line is written.
 	if _, statErr := os.Stat(filepath.Join(dir, "memory.txt")); statErr == nil {
 		t.Error("memory.txt was written for a run that failed")
+	}
+}
+
+// exitsReport is the report of `dumpsys activity exit-info` of an app whose latest process ended in a native crash, after
+// one that the tool stopped.
+const exitsReport = `ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)
+  package: dev.vfox.vfoxplus
+    Historical Process Exit for uid=10201
+        ApplicationExitInfo #0:
+          timestamp=2026-11-20 10:00:02.000 pid=2551 realUid=10201 packageUid=10201 definingUid=10201 user=0
+          process=dev.vfox.vfoxplus reason=5 (CRASH_NATIVE) subreason=0 (UNKNOWN) status=11
+          importance=100 pss=0.00 rss=0.00 description=crash state=empty trace=null
+        ApplicationExitInfo #1:
+          timestamp=2026-11-20 10:00:01.000 pid=2400 realUid=10201 packageUid=10201 definingUid=10201 user=0
+          process=dev.vfox.vfoxplus reason=10 (USER REQUESTED) subreason=21 (FORCE STOP) status=0
+`
+
+// TestAColdStartWithoutAProcessSaysWhyItEnded is the app that ended before its memory was read, which the runs of CI met
+// without a trace of why: the error names the latest exit that the system reports and the first error of the app, and the
+// log, the screen and the exits are kept, beside the screens of the paired session where there are any.
+func TestAColdStartWithoutAProcessSaysWhyItEnded(t *testing.T) {
+	for _, shots := range []string{"", "shots"} {
+		dir := t.TempDir()
+		d := &fakeDevice{
+			meminfos: []string{"No process found for: dev.vfox.vfoxplus\n"},
+			exits:    exitsReport,
+			logs:     []string{"11-20 10:00:02.000  2551  2551 F libc    : Fatal signal 11 (SIGSEGV), code 1 in tid 2551 (v.vfox.vfoxplus), pid 2551 (v.vfox.vfoxplus)\n"},
+		}
+		c := config{apk: "phone.apk", outputDir: dir, aapt2: "aapt2", settle: time.Second}
+		evidence := dir
+		if shots != "" {
+			evidence = filepath.Join(dir, shots)
+			c.shots = evidence
+		}
+		err := d.session().measure(c)
+		if err == nil {
+			t.Fatal("a cold start without a process did not fail")
+		}
+		for _, want := range []string{"cold start 1", "No process found", "reason=5 (CRASH_NATIVE)", "Fatal signal 11"} {
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("shots %q: err = %v, want it to hold %q", shots, err, want)
+			}
+		}
+		if strings.Contains(err.Error(), "FORCE STOP") {
+			t.Errorf("shots %q: err = %v, which holds an exit before the latest one", shots, err)
+		}
+		for _, name := range []string{"logcat.txt", "failure.png", "exit-info.txt"} {
+			if _, err := os.Stat(filepath.Join(evidence, name)); err != nil {
+				t.Errorf("shots %q: the failed cold start left no %s: %v", shots, name, err)
+			}
+		}
 	}
 }
 
