@@ -133,6 +133,9 @@ type atlasState struct {
 	// byKeys is whether an arrow moved it since the pointer last pressed the map,
 	// which shows it even where the pointer gave the map the focus.
 	byKeys bool
+	// lifted is where a pointer that pressed the map let it go, until a build
+	// takes the click of it; nil otherwise.
+	lifted *ui.Point
 	// born is when the map was first drawn, flow how far its water has flowed, in
 	// seconds, and flowed when it last moved on.
 	born   time.Time
@@ -228,24 +231,37 @@ func Atlas(k kit.Ctx, s AtlasSpec) ui.Element {
 		}
 	}
 	// The node under the pointer, of the view as it was drawn last.
+	box := el.LayoutBounds()
+	under := func(x, y float32) string { return a.nodeAt(x, y, ui.Rect{W: box.W, H: box.H}) }
 	x, y, over := el.PointerPosition()
 	hovered := ""
 	if over {
-		box := el.LayoutBounds()
-		hovered = a.nodeAt(x, y, ui.Rect{W: box.W, H: box.H})
+		hovered = under(x, y)
 		if hovered != "" && !el.Pressed() {
 			el.Cursor(ui.CursorPointer)
 		}
 	}
+	// A click opens the node where the pointer let go, which the release says as
+	// it comes: the pointer of a finger leaves as it lifts, before the build that
+	// sees the click, and that build finds no pointer over the map.
+	el.ObserveInput(func(ev ui.InputEvent) {
+		if ev.Kind == ui.InputPointerUp && ev.Button == 0 && !ev.Canceled {
+			memory.lifted = &ui.Point{X: ev.X, Y: ev.Y}
+		}
+	})
 	enter, space := el.Shortcut(0, ui.KeyEnter), el.Shortcut(0, ui.KeySpace)
 	switch clicked := memory.turn.clicked(el); {
 	case enter || space:
 		open(memory.selected)
-	case clicked && over:
-		open(hovered)
+	case clicked && memory.lifted != nil:
+		open(under(memory.lifted.X, memory.lifted.Y))
 	case clicked:
 		// Pressed by assistive technology, which points at nothing.
 		open(memory.selected)
+	}
+	if !el.Pressed() {
+		// Its click, if it had one, is taken.
+		memory.lifted = nil
 	}
 
 	a.lit = hovered
