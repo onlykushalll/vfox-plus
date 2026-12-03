@@ -86,18 +86,30 @@ func TestTheStatusOfAProject(t *testing.T) {
 	if !reflect.DeepEqual(project.Tools, wantTools) || project.Missing() != 3 {
 		t.Fatalf("%+v", project.Tools)
 	}
-	if calls := runner.Calls("current"); calls[len(calls)-1].WorkingDirectory != folder {
-		t.Errorf("%+v", calls)
+	// The check of vfox has the installed SDKs read meanwhile, which asks what is
+	// current outside of the project: only what ran in its folder is of the project.
+	inFolder := func() int {
+		count := 0
+		for _, call := range runner.Calls("current") {
+			if call.WorkingDirectory == folder {
+				count++
+			}
+		}
+		return count
 	}
-	asked := len(runner.Calls("current"))
+	asked := inFolder()
+	if asked != 1 {
+		t.Errorf("%+v", runner.Calls("current"))
+	}
 	// Only what installing puts right is installed: vfox adds a missing plugin.
 	tasks, err := projects.InstallMissing(folder)
 	if err != nil || len(tasks) != 2 || tasks[0].Command.CommandLine() != "vfox install --yes golang@1.27.0" ||
 		tasks[1].Command.CommandLine() != "vfox install --yes java@lts" {
 		t.Fatalf("%v %v", tasks, err)
 	}
+	// InstallMissing reads the project itself, and a task that finishes has it read again.
 	waitFor(t, "the project to be asked about again", func() bool {
-		return !tasks[1].Status().IsActive() && len(runner.Calls("current")) > asked+1 && !status.IsLoading()
+		return !tasks[1].Status().IsActive() && inFolder() > asked+1 && !status.IsLoading()
 	})
 	projects.Remove(folder)
 	if len(projects.List()) != 0 || len(store.Load().Projects) != 0 {
