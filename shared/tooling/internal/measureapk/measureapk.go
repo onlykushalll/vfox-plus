@@ -667,6 +667,13 @@ func (s *session) confirmPairing(c config, pkg, uri string) (screen, error) {
 			s.sleep(retryPause)
 			continue
 		}
+		// A slow emulator can take the tap that closed the message only after the link was opened
+		// again, where it closes the dialog of the new attempt: the page then shows no dialog.
+		if errors.Is(err, errNoConfirmation) && attempt < pairAttempts {
+			s.keepDump(c.shots, fmt.Sprintf("confirm-missing-%d", attempt), shot)
+			fmt.Fprintf(s.log, "no dialog of the pairing came (attempt %d of %d): opening the link again\n", attempt, pairAttempts)
+			continue
+		}
 		s.keepDump(c.shots, "confirm-not-found", shot)
 		if err == nil {
 			err = fmt.Errorf("the computer did not answer in %d attempts: the screen has %s", pairAttempts, labelsOf(shot.elements))
@@ -701,6 +708,10 @@ func (s *session) closeUnreachable(beforeTap func()) (shot screen, trusted bool,
 	}
 }
 
+// errNoConfirmation says that neither the button that trusts the computer nor the message that it
+// did not answer came.
+var errNoConfirmation = errors.New("no confirmation button")
+
 // awaitConfirmation waits until the dialog of the pairing shows what it has to show: the button that
 // trusts the computer, which it taps (after beforeTap, which the run uses to take a picture of the
 // dialog), or the message that the computer did not answer, which it reports. The screen it returns
@@ -724,7 +735,7 @@ func (s *session) awaitConfirmation(timeout time.Duration, beforeTap func()) (sh
 			}
 		}
 		if !s.now().Before(deadline) {
-			return last, false, fmt.Errorf("no confirmation button within %s: the screen has %s", timeout, labelsOf(last.elements))
+			return last, false, fmt.Errorf("%w within %s: the screen has %s", errNoConfirmation, timeout, labelsOf(last.elements))
 		}
 		s.sleep(pollInterval)
 	}

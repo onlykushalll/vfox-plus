@@ -1111,6 +1111,44 @@ func TestMeasurePairingConfirmsADialogOfTheTrustThatTookThePlaceOfTheMessage(t *
 	}
 }
 
+// TestMeasurePairingOpensTheLinkAgainWhereNoDialogCame checks a slow emulator, which took the tap that closed the
+// message that the computer did not answer only after the link was opened again, where it closed the dialog of the new
+// attempt: the run opens the link once more.
+func TestMeasurePairingOpensTheLinkAgainWhereNoDialogCame(t *testing.T) {
+	dir := t.TempDir()
+	shots := filepath.Join(dir, "shots")
+	link := filepath.Join(dir, "link.txt")
+	if err := os.WriteFile(link, []byte("https://10.0.2.2:8443/auth/connect/tok123\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// The message, when it is awaited and when it is closed; then the page without a dialog for longer than the run
+	// waits for one; then the dialog of the trust.
+	screens := []string{unreachableScreen, unreachableScreen}
+	for range confirmTimeout/pollInterval + 3 {
+		screens = append(screens, coverScreen("This phone", ""))
+	}
+	d := &fakeDevice{
+		screens: append(screens, confirmScreen, tabsScreen),
+		logs:    []string{"", pairedLogText("10.0.2.2", "AA:BB"), pairedLogText("10.0.2.2", "AA:BB")},
+	}
+	var output strings.Builder
+	s := d.session()
+	s.log = &output
+	c := config{apk: "phone.apk", outputDir: dir, pairLinkFile: link, shots: shots, aapt2: "aapt2"}
+	if err := s.measure(c); err != nil {
+		t.Fatal(err)
+	}
+	if got := deepLinkCommands(d); got != 3 {
+		t.Errorf("the link was opened %d times, want 3", got)
+	}
+	if !strings.Contains(output.String(), "no dialog of the pairing came (attempt 2 of 3)") {
+		t.Errorf("the output does not say that the run tried again:\n%s", output.String())
+	}
+	if _, err := os.Stat(filepath.Join(shots, "confirm-missing-2.xml")); err != nil {
+		t.Error(err)
+	}
+}
+
 // TestMeasurePairingGivesUpWhenTheComputerNeverAnswers checks that the retries end, with the reason and
 // the evidence of every attempt, and not with a run that waits for ever.
 func TestMeasurePairingGivesUpWhenTheComputerNeverAnswers(t *testing.T) {
