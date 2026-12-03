@@ -655,7 +655,15 @@ func (ta *testApp) install(fail bool) {
 	if fail {
 		process.WriteStderr("maven: the download of apache-maven-3.9.16-bin.tar.gz failed: connection reset by peer\n")
 		process.Exit(1)
-		ta.until("the failure", func() bool { return running.Status() == state.TaskFailed })
+		// The snack bar of the failure comes as the queue tells of the end of the task, after its status.
+		ta.until("the failure", func() bool {
+			select {
+			case <-running.Done():
+				return running.Status() == state.TaskFailed
+			default:
+				return false
+			}
+		})
 	} else {
 		process.WriteStderr("\rDownloading...  42% [===>  ]\r")
 		ta.until("the progress", func() bool { _, ok := running.Progress(); return ok })

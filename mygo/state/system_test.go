@@ -292,7 +292,8 @@ func TestTasksPutOutOfDateWhatTheyChange(t *testing.T) {
 			t.Fatal(err)
 		}
 		task := m.Run(command)
-		waitFor(t, "the task to end", func() bool { return !task.Status().IsActive() })
+		// What the task changed is put out of date as the queue tells of its end.
+		<-task.Done()
 		waitFor(t, "the installed SDKs", func() bool { return !m.Installed.IsLoading() })
 	}
 	run(m.Cli.Link("nodejs", "system", "/usr/local", false))
