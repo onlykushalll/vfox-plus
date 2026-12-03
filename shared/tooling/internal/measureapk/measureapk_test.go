@@ -2571,6 +2571,33 @@ func TestScrollToWaitsForTheStripToGo(t *testing.T) {
 	}
 }
 
+// TestScrollToReadsAgainAScreenWithoutLabels is an app too busy to say what it shows, whose dump has the frame of its
+// window alone, as that of the official pictures had after each swipe: it is read again, and not taken for a page
+// without the element, which two of in a row would turn the swipes around on.
+func TestScrollToReadsAgainAScreenWithoutLabels(t *testing.T) {
+	d := &fakeDevice{machine: scrollMachine()}
+	s := d.session()
+	adb, busy := s.adb, 0
+	s.adb = func(args ...string) ([]byte, error) {
+		command := strings.Join(args, " ")
+		if isSwipe(command) {
+			busy = 3
+		}
+		if busy > 0 && strings.HasPrefix(command, "shell cat "+screenFile) {
+			busy--
+			return []byte(`<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0">` +
+				`<node index="0" text="" class="android.widget.FrameLayout" bounds="[0,0][1080,2400]" /></hierarchy>`), nil
+		}
+		return adb(args...)
+	}
+	if _, err := s.scrollTo(config{shots: t.TempDir()}, sdkRow, sdkRows); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(swipesOf(t, d.commands)); got != 2 {
+		t.Errorf("the screen was swiped %d times, want 2, as an app that answers at once is", got)
+	}
+}
+
 // TestScrollToWaitsOnTheDialogsOfASlowEmulator is the dialogs of processes that do not answer, one after another: no
 // swipe goes to them, and the page is scrolled once they have gone. A dialog that stays is an error after
 // coveredTimeout.

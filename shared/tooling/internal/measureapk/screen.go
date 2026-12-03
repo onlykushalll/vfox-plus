@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -61,8 +62,10 @@ type xmlNode struct {
 // app gives what is scrolled out of the screen no size: [0,0][0,0].
 var boundsPattern = regexp.MustCompile(`^\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]$`)
 
-// parseScreen reads a dump of the accessibility tree. A dump without any element is an error: the
-// screen is not drawn yet, or the app is not in the foreground.
+// parseScreen reads a dump of the accessibility tree. A dump without any element, or without any label, is an error: the
+// screen is not drawn yet, the app is not in the foreground, or it is too busy to say what it shows, as an app that
+// draws the map of the plugins with the software renderer of an emulator is for a while, whose dump has the frame of its
+// window alone. Read as a screen, two of them in a row would look like a page that a swipe did not move.
 func parseScreen(data []byte) (screen, error) {
 	var root hierarchy
 	if err := xml.Unmarshal(data, &root); err != nil {
@@ -72,8 +75,8 @@ func parseScreen(data []byte) (screen, error) {
 	if err := flatten(root.Nodes, &elements); err != nil {
 		return screen{}, err
 	}
-	if len(elements) == 0 {
-		return screen{}, errors.New("the screen dump has no element")
+	if !slices.ContainsFunc(elements, func(e element) bool { return strings.TrimSpace(e.label) != "" }) {
+		return screen{}, errors.New("the screen dump has no element with a label")
 	}
 	return screen{elements: elements, raw: string(data)}, nil
 }

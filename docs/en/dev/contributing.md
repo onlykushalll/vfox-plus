@@ -594,7 +594,8 @@ event, and on a busy emulator the press alone has taken longer than the whole sw
 that the app opened what lay where it ended; and a busy app, which takes the events of a swipe at once, throws a
 page whose finger did not rest far past the end. A swipe that takes it out of the screen, as one that flings the
 page on a slow emulator does, is made back, and where the way back flings the page to its end, two swipes that leave
-the screen as it is turn the search the other way. It closes the soft keyboard
+the screen as it is turn the search the other way. A dump of
+the screen without any label, as that of an app too busy to say what it shows, is read again. It closes the soft keyboard
 that an emulator without a hardware keyboard shows over the dialog that adds a plugin: the key of Android that goes back closes the
 keyboard and keeps the dialog. It takes a picture again, up to three times, while the app shows the strip that says that the computer
 did not answer, which a change of theme on a slow emulator can make it show when the connection stays broken for a few seconds.
