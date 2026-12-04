@@ -360,7 +360,7 @@ numbers do not stand for the browser or the phone app.
 
 ### The phone app
 
-`vfxtool measure-apk` measures the phone app on an emulator (API 36, `google_apis`, x86_64,
+`vfxtool measure-apk` measures the phone app on an emulator (API 36, AOSP's image, x86_64,
 with a software GPU), with `dumpsys meminfo` after 20 seconds of settling. When a report holds no
 memory (`dumpsys meminfo` can answer `DUMP TIMEOUT` right after the boot of an emulator), the
 reading is asked for again, up to four times and five seconds apart; the start is not repeated.

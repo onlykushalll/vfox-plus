@@ -253,7 +253,7 @@ emulator does.
 ## The emulator and KVM
 
 The `emulator` job of [`phone.yml`](../../../.github/workflows/phone.yml)
-installs the phone app on an emulator (API 36, `google_apis`, x86_64) and runs
+installs the phone app on an emulator (API 36, AOSP's image, x86_64) and runs
 `vfxtool measure-apk` there. The emulator will not start an x86_64 image without
 hardware acceleration, which on Linux is KVM, so to do the same on your machine
 `/dev/kvm` must work. CI enables it with a udev rule on the runner. Nothing else
@@ -359,8 +359,8 @@ Android SDK:
 export ANDROID_HOME=$HOME/Android/Sdk
 export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
 sdkmanager --licenses
-sdkmanager platform-tools emulator "system-images;android-36;google_apis;x86_64"
-avdmanager create avd -n pixel6 -k "system-images;android-36;google_apis;x86_64" -d pixel_6
+sdkmanager platform-tools emulator "system-images;android-36;default;x86_64"
+avdmanager create avd -n pixel6 -k "system-images;android-36;default;x86_64" -d pixel_6
 emulator -avd pixel6 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect &
 adb wait-for-device && adb shell getprop sys.boot_completed   # 1 once it has booted, about a minute
 ```

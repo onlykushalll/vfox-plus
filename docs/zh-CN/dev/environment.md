@@ -199,7 +199,7 @@ CLI 装在 `$(go env GOPATH)/bin`，它要在 `PATH` 上。然后按[打包页](
 ## 模拟器与 KVM
 
 [`phone.yml`](../../../.github/workflows/phone.yml) 的 `emulator` 任务把手机端应用装到模拟器
-（API 36、`google_apis`、x86_64）上，并在那里运行 `vfxtool measure-apk`。没有硬件加速，模拟器不会启动
+（API 36、AOSP 镜像、x86_64）上，并在那里运行 `vfxtool measure-apk`。没有硬件加速，模拟器不会启动
 x86_64 镜像，在 Linux 上硬件加速就是 KVM，所以要在你的机器上做同样的事，`/dev/kvm` 必须可用。CI 用 runner
 上的 udev 规则启用它。本仓库其他任何事都不需要 KVM。
 
@@ -284,8 +284,8 @@ KVM 能用之后，模拟器需要 SDK 的命令行工具，即 `mygo/phone/vers
 export ANDROID_HOME=$HOME/Android/Sdk
 export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
 sdkmanager --licenses
-sdkmanager platform-tools emulator "system-images;android-36;google_apis;x86_64"
-avdmanager create avd -n pixel6 -k "system-images;android-36;google_apis;x86_64" -d pixel_6
+sdkmanager platform-tools emulator "system-images;android-36;default;x86_64"
+avdmanager create avd -n pixel6 -k "system-images;android-36;default;x86_64" -d pixel_6
 emulator -avd pixel6 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect &
 adb wait-for-device && adb shell getprop sys.boot_completed   # 启动完成后是 1，约一分钟
 ```
