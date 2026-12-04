@@ -25,6 +25,7 @@ from `mygo/phone`, runs Gradle on it, and writes the APK and the AAB to
 | `remote/` | The client of [the remote protocol](remote-protocol.md). |
 | `store/` | What the app keeps between launches. |
 | `i18n/` | The texts, in English and Simplified Chinese. |
+| `internal/androidrecreate/` | The app's own Kotlin for Android, which `mygo build` compiles into it: when Android makes the activity again, as for a new colour of the wallpaper or bold text, it keeps the link of the activity from opening once more and the system's back with the app, neither of which mygo 0.11.1 does. |
 | `resources/` | The sources of the icons. `vfxtool appicon` writes them before a build ([Icons](#icons)). |
 | `mygo.json` | The application: its name, the identifier `dev.vfox.vfoxplus`, the slug, the version, the URL scheme `vfoxplus`, and the adaptive icon of Android. |
 | `versions.env` | The pinned versions ([Pinned versions](#pinned-versions)). |
@@ -212,7 +213,9 @@ tooling and to the pinned versions:
   keyboard (addresses, no capitalization, no corrections, `--check-input-type`), then pairs it through the deep link, visits the four tabs with a
   screenshot of each, measures the paired session, opens the chooser of the distributions of Java, which must stand between the status bar
   and the navigation bar (`--check-dialog-insets`), taps a project on the map of what is in use, whose page must
-  open (`--check-map-tap`), and fails when the log of the app has an error. The second
+  open (`--check-map-tap`), has Android make the activity again on the plugin registry, with the bold text of the
+  accessibility, after which the registry must still show and the key back must lead to the toolchain with the app in
+  front (`--check-back-after-recreation`), and fails when the log of the app has an error. The second
   run pairs the app in the same way and takes pictures on the way (`--pictures`, see
   [Screenshots](contributing.md#screenshots)): on a pull request or a push against the small machine again, and
   in a run started by hand, against a machine with every official plugin on an emulator of its own, those of the
@@ -256,7 +259,8 @@ reports the memory of a pull request when `mygo` or `phone` ends
   (`--check-input-type`), the labels of the four tabs, those of the chooser of the distributions of Java and the way to it
   (`--check-dialog-insets`, `insets.go`), those of the map of what is in use, of the page of the project that it opens
   and of its button that goes back (`--check-map-tap`, `mapcheck.go`, which also knows where that project stands on
-  the map), and the line that the
+  the map; `--check-back-after-recreation`, `recreation.go`, which opens the registry as the run that takes the
+  pictures does), and the line that the
   pairing logs (see `shared/tooling/internal/measureapk/measureapk.go`). The run that takes the
   pictures looks for the title of what is in use on the overview (*In use*), for the row of the SDK that
   it opens (`nodejs`) and the button of its page that updates the plugin (*Update*), for the buttons of the

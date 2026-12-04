@@ -456,6 +456,12 @@ type screenMachine struct {
 	// long over a dump, and the app can go on meanwhile. dead says that the device answers no dump any more.
 	afterDump func()
 	dead      bool
+	// recreations is how many times Android has made the activity again, each with a window of its own; keepsActivity says
+	// that the bold text of the accessibility does not have it do so, and replays is the screen that a new activity
+	// shows, "" for the one before it, as the dialog of the link that it opened once more.
+	recreations   int
+	keepsActivity bool
+	replays       string
 	// front is the activity that Android has in front, "" for the app's own. leavesOnBack are the screens where the key of
 	// Android takes the app out of the front, to the launcher (the dialog closing with it), as the app did with a dialog
 	// open, and backs are the screens that were shown when the key was pressed, in order.
@@ -644,8 +650,20 @@ func (d *fakeDevice) adb(args ...string) ([]byte, error) {
 		}
 		return []byte("      inputType=0x0 imeOptions=0x0 fieldId=0x0 fieldName=null actionId=0 actionLabel=null\n" + report +
 			"      curEditorInfo:\n        inputType=0x" + inputType + " imeOptions=0x2000006 privateImeOptions=null\n"), nil
+	case command == "shell "+boldTextOn, command == "shell "+boldTextOff:
+		if d.machine != nil && !d.machine.keepsActivity {
+			d.machine.recreations++
+			if d.machine.replays != "" {
+				d.machine.now = d.machine.replays
+			}
+		}
+		return nil, nil
 	case command == "shell dumpsys window":
-		return []byte(d.window), nil
+		report := d.window
+		if d.machine != nil {
+			report += fmt.Sprintf("  Window #5 Window{%x u0 %s}:\n", 0xa0+d.machine.recreations, appActivity)
+		}
+		return []byte(report), nil
 	case strings.HasPrefix(command, "shell dumpsys activity exit-info "):
 		return []byte(d.exits), nil
 	case strings.HasPrefix(command, "shell dumpsys meminfo"):
@@ -1855,6 +1873,10 @@ func TestPicturesNeedAPairedSession(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "--pictures needs --pair-link-file") {
 		t.Errorf("Run = %v, want the pictures to need a pairing link", err)
 	}
+	err = Run([]string{"--apk", "phone.apk", "--output", "out", "--check-back-after-recreation"})
+	if err == nil || !strings.Contains(err.Error(), "--check-back-after-recreation needs --pair-link-file") {
+		t.Errorf("--check-back-after-recreation without --pair-link-file: err = %v", err)
+	}
 	err = Run([]string{"--apk", "phone.apk", "--output", "out", "--check-map-tap"})
 	if err == nil || !strings.Contains(err.Error(), "--check-map-tap needs --pair-link-file") {
 		t.Errorf("Run = %v, want the check of the map to need a pairing link", err)
@@ -2790,6 +2812,63 @@ func TestMeasurePairingTapsAProjectOnTheMap(t *testing.T) {
 			}
 			if !slices.Contains(d.taps, "820 1200") || !slices.Contains(m.backs, "project") {
 				t.Errorf("the taps were %v and the key back was pressed on %v, want the project tapped and left", d.taps, m.backs)
+			}
+		})
+	}
+}
+
+// TestMeasurePairingGoesBackAfterAndroidMadeTheActivityAgain is --check-back-after-recreation: with the bold text of the
+// accessibility, which has Android make the activity again, the new activity shows the registry of the plugins, from
+// which the key back leads to the toolchain, and the run fails where it opens the pairing link once more or where the key
+// takes the app out of the front, as mygo did, or where no activity is made again, which says nothing of the app. The bold
+// text is turned off again either way.
+func TestMeasurePairingGoesBackAfterAndroidMadeTheActivityAgain(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		setup func(*screenMachine)
+		err   string
+	}{
+		{"back", func(*screenMachine) {}, ""},
+		{"leaves", func(m *screenMachine) {
+			m.screens["launcher"] = coverScreen("At a glance", "")
+			m.leavesOnBack = map[string]bool{"registry": true}
+			m.back["registry"] = "launcher"
+		}, "the key back, after Android made the activity again, took the app out of the front: " + launcherActivity},
+		{"opens the link again", func(m *screenMachine) { m.replays = "confirm" }, "opened the pairing link once more"},
+		{"not made again", func(m *screenMachine) { m.keepsActivity = true }, "no new window of the app"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			m := guideMachine()
+			test.setup(m)
+			d, output, _, err := pairedRun(t, m, func(c *config) { c.checkRecreation = true })
+			var steps []string
+			for _, command := range d.commands {
+				switch command {
+				case "shell " + boldTextOn:
+					steps = append(steps, "bold")
+				case "shell " + boldTextOff:
+					steps = append(steps, "plain")
+				case "shell input keyevent 4":
+					steps = append(steps, "back")
+				}
+			}
+			if test.err != "" {
+				if err == nil || !strings.Contains(err.Error(), test.err) {
+					t.Fatalf("measure = %v, want %q", err, test.err)
+				}
+				if len(steps) == 0 || steps[len(steps)-1] != "plain" {
+					t.Errorf("the steps were %v, want the bold text turned off last", steps)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := []string{"bold", "back", "plain"}; !slices.Equal(steps, want) || !slices.Equal(m.backs, []string{"registry"}) {
+				t.Errorf("the steps were %v and the key back was pressed on %v, want %v on the registry", steps, m.backs, want)
+			}
+			if !strings.Contains(output, "after Android made the activity again, the key back led from the registry of the plugins to the toolchain") {
+				t.Errorf("the output does not say what the check found:\n%s", output)
 			}
 		})
 	}

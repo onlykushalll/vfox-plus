@@ -28,6 +28,9 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/version-fox/vfox-plus/mygo/phone/i18n"
+	// Its native code for Android keeps the app as it was when Android makes
+	// its activity again.
+	_ "github.com/version-fox/vfox-plus/mygo/phone/internal/androidrecreate"
 	"github.com/version-fox/vfox-plus/mygo/phone/screens"
 )
 

@@ -396,7 +396,11 @@ after the paired session is measured, the chooser of the distributions of Java, 
 the window allows, and fails when it goes under the status bar or the navigation bar of the device
 (from `dumpsys window`), which the app draws under. With `--check-map-tap` it taps, after those, a
 project on the map of what is in use, and fails unless its page opens: a finger of a phone leaves the
-screen as it lifts, which only a device shows. It needs no debuggable build and no `run-as`: the link
+screen as it lifts, which only a device shows. With `--check-back-after-recreation` it ends by opening the
+plugin registry and having Android make the activity again, with the bold text of the accessibility, as a new
+colour of the wallpaper would: the registry must still show, not the dialog of the pairing link opened once more,
+and the key back must then lead to the toolchain with the app in front, neither of which mygo alone keeps
+(`mygo/phone/internal/androidrecreate`). It needs no debuggable build and no `run-as`: the link
 reaches the app the way a link opened on the phone does. The desktop application that CI measures
 against runs against the fake vfox as a machine that has Node.js, Java and Flutter installed (`VFOX_PLUS_FAKE_INVENTORY=profiles`, with
 two projects), so the tabs that the paired line is measured on hold SDKs and plugins, as a person's do. It is
